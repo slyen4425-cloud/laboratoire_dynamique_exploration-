@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {contourAt,chamferLoop,reliefPlan,reliefWallPlan,organicPoint,normalizeReliefSettings,RELIEF_PRESETS,organicReliefPreviewBlockReason,organicReliefSafePatches,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,organicComplexProtectionBounds,organicReliefAtMapBorder,organicProjectedCellProtected,organicReliefSegmentWindows} from '../prototypes/organic-relief-pilot.mjs';
+import {contourAt,chamferLoop,reliefPlan,reliefWallPlan,organicPoint,normalizeReliefSettings,RELIEF_PRESETS,organicReliefPreviewBlockReason,organicReliefSafePatches,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,organicComplexProtectionBounds,organicReliefAtMapBorder,organicProjectedCellProtected,organicReliefSegmentWindows,organicDryCornerPlan} from '../prototypes/organic-relief-pilot.mjs';
 const t=(rows)=>({width:rows[0].length,height:rows.length,levels:rows.flat()});
 test('single continuous contour for connected staircase; no input mutation',()=>{
  const m=t([[0,1,1],[1,1,0],[1,0,0]]),before=JSON.stringify(m);
@@ -196,4 +196,22 @@ test('C2: border-connected mountain no longer loses the entire organic filter',(
  assert.ok(windows.every(b=>!organicProjectedCellProtected(organicComplexProtectionBounds(terrain),b.x,b.y,b.r-b.x,b.b-b.y)));
  assert.equal(JSON.stringify(terrain),before);
  assert.deepEqual(organicReliefSegmentWindows(terrain,{overlays:{road:{visible:true}}}),[]);
+});
+
+test('C3 dry chamfer requires a real convex dry front drop, never an equal-height seam',()=>{
+ const m=t([[0,0,0],[0,5,0],[0,0,0]]);m.waterLevels=Array(9).fill(-1);
+ const before=JSON.stringify(m);
+ assert.equal(organicDryCornerPlan(m,1,1,{amount:.5,organic:0}).length,2);
+ assert.deepEqual(organicDryCornerPlan(m,1,1,{amount:0}),[]);
+ assert.equal(JSON.stringify(m),before);
+ m.levels[3]=5;assert.equal(organicDryCornerPlan(m,1,1).length,1);
+ m.levels[8]=5;assert.deepEqual(organicDryCornerPlan(m,1,1),[]);
+ m.levels[7]=5;assert.deepEqual(organicDryCornerPlan(m,1,1),[]);
+ m.levels.fill(5);assert.deepEqual(organicDryCornerPlan(m,1,1),[]);
+});
+test('C3 dry bevel never creates a water or outside-map corner',()=>{
+ const m=t([[0,0,0],[0,5,0],[0,0,0]]);m.waterLevels=Array(9).fill(-1);m.waterLevels[7]=2;
+ assert.deepEqual(organicDryCornerPlan(m,1,1),[]);
+ m.waterLevels[7]=-1;m.levels[3]=5;
+ assert.ok(organicDryCornerPlan(m,0,1).every(c=>c.side!=='west'));
 });

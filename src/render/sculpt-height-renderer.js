@@ -7,7 +7,7 @@ import {sculptHeightAt,sculptFaces,sculptBrushFootprint,applySculptStroke,applyS
 import {drawSquareSurfaceStrokePath} from '../world/surface-brush-geometry.js';
 import {paintSculptRockDetails} from './sculpt-rock-detail.js';
 import {drawSculptCliffAtlas,cliffAtlasTheme} from './sculpt-cliff-atlas.js?rev=cliff-depth-v48';
-import {drawOrganicPilot,organicReliefPreviewBlockReason,organicReliefSafePatches,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall,organicComplexProtectionBounds,organicReliefAtMapBorder,organicProjectedCellProtected,organicReliefSegmentWindows} from './sculpt-organic-relief-v1.js?rev=editor-r5-segments-20261128';
+import {drawOrganicPilot,organicReliefPreviewBlockReason,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall,organicComplexProtectionBounds,organicProjectedCellProtected,organicDryCornerPlan} from './sculpt-organic-relief-v1.js?rev=editor-r5-native-joins-20261128';
 import {sculptCliffHDLayers} from './sculpt-cliff-hd.js';
 import {sculptAltitudeVisualState} from './sculpt-altitude-visual.js?rev=hero-depth-v76-r13';
 import {sculptRoundedHillRegions,sculptHillRegionOutline,sculptClipRoundedHill} from './sculpt-hill-region-contour.js?rev=sculpt-whole-hill-v61';
@@ -62,7 +62,7 @@ export function sculptGroundReliefLighting(terrain,col,row){
     contactShadows:Object.freeze(contactShadows),
     exposedEdges:Object.freeze(exposedEdges)});
 }
-function drawSculptGroundReliefLighting(ctx,{terrain,col,row,x,y,w,h,ambientOcclusionPct=null,organicNativeSettings=null}){
+function drawSculptGroundReliefLighting(ctx,{terrain,col,row,x,y,w,h,ambientOcclusionPct=null,organicNativeSettings=null,organicNativeCorners=[],organicRock=null}){
   const info=sculptGroundReliefLighting(terrain,col,row);
   // The elevation tint is available as read-only metadata, but deliberately
   // NOT re-painted in 28x21 translucent rectangles on the final texture.
@@ -94,7 +94,7 @@ function drawSculptGroundReliefLighting(ctx,{terrain,col,row,x,y,w,h,ambientOccl
   if(organicNativeSettings){
     // Reuse the same adjustable crest painter as wet contacts, without
     // replacing any cap pixels with rock or changing the native geometry.
-    drawOrganicWetCrest(ctx,{edges:info.exposedEdges.map(side=>({side})),x,y,w,h,settings:organicNativeSettings});
+    drawOrganicWetCrest(ctx,{edges:info.exposedEdges.map(side=>({side})),corners:organicNativeCorners,rock:organicRock,x,y,w,h,settings:organicNativeSettings});
     return info.exposedEdges.length;
   }
   // Dark top lip only along REAL dry height drops. The V36 front (south/east)
@@ -888,53 +888,29 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
   if(pattern?.setTransform&&typeof DOMMatrix!=='undefined')
     pattern.setTransform(new DOMMatrix().scale(.55));
   const totalWidth=terrain.width*w,totalHeight=terrain.height*h;
-  let organicReliefBlocked='',organicReliefPatches=[],organicReliefSegments=[],organicRock=null,organicPaintTop=null,organicPaintedCells=0;
+  let organicReliefBlocked='',organicRock=null,organicPaintTop=null,organicPaintedCells=0;
   // Reuse the native surface and road-border painter, with every route
   // projected only on its true authored height. No duplicate border algorithm.
   const zones=paintSurface?.zones??[];
   const paintZonesReady=zones.length>0&&zones.every(f=>{const img=paintImages?.get(f.materialId);return !!(img?.naturalWidth??img?.width);});
-  const routes=paintSurface?.routes??[];
-  const paintRoutesReady=routes.length>0&&routes.every(route=>{
-    const img=paintImages?.get(route.materialId);
-    if(!(img?.naturalWidth??img?.width))return false;
-    if(!route.border?.enabled)return true;
-    return ['left','right'].every(side=>{
-      const style=route.border[side];if(!style||!(style.opacity>0))return true;
-      const asset=ROAD_BORDER_ASSETS.find(a=>a.id===style.assetId);
-      const images=paintImages?.get(style.assetId);
-      const count=asset?.kind==='band'?1:asset?.paths?.length;
-      return !!count&&Array.isArray(images)&&images.length>=count&&images.slice(0,count).every(i=>i?.naturalWidth??i?.width);
-    });
-  });
-  if(organicReliefPreview&&(paintZonesReady||paintRoutesReady)){
-    const zonePaint=paintZonesReady?sculptPaintByCell(ctx,terrain,tile,{...paintSurface,zones,routes:[]},paintImages):null;
-    const routePaint=paintRoutesReady?sculptPaintByCell(ctx,terrain,tile,{...paintSurface,zones:[],routes},paintImages):null;
-    organicPaintTop=(level)=>{for(let row=0;row<terrain.height;row++)for(let col=0;col<terrain.width;col++){
-      const x=col*w,y=row*h-level*rise;
-      if(zonePaint)organicPaintedCells+=zonePaint(col,row,level,x,y);
-      if(routePaint&&terrain.levels[row*terrain.width+col]===level)
-        organicPaintedCells+=routePaint(col,row,level,x,y);
-    }};
-  }
   if(organicReliefPreview){
     const rock=sculptCliffHDLayers(cliffHD)?.[cliffAtlasTheme(rockPalette)];organicRock=rock;
     organicReliefBlocked=organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady,cliffMoss,drawOuterSouthRim,tile});
-    if(!organicReliefBlocked&&waterMask)organicReliefBlocked='Masque d’eau actif : rendu natif conservé';
-    if(!organicReliefBlocked){
-      // Same canonical terrain raster owner, no live actor overlay, no saved data.
+    // The full validated R5 raster is exclusive on a genuinely simple dry
+    // map. A wet visibility mask alone is not evidence of water. Do not
+    // generate any artificial plateau on an entirely level map.
+    const hasHeightDrop=terrain.levels.some(z=>z!==terrain.levels[0]);
+    if(!organicReliefBlocked&&hasHeightDrop){
+      if(paintZonesReady){
+        const zonePaint=sculptPaintByCell(ctx,terrain,tile,{...paintSurface,zones,routes:[]},paintImages);
+        organicPaintTop=(level)=>{for(let row=0;row<terrain.height;row++)for(let col=0;col<terrain.width;col++)
+          organicPaintedCells+=zonePaint(col,row,level,col*w,row*h-level*rise);};
+      }
+      waterMask?.clearRect(0,-16*rise,totalWidth,totalHeight+16*rise);
       drawOrganicPilot(ctx,terrain,{...organicReliefPreview,surface:texture,rock,paintTop:organicPaintTop});
       return {faceCount:sculptFaces(terrain).length,faceRuns:0,outerCliffRuns:0,
         waterCells:0,roadCells:0,paintedCells:organicPaintedCells,sphereCount:0,terrainRampCount:0,
-        worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:true,organicReliefBlocked:''};
-    }
-    if(!drawOuterSouthRim&&w===28&&h===21&&rise===18&&texture&&(texture.naturalWidth??texture.width)&&rock&&!cliffMoss){
-      organicReliefPatches=organicReliefSafePatches(terrain,{...organicReliefPreview,paintSurface,overlays,paintZonesReady,paintRoutesReady});
-      // On maps with a border-connected plateau or continuous geometry
-      // the old component selector can reject the entire mountain.
-      // Recover its eligible individual contour sections instead.
-      if(!organicReliefPatches.length&&(terrain.ramps?.length||terrain.spheres?.length||organicReliefAtMapBorder(terrain))){
-        organicReliefSegments=organicReliefSegmentWindows(terrain,{paintSurface,paintZonesReady,overlays,settings:organicReliefPreview,tile});
-      }
+        worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:true,organicReliefMode:'full',organicReliefBlocked:''};
     }
   }
   // The outer cliff is deliberately disabled in the canonical 2.5D editor
@@ -968,14 +944,18 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
         if(terrain.levels[row*terrain.width+col]>0)
           paintBacking(col,row,0,col*w,row*h);
   }
-  let paintedCells=0,organicWetContacts=0,organicWetCorners=0,organicNativeEdges=0;
+  let paintedCells=0,organicWetContacts=0,organicWetCorners=0,organicNativeEdges=0,organicDryCorners=0;
   const wetReliefSettings=organicReliefPreview?normalizeReliefSettings(organicReliefPreview):null;
   const wetReliefEnabled=!!(wetReliefSettings&&overlays.water?.visible&&!drawOuterSouthRim);
-  // On complex maps keep the native mesh but offer adjustable dry crests
-  // and shadows outside protected geometry. No second terrain owner.
-  const nativeComplexEnabled=!!(wetReliefSettings&&!drawOuterSouthRim&&!overlays.road?.visible&&
-    (terrain.spheres?.length||terrain.ramps?.length||cliffMoss||organicReliefAtMapBorder(terrain)));
+  // Mixed maps keep ONE painter. There are no rectangular composite windows
+  // and no second terrain raster, hence no artificial join on a flat top.
+  const nativeComplexEnabled=!!(wetReliefSettings&&!drawOuterSouthRim&&!overlays.road?.visible);
   const complexBounds=nativeComplexEnabled?organicComplexProtectionBounds(terrain,tile):null;
+  const nativeSafe=(col,row,x,y,ww=w,hh=h)=>nativeComplexEnabled&&
+    !organicProjectedCellProtected(complexBounds,x,y,ww,hh)&&
+    !organicWetCornerRoadProtected(paintSurface,col,row,w,h);
+  const safeDryBevel=(col,row,x,y)=>nativeSafe(col,row,x,y)&&organicRock&&!cliffMoss&&
+    (!zones.length||paintZonesReady)?organicDryCornerPlan(terrain,col,row,wetReliefSettings):[];
   for(let row=0;row<terrain.height;row++){
     // Draw all top surfaces of a row first, then contiguous wall runs.
     // A 6-cell cliff has one curved foot, not six square block bottoms.
@@ -999,14 +979,18 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
       }
       if(drawRibbonCell(ctx,{kind:'road',col,row,x,y,w,h,overlay:overlays.road}))roadCells++;
       paintedCells+=drawPaint(col,row,level,x,y);
-      const nativeSettings=nativeComplexEnabled&&!organicProjectedCellProtected(complexBounds,x,y,w,h)&&
-        !organicWetCornerRoadProtected(paintSurface,col,row,w,h)?wetReliefSettings:null;
-      organicNativeEdges+=drawSculptGroundReliefLighting(ctx,{terrain,col,row,x,y,w,h,ambientOcclusionPct,organicNativeSettings:nativeSettings})??0;
+      const wetEdges=wetReliefEnabled?organicWetContactEdges(terrain,col,row):[];
+      // Keep wet and dry bevels mutually exclusive so no double crest.
+      const nativeSettings=nativeSafe(col,row,x,y)?wetReliefSettings:null;
+      const dryCorners=nativeSettings&&!wetEdges.length?safeDryBevel(col,row,x,y):[];
+      organicDryCorners+=dryCorners.length;
+      organicNativeEdges+=drawSculptGroundReliefLighting(ctx,{terrain,col,row,x,y,w,h,ambientOcclusionPct,
+        organicNativeSettings:nativeSettings,organicNativeCorners:dryCorners,organicRock})??0;
       if(wetReliefEnabled){
-        const edges=organicWetContactEdges(terrain,col,row);
+        const edges=wetEdges;
         if(edges.length){
           organicWetContacts+=edges.length;
-          const corners=organicRock&&!cliffMoss&&!overlays.road?.visible&&!organicWetCornerRoadProtected(paintSurface,col,row,w,h)
+          const corners=organicRock&&!cliffMoss&&nativeSafe(col,row,x,y)
             ?organicWetCornerPlan(terrain,col,row,wetReliefSettings):[];
           organicWetCorners+=corners.length;
           drawOrganicWetCrest(ctx,{edges,corners,rock:organicRock,x,y,w,h,settings:wetReliefSettings});
@@ -1037,9 +1021,15 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
       // One continuous HD rock wall beneath straight grass edges.
       rockFace(ctx,{x,y,width,height,colors,seed:idx,sun:1,smoothness:0,
         rockPalette,cliffAtlas,cliffHD,cliffMoss});
-      if(wetReliefEnabled)for(let c=col;c<end;c++){
-        const contact=organicWetContactEdges(terrain,c,row).find(e=>e.side==='south');
+      if(wetReliefSettings)for(let c=col;c<end;c++){
+        const contact=wetReliefEnabled?organicWetContactEdges(terrain,c,row).find(e=>e.side==='south'):null;
         if(contact)drawOrganicWetWall(ctx,{x:c*w,y,width:w,height:Math.min(height,contact.exposed*rise),settings:wetReliefSettings});
+        else if(nativeSafe(c,row,c*w,y,w,height)){
+          const i=row*terrain.width+c,j=i+terrain.width;
+          if(row+1<terrain.height&&(terrain.waterLevels?.[i]??-1)<=terrain.levels[i]&&
+             (terrain.waterLevels?.[j]??-1)<=terrain.levels[j])
+            drawOrganicWetWall(ctx,{x:c*w,y,width:w,height,settings:wetReliefSettings});
+        }
       }
       faceRuns++;col=end;
     }
@@ -1057,21 +1047,6 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
       width:(run.end-run.start)*w,height:run.level*rise,
       colors,seed:terrain.width*terrain.height+run.start,
       sun:1,smoothness:run.smoothness,rockPalette,cliffAtlas,cliffHD,cliffMoss});
-  }
-  // Optional local visual finish on protected dry raised components.
-  // All native routes/water/paint outside these projected boxes remain exact.
-  for(const patch of organicReliefPatches){
-    const {x,y,r,b}=patch.box;ctx.save();ctx.beginPath();ctx.rect(x,y,r-x,b-y);ctx.clip();
-    drawOrganicPilot(ctx,patch.terrain,{...organicReliefPreview,surface:texture,rock:organicRock,paintTop:organicPaintTop});ctx.restore();
-  }
-  if(organicReliefSegments.length){
-    // One pass over the canonical contour, clipped to the UNION of safe
-    // segment windows. No full-map replacement and no repeated per-segment
-    // rasterization. Native protected pixels and water mask remain intact.
-    ctx.save();ctx.beginPath();
-    for(const {x,y,r,b} of organicReliefSegments)ctx.rect(x,y,r-x,b-y);
-    ctx.clip();drawOrganicPilot(ctx,terrain,{...organicReliefPreview,surface:texture,rock:organicRock,paintTop:organicPaintTop});
-    ctx.restore();
   }
   // V76: render independent analytic relief after the legacy stepped land.
   // Geometry and collision both read terrain.spheres; no fake rounded tiles.
@@ -1099,7 +1074,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
     if(drawSculptRamp(ctx,ramp,terrain,{
       tileWidth:w,tileHeight:h,rise,texture,baseColor}))terrainRampCount++;
   }
-  return {faceCount:faces.length,faceRuns,outerCliffRuns:outerSouthRuns.length,waterCells,roadCells,paintedCells,sphereCount,terrainRampCount,worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:organicReliefPatches.length>0||organicReliefSegments.length>0||organicWetContacts>0||organicNativeEdges>0,organicReliefSegmentCount:organicReliefSegments.length,organicReliefNativeEdgeCount:organicNativeEdges,organicReliefPatchCount:organicReliefPatches.length,organicReliefWetContactCount:organicWetContacts,organicReliefWetCornerCount:organicWetCorners,organicReliefBlocked:organicReliefPatches.length||organicReliefSegments.length||organicWetContacts||organicNativeEdges?'':organicReliefBlocked};
+  return {faceCount:faces.length,faceRuns,outerCliffRuns:outerSouthRuns.length,waterCells,roadCells,paintedCells,sphereCount,terrainRampCount,worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:organicWetContacts>0||organicNativeEdges>0,organicReliefMode:'native',organicReliefDryCornerCount:organicDryCorners,organicReliefNativeEdgeCount:organicNativeEdges,organicReliefPatchCount:0,organicReliefSegmentCount:0,organicReliefWetContactCount:organicWetContacts,organicReliefWetCornerCount:organicWetCorners,organicReliefBlocked:organicWetContacts||organicNativeEdges?'':organicReliefBlocked||'Aucun bord de relief à traiter'};
 }
 
 // Only the animated surface and real shore contacts; clipping is performed by

@@ -476,3 +476,25 @@ export function organicReliefSegmentWindows(terrain,{paintSurface,paintZonesRead
   }
   return windows;
 }
+
+// C3: a dry chamfer requires a REAL convex front height drop. Never paint
+// a diagonal where equal-height or submerged neighbours meet. The bevel
+// changes only the material boundary inside the existing top silhouette.
+export function organicDryCornerPlan(terrain,col,row,settings={}){
+  const {width:w,height:h,levels,waterLevels}=terrain;
+  const {amount,organic}=normalizeReliefSettings(settings);
+  if(!amount||col<0||row<0||col>=w||row+1>=h)return [];
+  const i=row*w+col,z=levels[i],dryLower=(x,y)=>{
+    if(x<0||y<0||x>=w||y>=h)return false;
+    const n=y*w+x;
+    return levels[n]<z&&(waterLevels?.[n]??-1)<=levels[n];
+  };
+  if((waterLevels?.[i]??-1)>z||!dryLower(col,row+1))return [];
+  const out=[];
+  for(const [side,dx] of [['west',-1],['east',1]]){
+    if(!dryLower(col+dx,row)||!dryLower(col+dx,row+1))continue;
+    const variation=1-organic*.18*(.5+.5*Math.sin(col*17.7+row*9.3+dx));
+    out.push({side,amount:amount*variation});
+  }
+  return out;
+}
