@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {contourAt,chamferLoop,reliefPlan,reliefWallPlan,organicPoint,normalizeReliefSettings,RELIEF_PRESETS,organicReliefPreviewBlockReason,organicReliefSafePatches,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,organicComplexProtectionBounds,organicReliefAtMapBorder,organicProjectedCellProtected,organicReliefSegmentWindows,organicDryCornerPlan,organicWaterSeparated} from '../prototypes/organic-relief-pilot.mjs';
+import {contourAt,chamferLoop,reliefPlan,reliefWallPlan,organicPoint,normalizeReliefSettings,RELIEF_PRESETS,organicReliefPreviewBlockReason,organicReliefSafePatches,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,organicComplexProtectionBounds,organicReliefAtMapBorder,organicProjectedCellProtected,organicReliefSegmentWindows,organicDryCornerPlan,organicWaterSeparated,organicWaterForegroundCompatible} from '../prototypes/organic-relief-pilot.mjs';
 const t=(rows)=>({width:rows[0].length,height:rows.length,levels:rows.flat()});
 test('single continuous contour for connected staircase; no input mutation',()=>{
  const m=t([[0,1,1],[1,1,0],[1,0,0]]),before=JSON.stringify(m);
@@ -235,4 +235,17 @@ test('C3-c projected water overlap rejects even when logical cells are remote',(
  const w=24,h=32,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
  levels[20*w+9]=16;waterLevels[9*w+9]=2;
  assert.equal(organicWaterSeparated({width:w,height:h,levels,waterLevels}),false);
+});
+
+test('C4 foreground water can overlap organic cliff foot, rear water stays protected',()=>{
+ const w=36,h=24,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+ for(let y=8;y<=11;y++)for(let x=5;x<=9;x++)levels[y*w+x]=4;
+ for(let y=12;y<=15;y++)for(let x=5;x<=9;x++)waterLevels[y*w+x]=2;
+ const terrain={width:w,height:h,levels,waterLevels},before=JSON.stringify(terrain);
+ assert.equal(organicWaterSeparated(terrain),false);
+ assert.equal(organicWaterForegroundCompatible(terrain),true);
+ assert.equal(organicReliefPreviewBlockReason(terrain,{texture:{width:32},rock:{},foregroundWater:true}),'');
+ assert.equal(JSON.stringify(terrain),before);
+ waterLevels[7*w+7]=2;assert.equal(organicWaterForegroundCompatible(terrain),false);
+ waterLevels[7*w+7]=-1;waterLevels[9*w+7]=6;assert.equal(organicWaterForegroundCompatible(terrain),false);
 });

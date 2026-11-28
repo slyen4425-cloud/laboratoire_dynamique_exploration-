@@ -320,7 +320,7 @@ try{
     throw Error('Organic isolated water: '+JSON.stringify(organicIsolatedWaterGate));
   console.log('Organic isolated water GREEN:',JSON.stringify(organicIsolatedWaterGate));
 
-  // Native water-contact finish: no mask modification, no geometry edits,
+  // Native water-contact finish on a mixed map: no mask modification, no geometry edits,
   // and the same actual water pixels below the exposed cliff.
   const organicWetGate=await run(`(async()=>{
     const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
@@ -336,6 +336,7 @@ try{
     for(const id of ['water.clear_blue','water.lava']){
       const native=make(),filtered=make(),square=make(),maskA=make(),maskB=make(),maskC=make();
       const args={terrain,texture:ground,cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false,
+        paintSurface:{routes:[{materialId:'road.dirt',points:[{x:700,y:400},{x:900,y:400}],width:10}]},
         overlays:{water:{visible:true,material:{id,render:{waterColor:id==='water.lava'?'#ed5219':'#39aee5'}}}}};
       drawSculptTerrain(native.getContext('2d'),{...args,waterMask:maskA.getContext('2d')});
       const result=drawSculptTerrain(filtered.getContext('2d'),{...args,waterMask:maskB.getContext('2d'),
@@ -355,6 +356,45 @@ try{
   if(organicWetGate.some(r=>!r.active||r.contacts!==5||r.patches!==0||r.corners!==2||r.squareCorners!==0||!r.bevel||!r.crest||!r.wall||!r.waterExact||!r.maskExact||!r.unchanged))
     throw Error('Organic wet contact: '+JSON.stringify(organicWetGate));
   console.log('Organic wet contact GREEN:',JSON.stringify(organicWetGate));
+
+  // C4 author regression: a lake touching one hill must not globally
+  // replace the organic geometry of other hills, even on a simple map.
+  // Compare the same untouched hill's projected pixels, not status text.
+  const organicWetNeighbourGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain}=await import('./src/world/sculpt-height-model.js');
+    const cliff=new Image();cliff.src='./assets/sculpt/cliff-base-hd-v49.webp';await cliff.decode();
+    const ground=document.createElement('canvas');ground.width=ground.height=32;
+    const g=ground.getContext('2d');g.fillStyle='#267b28';g.fillRect(0,0,32,32);
+    const w=36,h=24,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+    for(let y=8;y<=11;y++)for(let x=5;x<=9;x++)levels[y*w+x]=4;
+    for(let y=8;y<=11;y++)for(let x=23;x<=27;x++)levels[y*w+x]=4;
+    const dry=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    for(let y=12;y<=15;y++)for(let x=5;x<=9;x++)waterLevels[y*w+x]=2;
+    const wet=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21;return c;};
+    const a=make(),before=JSON.stringify(wet),results=[];
+    const args={texture:ground,cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false,organicReliefPreview:{}};
+    const first=drawSculptTerrain(a.getContext('2d'),{...args,terrain:dry});
+    const region=(c,x,y,w,h)=>Array.from(c.getContext('2d').getImageData(x,y,w,h).data).join(',');
+    for(const id of ['water.clear_blue','water.lava']){
+      const b=make(),mask=make(),native=make(),nativeMask=make(),square=make();
+      const wetArgs={...args,terrain:wet,overlays:{water:{visible:true,material:{id,render:{waterColor:id==='water.lava'?'#ed5219':'#39aee5'}}}}};
+      const second=drawSculptTerrain(b.getContext('2d'),{...wetArgs,waterMask:mask.getContext('2d')});
+      drawSculptTerrain(native.getContext('2d'),{...wetArgs,organicReliefPreview:null,waterMask:nativeMask.getContext('2d')});
+      drawSculptTerrain(square.getContext('2d'),{...wetArgs,organicReliefPreview:{amount:0}});
+      results.push({id,dryMode:first.organicReliefMode,wetMode:second.organicReliefMode,foreground:second.organicReliefForegroundWater,
+        untouchedHillExact:region(a,600,60,230,230)===region(b,600,60,230,230),
+        upperContactExact:region(a,125,85,175,110)===region(b,125,85,175,110),
+        diagonalRock:region(b,126,180,32,32)!==region(square,126,180,32,32),
+        waterVisible:second.waterCells===20&&region(a,140,245,140,70)!==region(b,140,245,140,70),
+        maskExact:mask.toDataURL()===nativeMask.toDataURL(),unchanged:before===JSON.stringify(wet)});
+    }
+    return results;
+  })()`);
+  if(organicWetNeighbourGate.some(r=>r.dryMode!=='full'||r.wetMode!=='full'||!r.foreground||!r.untouchedHillExact||!r.upperContactExact||!r.diagonalRock||!r.waterVisible||!r.maskExact||!r.unchanged))
+    throw Error('Organic contacting water must not square remote reliefs: '+JSON.stringify(organicWetNeighbourGate));
+  console.log('Organic wet neighbour GREEN:',JSON.stringify(organicWetNeighbourGate));
 
   // Native complex map: raised boundary, actual continuous hill and ramp,
   // same mesh and water mask; only safe dry crests react to the filter.
