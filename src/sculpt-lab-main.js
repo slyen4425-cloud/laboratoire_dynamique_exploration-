@@ -74,7 +74,7 @@ import {drawWorldObjectContactShadowV1} from './render/world-object-renderer.js'
 import {normalizeWorldLightingV1,WORLD_LIGHTING_DEFAULT_V1} from './world/world-lighting-v1.js';
 import {drawSculptWarmLightV1,drawSculptWorldCloudShadowsV1} from './render/sculpt-world-lighting-v1.js';
 import {normalizeWorldObjectShadowSettingsV1,WORLD_OBJECT_SHADOW_DEFAULT_V1,normalizeWorldObjectShadowProfilesV1,worldObjectShadowProfileForAssetV1,setWorldObjectShadowProfileV1} from './world/world-object-shadow-settings-v1.js?rev=shadow-model-profiles-20261115';
-import {createSculptPlayObjectDrawCacheV1} from './render/sculpt-play-object-draw-cache-v1.js';
+import {createSculptPlayObjectDrawCacheV1,createSculptPlayVisualRectCacheV1,createSculptFringeObjectDrawCacheV1} from './render/sculpt-play-object-draw-cache-v1.js';
 import {prepareSculptBridgeImage} from './assets/sculpt-bridge-alpha.js?rev=sculpt-bridge-foot-clean-v58';
 import {objectDefinitionCatalogV1} from './objects/object-definition-catalog.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71-waterfalls-v3-ramp-v77';
 import {createObjectLibraryPicker} from './objects/object-library-picker-v1.js';
@@ -1474,29 +1474,23 @@ function drawDecorativeFringeTerrain(){
   }
   ctx.restore();
 }
+const sculptFringeObjectDrawCache=createSculptFringeObjectDrawCacheV1(resolveWorldObjectPlacements);
 function drawDecorativeFringeObjects(layer='back'){
   const fringe=visualDecorativeFringe();
   if(!fringe)return;
   const view=cameraView();
-  const objects=resolveWorldObjectPlacements(fringe.objects,activeSculptObjectCatalog())
-    .filter(o=>(layer==='front'
-      ?o.transform.y>=terrain.height*SCULPT_TILE.height:o.transform.y<0)&&
-      o.transform.x>=0&&o.transform.x<terrain.width*SCULPT_TILE.width)
-    .sort((a,b)=>a.transform.y-b.transform.y);
-  for(const object of objects){
-    const col=Math.floor(object.transform.x/SCULPT_TILE.width/8)*8;
-    const row=Math.floor(object.transform.y/SCULPT_TILE.height/8)*8;
-    const chunk=fringe.chunks.find(c=>c.col===col&&c.row===row);
-    if(!chunk)continue;
-    const x=col*SCULPT_TILE.width,y=row*SCULPT_TILE.height;
-    const local={...object,transform:{...object.transform,
-      x:object.transform.x-x,y:object.transform.y-y}};
+  const entries=sculptFringeObjectDrawCache.get(fringe,{
+    width:terrain.width*SCULPT_TILE.width,height:terrain.height*SCULPT_TILE.height,
+    catalog:activeSculptObjectCatalog(),tileWidth:SCULPT_TILE.width,
+    tileHeight:SCULPT_TILE.height,playing:navigationTesting
+  })[layer];
+  for(const {local,chunk,x,y} of entries){
     ctx.save();
     if(navigationTesting){
       const point=sculptCameraProject(view,x,y);
       ctx.translate(point.x,point.y);
     }else ctx.translate(x,y);
-    drawPreviewObject(local,{visualTerrain:chunk.terrain,decorative:true});
+    drawPreviewObject(local,{visualTerrain:chunk.terrain,decorative:true,projection:view});
     ctx.restore();
   }
 }
@@ -4062,7 +4056,12 @@ function drawPlacedActors(maxY=Infinity,minY=-Infinity){
     captureActorRenderer.draw(ctx,{camera:{x:0,y:0},
       actors:renderActors,timeSeconds:navVisualTime});
 }
-function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrain,decorative=false}={}){
+const sculptPlayVisualRectCache=createSculptPlayVisualRectCacheV1((object,visualTerrain)=>{
+  const rect=sculptObjectVisualRect(object,visualTerrain,{
+    tileWidth:SCULPT_TILE.width,tileHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise});
+  return Object.freeze({rect,artShift:sculptBridgeDeckArtShift(rect,object)});
+});
+function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrain,decorative=false,projection=cameraView()}={}){
   if(object?.navigationOnly)return;
   // V77: the ramp is terrain, not a bitmap billboard. Draw its quad in the
   // shared world projection, including its genuine rise from foot to head.
@@ -4078,12 +4077,9 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
   const art=objectImage(object.visual?.assetId);
   if(!art||(art instanceof Image&&!art.complete)||
      !(art.naturalWidth??art.width))return;
-  const rect=sculptObjectVisualRect(object,visualTerrain,{
-    tileWidth:SCULPT_TILE.width,tileHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise});
+  const {rect,artShift}=sculptPlayVisualRectCache.get(object,visualTerrain,{playing:navigationTesting});
   const {width,height}=rect;
-  const artShift=sculptBridgeDeckArtShift(rect,object);
-  const point=navigationTesting?sculptCameraProject(cameraView(),rect.x,rect.y):rect;
-  const projection=cameraView();
+  const point=navigationTesting?sculptCameraProject(projection,rect.x,rect.y):rect;
   const visiblePoint=navigationTesting?point:{
     x:rect.x,y:projection.shear*rect.x+projection.pitch*rect.y
   };
@@ -4141,7 +4137,7 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
   // The old selected-object path remains the sole explicit visual override.
   if(!foregroundRailOnly)drawWorldObjectContactShadowV1(ctx,{
     kind:object.kind,width,height,footOffset:artShift,
-    pitch:navigationTesting?cameraView().pitch:1,image:art,asset:waterfallArt,
+    pitch:navigationTesting?projection.pitch:1,image:art,asset:waterfallArt,
     lighting:currentSculptLighting(),objectAngle:rect.angle,flipX:object.transform?.flipX===true,
     shadow:objectEditing&&objectSelectedId===object.id&&$('object-shadow-details')?
       ($('object-shadow-scope').value==='object'?
@@ -4166,10 +4162,11 @@ const sculptPlayObjectDrawCache=createSculptPlayObjectDrawCacheV1(
   placements=>resolveWorldObjectPlacements(placements,activeSculptObjectCatalog()));
 function drawPreviewObjects(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipStairId=null){
   const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:navigationTesting});
+  const projection=cameraView();
   for(const object of objects){
     if(object.transform.y>maxY||object.transform.y<=minY||
        object.id===skipBridgeId||object.id===skipStairId)continue;
-    drawPreviewObject(object);
+    drawPreviewObject(object,{projection});
   }
 }
 function refreshObjectOptions(){
