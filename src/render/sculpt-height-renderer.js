@@ -7,7 +7,7 @@ import {sculptHeightAt,sculptFaces,sculptBrushFootprint,applySculptStroke,applyS
 import {drawSquareSurfaceStrokePath} from '../world/surface-brush-geometry.js';
 import {paintSculptRockDetails} from './sculpt-rock-detail.js';
 import {drawSculptCliffAtlas,cliffAtlasTheme} from './sculpt-cliff-atlas.js?rev=cliff-depth-v48';
-import {drawOrganicPilot,organicReliefPreviewBlockReason,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall,organicComplexProtectionBounds,organicProjectedCellProtected,organicDryCornerPlan,organicWaterSeparated,organicWaterForegroundCompatible} from './sculpt-organic-relief-v1.js?rev=editor-r5-north-edge-c5-20261128';
+import {drawOrganicPilot,organicReliefPreviewBlockReason,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall,organicComplexProtectionBounds,organicProjectedCellProtected,organicDryCornerPlan,organicWaterSeparated,organicWaterForegroundCompatible,organicWaterDepthGroups} from './sculpt-organic-relief-v1.js?rev=editor-r5-water-depth-c6-20261128';
 import {sculptCliffHDLayers} from './sculpt-cliff-hd.js';
 import {sculptAltitudeVisualState} from './sculpt-altitude-visual.js?rev=hero-depth-v76-r13';
 import {sculptRoundedHillRegions,sculptHillRegionOutline,sculptClipRoundedHill} from './sculpt-hill-region-contour.js?rev=sculpt-whole-hill-v61';
@@ -406,13 +406,14 @@ function drawSculptShoreFoam(ctx,{terrain,col,row,x,y,w,h,rim,timeSeconds=null,f
 // Render a volume of water per authored surface cell. Actual submerged depth
 // is the difference between water surface elevation and land elevation.
 // One cell can dry out after raising its ground without deleting water data.
-function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.height,waterMask=null,waterPatterns=null}){
+function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.height,waterMask=null,waterPatterns=null,includeCells=null}){
   if(!overlay?.visible||!terrain?.waterLevels)return 0;
   const {width:w,height:h,rise}=tile;
   const cells=overlay.living?sculptWaterMaterialCells(terrain):null;
   let count=0;
   const patterns=waterPatterns??new Map();
   for(let row=rowStart;row<rowEnd;row++)for(let col=0;col<terrain.width;col++){
+    if(includeCells&&!includeCells.has(row*terrain.width+col))continue;
     const depth=sculptWaterAt(terrain,col,row);
     if(!depth)continue;
     count++;
@@ -897,9 +898,10 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
     const rock=sculptCliffHDLayers(cliffHD)?.[cliffAtlasTheme(rockPalette)];organicRock=rock;
     const separatedWater=organicWaterSeparated(terrain,tile);
     const foregroundWater=!separatedWater&&organicWaterForegroundCompatible(terrain,tile);
-    // Dry north attachments do not need an exterior cliff: keep the seam pinned.
-    const pinNorth=!terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]);
-    organicReliefBlocked=organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady,cliffMoss,drawOuterSouthRim,tile,separatedWater,foregroundWater,pinNorth});
+    const depthGroups=!separatedWater&&!foregroundWater?organicWaterDepthGroups(terrain,tile):null;
+    // Low-plane water is compatible with the same pinned north seam.
+    const pinNorth=!!(separatedWater||foregroundWater||depthGroups)||!terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]);
+    organicReliefBlocked=organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady,cliffMoss,drawOuterSouthRim,tile,separatedWater,foregroundWater,depthOrderedWater:!!depthGroups,pinNorth});
     // The full R5 land raster can coexist with water on a separated low
     // plane; no second land pass or rectangular composite. Do not
     // generate any artificial plateau on an entirely level map.
@@ -911,14 +913,15 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
           organicPaintedCells+=zonePaint(col,row,level,col*w,row*h-level*rise);};
       }
       waterMask?.clearRect(0,-16*rise,totalWidth,totalHeight+16*rise);
-      drawOrganicPilot(ctx,terrain,{...organicReliefPreview,surface:texture,rock,paintTop:organicPaintTop,pinNorth});
-      // Water is either separated or provably in front of every overlapping
-      // raised cell. The native water owner draws the same shores and mask
-      // over the continuous diagonal rock, never a second land raster.
-      const isolatedWaterCells=(separatedWater||foregroundWater)?drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask}):0;
+      let behindCount=0;
+      const paintBaseWater=depthGroups?()=>{behindCount=drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,includeCells:depthGroups.behind});}:null;
+      drawOrganicPilot(ctx,terrain,{...organicReliefPreview,surface:texture,rock,paintTop:organicPaintTop,pinNorth,
+        paintBaseWater,occlusionMask:depthGroups?waterMask:null});
+      // Same native water owner, before and after the single organic land pass.
+      const isolatedWaterCells=behindCount+((separatedWater||foregroundWater||depthGroups)?drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,includeCells:depthGroups?.front??null}):0);
       return {faceCount:sculptFaces(terrain).length,faceRuns:0,outerCliffRuns:0,
         waterCells:isolatedWaterCells,roadCells:0,paintedCells:organicPaintedCells,sphereCount:0,terrainRampCount:0,
-        worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:true,organicReliefMode:'full',organicReliefSeparatedWater:separatedWater,organicReliefForegroundWater:foregroundWater,organicReliefBlocked:''};
+        worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:true,organicReliefMode:'full',organicReliefSeparatedWater:separatedWater,organicReliefForegroundWater:foregroundWater,organicReliefDepthOrderedWater:!!depthGroups,organicReliefBlocked:''};
     }
   }
   // The outer cliff is deliberately disabled in the canonical 2.5D editor
