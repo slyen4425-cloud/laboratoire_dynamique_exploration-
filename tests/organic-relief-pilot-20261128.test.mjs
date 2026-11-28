@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {contourAt,chamferLoop,reliefPlan,reliefWallPlan,organicPoint,normalizeReliefSettings,RELIEF_PRESETS,organicReliefPreviewBlockReason,organicReliefSafePatches} from '../prototypes/organic-relief-pilot.mjs';
+import {contourAt,chamferLoop,reliefPlan,reliefWallPlan,organicPoint,normalizeReliefSettings,RELIEF_PRESETS,organicReliefPreviewBlockReason,organicReliefSafePatches,organicWetContactEdges} from '../prototypes/organic-relief-pilot.mjs';
 const t=(rows)=>({width:rows[0].length,height:rows.length,levels:rows.flat()});
 test('single continuous contour for connected staircase; no input mutation',()=>{
  const m=t([[0,1,1],[1,1,0],[1,0,0]]),before=JSON.stringify(m);
@@ -126,4 +126,14 @@ test('ready route art allows dry hills to be filtered; unready roads remain prot
  assert.equal(organicReliefSafePatches(terrain,{paintSurface,paintRoutesReady:true}).length,1);
  waterLevels[12*w+7]=4;
  assert.equal(organicReliefSafePatches(terrain,{paintSurface,paintRoutesReady:true}).length,0);
+});
+
+test('wet contact finish only marks dry caps above actual water surface',()=>{
+ const m=t([[0,0,0],[0,5,0],[0,1,0]]);
+ m.waterLevels=Array(9).fill(-1);m.waterLevels[7]=3;
+ assert.deepEqual(organicWetContactEdges(m,1,1),[{side:'south',water:3,level:5,exposed:2}]);
+ assert.deepEqual(organicWetContactEdges(m,1,2),[]);
+ m.waterLevels[7]=5;assert.deepEqual(organicWetContactEdges(m,1,1),[]);
+ m.waterLevels[7]=1;assert.deepEqual(organicWetContactEdges(m,1,1),[]);
+ m.waterLevels[7]=3;m.waterLevels[4]=6;assert.deepEqual(organicWetContactEdges(m,1,1),[]);
 });

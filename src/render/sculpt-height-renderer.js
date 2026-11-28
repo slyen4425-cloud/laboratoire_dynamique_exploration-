@@ -7,7 +7,7 @@ import {sculptHeightAt,sculptFaces,sculptBrushFootprint,applySculptStroke,applyS
 import {drawSquareSurfaceStrokePath} from '../world/surface-brush-geometry.js';
 import {paintSculptRockDetails} from './sculpt-rock-detail.js';
 import {drawSculptCliffAtlas,cliffAtlasTheme} from './sculpt-cliff-atlas.js?rev=cliff-depth-v48';
-import {drawOrganicPilot,organicReliefPreviewBlockReason,organicReliefSafePatches} from './sculpt-organic-relief-v1.js?rev=editor-r5-roads-20261128';
+import {drawOrganicPilot,organicReliefPreviewBlockReason,organicReliefSafePatches,normalizeReliefSettings,organicWetContactEdges,drawOrganicWetCrest,drawOrganicWetWall} from './sculpt-organic-relief-v1.js?rev=editor-r5-wet-20261128';
 import {sculptCliffHDLayers} from './sculpt-cliff-hd.js';
 import {sculptAltitudeVisualState} from './sculpt-altitude-visual.js?rev=hero-depth-v76-r13';
 import {sculptRoundedHillRegions,sculptHillRegionOutline,sculptClipRoundedHill} from './sculpt-hill-region-contour.js?rev=sculpt-whole-hill-v61';
@@ -955,7 +955,9 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
         if(terrain.levels[row*terrain.width+col]>0)
           paintBacking(col,row,0,col*w,row*h);
   }
-  let paintedCells=0;
+  let paintedCells=0,organicWetContacts=0;
+  const wetReliefSettings=organicReliefPreview?normalizeReliefSettings(organicReliefPreview):null;
+  const wetReliefEnabled=!!(wetReliefSettings&&overlays.water?.visible&&!drawOuterSouthRim);
   for(let row=0;row<terrain.height;row++){
     // Draw all top surfaces of a row first, then contiguous wall runs.
     // A 6-cell cliff has one curved foot, not six square block bottoms.
@@ -980,6 +982,10 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
       if(drawRibbonCell(ctx,{kind:'road',col,row,x,y,w,h,overlay:overlays.road}))roadCells++;
       paintedCells+=drawPaint(col,row,level,x,y);
       drawSculptGroundReliefLighting(ctx,{terrain,col,row,x,y,w,h,ambientOcclusionPct});
+      if(wetReliefEnabled){
+        const edges=organicWetContactEdges(terrain,col,row);
+        if(edges.length){organicWetContacts+=edges.length;drawOrganicWetCrest(ctx,{edges,x,y,w,h,settings:wetReliefSettings});}
+      }
       const side=east.get(idx);
       if(side){
         const bounds=sculptEastSeamBounds(tile,col,row,side.upper,side.lower);
@@ -1005,6 +1011,10 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
       // One continuous HD rock wall beneath straight grass edges.
       rockFace(ctx,{x,y,width,height,colors,seed:idx,sun:1,smoothness:0,
         rockPalette,cliffAtlas,cliffHD,cliffMoss});
+      if(wetReliefEnabled)for(let c=col;c<end;c++){
+        const contact=organicWetContactEdges(terrain,c,row).find(e=>e.side==='south');
+        if(contact)drawOrganicWetWall(ctx,{x:c*w,y,width:w,height:Math.min(height,contact.exposed*rise),settings:wetReliefSettings});
+      }
       faceRuns++;col=end;
     }
     // Painter order: water belongs to its own absolute-height layer. Paint it
@@ -1054,7 +1064,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
     if(drawSculptRamp(ctx,ramp,terrain,{
       tileWidth:w,tileHeight:h,rise,texture,baseColor}))terrainRampCount++;
   }
-  return {faceCount:faces.length,faceRuns,outerCliffRuns:outerSouthRuns.length,waterCells,roadCells,paintedCells,sphereCount,terrainRampCount,worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:organicReliefPatches.length>0,organicReliefPatchCount:organicReliefPatches.length,organicReliefBlocked:organicReliefPatches.length?'':organicReliefBlocked};
+  return {faceCount:faces.length,faceRuns,outerCliffRuns:outerSouthRuns.length,waterCells,roadCells,paintedCells,sphereCount,terrainRampCount,worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:organicReliefPatches.length>0||organicWetContacts>0,organicReliefPatchCount:organicReliefPatches.length,organicReliefWetContactCount:organicWetContacts,organicReliefBlocked:organicReliefPatches.length||organicWetContacts?'':organicReliefBlocked};
 }
 
 // Only the animated surface and real shore contacts; clipping is performed by

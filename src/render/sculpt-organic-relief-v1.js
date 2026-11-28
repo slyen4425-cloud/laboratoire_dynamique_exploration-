@@ -292,3 +292,49 @@ export function organicReliefSafePatches(terrain,{paintSurface,overlays,paintZon
     return true;
   }).map(c=>{const own=new Set(c.cells);return {box:c.box,terrain:{...terrain,levels:levels.map((z,i)=>own.has(i)?z:base)}};});
 }
+
+// A dry cap above an actual adjacent water/lava surface has a visible
+// crest. Do not invent a rim on submerged or same-height ground.
+// Presentation only: the native water volume and shoreline remain owners.
+export function organicWetContactEdges(terrain,col,row){
+  const {width:w,height:h,levels,waterLevels}=terrain;
+  if(!waterLevels||col<0||row<0||col>=w||row>=h)return [];
+  const i=row*w+col,level=levels[i];
+  if(waterLevels[i]>level)return [];
+  const edges=[];
+  for(const [side,dx,dy] of [['north',0,-1],['east',1,0],['south',0,1],['west',-1,0]]){
+    const x=col+dx,y=row+dy;if(x<0||y<0||x>=w||y>=h)continue;
+    const n=y*w+x,water=waterLevels[n];
+    if(water>levels[n]&&level>water)edges.push({side,water,level,exposed:level-water});
+  }
+  return edges;
+}
+// Only a narrow band inside the native dry top. No terrain silhouette,
+// material sampling, mask, or water animation edits.
+export function drawOrganicWetCrest(ctx,{edges,x,y,w,h,settings}){
+  if(!edges.length)return;
+  ctx.save();
+  for(const {side} of edges){
+    const front=side==='south',width=front?settings.frontWidth:settings.rearWidth,
+      opacity=front?settings.frontOpacity:settings.rearOpacity;
+    if(width<=0||opacity<=0)continue;
+    const band=Math.min(width,side==='north'||side==='south'?h:w);
+    const horizontal=side==='north'||side==='south';
+    const xx=side==='east'?x+w-band:x,yy=side==='south'?y+h-band:y;
+    ctx.fillStyle='rgba(20,28,34,'+opacity+')';
+    ctx.fillRect(xx,yy,horizontal?w:band,horizontal?band:h);
+  }
+  ctx.restore();
+}
+// Shade only exposed rock ABOVE the actual water surface. The original
+// south-wall rectangle is preserved so the existing water mask stays exact.
+export function drawOrganicWetWall(ctx,{x,y,width,height,settings}){
+  if(height<=0||width<=0)return;
+  ctx.save();
+  const gradient=ctx.createLinearGradient(0,y,0,y+height);
+  gradient.addColorStop(0,'rgba(226,232,226,'+(.32*settings.contrast)+')');
+  gradient.addColorStop(.45,'rgba(26,32,35,'+(.12*settings.contrast)+')');
+  gradient.addColorStop(1,'rgba(20,26,30,'+Math.min(.85,.45*settings.contrast+.30*settings.ambient)+')');
+  ctx.fillStyle=gradient;ctx.fillRect(x,y,width,height);
+  ctx.restore();
+}
