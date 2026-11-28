@@ -93,31 +93,45 @@ try{
   if(libraryUi.error||!libraryUi.wasOpened||libraryUi.count1!==1||libraryUi.count2!==0||libraryUi.count3!==2||
     libraryUi.final!==0||libraryUi.official!==3||libraryUi.local!==null)
     throw Error('Local map library UI regression '+JSON.stringify(libraryUi));
-  const areaId=await run("(async()=>{ const [{createBlankWorldBuilderDraft},{openWorldDocumentReleaseAccessV1}]=await Promise.all([import('./src/builder/world-builder-draft.js'),import('./src/storage/world-document-release-access-v1.js')]); const world=createBlankWorldBuilderDraft({id:'border-check',width:1008,height:504});const access=await openWorldDocumentReleaseAccessV1();await access.saveDraft(world,await access.readDraft());return world.initialAreaId;})()");
-  if(!areaId)throw Error('Cannot create map');
-  await command('Page.navigate',{url:url+'/sculpt-lab.html?worldAssembler=1&areaId='+encodeURIComponent(areaId)});
-  const mounted=await until("window.__sculptFringeProbe?.().available && window.__sculptFringeProbe()", 'mounted WorldArea');
-  if(mounted.initialWidth!==36||mounted.initialHeight!==24||mounted.active)
-    throw Error('Wrong core before editing '+JSON.stringify(mounted));
-  const edited=await run("(()=>{const toggle=document.querySelector('#scenery-fringe-toggle');const panel=document.querySelector('#scenery-fringe-panel');if(!toggle||panel.hidden)return {error:'Control missing'};toggle.click();return window.__sculptFringeProbe();})()");
-  if(edited.error||edited.editing!==true||edited.chunks<8)
-    throw Error('Border editor inaccessible '+JSON.stringify(edited));
-  await run("document.querySelector('[data-mode=raise]').click();document.querySelector('#radius').value='0.5';document.querySelector('#sculpt-canvas').scrollIntoView({block:'center'});true");
-  await sleep(150);
-  const before=await run("(()=>{const p=window.__sculptFringeProbe(),r=document.querySelector('#sculpt-canvas').getBoundingClientRect();const x=-14,y=8*21+10-2*18;return {p,x:r.left+p.pan.x+x*p.zoom,y:r.top+p.pan.y+(y*.70-x*.10)*p.zoom,w:innerWidth,h:innerHeight,hit:document.elementFromPoint(r.left+p.pan.x+x*p.zoom,r.top+p.pan.y+(y*.70-x*.10)*p.zoom)?.id};})()");
-  if(before.x<=0||before.y<=0||before.x>=before.w||before.y>=before.h||before.hit!=='sculpt-canvas')
-    throw Error('Cannot point to editor-only relief: '+JSON.stringify(before));
-  const props={x:before.x,y:before.y,button:'left',clickCount:1};
-  for(const type of ['mouseMoved','mousePressed','mouseReleased'])
-    await command('Input.dispatchMouseEvent',{type,...props});
-  await sleep(180);
-  const after=await run("window.__sculptFringeProbe()");
-  if(after.levelSum<=before.p.levelSum||after.initialWidth!==36||after.initialHeight!==24)
-    throw Error('Real fringe touch did not sculpt '+JSON.stringify({before,after}));
-  const original=await run("(()=>{document.querySelector('#scenery-fringe-toggle').click();return {fringe:window.__sculptFringeProbe(),terrain:window.__sculptLabProbe()};})()");
-  if(original.fringe.editing||original.terrain.width!==36||original.terrain.height!==24)
-    throw Error('Core changed after border editing');
-  console.log('GREEN Chromium decorative edge: 4 sides, touch sculpt, original 36x24 gameplay footprint');
+  // Load an existing authored fringe, not a blank fixture that could hide
+  // accidental deletion. The old JSON remains exactly the same on save.
+  const seeded=await run(`(async()=>{
+    const [{createBlankWorldBuilderDraft},{openWorldDocumentReleaseAccessV1},{sculptWorldAreaScene,saveSculptWorldArea},{createSculptDecorativeFringeV1,paintSculptDecorativeFringeV1}]=await Promise.all([import('./src/builder/world-builder-draft.js'),import('./src/storage/world-document-release-access-v1.js'),import('./src/builder/sculpt-world-area-link.js'),import('./src/world/sculpt-decorative-fringe-v1.js')]);
+    let world=createBlankWorldBuilderDraft({id:'border-check',width:1008,height:504});
+    const area=world.areas.find(a=>a.id===world.initialAreaId),scene=sculptWorldAreaScene(area);
+    const archived=paintSculptDecorativeFringeV1(createSculptDecorativeFringeV1(area),area,{col:-2,row:6,mode:'raise',strength:3,radius:.5});
+    world=saveSculptWorldArea(world,area.id,{...scene,decorativeFringe:archived});
+    const access=await openWorldDocumentReleaseAccessV1();await access.saveDraft(world,await access.readDraft());
+    return {id:area.id,archive:JSON.stringify(world.areas.find(a=>a.id===area.id).decorativeFringe)};
+  })()`);
+  await command('Page.navigate',{url:url+'/sculpt-lab.html?worldAssembler=1&areaId='+encodeURIComponent(seeded.id)});
+  const mounted=await until("window.__sculptFringeProbe?.().mounted && window.__sculptFringeProbe()", 'mounted WorldArea with archived fringe');
+  const retired=await run(`(()=>{
+    const toggle=document.querySelector('#scenery-fringe-toggle'),panel=document.querySelector('#scenery-fringe-panel');
+    const hidden=toggle.disabled&&panel.hidden&&panel.closest('details').getBoundingClientRect().width===0;
+    toggle.checked=true;toggle.dispatchEvent(new Event('change'));
+    return {hidden,checked:toggle.checked,probe:window.__sculptFringeProbe()};
+  })()`);
+  if(!mounted.active||mounted.chunks<8||mounted.initialWidth!==36||mounted.initialHeight!==24||mounted.available||mounted.visible||mounted.margin!==0||
+     !retired.hidden||retired.checked||retired.probe.editing||retired.probe.levelSum!==mounted.levelSum)
+    throw Error('Retired fringe still reachable or archive lost '+JSON.stringify({mounted,retired}));
+  const bounds=await run(`(async()=>{
+    const {sculptCameraBounds,sculptCameraView}=await import('./src/render/sculpt-camera-projection.js');
+    return sculptCameraBounds(sculptCameraView(document.querySelector('#camera-view').value),1008,504,288);
+  })()`);
+  if(JSON.stringify(mounted.bounds)!==JSON.stringify(bounds))
+    throw Error('Outside camera extension remains '+JSON.stringify({mounted,bounds}));
+  // Save via the real editor return and check durable original archive.
+  await run("document.querySelector('#world-area-return').click();true");
+  await until("location.pathname.endsWith('world-assembler.html')",'return to world');
+  const saved=await run(`(async()=>{
+    const access=await (await import('./src/storage/world-document-release-access-v1.js')).openWorldDocumentReleaseAccessV1();
+    const world=await access.readDraft(),area=world.areas.find(a=>a.id===${JSON.stringify(seeded.id)});
+    return {archive:JSON.stringify(area.decorativeFringe),width:area.width,height:area.height};
+  })()`);
+  if(saved.archive!==seeded.archive||saved.width!==1008||saved.height!==504)
+    throw Error('Archived fringe not preserved on actual editor save');
+  console.log('GREEN Chromium retired decorative edge: hidden disabled UI, exact core camera and saved historical fringe preserved');
 }finally{
   try{socket?.close()}catch{}
   try{chrome?.kill('SIGKILL')}catch{}

@@ -5,7 +5,7 @@ import {createMaterialRegistry} from './materials/material-registry.js';
 import {materialPackV1} from './materials/material-pack-v1.js';
 import {resolveMaterialAsset} from './assets/material-asset-adapter.js';
 import {sculptNavigationWaterSupports,SCULPT_TERRAIN_MAX_LEVEL,createSculptTerrain,sculptDemo,applySculptStroke,applySculptWaterStroke,setSculptWaterAnimation,applySculptNavigationBlockStroke,appendSculptNavigationAllowedCorridor,removeSculptNavigationAllowedCorridorAt,sculptWaterAt,serializeSculptTerrain,importSculptTerrain,sculptHeightAt,sculptFaces,appendSculptSphere,removeSculptSphereAt,sculptSphereAt,sculptSphereDisplacementAt,sculptTerrainRampProjections,appendSculptTerrainRamp,removeSculptTerrainRampAt} from './world/sculpt-height-model.js?rev=terrain-sixteen-author-maps-three-v1-repaired-20261115-living-water-author-atlas-v1';
-import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-foreground-water-c4-status-north-c5-depth-c6-plane-c7-multi-c8';
+import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-foreground-water-c4-status-north-c5-depth-c6-plane-c7-multi-c8-core-boundary-c9';
 import {RELIEF_PRESETS,normalizeReliefSettings,normalizeWorldOrganicReliefV1} from './world/world-organic-relief-v1.js?rev=per-area-v1';
 import {loadAnimatedSurfaceAtlas,SURFACE_RENDER_FPS} from './render/animated-surface-sprites-v1.js';
 import {SCULPT_WATER_MATERIAL_IDS,DEFAULT_SCULPT_WATER_MATERIAL} from './world/sculpt-water-materials-v1.js';
@@ -308,14 +308,15 @@ let visualFringeTerrain=null,visualFringeAreaId=null,visualFringeCache=null;
 let fringeHistory=[],fringeRedo=[];
 const fringeRasterCache=new Map();
 window.__sculptFringeProbe=()=>Object.freeze({
-  available:!!sculptWorldDraft&&sculptWorldAreaMounted&&!activeInteriorId,
+  available:false,mounted:!!sculptWorldDraft&&sculptWorldAreaMounted&&!activeInteriorId,
+  visible:false,
   editing:fringeEditing,active:!!decorativeFringe,
   chunks:decorativeFringe?.chunks.length??0,
   objects:decorativeFringe?.objects.length??0,
   levelSum:decorativeFringe?.chunks.reduce((sum,c)=>
     sum+c.terrain.levels.reduce((a,b)=>a+b,0),0)??0,
   initialWidth:terrain.width,initialHeight:terrain.height,
-  margin:8,pan:{...pan},zoom,
+  margin:0,pan:{...pan},zoom,
   bounds:cameraBounds(),
   navigationTesting
 });
@@ -1327,39 +1328,11 @@ function cameraView(){
 function cameraBounds(){
   const view=cameraView(),coreW=terrain.width*SCULPT_TILE.width,
     coreH=terrain.height*SCULPT_TILE.height;
-  // Camera follows the same playable hero. Decorative display is north-only;
-  // south and lateral camera limits remain at the playable terrain boundary.
   const coreBounds=sculptCameraBounds(view,coreW,coreH,16*SCULPT_TILE.rise);
-  if(navigationTesting){
-    const followingExterior=!!navActor&&!activeInteriorId&&!sculptWorldCurrentInterior();
-    const visibleBounds=followingExterior?sculptExteriorSouthEdgeAtActorV1({
-      bounds:coreBounds,view,coreWidth:coreW,coreHeight:coreH,
-      actorX:navActor.x
-    }):coreBounds;
-    return decorativeFringe&&followingExterior
-      ?sculptExteriorFringeCameraBoundsV1({
-        coreBounds:visibleBounds,view,coreWidth:coreW,coreHeight:coreH,
-        fringeRows:8,tileWidth:SCULPT_TILE.width,tileHeight:SCULPT_TILE.height,
-        viewportHeight:dimensions().height,zoom,skyFraction:.12
-      })
-      :visibleBounds;
-  }
-  if(!visualDecorativeFringe()||activeInteriorId||sculptWorldCurrentInterior())
-    return coreBounds;
-  // Editor frames BOTH editable vertical skirts. They are WorldArea-owned
-  // decorative cells, not an enlargement of gameplay, Spawn or collision.
-  const skirt=8*SCULPT_TILE.height;
-  const northY=Math.min(
-    sculptCameraProject(view,0,-skirt-16*SCULPT_TILE.rise).y,
-    sculptCameraProject(view,coreW,-skirt-16*SCULPT_TILE.rise).y
-  );
-  const southY=Math.max(
-    sculptCameraProject(view,0,coreH+skirt).y,
-    sculptCameraProject(view,coreW,coreH+skirt).y
-  );
-  const minY=Math.min(coreBounds.minY,northY);
-  const maxY=Math.max(coreBounds.maxY,southY);
-  return {...coreBounds,minY,maxY,height:maxY-minY};
+  // The playable WorldArea is now the only visible and editable map.
+  return navigationTesting&&navActor&&!activeInteriorId&&!sculptWorldCurrentInterior()
+    ?sculptExteriorSouthEdgeAtActorV1({bounds:coreBounds,view,coreWidth:coreW,coreHeight:coreH,actorX:navActor.x})
+    :coreBounds;
 }
 function clampSculptEditorCamera(){
  if(navigationTesting||activeInteriorId||sculptWorldCurrentInterior())return;
@@ -1546,7 +1519,6 @@ function draw(){
   // Editor keeps the published V38 exact inverse pointer projection. In
   // Tester, project only the background texture, not standing actor sprites.
   if(!navigationTesting)ctx.transform(1,view.shear,0,view.pitch,0,0);
-  drawDecorativeFringeTerrain();
   let result;
   if(navigationTesting||objectEditing||!drawing){
     // Reuse the EXISTING terrain-only raster while editing object placements.
@@ -1572,7 +1544,6 @@ function draw(){
   refreshOrganicReliefStatus(result);
   // North decoration belongs behind the playable scene. South trees have
   // a foot below every playable hero and must be composited in front.
-  drawDecorativeFringeObjects('back');
   if(activeInteriorId||sculptWorldCurrentInterior()){
     // Draw rooms with the same single wall and doorway renderer.
     ctx.save();
@@ -1676,7 +1647,6 @@ function draw(){
   // The southern NON-COLLIDING decoration is the foreground of the SAME
   // WorldArea. Composite it after hero/objects so trees do not sink behind
   // the playable scene. No saved Y position, mask or collision is changed.
-  drawDecorativeFringeObjects('front');
   const lighting=currentSculptLighting();
   if(lighting){
     if(!activeInteriorId&&!sculptWorldCurrentInterior()){
@@ -1690,7 +1660,6 @@ function draw(){
   // Author-approved rollback: the terrain has already been fully painted.
   // Keep the original object/actor Y-order above it (before PR #468).
   // No later cliff-mask replay may cut a tree, building or the hero.
-  drawEditorPlayableLimit();
   if(!navigationTesting&&objectEditing&&actorSubmode&&npcRouteDraft)drawNpcRoute();
   // A temporary stroke preview is visual only; WorldSurface is committed on
   // pointerup. No hidden draft geometry is persisted by the renderer.
@@ -1890,7 +1859,6 @@ function waterfallPresent(){return sculptPlayObjectDrawCache.get(placedObjects,{
 function activeMaterialFrameSources(){
   const sources=[currentTexture];
   for(const feature of [...surface.routes,...surface.zones])sources.push(surfacePaintImages.get(feature.materialId));
-  for(const chunk of decorativeFringe?.chunks??[])for(const feature of [...(chunk.surface?.routes??[]),...(chunk.surface?.zones??[])])sources.push(surfacePaintImages.get(feature.materialId));
   return sources;
 }
 function activeMaterialAnimationFps(){return materialFrames.maxFps(activeMaterialFrameSources());}
@@ -1923,17 +1891,9 @@ function decorativeFringeArea(){
   return {width:terrain.width*SCULPT_TILE.width,
     height:terrain.height*SCULPT_TILE.height,sculptTerrain:terrain};
 }
-function visualDecorativeFringe(){
-  if(activeInteriorId||sculptWorldCurrentInterior())return null;
-  if(decorativeFringe)return decorativeFringe;
-  if(!sculptWorldDraft||!sculptWorldAreaMounted)return null;
-  if(visualFringeTerrain!==terrain||visualFringeAreaId!==sculptWorldAreaId){
-    visualFringeCache=createSculptDecorativeFringeV1(decorativeFringeArea());
-    visualFringeTerrain=terrain;visualFringeAreaId=sculptWorldAreaId;
-    fringeRasterCache.clear();
-  }
-  return visualFringeCache;
-}
+// Historical fringe data stays in captureSculptArea and WorldDocument.
+// It is deliberately not activated, generated, displayed or edited anymore.
+function visualDecorativeFringe(){return null;}
 function decorativeFringeHeightAt(col,row){
   const patch=decorativeFringe?.chunks.find(p=>p.col===Math.floor(col/8)*8&&
     p.row===Math.floor(row/8)*8);
@@ -3883,8 +3843,7 @@ function setNavigationTesting(on){
       ?'Test de navigation : marche dans une zone SORTIE pour rejoindre automatiquement la carte liée.'
       :'Test de navigation : joystick à maintenir · vitesse réglable dans la palette de droite.');
   }else{
-    if($('scenery-fringe-panel'))$('scenery-fringe-panel').hidden=
-      !sculptWorldDraft||sculptPlayRequested||!!activeInteriorId||!!sculptWorldCurrentInterior();
+    if($('scenery-fringe-panel'))$('scenery-fringe-panel').hidden=true;
     if(sculptEncounterHost?.active)return; // Combat owns the overlay until completion
     releaseSculptEncounter();
     sculptEncounterController?.resetAnchor();
@@ -4449,7 +4408,7 @@ function objectCommit(next){
 }
 // Surface authoring reuses WorldSurface v3; only this UI owns undo/redo.
 function loadSurfacePaintAssets(){
-  const usedBorders=new Set([...surface.routes,...(decorativeFringe?.chunks??[]).flatMap(c=>c.surface?.routes??[])].flatMap(r=>r.border?.enabled?[r.border.left?.assetId,r.border.right?.assetId]:[]));
+  const usedBorders=new Set(surface.routes.flatMap(r=>r.border?.enabled?[r.border.left?.assetId,r.border.right?.assetId]:[]));
   const borderPending=[];
   for(const asset of ROAD_BORDER_ASSETS){
     if(!usedBorders.has(asset.id)||surfacePaintImages.has(asset.id))continue;
@@ -4462,10 +4421,7 @@ function loadSurfacePaintAssets(){
       else {roadBorderImagePromises.delete(asset.id);status('Bordure non chargée : '+asset.label);}
     }));
   }
-  const used=new Set([...surface.routes,...surface.zones,
-    ...(decorativeFringe?.chunks??[]).flatMap(chunk=>[
-      ...(chunk.surface?.routes??[]),...(chunk.surface?.zones??[])
-    ])].map(f=>f.materialId));
+  const used=new Set([...surface.routes,...surface.zones].map(f=>f.materialId));
   // The outside rendering is visual only, but snow (or another semantic base)
   // needs the SAME existing texture even on legacy grass-backed WorldAreas.
   const edgeMaterials={snow:'ground.snow',sand:'ground.sand',
@@ -5729,22 +5685,10 @@ $('radius-minus').addEventListener('click',()=>adjustBrushSize(-.5));
 $('radius-plus').addEventListener('click',()=>adjustBrushSize(.5));
 
 $('scenery-fringe-toggle')?.addEventListener('change',()=>{
-  if(!sculptWorldDraft||!sculptWorldAreaMounted||activeInteriorId||
-     sculptWorldCurrentInterior()||navigationTesting){
-    $('scenery-fringe-toggle').checked=false;
-    fringeEditing=false;
-    status('Décor hors zone uniquement disponible dans une WorldArea extérieure en édition');
-    return;
-  }
-  fringeEditing=$('scenery-fringe-toggle').checked;
-  if(fringeEditing&&!decorativeFringe){
-    decorativeFringe=createSculptDecorativeFringeV1(decorativeFringeArea());
-    fringeRasterCache.clear();
-    status('Pourtour de 8 cases ajouté sur les quatre côtés · sculptable et décoratif uniquement');
-    fit();
-  }else status(fringeEditing?'Mode pourtour actif : peins les textures ou déplace les objets au-delà de la carte':
-    'Retour à la zone de base');
-  updateHistoryButtons();scheduleDraw();
+  // A stale UI or a synthetic event cannot reactivate the retired tool.
+  $('scenery-fringe-toggle').checked=false;
+  fringeEditing=false;fringeGesture=null;
+  updateHistoryButtons();
 });
 $('mode-ground').addEventListener('click',()=>setEditorKind('ground'));
 $('mode-water').addEventListener('click',()=>setEditorKind('water'));
@@ -7280,8 +7224,7 @@ function mountWorldSculptArea(areaId,validatedScene=null){
   activeInteriorId=null;sculptInteriors=Object.freeze([]);
   outsideAreaSnapshot=null;
   mountSculptArea(scene);
-  if($('scenery-fringe-panel'))$('scenery-fringe-panel').hidden=
-    area.kind!=='exterior'||sculptPlayRequested;
+  if($('scenery-fringe-panel'))$('scenery-fringe-panel').hidden=true;
   // The Encounter editor follows the selected Area's actual terrain family.
   // It edits the same single saved EncounterConfig, never a local duplicate.
   selectedSculptEncounterFamilyId=surface.baseTerrainFamilyId;
@@ -7310,7 +7253,7 @@ function mountWorldSculptArea(areaId,validatedScene=null){
 // second map loader. It is called only when the native gameplay cover is shown.
 async function awaitSculptPlayArtReady(){
   await Promise.all([setTheme(),loadSurfacePaintAssets(),initialRibbonImagesReady,initialSphereImagesReady]);
-  const objects=[...placedObjects,...(decorativeFringe?.objects??[])];
+  const objects=placedObjects;
   // objectImage is the official renderer's memoized asset source.
   await waitForSculptVisualSetV1(objects.map(o=>o.visual?.assetId)
     .filter(Boolean).map(id=>objectImage(id)));

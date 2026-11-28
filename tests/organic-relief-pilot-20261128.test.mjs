@@ -294,3 +294,13 @@ test('C8 indexes wet cells by altitude without changing data or dry cells',()=>{
  assert.deepEqual([...groups].map(([z,ids])=>[z,[...ids]]),[[2,[3]],[5,[4]]]);
  assert.equal(JSON.stringify(m),before);
 });
+
+test('C9 real playable map borders can use organic contours without fringe',()=>{
+ const m=t([[4,4,0,0],[4,4,0,6],[0,0,6,6],[3,3,0,0]]);
+ const before=JSON.stringify(m),ok={texture:{width:32},rock:{},pinNorth:true};
+ assert.match(organicReliefPreviewBlockReason(m,ok),/bord/);
+ assert.equal(organicReliefPreviewBlockReason(m,{...ok,allowMapEdges:true}),'');
+ const p=reliefWallPlan(m,{amount:.5,pinNorth:true});
+ assert.ok(p.edges.some(e=>e.a[0]!==e.b[0]&&e.a[1]!==e.b[1]));
+ assert.equal(JSON.stringify(m),before);
+});
