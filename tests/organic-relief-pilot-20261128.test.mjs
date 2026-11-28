@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {contourAt,chamferLoop,reliefPlan,reliefWallPlan,organicPoint,normalizeReliefSettings,RELIEF_PRESETS,organicReliefPreviewBlockReason,organicReliefSafePatches,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected} from '../prototypes/organic-relief-pilot.mjs';
+import {contourAt,chamferLoop,reliefPlan,reliefWallPlan,organicPoint,normalizeReliefSettings,RELIEF_PRESETS,organicReliefPreviewBlockReason,organicReliefSafePatches,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,organicComplexProtectionBounds,organicReliefAtMapBorder,organicProjectedCellProtected} from '../prototypes/organic-relief-pilot.mjs';
 const t=(rows)=>({width:rows[0].length,height:rows.length,levels:rows.flat()});
 test('single continuous contour for connected staircase; no input mutation',()=>{
  const m=t([[0,1,1],[1,1,0],[1,0,0]]),before=JSON.stringify(m);
@@ -153,4 +153,31 @@ test('wet bevel protection includes authored road borders beyond the core',()=>{
  assert.equal(organicWetCornerRoadProtected({routes:[route]},1,3,28,21),true);
  assert.equal(organicWetCornerRoadProtected({routes:[route]},15,15,28,21),false);
  assert.equal(organicWetCornerRoadProtected({routes:[]},1,3,28,21),false);
+});
+
+test('complex projection protects ramp foot, head and all heights without huge lateral exclusion',()=>{
+ const m={spheres:[{x:800,y:500,radius:40}],ramps:[{x:500,y:400,length:220,width:40,rotationDeg:0}]};
+ const bounds=organicComplexProtectionBounds(m);
+ assert.equal(bounds.length,2);
+ assert.ok(organicProjectedCellProtected(bounds,490,170,28,21));
+ assert.ok(organicProjectedCellProtected(bounds,490,390,28,21));
+ assert.ok(!organicProjectedCellProtected(bounds,200,220,28,21));
+ assert.equal(organicComplexProtectionBounds({ramps:[{}]}),null);
+ assert.equal(organicProjectedCellProtected(null,0,0,28,21),true);
+});
+test('map edge fallback detects raised border but never invents terrain data',()=>{
+ const m=t([[0,0,0],[0,4,0],[0,0,0]]);
+ assert.equal(organicReliefAtMapBorder(m),false);
+ m.levels[3]=4;const before=JSON.stringify(m);
+ assert.equal(organicReliefAtMapBorder(m),true);
+ assert.equal(JSON.stringify(m),before);
+});
+test('distant hill stays eligible beside a native ramp and sphere',()=>{
+ const w=36,h=24,levels=Array(w*h).fill(0);
+ for(let y=8;y<=11;y++)for(let x=5;x<=9;x++)levels[y*w+x]=4;
+ const m={width:w,height:h,levels,spheres:[{x:850,y:350,radius:40}],
+   ramps:[{x:600,y:350,length:220,width:40,rotationDeg:0}]};
+ assert.equal(organicReliefSafePatches(m).length,1);
+ m.ramps[0]={x:200,y:350,length:220,width:40,rotationDeg:0};
+ assert.equal(organicReliefSafePatches(m).length,0);
 });

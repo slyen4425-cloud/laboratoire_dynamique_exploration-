@@ -324,6 +324,39 @@ try{
     throw Error('Organic wet contact: '+JSON.stringify(organicWetGate));
   console.log('Organic wet contact GREEN:',JSON.stringify(organicWetGate));
 
+  // Native complex map: raised boundary, actual continuous hill and ramp,
+  // same mesh and water mask; only safe dry crests react to the filter.
+  const organicComplexGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain,appendSculptSphere,appendSculptTerrainRamp}=await import('./src/world/sculpt-height-model.js');
+    const cliff=new Image();cliff.src='./assets/sculpt/cliff-base-hd-v49.webp';await cliff.decode();
+    const ground=document.createElement('canvas');ground.width=ground.height=32;
+    const g=ground.getContext('2d');g.fillStyle='#267b28';g.fillRect(0,0,32,32);
+    const w=36,h=24,levels=Array(w*h).fill(0);
+    for(let y=8;y<=10;y++)for(let x=0;x<=3;x++)levels[y*w+x]=4;
+    for(let y=8;y<=11;y++)for(let x=19;x<=23;x++)levels[y*w+x]=3;
+    let terrain=createSculptTerrain({width:w,height:h,levels});
+    terrain=appendSculptSphere(terrain,{x:850,y:355,radius:42,height:3});
+    terrain=appendSculptTerrainRamp(terrain,{x:600,y:335,endX:600,endY:205,width:40});
+    const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21;return c;};
+    const native=make(),filtered=make(),maskA=make(),maskB=make(),before=JSON.stringify(terrain);
+    const args={terrain,texture:ground,cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false};
+    const a=drawSculptTerrain(native.getContext('2d'),{...args,waterMask:maskA.getContext('2d')});
+    const z=drawSculptTerrain(filtered.getContext('2d'),{...args,waterMask:maskB.getContext('2d'),
+      organicReliefPreview:{frontWidth:9,frontOpacity:.95,rearWidth:8,rearOpacity:.9}});
+    const region=(c,x,y,w,h)=>Array.from(c.getContext('2d').getImageData(x,y,w,h).data).join(',');
+    return {active:z.organicReliefActive,nativeEdges:z.organicReliefNativeEdgeCount,patches:z.organicReliefPatchCount,
+      sphere:a.sphereCount===1&&z.sphereCount===1,ramp:a.terrainRampCount===1&&z.terrainRampCount===1,
+      crest:region(native,28,150,55,9)!==region(filtered,28,150,55,9),
+      sphereExact:region(native,790,250,120,145)===region(filtered,790,250,120,145),
+      rampExact:region(native,560,145,80,200)===region(filtered,560,145,80,200),
+      maskExact:maskA.toDataURL()===maskB.toDataURL(),unchanged:before===JSON.stringify(terrain)};
+  })()`);
+  if(!organicComplexGate.active||!organicComplexGate.nativeEdges||!organicComplexGate.sphere||!organicComplexGate.ramp||
+     !organicComplexGate.crest||!organicComplexGate.sphereExact||!organicComplexGate.rampExact||!organicComplexGate.maskExact||!organicComplexGate.unchanged)
+    throw Error('Organic complex map: '+JSON.stringify(organicComplexGate));
+  console.log('Organic complex map GREEN:',JSON.stringify(organicComplexGate));
+
   // Real V11 UI: exactly level 3 with a single hard-edged tap, then repeated
   // touches MUST NOT stack another elevation. Test real DOM/control + mouse.
   await run("document.querySelector('#flat').click();document.querySelector('[data-mode=plateau]').click();document.querySelector('#target').value='3';document.querySelector('#target').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#edge').value='0';document.querySelector('#edge').dispatchEvent(new Event('input',{bubbles:true}));");

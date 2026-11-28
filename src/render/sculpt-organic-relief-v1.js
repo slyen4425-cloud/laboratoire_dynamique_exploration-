@@ -212,6 +212,39 @@ export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,t
   return '';
 }
 
+// Conservative screen-space bounds for the native continuous geometry.
+// Ramps extend from their authored FOOT to their HEAD (not a huge square
+// centered on the foot). Keep every legal altitude and a safety margin.
+export function organicComplexProtectionBounds(terrain,tile={width:28,height:21,rise:18}){
+  const bounds=[],margin=32,up=16*tile.rise;
+  for(const f of terrain.spheres??[]){
+    if(![f.x,f.y,f.radius].every(Number.isFinite)||f.radius<0)return null;
+    const reach=f.radius+margin;
+    bounds.push({x:f.x-reach,r:f.x+reach,y:f.y-reach-up,b:f.y+reach});
+  }
+  for(const f of terrain.ramps??[]){
+    if(![f.x,f.y,f.length,f.width,f.rotationDeg].every(Number.isFinite)||f.length<0||f.width<0)return null;
+    const a=f.rotationDeg*Math.PI/180,ux=Math.sin(a),uy=-Math.cos(a);
+    const ex=f.x+ux*f.length,ey=f.y+uy*f.length;
+    // Native ramp projection uses this same half-width perpendicular
+    // to its axis; retain additional padding for seams/footbridge rails.
+    const rx=Math.abs(uy)*f.width*.5+margin,ry=Math.abs(ux)*f.width*.5+margin;
+    bounds.push({x:Math.min(f.x,ex)-rx,r:Math.max(f.x,ex)+rx,
+      y:Math.min(f.y,ey)-ry-up,b:Math.max(f.y,ey)+ry});
+  }
+  return bounds;
+}
+export function organicReliefAtMapBorder(terrain){
+  if(!terrain?.levels?.length)return false;
+  const {width:w,height:h,levels}=terrain,low=Math.min(...levels);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)
+    if((x===0||y===0||x===w-1||y===h-1)&&levels[y*w+x]!==low)return true;
+  return false;
+}
+export function organicProjectedCellProtected(bounds,x,y,w,h){
+  return !bounds||bounds.some(b=>x<b.r&&b.x<x+w&&y<b.b&&b.y<y+h);
+}
+
 // Mixed-map trial: independent raised components above the dominant plane.
 // Protect projected feature pixels conservatively; never erase authored paint
 // or animate water through an organic overlay. No second height authority.
@@ -265,11 +298,9 @@ export function organicReliefSafePatches(terrain,{paintSurface,overlays,paintZon
   }
   // Spheres/ramps remain native. Until their complete projected silhouette
   // is exposed to this filter, protect their horizontal reach at ALL heights.
-  for(const f of [...(terrain.spheres??[]),...(terrain.ramps??[])]){
-    if(!Number.isFinite(f.x)||!Number.isFinite(f.y))return [];
-    const reach=Math.max(64,Math.abs(Number(f.radius)||0)*2,Math.abs(Number(f.width)||0),Math.abs(Number(f.length)||0),Math.abs(Number(f.radiusX)||0)*2,Math.abs(Number(f.radiusY)||0)*2)+32;
-    protect(f.x-reach,f.y-reach-16*rise,f.x+reach,f.y+reach);
-  }
+  const complex=organicComplexProtectionBounds(terrain);
+  if(!complex)return [];
+  blocked.push(...complex);
   return components.filter(c=>{
     if(blocked.some(b=>intersects(c.box,b)))return false;
     const own=new Set(c.cells);
