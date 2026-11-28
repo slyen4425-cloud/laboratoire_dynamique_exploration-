@@ -4435,50 +4435,6 @@ try{
      detailed.probe.areaId!==newWorldGraph.started.selectedAreaId||
      detailed.old2dVisible)
     throw Error('Official 2.5D Builder did not load the target WorldArea: '+JSON.stringify(detailed));
-  // Author parity: actual World Builder -> WorldArea, not a standalone fixture.
-  // Keep the existing world graph and restore the test stroke via native Undo.
-  const scopedSetup=await run(`(()=>{
-    const el=id=>document.getElementById(id);
-    const p=window.__sculptLabProbe();
-    const precision=el('precision-mode');precision.checked=false;
-    precision.dispatchEvent(new Event('change',{bubbles:true}));
-    document.querySelector('[data-mode=plateau]').click();
-    el('organic-relief-enabled').checked=true;
-    el('organic-relief-enabled').dispatchEvent(new Event('change',{bubbles:true}));
-    el('organic-relief-preset').value='natural';
-    el('organic-relief-preset').dispatchEvent(new Event('change',{bubbles:true}));
-    el('edge').value='0';el('edge').dispatchEvent(new Event('input',{bubbles:true}));
-    el('target').value='6';el('target').dispatchEvent(new Event('input',{bubbles:true}));
-    const rect=el('sculpt-canvas').getBoundingClientRect();
-    const world=window.__sculptWorldProbe();
-    // Choose an actual central logical cell via the real inverse camera.
-    let point=null,best=Infinity;
-    for(let y=rect.top+10;y<rect.bottom-10;y+=10)
-      for(let x=rect.left+10;x<rect.right-10;x+=10){
-        const cell=window.__sculptLabProbe({x,y}).probedCell;
-        if(!cell)continue;
-        const score=Math.abs(cell.x-world.terrainWidth/2)+Math.abs(cell.y-world.terrainHeight/2);
-        if(score<best){best=score;point={x:Math.round(x),y:Math.round(y)};}
-      }
-    return {point,before:p.highestLevel,best};
-  })()`);
-  if(!scopedSetup.point||scopedSetup.best>4)throw Error('Organic WorldArea center unavailable '+JSON.stringify(scopedSetup));
-  await send('Input.dispatchMouseEvent',{type:'mouseMoved',...scopedSetup.point});
-  await send('Input.dispatchMouseEvent',{type:'mousePressed',...scopedSetup.point,button:'left',clickCount:1});
-  await send('Input.dispatchMouseEvent',{type:'mouseReleased',...scopedSetup.point,button:'left',clickCount:1});
-  await sleep(180);
-  const scopedRelief=await run(`(()=>{
-    const p=window.__sculptLabProbe();return {world:window.__sculptWorldProbe().editable,
-      mode:p.organicReliefMode,active:p.organicReliefActive,
-      reason:p.organicReliefFallbackReason,status:document.querySelector('#organic-relief-status').textContent,
-      highest:p.highestLevel,lowest:p.lowestLevel,spheres:p.sphereCount,ramps:p.terrainRampCount,
-      road:p.roadVisible,camera:p.cameraView};
-  })()`);
-  if(!scopedRelief.world||scopedRelief.highest!==6||scopedRelief.mode!=='full'||!scopedRelief.active)
-    throw Error('Organic WorldArea author parity: '+JSON.stringify(scopedRelief));
-  console.log('Organic WorldArea author parity GREEN:',JSON.stringify(scopedRelief));
-  await run("document.querySelector('#undo').click();document.querySelector('#organic-relief-enabled').checked=false;document.querySelector('#organic-relief-enabled').dispatchEvent(new Event('change',{bubbles:true}));");
-  await sleep(100);
   await run("document.querySelector('#world-workspace-world').click();true");
   let returned=null;
   for(let i=0;i<100;i++){
@@ -4545,6 +4501,52 @@ try{
   if(worldSculpt?.areaId!=='area-principale'||worldSculpt.areaCount!==4||
      worldSculpt.portalCount!==4||worldSculpt.terrainWidth!==36)
     throw Error('Sculpt editor did not load canonical host Area: '+JSON.stringify(worldSculpt));
+
+  // Author parity: actual World Builder -> WorldArea, not a standalone fixture.
+  // Keep the existing world graph and restore the test stroke via native Undo.
+  const scopedSetup=await run(`(()=>{
+    const el=id=>document.getElementById(id);
+    const p=window.__sculptLabProbe();
+    const precision=el('precision-mode'),previousPrecision=precision.checked;precision.checked=false;
+    precision.dispatchEvent(new Event('change',{bubbles:true}));
+    document.querySelector('[data-mode=plateau]').click();
+    el('organic-relief-enabled').checked=true;
+    el('organic-relief-enabled').dispatchEvent(new Event('change',{bubbles:true}));
+    el('organic-relief-preset').value='natural';
+    el('organic-relief-preset').dispatchEvent(new Event('change',{bubbles:true}));
+    el('edge').value='0';el('edge').dispatchEvent(new Event('input',{bubbles:true}));
+    el('target').value='6';el('target').dispatchEvent(new Event('input',{bubbles:true}));
+    const rect=el('sculpt-canvas').getBoundingClientRect();
+    const world=window.__sculptWorldProbe();
+    // Choose an actual central logical cell via the real inverse camera.
+    let point=null,best=Infinity;
+    for(let y=rect.top+10;y<rect.bottom-10;y+=10)
+      for(let x=rect.left+10;x<rect.right-10;x+=10){
+        const cell=window.__sculptLabProbe({x,y}).probedCell;
+        if(!cell)continue;
+        const score=Math.abs(cell.x-world.terrainWidth/2)+Math.abs(cell.y-world.terrainHeight/2);
+        if(score<best){best=score;point={x:Math.round(x),y:Math.round(y)};}
+      }
+    return {point,before:p.highestLevel,best,previousPrecision,kind:world.areaKind};
+  })()`);
+  if(scopedSetup.kind!=='exterior'||!scopedSetup.point||scopedSetup.best>4)throw Error('Organic WorldArea center unavailable '+JSON.stringify(scopedSetup));
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',...scopedSetup.point});
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',...scopedSetup.point,button:'left',clickCount:1});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',...scopedSetup.point,button:'left',clickCount:1});
+  await sleep(180);
+  const scopedRelief=await run(`(()=>{
+    const p=window.__sculptLabProbe();return {world:window.__sculptWorldProbe().editable,
+      mode:p.organicReliefMode,active:p.organicReliefActive,
+      reason:p.organicReliefFallbackReason,status:document.querySelector('#organic-relief-status').textContent,
+      highest:p.highestLevel,lowest:p.lowestLevel,spheres:p.sphereCount,ramps:p.terrainRampCount,
+      road:p.roadVisible,camera:p.cameraView};
+  })()`);
+  if(!scopedRelief.world||scopedRelief.highest!==6||scopedRelief.mode!=='full'||!scopedRelief.active)
+    throw Error('Organic WorldArea author parity: '+JSON.stringify(scopedRelief));
+  console.log('Organic WorldArea author parity GREEN:',JSON.stringify(scopedRelief));
+  await run("document.querySelector('#undo').click();document.querySelector('#organic-relief-enabled').checked=false;document.querySelector('#organic-relief-enabled').dispatchEvent(new Event('change',{bubbles:true}));");
+  await run(`(()=>{const el=document.querySelector("#precision-mode");el.checked=${scopedSetup.previousPrecision};el.dispatchEvent(new Event("change",{bubbles:true}));})()`);
+  await sleep(100);
 
   // Real mobile viewport, not merely a CSS/text assertion: the collapsed
   // Portal palette must leave the playfield visible and fullscreen reachable.
