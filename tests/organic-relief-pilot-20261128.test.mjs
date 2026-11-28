@@ -73,7 +73,8 @@ test('R5 front crest settings are independent from rear crest and lip',()=>{
 test('editor preview falls back rather than erasing unsupported native features',()=>{
  const m=t([[0,0,0],[0,4,0],[0,0,0]]),ok={texture:{width:128},rock:{}};
  assert.equal(organicReliefPreviewBlockReason(m,ok),'');
- assert.match(organicReliefPreviewBlockReason({...m,waterLevels:[1]},ok),/Eau/);
+ const wet={...m,waterLevels:[1,-1,-1,-1,-1,-1,-1,-1,-1]};
+ assert.equal(organicReliefPreviewBlockReason(wet,ok),'Contact eau/lave : rendu natif intégré');
  assert.match(organicReliefPreviewBlockReason(m,{...ok,paintSurface:{routes:[{}]}}),/routes/);
  assert.match(organicReliefPreviewBlockReason(m,{...ok,paintSurface:{zones:[{}]}}),/Textures/);
  assert.match(organicReliefPreviewBlockReason({...m,ramps:[{}]},ok),/Pentes/);
