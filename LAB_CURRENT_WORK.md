@@ -75,3 +75,5 @@ START b4c666142a393651d560a41de6f1c906b13dc6a8; branche work/exploration-road-wa
 R8 CI 46186147326 : Chromium et HTTPS pixels SUCCESS, core 1605/1606 (assertion source historique sur waitForSculptVisualSetV1(objects). R8b adapte le test au vrai catalogue + Set deduplique + image native ; garde tous les anciens controles. Les ponts legacy peuvent fournir un canvas deja prepare (pas d'evenement load), traite explicitement dans la meme readiness gate et teste. Main 7cf5c42, divergence du lot relief : relecture des conflits avant integration. Aucun raccord PWA.
 
 R9 integration: main 7cf5c42 (C7), performance R8b cc4f099. Reconciliation checked by reconstructing both original files from their exact base patches; no overlapping runtime edits. Both histories retained. New CI required on the integrated revision; no change to main or PWA, no GREEN without exact tests and author validation.
+
+R9b: R8b CI 46188602640 all three jobs SUCCESS. Main advanced to 6cf0385 (#588 C8); its edits reconciled exactly against C7 and R9, no overlapping runtime edits. Integrated CI required, no main/PWA publication.

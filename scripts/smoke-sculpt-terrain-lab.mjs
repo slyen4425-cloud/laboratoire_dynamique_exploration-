@@ -480,6 +480,41 @@ try{
     throw Error('Organic plane water: '+JSON.stringify(planeWaterGate));
   console.log('Organic plane water GREEN:',JSON.stringify(planeWaterGate));
 
+  // C8: two raised/low surfaces with a real south drop. Compare water
+  // and lava at the upper/lower surfaces and an exposed cascade segment.
+  const multiWaterGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain}=await import('./src/world/sculpt-height-model.js');
+    const cliff=new Image();cliff.src='./assets/sculpt/cliff-base-hd-v49.webp';await cliff.decode();
+    const ground=document.createElement('canvas');ground.width=ground.height=32;
+    const gg=ground.getContext('2d');gg.fillStyle='#267b28';gg.fillRect(0,0,32,32);
+    const w=36,h=24,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+    for(let y=8;y<=11;y++)for(let x=5;x<=9;x++)levels[y*w+x]=4;
+    for(let y=8;y<=11;y++)for(let x=23;x<=27;x++)levels[y*w+x]=4;
+    for(let y=10;y<=11;y++)for(let x=6;x<=8;x++)waterLevels[y*w+x]=5;
+    for(let y=12;y<=15;y++)for(let x=6;x<=8;x++)waterLevels[y*w+x]=2;
+    const dry=createSculptTerrain({width:w,height:h,levels}),wet=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21;return c.getContext('2d');};
+    const pixel=(g,x,y)=>Array.from(g.getImageData(x,y,1,1).data);
+    const region=(g,x,y,w,h)=>Array.from(g.getImageData(x,y,w,h).data).join(',');
+    const args={texture:ground,cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false,organicReliefPreview:{}};
+    const reference=make(),before=JSON.stringify(wet),results=[];
+    drawSculptTerrain(reference,{...args,terrain:dry});
+    for(const id of ['water.clear_blue','water.lava']){
+      const filtered=make(),mask=make();
+      const result=drawSculptTerrain(filtered,{...args,terrain:wet,waterMask:mask,overlays:{water:{visible:true,material:{id,render:{waterColor:id==='water.lava'?'#ed5219':'#39aee5'}}}}});
+      const upper=[200,145],lower=[200,230],fall=[200,178];
+      results.push({id,mode:result.organicReliefMode,multi:result.organicReliefMultiPlaneWater,count:result.waterCells,
+        upper:pixel(mask,...upper)[3]===255&&pixel(filtered,...upper).join()!==pixel(reference,...upper).join(),
+        lower:pixel(mask,...lower)[3]===255&&pixel(filtered,...lower).join()!==pixel(reference,...lower).join(),
+        fall:pixel(mask,...fall)[3]===0&&pixel(filtered,...fall).join()!==pixel(reference,...fall).join(),
+        remoteExact:region(filtered,620,75,200,190)===region(reference,620,75,200,190),unchanged:before===JSON.stringify(wet)});
+    }return results;
+  })()`);
+  if(multiWaterGate.some(x=>x.mode!=='full'||!x.multi||x.count!==18||!x.upper||!x.lower||!x.fall||!x.remoteExact||!x.unchanged))
+    throw Error('Organic multi water: '+JSON.stringify(multiWaterGate));
+  console.log('Organic multi water GREEN:',JSON.stringify(multiWaterGate));
+
   // C4 author regression: a lake touching one hill must not globally
   // replace the organic geometry of other hills, even on a simple map.
   // Compare the same untouched hill's projected pixels, not status text.
