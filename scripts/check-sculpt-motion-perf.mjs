@@ -2,8 +2,11 @@
 // No runtime instrumentation, no source replacement, no threshold tied to CI hardware.
 export async function checkSculptMotionPerf({send,run,sleep,url}){
  const results=[];
- for(const [water,border] of [[false,false],[false,true],[true,false],[true,true]]){
-  await send('Emulation.setDeviceMetricsOverride',{width:873,height:393,deviceScaleFactor:1,mobile:true});
+ // R2 keeps the original controls and adds a matched high-DPR / CPU-throttled trio.
+ for(const [water,border,objects=0,dpr=1,cpu=1] of [[false,false],[false,true],[true,false],[true,true],[false,true,0,2,2],[false,true,900,2,2],[true,true,900,2,2]]){
+  try{
+  await send('Emulation.setDeviceMetricsOverride',{width:873,height:393,deviceScaleFactor:dpr,mobile:true});
+  await send('Emulation.setCPUThrottlingRate',{rate:1});
   await send('Emulation.setTouchEmulationEnabled',{enabled:false});
   // The preceding integration suite may leave a deliberate interrupted Combat
   // receipt. Only this disposable CI browser's session fixture is isolated.
@@ -20,14 +23,15 @@ export async function checkSculptMotionPerf({send,run,sleep,url}){
    const {createSculptTerrain}=await import('./src/world/sculpt-height-model.js');
    const {createSculptSurface,appendSculptSurfaceStroke}=await import('./src/world/sculpt-surface-paint.js');
    const {serializeSculptPreviewScene}=await import('./src/world/sculpt-scene-preview.js');
-   const width=64,height=40,wet=${water},border=${border};
+   const width=64,height=40,wet=${water},border=${border},count=${objects};
+   const placements=Array.from({length:count},(_,i)=>({id:'audit-tree-'+i,objectDefinitionId:'objectdef.tree.snow.spruce_dense_01',transform:{x:18+(i%48)*36,y:150+Math.floor(i/48)*36,scaleX:.7,scaleY:.7,rotationDeg:0}}));
    const levels=Array(width*height).fill(2),waterLevels=levels.map((_,i)=>wet&&Math.floor(i/width)>=5&&Math.floor(i/width)<26&&i%width>=2&&i%width<62?4:-1);
    const terrain=createSculptTerrain({width,height,levels,waterLevels,waterFoamPct:60});
    const style={assetId:'road-border.bordure_pierre_taillee',width:16,scale:1,offset:0,spacing:2,opacity:1};
    const surface=appendSculptSurfaceStroke(createSculptSurface(),{materialId:'road.dirt',points:[{x:28,y:73.5},{x:1700,y:73.5}],width:42,...(border?{border:{enabled:true,left:style,right:style}}:{})});
-   q('json').value=serializeSculptPreviewScene(terrain,[],surface,[],{exteriorEncounters:{randomEnabled:false}});
+   q('json').value=serializeSculptPreviewScene(terrain,placements,surface,[],{exteriorEncounters:{randomEnabled:false}});
    q('import').click();
-   if(__sculptLabProbe().width!==width||__sculptSurfaceProbe().routes!==1)throw Error('Motion audit scene import failed');
+   if(__sculptLabProbe().width!==width||__sculptSurfaceProbe().routes!==1||__sculptObjectsProbe().count!==count)throw Error('Motion audit scene import failed');
    q('show-water').checked=true;q('show-water').dispatchEvent(new Event('change',{bubbles:true}));
    const e=q('sculpt-encounter-area-enabled');if(e){e.checked=false;e.dispatchEvent(new Event('change',{bubbles:true}));}
    if(__sculptEncounterEditorProbe().allowedInArea)throw Error('Motion audit random encounters still enabled');
@@ -36,10 +40,31 @@ export async function checkSculptMotionPerf({send,run,sleep,url}){
   let loaded=false;
   for(let i=0;i<150&&!loaded;i++){
    await sleep(100);
-   loaded=await run(`(()=>{const ids=__sculptSurfaceProbe().texturesLoaded;return ids.includes('road.dirt')&&(!${border}||ids.includes('road-border.bordure_pierre_taillee'))})()`);
+   loaded=await run(`(()=>{const ids=__sculptSurfaceProbe().texturesLoaded;return ids.includes('road.dirt')&&(!${border}||ids.includes('road-border.bordure_pierre_taillee'))&&(!${objects}||__sculptObjectsProbe().objects.every(o=>o.visualAssetReady))})()`);
   }
   if(!loaded)throw Error('Motion audit: native road assets not loaded');
   if(water)await run(`(async()=>!!(await (await import('./src/render/animated-surface-sprites-v1.js')).loadAnimatedSurfaceAtlas('water.clear_blue')))()`);
+  // Measure the existing collision owner with identical clear positions and an
+  // immutable, native placement array; no replacement algorithm or mock.
+  let collisionBenchmark=null;
+  if(dpr===2)collisionBenchmark=await run(`(async()=>{
+   const {isBlocked}=await import('./src/core/collision.js');
+   const {normalizeWorldObjectPlacements}=await import('./src/world/world-object-placement-model.js');
+   const {sculptPreviewCollisionCatalog}=await import('./src/core/sculpt-preview-object-collisions.js');
+   const scene=JSON.parse(document.getElementById('json').value);
+   const placements=normalizeWorldObjectPlacements(scene.objects,sculptPreviewCollisionCatalog);
+   const entity={radius:5,locomotion:{modes:['ground']}};
+   const world={width:1792,height:840,objects:placements,obstacles:[]};
+   const context={objectCatalog:sculptPreviewCollisionCatalog};
+   let blocked=0;const batches=[];
+   for(let pass=0;pass<6;pass++){
+    const begin=performance.now();for(let i=0;i<200;i++)blocked+=Number(isBlocked(world,entity,100+(i%100)*9,73.5,undefined,context));
+    const elapsed=performance.now()-begin;if(pass)batches.push(elapsed/200);
+   }
+   if(blocked)throw Error('Collision benchmark corridor obstructed');
+   return {objects:placements.length,msPerQuery:batches,medianMs:batches.slice().sort((a,b)=>a-b)[2]};
+  })()`);
+  await send('Emulation.setCPUThrottlingRate',{rate:cpu});
   const activated=await run(`(()=>{
    const q=id=>document.getElementById(id);
    q('navigation-camera-zoom').value='200';q('navigation-speed').value='180';
@@ -53,7 +78,7 @@ export async function checkSculptMotionPerf({send,run,sleep,url}){
   await run("window.focus();document.querySelector('#sculpt-canvas').focus({preventScroll:true});true");
   const key={key:'d',code:'KeyD',windowsVirtualKeyCode:68,nativeVirtualKeyCode:68};
   await send('Input.dispatchKeyEvent',{type:'keyDown',...key});
-  let sample;
+  let sample,profile=null,profiling=false;
   try{
    // Require real native movement before collecting a performance sample.
    const started=await run(`(async()=>{
@@ -63,17 +88,25 @@ export async function checkSculptMotionPerf({send,run,sleep,url}){
    })()`);
    if(started.advanced<8||started.nav.actorMotion!=='walk'||started.encounter.pending)throw Error('Motion audit walking prerequisite: '+JSON.stringify(started));
    await sleep(1700); // warm up raster and move past the initial camera clamp
+   if(dpr===2){await send('Profiler.enable');await send('Profiler.setSamplingInterval',{interval:1000});const p=await send('Profiler.start');profiling=!p.error;}
    sample=await run(`(async()=>{
     const before=__sculptNavProbe(),builds=__sculptObjectsProbe().terrainRasterBuilds;
-    const intervals=[];let last=null,start=null;
+    const intervals=[],longTasks=[];let observer=null,last=null,start=null;
+    if(PerformanceObserver.supportedEntryTypes.includes('longtask')){observer=new PerformanceObserver(list=>longTasks.push(...list.getEntries().map(e=>e.duration)));observer.observe({entryTypes:['longtask']});}
     await new Promise(resolve=>{function frame(t){if(start===null)start=t;if(last!==null)intervals.push(t-last);last=t;if(t-start>=2200)resolve();else requestAnimationFrame(frame);}requestAnimationFrame(frame);});
+    observer?.disconnect();
     const after=__sculptNavProbe(),ordered=intervals.slice().sort((a,b)=>a-b),percentile=p=>ordered[Math.min(ordered.length-1,Math.floor(p*(ordered.length-1)))];
-    return {beforePlayer:before.player,afterPlayer:after.player,blocked:after.blocked,encounter:__sculptEncounterProbe(),frames:intervals.length,medianMs:percentile(.5),p95Ms:percentile(.95),p99Ms:percentile(.99),maxMs:ordered.at(-1),over25ms:intervals.filter(x=>x>25).length,over50ms:intervals.filter(x=>x>50).length,renderFps:after.renderFps,tickFps:after.fps,terrainRebuilds:__sculptObjectsProbe().terrainRasterBuilds-builds,distance:after.player.x-before.player.x,cameraMoved:Math.abs((after.player.x-before.player.x)*after.zoom-(after.actorScreen.x-before.actorScreen.x))>5,waterCells:__sculptLabProbe().waterCells,routeCells:__sculptLabProbe().paintedCells};
+    return {beforePlayer:before.player,afterPlayer:after.player,blocked:after.blocked,encounter:__sculptEncounterProbe(),frames:intervals.length,medianMs:percentile(.5),p95Ms:percentile(.95),p99Ms:percentile(.99),maxMs:ordered.at(-1),over25ms:intervals.filter(x=>x>25).length,over50ms:intervals.filter(x=>x>50).length,longTasks,renderFps:after.renderFps,tickFps:after.fps,terrainRebuilds:__sculptObjectsProbe().terrainRasterBuilds-builds,distance:after.player.x-before.player.x,cameraMoved:Math.abs((after.player.x-before.player.x)*after.zoom-(after.actorScreen.x-before.actorScreen.x))>5,waterCells:__sculptLabProbe().waterCells,routeCells:__sculptLabProbe().paintedCells};
    })()`);
-  }finally{await send('Input.dispatchKeyEvent',{type:'keyUp',...key});}
+  }finally{
+   if(profiling){const packet=await send('Profiler.stop');const p=packet.result?.profile;
+    if(p){const byId=new Map(p.nodes.map(n=>[n.id,n])),times=new Map();for(let i=0;i<(p.samples?.length??0);i++){const node=byId.get(p.samples[i]);if(!node)continue;const f=node.callFrame,key=f.functionName+' '+f.url.split('/').at(-1).split('?')[0];times.set(key,(times.get(key)||0)+(p.timeDeltas?.[i]??1000));}profile=[...times].sort((a,b)=>b[1]-a[1]).slice(0,18).map(([name,us])=>({name,ms:Math.round(us/1000)}));}await send('Profiler.disable');}
+   await send('Input.dispatchKeyEvent',{type:'keyUp',...key});
+  }
   if(!sample||sample.distance<30||!sample.cameraMoved||sample.frames<2||sample.routeCells<1||(water&&sample.waterCells<1))throw Error('Motion audit: invalid native walking sample '+JSON.stringify({water,border,sample}));
-  const result={water,border,...sample};results.push(result);
+  const result={water,border,objects,dpr,cpu,collisionBenchmark,profile,...sample};results.push(result);
   console.log('MOTION_PERF_CASE '+JSON.stringify(result));
+  }finally{await send('Emulation.setCPUThrottlingRate',{rate:1});}
  }
  console.log('MOTION_PERF_COMPARISON '+JSON.stringify(results));
  return results;
