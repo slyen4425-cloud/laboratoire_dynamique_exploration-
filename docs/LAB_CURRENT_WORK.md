@@ -1498,3 +1498,6 @@ R3 CI 46177088655 : core/pixels verts, tests de mesure exécutés : 900 arbres s
 
 
 R4 SHA 5c33ab2 : CI 46178572846 entièrement SUCCESS, 3 jobs; 900 arbres 5 FPS sec / 4 humide, coût collision ~0,002ms. Goulot restant drawImage et large marge de culling. R5 candidat : enveloppe visuelle exacte/conservatrice dérivée du bitmap et de la projection native d'ombre (rotation, miroir, offsets, contact), cache par rectangle et éclairage, culling monde des franges en navigation uniquement; ponts/escaliers/rampes et éditeur inchangés. Mesurer compteurs drawn/culled, tests extrêmes; aucune promesse de gain avant CI. Pas de modification de l'original ni des sauvegardes. Main divergé 571bca2, réconciliation avant intégration.
+
+
+R5 CI 46179886337 SUCCESS (3 jobs). Mesures: 143/900 dessinés sec, 147/900 humide; 4 FPS extrême, pas de gain FPS démontré; drawImage encore cher. R6: plan de géométrie eau/lave visible réutilisé selon appartenance exacte des cellules, union/teintes/rives en Path2D, profils de rive précompilés, cadence et masque inchangés. Cache borné à un plan par matériau/terrain (WeakMap); invalidation dimensions/terrain; test ordre et visibilité; cas 420 arbres DPR1 CPU1 ajouté (synthétique). Aucun changement visuel intentionnel ni sauvegarde; pas de fusion. Mesurer avant conclusion.

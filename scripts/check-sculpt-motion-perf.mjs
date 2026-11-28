@@ -3,7 +3,7 @@
 export async function checkSculptMotionPerf({send,run,sleep,url}){
  const results=[];
  // R2 keeps the original controls and adds a matched high-DPR / CPU-throttled trio.
- for(const [water,border,objects=0,dpr=1,cpu=1] of [[false,false],[false,true],[true,false],[true,true],[false,true,0,2,2],[false,true,900,2,2],[true,true,900,2,2]]){
+ for(const [water,border,objects=0,dpr=1,cpu=1] of [[false,false],[false,true],[true,false],[true,true],[false,true,0,2,2],[false,true,900,2,2],[true,true,900,2,2],[false,true,420,1,1],[true,true,420,1,1]]){
   try{
   await send('Emulation.setDeviceMetricsOverride',{width:873,height:393,deviceScaleFactor:dpr,mobile:true});
   await send('Emulation.setCPUThrottlingRate',{rate:1});
