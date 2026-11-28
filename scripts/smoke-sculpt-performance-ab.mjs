@@ -94,6 +94,15 @@ try{
     pending.set(id,packet=>{clearTimeout(watchdog);done(packet);});
     socket.send(JSON.stringify({id,method,params}));
   });
+  // CDP can attach to the target before its first HTTP document commits.
+  // Wait for the actual same-origin native editor, not just its tab URL,
+  // before the shared audit clears the disposable session handoff.
+  let boot=false;
+  for(let i=0;i<120&&!boot;i++){
+    await sleep(120);
+    try{boot=await run(`location.origin===${JSON.stringify(new URL(url).origin)} && typeof __sculptLabProbe==='function' && !!document.querySelector('#navigation-toggle')`);}catch{}
+  }
+  if(!boot)throw Error('Performance audit initial native editor did not boot');
   const revision=git(['rev-parse','HEAD']).toString().trim();
   const version=await(await fetch('http://127.0.0.1:'+port+'/json/version')).json();
   // GPU status is reported, not inferred from the absence of --disable-gpu.

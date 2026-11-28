@@ -7161,7 +7161,7 @@ const sculptNeighborWarmup=createSculptNeighborWarmupV1({
    seen.add(key);assets.push({key,type,id,kind});
   };
   add('material',scene.surface.baseMaterialId,'surface');
-  const surfaces=[scene.surface,...(scene.decorativeFringe?.chunks??[]).map(c=>c.surface).filter(Boolean)];
+  const surfaces=[scene.surface]; // C9: archived fringe is never prewarmed.
   for(const surface of surfaces)for(const feature of [...surface.routes,...surface.zones]){
    const meta=[...SCULPT_SURFACE_MATERIALS,...personalSurfaceChoices()].find(m=>m.id===feature.materialId);
    if(meta)add('material',meta.id,meta.assetKind);
@@ -7169,7 +7169,7 @@ const sculptNeighborWarmup=createSculptNeighborWarmupV1({
   const waterIds=sculptWaterMaterialCells(scene.terrain);
   for(let i=0;i<waterIds.length;i++)if(scene.terrain.waterLevels[i]>scene.terrain.levels[i])
    add('water',waterIds[i]);
-  for(const o of resolveWorldObjectPlacements([...scene.objects,...(scene.decorativeFringe?.objects??[])],context.catalog))
+  for(const o of resolveWorldObjectPlacements(scene.objects,context.catalog))
    add('object',o.visual?.assetId);
   return {scene,assets};
  },

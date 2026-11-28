@@ -49,7 +49,9 @@ test('native first launch and Portal keep masks through the same terrain and obj
  assert.match(source,/async function awaitSculptPlayArtReady\(\)/);
  assert.match(source,/await Promise\.all\(\[setTheme\(\),loadSurfacePaintAssets\(\),initialRibbonImagesReady,initialSphereImagesReady\]\)/);
  assert.match(source,/objectImage\(id\)/);
- assert.match(source,/const objects=resolveWorldObjectPlacements\(\[\.\.\.placedObjects,\.\.\.\(decorativeFringe\?\.objects\?\?\[\]\)\],activeSculptObjectCatalog\(\)\)/);
+ assert.match(source,/const objects=resolveWorldObjectPlacements\(placedObjects,activeSculptObjectCatalog\(\)\)/);
+ const readiness=source.slice(source.indexOf('async function awaitSculptPlayArtReady()'),source.indexOf('async function awaitSculptPlayArtReady()')+1800);
+ assert.doesNotMatch(readiness,/decorativeFringe/);
  assert.match(source,/await waitForSculptVisualSetV1\(\[\.\.\.new Set\(objects\.map\(o=>o\.visual\?\.assetId\)\s*\.filter\(Boolean\)\)\]\.map\(id=>objectImage\(id\)\)\)/);
  assert.match(source,/await awaitSculptPlayArtReady\(\);\s*requestAnimationFrame\(\(\)=>requestAnimationFrame\(\(\)=>\{/);
  assert.match(source,/schema:'gensrpg\.exploration\.play\.ready\.v1'/);
