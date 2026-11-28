@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {contourAt,chamferLoop,reliefPlan,reliefWallPlan,organicPoint,normalizeReliefSettings,RELIEF_PRESETS,organicReliefPreviewBlockReason,organicReliefSafePatches,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,organicComplexProtectionBounds,organicReliefAtMapBorder,organicProjectedCellProtected,organicReliefSegmentWindows,organicDryCornerPlan,organicWaterSeparated,organicWaterForegroundCompatible} from '../prototypes/organic-relief-pilot.mjs';
+import {contourAt,chamferLoop,reliefPlan,reliefWallPlan,organicPoint,normalizeReliefSettings,RELIEF_PRESETS,organicReliefPreviewBlockReason,organicReliefSafePatches,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,organicComplexProtectionBounds,organicReliefAtMapBorder,organicProjectedCellProtected,organicReliefSegmentWindows,organicDryCornerPlan,organicWaterSeparated,organicWaterForegroundCompatible,organicWaterDepthGroups} from '../prototypes/organic-relief-pilot.mjs';
 const t=(rows)=>({width:rows[0].length,height:rows.length,levels:rows.flat()});
 test('single continuous contour for connected staircase; no input mutation',()=>{
  const m=t([[0,1,1],[1,1,0],[1,0,0]]),before=JSON.stringify(m);
@@ -261,4 +261,19 @@ test('C5 dry north-edge plateau preserves attachment and full internal diagonals
  assert.ok(p.edges.some(e=>e.a[0]!==e.b[0]&&e.a[1]!==e.b[1]&&e.a[1]>0&&e.b[1]>0));
  assert.equal(JSON.stringify(m),before);
  m.levels[0]=4;assert.match(organicReliefPreviewBlockReason(m,{...ok,pinNorth:true}),/bord/);
+});
+
+test('C6 separates low-plane rear and front water; refuses ambiguous or raised wet floors',()=>{
+ const w=36,h=24,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+ for(let y=8;y<=11;y++)for(let x=5;x<=9;x++)levels[y*w+x]=4;
+ for(let y=4;y<=7;y++)for(let x=5;x<=9;x++)waterLevels[y*w+x]=2;
+ for(let y=12;y<=15;y++)for(let x=5;x<=9;x++)waterLevels[y*w+x]=2;
+ const terrain={width:w,height:h,levels,waterLevels},before=JSON.stringify(terrain);
+ const groups=organicWaterDepthGroups(terrain);
+ assert.equal(groups.behind.size,20);assert.equal(groups.front.size,20);
+ assert.ok(groups.behind.has(7*w+7));assert.ok(groups.front.has(12*w+7));
+ assert.equal(organicReliefPreviewBlockReason(terrain,{texture:{width:32},rock:{},depthOrderedWater:true}),'');
+ assert.equal(JSON.stringify(terrain),before);
+ waterLevels[9*w+4]=2;assert.equal(organicWaterDepthGroups(terrain),null);
+ waterLevels[9*w+4]=-1;waterLevels[9*w+7]=6;assert.equal(organicWaterDepthGroups(terrain),null);
 });

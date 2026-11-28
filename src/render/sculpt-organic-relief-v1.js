@@ -116,7 +116,7 @@ function pathLoop(ctx,loop,z,strength,pinNorth=false){
 function quad(ctx,a,b,top,bottom){ctx.moveTo(a[0],a[1]-top);ctx.lineTo(b[0],b[1]-top);
   ctx.lineTo(b[0],b[1]-bottom);ctx.lineTo(a[0],a[1]-bottom);ctx.closePath();}
 // Presentation-only settings: no terrain mutation or saved schema changes.
-export function drawOrganicPilot(ctx,terrain,{surface,rock,paintTop=null,pinNorth=false,...options}={}){
+export function drawOrganicPilot(ctx,terrain,{surface,rock,paintTop=null,pinNorth=false,paintBaseWater=null,occlusionMask=null,...options}={}){
   const {amount,ambient,lip,organic,shadowWidth,contrast,rearWidth,rearOpacity,frontWidth,frontOpacity}=normalizeReliefSettings(options);
   const p=reliefWallPlan(terrain,{amount,pinNorth});const {width:w,height:h,rise}=p;
   const ground=ctx.createPattern(surface,'repeat'),wall=ctx.createPattern(rock,'repeat');
@@ -131,6 +131,8 @@ export function drawOrganicPilot(ctx,terrain,{surface,rock,paintTop=null,pinNort
   // Reuse the native WorldSurface painter at the projected altitude; the
   // continuous top shape, not a square cell or second texture model, clips it.
   if(paintTop){ctx.save();ctx.beginPath();ctx.rect(0,-p.base*rise,terrain.width*w,terrain.height*h);ctx.clip();paintTop(p.base);ctx.restore();}
+  if(paintBaseWater)paintBaseWater();
+  if(occlusionMask){occlusionMask.save();occlusionMask.globalCompositeOperation='destination-out';occlusionMask.globalAlpha=1;occlusionMask.fillStyle='#fff';}
   for(const t of p.terraces){
     const top=t.level*rise,active=edges.filter(e=>e.upper===t.level);
     const front=active.filter(e=>e.front);
@@ -148,6 +150,8 @@ export function drawOrganicPilot(ctx,terrain,{surface,rock,paintTop=null,pinNort
     // rock texture borders, no semi-transparent seams between segments.
     ctx.beginPath();for(const e of front)quad(ctx,e.a,e.b,top,e.lower*rise);
     ctx.fillStyle=wall;ctx.fill();
+    // Remove animated water exactly where the same opaque organic wall hides it.
+    if(occlusionMask){occlusionMask.beginPath();for(const e of front)quad(occlusionMask,e.a,e.b,top,e.lower*rise);occlusionMask.fill();}
     // Shade by normalized height within the full local cliff, not by
     // global Y or intermediate terrace. The gradient follows the edge.
     for(const e of front){
@@ -167,6 +171,7 @@ export function drawOrganicPilot(ctx,terrain,{surface,rock,paintTop=null,pinNort
     // Same silhouette and same unwarped surface pattern as the wall.
     ctx.beginPath();for(const loop of t.loops)pathLoop(ctx,loop,top,strength,pinNorth);
     ctx.fillStyle=ground;ctx.fill('evenodd');
+    if(occlusionMask){occlusionMask.beginPath();for(const loop of t.loops)pathLoop(occlusionMask,loop,top,strength,pinNorth);occlusionMask.fill('evenodd');}
     // Altitude cue is subtle and continuous, not a per-tile tint.
     ctx.save();ctx.clip('evenodd');
     if(paintTop)paintTop(t.level);
@@ -196,15 +201,16 @@ export function drawOrganicPilot(ctx,terrain,{surface,rock,paintTop=null,pinNort
       ctx.strokeStyle='rgba(20,28,34,'+frontOpacity+')';ctx.stroke();ctx.restore();
     }
   }
+  occlusionMask?.restore();
   ctx.restore();return p;
 }
 
 // Restrict first native-editor preview to the geometry validated in C1.
 // Return an explicit reason rather than silently replacing unsupported art.
-export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady=false,cliffMoss=false,drawOuterSouthRim=false,separatedWater=false,foregroundWater=false,pinNorth=false,tile={width:28,height:21,rise:18}}={}){
+export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady=false,cliffMoss=false,drawOuterSouthRim=false,separatedWater=false,foregroundWater=false,depthOrderedWater=false,pinNorth=false,tile={width:28,height:21,rise:18}}={}){
   if(!terrain||!Array.isArray(terrain.levels)||!terrain.levels.length)return 'Terrain indisponible';
   if(drawOuterSouthRim||tile.width!==28||tile.height!==21||tile.rise!==18)return 'Projection non compatible';
-  if(!separatedWater&&!foregroundWater&&terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]))return 'Contact eau/lave : rendu natif intégré';
+  if(!separatedWater&&!foregroundWater&&!depthOrderedWater&&terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]))return 'Contact eau/lave : rendu natif intégré';
   if(terrain.spheres?.length||terrain.ramps?.length)return 'Pentes ou reliefs sphériques : rendu natif conservé';
   if((paintSurface?.zones?.length&&!paintZonesReady)||paintSurface?.routes?.length||paintSurface?.rivers?.length)return 'Textures peintes ou routes : rendu natif conservé';
   if(overlays?.road?.visible)return 'Route exemple : désactive-la pour tester le filtre';
@@ -546,4 +552,38 @@ export function organicWaterForegroundCompatible(terrain,tile={width:28,height:2
   const overlaps=(a,b)=>a.x<b.r&&b.x<a.r&&a.y<b.b&&b.y<a.b;
   return wet.some(a=>raised.some(b=>overlaps(a,b)))&&
     !wet.some(a=>raised.some(b=>b.row>=a.row&&overlaps(a,b)));
+}
+
+// C6: partition low-plane water by relative depth, without changing the
+// terrain. Ambiguous projected overlap with both front and rear land remains
+// native until the general depth compositor is available.
+export function organicWaterDepthGroups(terrain,tile={width:28,height:21,rise:18}){
+  const {width:cols,height:rows,levels,waterLevels}=terrain;
+  if(!levels?.length||!waterLevels)return null;
+  const {width:w,height:h,rise}=tile,base=Math.min(...levels),pad=Math.max(w,h)+20;
+  const raised=[],wet=[];
+  for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+    const i=row*cols+col,z=levels[i],v=waterLevels[i],x=col*w,y=row*h;
+    if(z>base)raised.push({row,x:x-pad,r:x+w+pad,y:y-z*rise-pad,b:y+h-base*rise+pad});
+    if(v>z){
+      if(z!==base)return null;
+      wet.push({i,row,x:x-3,r:x+w+3,y:y-v*rise-3,b:y+h-base*rise+8});
+    }
+  }
+  const overlaps=(a,b)=>a.x<b.r&&b.x<a.r&&a.y<b.b&&b.y<a.b;
+  const behind=new Set(),front=new Set();
+  for(const a of wet){
+    let earlier=false,later=false;
+    for(const b of raised)if(overlaps(a,b)){
+      if(b.row<a.row)earlier=true;else later=true;
+      if(earlier&&later)return null;
+    }
+    (later?behind:front).add(a.i);
+  }
+  if(!behind.size)return null;
+  // Preserve the native wet-to-wet painter order for any projected overlap.
+  // Do not reorder coplanar shore cells in the same row.
+  for(const a of wet)if(front.has(a.i))
+    for(const b of wet)if(behind.has(b.i)&&a.row<=b.row&&overlaps(a,b))return null;
+  return {behind,front};
 }

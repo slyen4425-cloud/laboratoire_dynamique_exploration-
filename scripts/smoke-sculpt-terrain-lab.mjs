@@ -400,6 +400,41 @@ try{
     throw Error('Organic wet contact: '+JSON.stringify(organicWetGate));
   console.log('Organic wet contact GREEN:',JSON.stringify(organicWetGate));
 
+  // C6: actual rear and front water on one map; animated mask must stop
+  // at the same organic grass/rock silhouette, not the old rectangular tiles.
+  const depthWaterGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain}=await import('./src/world/sculpt-height-model.js');
+    const cliff=new Image();cliff.src='./assets/sculpt/cliff-base-hd-v49.webp';await cliff.decode();
+    const ground=document.createElement('canvas');ground.width=ground.height=32;
+    const gg=ground.getContext('2d');gg.fillStyle='#267b28';gg.fillRect(0,0,32,32);
+    const w=36,h=24,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+    for(let y=8;y<=11;y++)for(let x=5;x<=9;x++)levels[y*w+x]=4;
+    for(let y=8;y<=11;y++)for(let x=23;x<=27;x++)levels[y*w+x]=4;
+    const dry=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    for(let y=4;y<=7;y++)for(let x=5;x<=9;x++)waterLevels[y*w+x]=2;
+    for(let y=12;y<=15;y++)for(let x=5;x<=9;x++)waterLevels[y*w+x]=2;
+    const wet=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21;return c.getContext('2d');};
+    const reference=make(),before=JSON.stringify(wet),results=[];
+    const args={texture:ground,cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false,organicReliefPreview:{}};
+    drawSculptTerrain(reference,{...args,terrain:dry});
+    const pixel=(g,x,y)=>Array.from(g.getImageData(x,y,1,1).data);
+    const region=(g,x,y,w,h)=>Array.from(g.getImageData(x,y,w,h).data).join(',');
+    for(const id of ['water.clear_blue','water.lava']){
+      const filtered=make(),mask=make();
+      const result=drawSculptTerrain(filtered,{...args,terrain:wet,waterMask:mask,overlays:{water:{visible:true,material:{id,render:{waterColor:id==='water.lava'?'#ed5219':'#39aee5'}}}}});
+      results.push({id,mode:result.organicReliefMode,depth:result.organicReliefDepthOrderedWater,count:result.waterCells,
+        rearVisible:pixel(mask,200,65)[3]===255&&pixel(filtered,200,65).join()!==pixel(reference,200,65).join(),
+        capHidden:pixel(mask,200,110)[3]===0&&pixel(filtered,200,110).join()===pixel(reference,200,110).join(),
+        frontVisible:pixel(mask,200,260)[3]===255&&pixel(filtered,200,260).join()!==pixel(reference,200,260).join(),
+        remoteExact:region(filtered,620,75,200,190)===region(reference,620,75,200,190),unchanged:before===JSON.stringify(wet)});
+    }return results;
+  })()`);
+  if(depthWaterGate.some(x=>x.mode!=='full'||!x.depth||x.count!==40||!x.rearVisible||!x.capHidden||!x.frontVisible||!x.remoteExact||!x.unchanged))
+    throw Error('Organic depth water: '+JSON.stringify(depthWaterGate));
+  console.log('Organic depth water GREEN:',JSON.stringify(depthWaterGate));
+
   // C4 author regression: a lake touching one hill must not globally
   // replace the organic geometry of other hills, even on a simple map.
   // Compare the same untouched hill's projected pixels, not status text.
