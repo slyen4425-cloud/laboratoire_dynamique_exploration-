@@ -302,22 +302,25 @@ try{
     const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21;return c;};
     const ground=solid('#267b28'),before=JSON.stringify(terrain),results=[];
     for(const id of ['water.clear_blue','water.lava']){
-      const native=make(),filtered=make(),maskA=make(),maskB=make();
+      const native=make(),filtered=make(),square=make(),maskA=make(),maskB=make(),maskC=make();
       const args={terrain,texture:ground,cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false,
         overlays:{water:{visible:true,material:{id,render:{waterColor:id==='water.lava'?'#ed5219':'#39aee5'}}}}};
       drawSculptTerrain(native.getContext('2d'),{...args,waterMask:maskA.getContext('2d')});
       const result=drawSculptTerrain(filtered.getContext('2d'),{...args,waterMask:maskB.getContext('2d'),
         organicReliefPreview:{frontWidth:6,frontOpacity:.9,contrast:1,ambient:1}});
+      const squareResult=drawSculptTerrain(square.getContext('2d'),{...args,waterMask:maskC.getContext('2d'),organicReliefPreview:{amount:0,frontWidth:6,frontOpacity:.9,contrast:1,ambient:1}});
       const region=(c,x,y,w,h)=>Array.from(c.getContext('2d').getImageData(x,y,w,h).data).join(',');
       results.push({id,active:result.organicReliefActive,contacts:result.organicReliefWetContactCount,
-        patches:result.organicReliefPatchCount,crest:region(native,170,174,45,6)!==region(filtered,170,174,45,6),
+        patches:result.organicReliefPatchCount,corners:result.organicReliefWetCornerCount,squareCorners:squareResult.organicReliefWetCornerCount,
+        bevel:region(square,140,171,14,9)!==region(filtered,140,171,14,9),
+        crest:region(native,170,174,45,6)!==region(filtered,170,174,45,6),
         wall:region(native,170,185,45,20)!==region(filtered,170,185,45,20),
         waterExact:region(native,170,225,45,55)===region(filtered,170,225,45,55),
-        maskExact:maskA.toDataURL()===maskB.toDataURL(),unchanged:before===JSON.stringify(terrain)});
+        maskExact:maskA.toDataURL()===maskB.toDataURL()&&maskB.toDataURL()===maskC.toDataURL(),unchanged:before===JSON.stringify(terrain)});
     }
     return results;
   })()`);
-  if(organicWetGate.some(r=>!r.active||r.contacts!==5||r.patches!==0||!r.crest||!r.wall||!r.waterExact||!r.maskExact||!r.unchanged))
+  if(organicWetGate.some(r=>!r.active||r.contacts!==5||r.patches!==0||r.corners!==2||r.squareCorners!==0||!r.bevel||!r.crest||!r.wall||!r.waterExact||!r.maskExact||!r.unchanged))
     throw Error('Organic wet contact: '+JSON.stringify(organicWetGate));
   console.log('Organic wet contact GREEN:',JSON.stringify(organicWetGate));
 

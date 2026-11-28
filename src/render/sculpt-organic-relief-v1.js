@@ -300,18 +300,82 @@ export function organicWetContactEdges(terrain,col,row){
 }
 // Only a narrow band inside the native dry top. No terrain silhouette,
 // material sampling, mask, or water animation edits.
-export function drawOrganicWetCrest(ctx,{edges,x,y,w,h,settings}){
+// A conservative in-cap bevel at an exposed convex front corner. The
+// outer rock/water footprint remains native: never create new land or cut a
+// hole in the water mask. Only the upper material boundary is chamfered.
+export function organicWetCornerPlan(terrain,col,row,{amount=.5}={}){
+  const {width:w,height:h,levels,waterLevels}=terrain;
+  const cut=Math.max(0,Math.min(.5,Number(amount)||0));
+  if(!cut||!organicWetContactEdges(terrain,col,row).some(e=>e.side==='south'))return [];
+  const level=levels[row*w+col],out=[];
+  for(const [side,dx] of [['west',-1],['east',1]]){
+    const x=col+dx;
+    if(x<0||x>=w||row+1>=h)continue;
+    const adjacent=row*w+x,diagonal=(row+1)*w+x;
+    if(levels[adjacent]>=level||levels[diagonal]>=level||
+       waterLevels?.[adjacent]>=level||waterLevels?.[diagonal]>=level)continue;
+    out.push({side,amount:cut});
+  }
+  return out;
+}
+// A conservative authored-road protection only, not a new road renderer.
+// Include square stroke reach, border widths, offsets and sprite footprint.
+export function organicWetCornerRoadProtected(paintSurface,col,row,w,h){
+  const x=col*w,y=row*h;
+  for(const route of paintSurface?.routes??[]){
+    const pts=route.points??[];if(!pts.length)return true;
+    const styles=route.border?.enabled?[route.border.left,route.border.right]:[];
+    const reach=Math.max(6,...styles.filter(Boolean).map(s=>Math.abs(Number(s.offset)||0)+Math.abs(Number(s.width)||0)*Math.abs(Number(s.scale)||1)*2+12))+
+      (Number(route.width)||0)*.5*(route.brushShape==='square'?Math.SQRT2:1);
+    for(let i=0;i<pts.length;i++){
+      const a=pts[i],b=pts[Math.min(i+1,pts.length-1)];
+      if(!Number.isFinite(a.x)||!Number.isFinite(a.y)||!Number.isFinite(b.x)||!Number.isFinite(b.y))return true;
+      if(x<=Math.max(a.x,b.x)+reach&&x+w>=Math.min(a.x,b.x)-reach&&
+         y<=Math.max(a.y,b.y)+reach&&y+h>=Math.min(a.y,b.y)-reach)return true;
+    }
+  }
+  return false;
+}
+export function drawOrganicWetCrest(ctx,{edges,corners=[],rock=null,x,y,w,h,settings}){
   if(!edges.length)return;
   ctx.save();
+  const left=rock?(corners.find(c=>c.side==='west')?.amount??0):0;
+  const right=rock?(corners.find(c=>c.side==='east')?.amount??0):0;
+  const l=w*left,r=w*right,lh=h*left,rh=h*right;
+  if(left||right){
+    // Rock uses the same canonical unwarped texture as the dry organic
+    // renderer. The triangles occupy ONLY the existing native dry cap.
+    const pattern=ctx.createPattern(rock,'repeat');
+    if(pattern){
+      ctx.save();ctx.beginPath();
+      if(left){ctx.moveTo(x,y+h-lh);ctx.lineTo(x,y+h);ctx.lineTo(x+l,y+h);ctx.closePath();}
+      if(right){ctx.moveTo(x+w,y+h-rh);ctx.lineTo(x+w,y+h);ctx.lineTo(x+w-r,y+h);ctx.closePath();}
+      ctx.clip();ctx.fillStyle=pattern;ctx.fillRect(x,y,w,h);
+      const g=ctx.createLinearGradient(0,y+h-Math.max(lh,rh),0,y+h);
+      g.addColorStop(0,'rgba(226,232,226,'+(.16*settings.contrast)+')');
+      g.addColorStop(1,'rgba(20,26,30,'+(.34*settings.contrast)+')');
+      ctx.fillStyle=g;ctx.fillRect(x,y,w,h);ctx.restore();
+    }
+  }
+  // The crease is clipped INSIDE the remaining upper material. At a
+  // chamfer the south crest follows the diagonal instead of the old square.
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+w,y);ctx.lineTo(x+w,y+h-rh);
+  ctx.lineTo(x+w-r,y+h);ctx.lineTo(x+l,y+h);ctx.lineTo(x,y+h-lh);ctx.closePath();ctx.clip();
   for(const {side} of edges){
     const front=side==='south',width=front?settings.frontWidth:settings.rearWidth,
       opacity=front?settings.frontOpacity:settings.rearOpacity;
     if(width<=0||opacity<=0)continue;
     const band=Math.min(width,side==='north'||side==='south'?h:w);
-    const horizontal=side==='north'||side==='south';
-    const xx=side==='east'?x+w-band:x,yy=side==='south'?y+h-band:y;
-    ctx.fillStyle='rgba(20,28,34,'+opacity+')';
-    ctx.fillRect(xx,yy,horizontal?w:band,horizontal?band:h);
+    if(front&&(left||right)){
+      ctx.beginPath();ctx.moveTo(x,y+h-lh);ctx.lineTo(x+l,y+h);
+      ctx.lineTo(x+w-r,y+h);ctx.lineTo(x+w,y+h-rh);
+      ctx.lineWidth=band*2;ctx.lineJoin='round';ctx.strokeStyle='rgba(20,28,34,'+opacity+')';ctx.stroke();
+    }else{
+      const horizontal=side==='north'||side==='south';
+      const xx=side==='east'?x+w-band:x,yy=side==='south'?y+h-band:y;
+      ctx.fillStyle='rgba(20,28,34,'+opacity+')';
+      ctx.fillRect(xx,yy,horizontal?w:band,horizontal?band:h);
+    }
   }
   ctx.restore();
 }

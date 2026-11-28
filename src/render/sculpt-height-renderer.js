@@ -7,7 +7,7 @@ import {sculptHeightAt,sculptFaces,sculptBrushFootprint,applySculptStroke,applyS
 import {drawSquareSurfaceStrokePath} from '../world/surface-brush-geometry.js';
 import {paintSculptRockDetails} from './sculpt-rock-detail.js';
 import {drawSculptCliffAtlas,cliffAtlasTheme} from './sculpt-cliff-atlas.js?rev=cliff-depth-v48';
-import {drawOrganicPilot,organicReliefPreviewBlockReason,organicReliefSafePatches,normalizeReliefSettings,organicWetContactEdges,drawOrganicWetCrest,drawOrganicWetWall} from './sculpt-organic-relief-v1.js?rev=editor-r5-wet-20261128';
+import {drawOrganicPilot,organicReliefPreviewBlockReason,organicReliefSafePatches,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall} from './sculpt-organic-relief-v1.js?rev=editor-r5-wet-bevel-20261128';
 import {sculptCliffHDLayers} from './sculpt-cliff-hd.js';
 import {sculptAltitudeVisualState} from './sculpt-altitude-visual.js?rev=hero-depth-v76-r13';
 import {sculptRoundedHillRegions,sculptHillRegionOutline,sculptClipRoundedHill} from './sculpt-hill-region-contour.js?rev=sculpt-whole-hill-v61';
@@ -955,7 +955,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
         if(terrain.levels[row*terrain.width+col]>0)
           paintBacking(col,row,0,col*w,row*h);
   }
-  let paintedCells=0,organicWetContacts=0;
+  let paintedCells=0,organicWetContacts=0,organicWetCorners=0;
   const wetReliefSettings=organicReliefPreview?normalizeReliefSettings(organicReliefPreview):null;
   const wetReliefEnabled=!!(wetReliefSettings&&overlays.water?.visible&&!drawOuterSouthRim);
   for(let row=0;row<terrain.height;row++){
@@ -984,7 +984,13 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
       drawSculptGroundReliefLighting(ctx,{terrain,col,row,x,y,w,h,ambientOcclusionPct});
       if(wetReliefEnabled){
         const edges=organicWetContactEdges(terrain,col,row);
-        if(edges.length){organicWetContacts+=edges.length;drawOrganicWetCrest(ctx,{edges,x,y,w,h,settings:wetReliefSettings});}
+        if(edges.length){
+          organicWetContacts+=edges.length;
+          const corners=organicRock&&!cliffMoss&&!overlays.road?.visible&&!organicWetCornerRoadProtected(paintSurface,col,row,w,h)
+            ?organicWetCornerPlan(terrain,col,row,wetReliefSettings):[];
+          organicWetCorners+=corners.length;
+          drawOrganicWetCrest(ctx,{edges,corners,rock:organicRock,x,y,w,h,settings:wetReliefSettings});
+        }
       }
       const side=east.get(idx);
       if(side){
@@ -1064,7 +1070,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
     if(drawSculptRamp(ctx,ramp,terrain,{
       tileWidth:w,tileHeight:h,rise,texture,baseColor}))terrainRampCount++;
   }
-  return {faceCount:faces.length,faceRuns,outerCliffRuns:outerSouthRuns.length,waterCells,roadCells,paintedCells,sphereCount,terrainRampCount,worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:organicReliefPatches.length>0||organicWetContacts>0,organicReliefPatchCount:organicReliefPatches.length,organicReliefWetContactCount:organicWetContacts,organicReliefBlocked:organicReliefPatches.length||organicWetContacts?'':organicReliefBlocked};
+  return {faceCount:faces.length,faceRuns,outerCliffRuns:outerSouthRuns.length,waterCells,roadCells,paintedCells,sphereCount,terrainRampCount,worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:organicReliefPatches.length>0||organicWetContacts>0,organicReliefPatchCount:organicReliefPatches.length,organicReliefWetContactCount:organicWetContacts,organicReliefWetCornerCount:organicWetCorners,organicReliefBlocked:organicReliefPatches.length||organicWetContacts?'':organicReliefBlocked};
 }
 
 // Only the animated surface and real shore contacts; clipping is performed by

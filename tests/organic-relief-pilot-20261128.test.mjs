@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {contourAt,chamferLoop,reliefPlan,reliefWallPlan,organicPoint,normalizeReliefSettings,RELIEF_PRESETS,organicReliefPreviewBlockReason,organicReliefSafePatches,organicWetContactEdges} from '../prototypes/organic-relief-pilot.mjs';
+import {contourAt,chamferLoop,reliefPlan,reliefWallPlan,organicPoint,normalizeReliefSettings,RELIEF_PRESETS,organicReliefPreviewBlockReason,organicReliefSafePatches,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected} from '../prototypes/organic-relief-pilot.mjs';
 const t=(rows)=>({width:rows[0].length,height:rows.length,levels:rows.flat()});
 test('single continuous contour for connected staircase; no input mutation',()=>{
  const m=t([[0,1,1],[1,1,0],[1,0,0]]),before=JSON.stringify(m);
@@ -136,4 +136,21 @@ test('wet contact finish only marks dry caps above actual water surface',()=>{
  m.waterLevels[7]=5;assert.deepEqual(organicWetContactEdges(m,1,1),[]);
  m.waterLevels[7]=1;assert.deepEqual(organicWetContactEdges(m,1,1),[]);
  m.waterLevels[7]=3;m.waterLevels[4]=6;assert.deepEqual(organicWetContactEdges(m,1,1),[]);
+});
+
+test('wet bevel requires convex exposed front corners and respects zero amount',()=>{
+ const m=t([[0,0,0],[0,5,0],[0,1,0]]);
+ m.waterLevels=Array(9).fill(-1);m.waterLevels[7]=3;
+ const before=JSON.stringify(m);
+ assert.deepEqual(organicWetCornerPlan(m,1,1),[{side:'west',amount:.5},{side:'east',amount:.5}]);
+ assert.deepEqual(organicWetCornerPlan(m,1,1,{amount:0}),[]);
+ assert.equal(JSON.stringify(m),before);
+ m.levels[3]=5;assert.deepEqual(organicWetCornerPlan(m,1,1),[{side:'east',amount:.5}]);
+ m.levels[8]=5;assert.deepEqual(organicWetCornerPlan(m,1,1),[]);
+});
+test('wet bevel protection includes authored road borders beyond the core',()=>{
+ const route={width:12,points:[{x:40,y:30},{x:90,y:30}],border:{enabled:true,left:{width:16,scale:2,offset:10}}};
+ assert.equal(organicWetCornerRoadProtected({routes:[route]},1,3,28,21),true);
+ assert.equal(organicWetCornerRoadProtected({routes:[route]},15,15,28,21),false);
+ assert.equal(organicWetCornerRoadProtected({routes:[]},1,3,28,21),false);
 });
