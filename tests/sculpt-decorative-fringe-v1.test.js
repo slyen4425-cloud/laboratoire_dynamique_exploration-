@@ -94,7 +94,9 @@ test('2.5D editor renders BOTH vertical fringes while collision remains on the c
     'northern decoration is behind, southern is in front of the hero');
   assert.match(source,/chunk\.row<0\|\|chunk\.row\+8>terrain\.height/);
   assert.match(source,/ctx\.rect\(0,terrain\.height\*SCULPT_TILE\.height/);
-  assert.match(source,/o\.transform\.y>=terrain\.height\*SCULPT_TILE\.height/);
+  assert.match(source,/sculptFringeObjectDrawCache\.get\(fringe,\{/);
+  const cache=readFileSync(new URL('../src/render/sculpt-play-object-draw-cache-v1.js',import.meta.url),'utf8');
+  assert.match(cache,/\(y>=height\?front:back\)\.push/);
   assert.match(source,/ctx\.clip\(\)/);
   assert.match(source,/const maxY=Math\.max\(coreBounds\.maxY,southY\)/);
   assert.match(source,/return \{\.\.\.coreBounds,minY,maxY,height:maxY-minY\}/);

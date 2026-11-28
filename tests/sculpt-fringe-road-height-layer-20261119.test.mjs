@@ -64,7 +64,10 @@ test('north border trees remain backdrop, SOUTH border trees draw after the play
   'the real player stays behind south trees but in front of northern trees');
  assert.equal((draw.match(/drawDecorativeFringeObjects\('back'\)/g)||[]).length,1);
  assert.equal((draw.match(/drawDecorativeFringeObjects\('front'\)/g)||[]).length,1);
- assert.match(src,/layer==='front'\s*\?o\.transform\.y>=terrain\.height\*SCULPT_TILE\.height:o\.transform\.y<0/);
+ const cache=readFileSync(new URL('../src/render/sculpt-play-object-draw-cache-v1.js',import.meta.url),'utf8');
+ assert.match(src,/sculptFringeObjectDrawCache\.get\(fringe,\{/);
+ assert.match(cache,/\!\(y<0\|\|y>=height\)/);
+ assert.match(cache,/\(y>=height\?front:back\)\.push/);
  assert.match(src,/if\(viewport&&!decorative&&/,
   'the global viewport must not cull chunk-local fringe object coordinates');
 });
