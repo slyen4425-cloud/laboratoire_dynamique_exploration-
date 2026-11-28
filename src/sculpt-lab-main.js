@@ -8,7 +8,7 @@ import {sculptNavigationWaterSupports,SCULPT_TERRAIN_MAX_LEVEL,createSculptTerra
 import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-save-bevel-complex-c1h';
 import {RELIEF_PRESETS,normalizeReliefSettings,normalizeWorldOrganicReliefV1} from './world/world-organic-relief-v1.js?rev=per-area-v1';
 import {loadAnimatedSurfaceAtlas,SURFACE_RENDER_FPS} from './render/animated-surface-sprites-v1.js';
-import {SCULPT_WATER_MATERIAL_IDS,DEFAULT_SCULPT_WATER_MATERIAL} from './world/sculpt-water-materials-v1.js';
+import {SCULPT_WATER_MATERIAL_IDS,DEFAULT_SCULPT_WATER_MATERIAL,sculptWaterMaterialCells} from './world/sculpt-water-materials-v1.js';
 import {drawSculptSphereCursor} from './render/sculpt-sphere-mesh.js?rev=real-spherical-v76-volume-r2-frustum-r9-depth-r11-altitude-r12';
 import {resolveSculptCliffAtlasUrl} from './render/sculpt-cliff-atlas.js';
 import {resolveSculptCliffHDUrl,sculptCliffHDReady} from './render/sculpt-cliff-hd.js';
@@ -26,6 +26,7 @@ import {
   sculptDecorativeFringeCellIsOuterV1
 } from './world/sculpt-decorative-fringe-v1.js';
 import {createSculptPlaySceneReadinessCacheV1} from './play/sculpt-play-scene-readiness-cache-v1.js';
+import {createSculptNeighborWarmupV1} from './play/sculpt-neighbor-warmup-v1.js';
 import {waitForSculptVisualImageV1,waitForSculptVisualSetV1} from './play/sculpt-play-visual-readiness-v1.js';
 import {drawSculptSkyBackdrop} from './render/sculpt-sky-backdrop.js';
 import {normalizeSculptBorderPreview,resolveSculptBorderBiome,
@@ -3759,6 +3760,8 @@ function navigationTick(time){
       scheduleDraw();
     }
     if(npcStepped&&!navActor.moving&&!sculptPendingEncounter)startNearbyWildContact();
+    if(sculptPlayActive&&sculptWorldDraft&&!navActor.moving&&Math.hypot(intent.x,intent.y)<=.13)
+      sculptNeighborWarmup.pump(sculptNeighborContext());
     const previousVisualLevel=navVisualLevel;
     navVisualLevel=sculptVisualHeightStep(navVisualLevel,navHeight(),elapsed);
     // Smooth only the pictured elevation and vertical follow, never collision.
@@ -5698,7 +5701,7 @@ if($('object-library-tree')){
 window.__sculptObjectsProbe=()=>Object.freeze({
   active:objectEditing,count:placedObjects.length,selectedId:objectSelectedId,
   terrainRasterBuilds,cachedGround:!!navTerrainCache,
-  paintCounts:{...sculptObjectPaintCounts},staticSpriteCache:sculptStaticSpriteCache.stats(),
+  paintCounts:{...sculptObjectPaintCounts},staticSpriteCache:sculptStaticSpriteCache.stats(),neighborWarmup:sculptNeighborWarmup.stats(),
   shadowModelCount:currentWorldShadowProfiles().length,
   shadowModelHistoryCount:shadowProfileHistory.length,
   undoCount:objectHistory.length,redoCount:objectRedo.length,
@@ -7161,6 +7164,49 @@ function sculptPortalMarkerTexture(materialId){
 // Only the Portal HUD preview is cached. The actual traversal still validates
 // the destination independently, so no stale readiness can permit entry.
 const sculptPortalPreviewReadiness=createSculptPlaySceneReadinessCacheV1(sculptWorldAreaScene);
+function sculptNeighborContext(){
+ return {world:sculptWorldDraft,sourceId:sculptWorldAreaId,
+  catalog:activeSculptObjectCatalog(),materialRegistry:activeSculptMaterialRegistry()};
+}
+const sculptNeighborWarmup=createSculptNeighborWarmupV1({
+ // No forced timeout: never interrupt a busy rendering frame to speculate.
+ schedule:callback=>typeof window.requestIdleCallback==='function'
+  ?window.requestIdleCallback(callback):setTimeout(()=>callback({timeRemaining:()=>5}),200),
+ isCurrent:context=>navigationTesting&&sculptPlayActive&&!sculptPortalLoading&&
+  !npcDialogueOpen&&!sculptPendingEncounter&&!navActor?.moving&&
+  Math.hypot(navigationInput().x,navigationInput().y)<=.13&&
+  context.world===sculptWorldDraft&&context.sourceId===sculptWorldAreaId&&
+  context.catalog===activeSculptObjectCatalog()&&context.materialRegistry===activeSculptMaterialRegistry(),
+ prepare(area,context){
+  const scene=sculptWorldAreaScene(area,{catalog:context.catalog,materialRegistry:context.materialRegistry});
+  const assets=[],seen=new Set();
+  const add=(type,id,kind)=>{
+   if(!id)return;
+   const key=type+':'+id+':'+(kind??'');
+   if(seen.has(key))return;
+   seen.add(key);assets.push({key,type,id,kind});
+  };
+  add('material',scene.surface.baseMaterialId,'surface');
+  const surfaces=[scene.surface,...(scene.decorativeFringe?.chunks??[]).map(c=>c.surface).filter(Boolean)];
+  for(const surface of surfaces)for(const feature of [...surface.routes,...surface.zones]){
+   const meta=[...SCULPT_SURFACE_MATERIALS,...personalSurfaceChoices()].find(m=>m.id===feature.materialId);
+   if(meta)add('material',meta.id,meta.assetKind);
+  }
+  const waterIds=sculptWaterMaterialCells(scene.terrain);
+  for(let i=0;i<waterIds.length;i++)if(scene.terrain.waterLevels[i]>scene.terrain.levels[i])
+   add('water',waterIds[i]);
+  for(const o of resolveWorldObjectPlacements([...scene.objects,...(scene.decorativeFringe?.objects??[])],context.catalog))
+   add('object',o.visual?.assetId);
+  return {scene,assets};
+ },
+ async load(task){
+  // Use only the renderer's existing memoized sources; no duplicate bytes.
+  if(task.type==='object')await waitForSculptVisualImageV1(objectImage(task.id),{optional:true});
+  else if(task.type==='water')await loadAnimatedSurfaceAtlas(task.id);
+  else await imageFor(task.id,task.kind);
+ }
+});
+
 function sculptWorldPortalAtHero(){
   if(!navigationTesting||!navActor||!sculptWorldDraft)return null;
   return findTriggeredPortal(sculptWorldDraft,sculptWorldAreaId,navActor);
@@ -7347,10 +7393,11 @@ function mountWorldSculptArea(areaId,validatedScene=null){
 // second map loader. It is called only when the native gameplay cover is shown.
 async function awaitSculptPlayArtReady(){
   await Promise.all([setTheme(),loadSurfacePaintAssets(),initialRibbonImagesReady,initialSphereImagesReady]);
-  const objects=[...placedObjects,...(decorativeFringe?.objects??[])];
-  // objectImage is the official renderer's memoized asset source.
-  await waitForSculptVisualSetV1(objects.map(o=>o.visual?.assetId)
-    .filter(Boolean).map(id=>objectImage(id)));
+  const objects=resolveWorldObjectPlacements([...placedObjects,...(decorativeFringe?.objects??[])],activeSculptObjectCatalog());
+  // Placements contain definition IDs, not visual IDs. Resolve using the
+  // canonical catalog before waiting for the native memoized image source.
+  await waitForSculptVisualSetV1([...new Set(objects.map(o=>o.visual?.assetId)
+    .filter(Boolean))].map(id=>objectImage(id)));
   const visibleDoors=[...placedObjects].map(o=>
     interiorVisualImages.get(o.visual?.assetId)).filter(Boolean);
   await waitForSculptVisualSetV1(visibleDoors);
@@ -7426,7 +7473,7 @@ async function traverseSculptWorldPortal(){
   try{
     let target=sculptWorldDraft.areas.find(a=>a.id===portal.targetAreaId);
     let validatedTargetScene=null;
-    try{validatedTargetScene=sculptWorldAreaScene(target,sculptGraphicContext());}
+    try{validatedTargetScene=(sculptPlayActive?sculptNeighborWarmup.get(target,sculptNeighborContext()):null)??sculptWorldAreaScene(target,sculptGraphicContext());}
     catch(error){
       if(sculptPlayActive||portal.trigger?.kind!=='point'||!playableExteriorArea(sculptWorldArea()))throw error;
       if(!window.confirm('Cette sortie mène à une ancienne zone non jouable en 2,5D. '+ 
