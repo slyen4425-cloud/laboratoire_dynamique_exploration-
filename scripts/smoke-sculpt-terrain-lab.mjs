@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import {checkSculptWaterPassage} from './check-sculpt-water-passage.mjs';
+import {checkSculptMotionPerf} from './check-sculpt-motion-perf.mjs';
 
 import {buildLivingWaterAtlases} from './build-living-water-atlases.mjs';
 const root = process.cwd();
@@ -5081,6 +5082,7 @@ try{
     throw Error('Prefab room not durably saved before standalone water test: '+JSON.stringify(prefabReturned));
   console.log('IndexedDB prefab gate: saved and returned before disposable water passage test',JSON.stringify(prefabReturned));
   await checkSculptWaterPassage({send,run,sleep,url});
+  await checkSculptMotionPerf({send,run,sleep,url});
   console.log('GREEN: sculpt lab Chromium',JSON.stringify({
     initialFaces:boot.faceCount,initialLevels:boot.levelSpread,canvas:pixelInfo,
     flatFaces:flat.faceCount,afterRealMouseStroke:raised.faceCount,
