@@ -5,8 +5,8 @@ import {createMaterialRegistry} from './materials/material-registry.js';
 import {materialPackV1} from './materials/material-pack-v1.js';
 import {resolveMaterialAsset} from './assets/material-asset-adapter.js';
 import {sculptNavigationWaterSupports,SCULPT_TERRAIN_MAX_LEVEL,createSculptTerrain,sculptDemo,applySculptStroke,applySculptWaterStroke,setSculptWaterAnimation,applySculptNavigationBlockStroke,appendSculptNavigationAllowedCorridor,removeSculptNavigationAllowedCorridorAt,sculptWaterAt,serializeSculptTerrain,importSculptTerrain,sculptHeightAt,sculptFaces,appendSculptSphere,removeSculptSphereAt,sculptSphereAt,sculptSphereDisplacementAt,sculptTerrainRampProjections,appendSculptTerrainRamp,removeSculptTerrainRampAt} from './world/sculpt-height-model.js?rev=terrain-sixteen-author-maps-three-v1-repaired-20261115-living-water-author-atlas-v1';
-import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-wet';
-import {RELIEF_PRESETS,normalizeReliefSettings} from './render/sculpt-organic-relief-v1.js?rev=editor-r5-wet-20261128';
+import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-save';
+import {RELIEF_PRESETS,normalizeReliefSettings,normalizeWorldOrganicReliefV1} from './world/world-organic-relief-v1.js?rev=per-area-v1';
 import {loadAnimatedSurfaceAtlas,SURFACE_RENDER_FPS} from './render/animated-surface-sprites-v1.js';
 import {SCULPT_WATER_MATERIAL_IDS,DEFAULT_SCULPT_WATER_MATERIAL} from './world/sculpt-water-materials-v1.js';
 import {drawSculptSphereCursor} from './render/sculpt-sphere-mesh.js?rev=real-spherical-v76-volume-r2-frustum-r9-depth-r11-altitude-r12';
@@ -991,30 +991,53 @@ function navigationCameraZoom(){return Math.max(1,Math.min(2.4,Number($('navigat
    camera and height data retain their existing owners and update separately. */
 const organicReliefKeys=['amount','organic','ambient','shadowWidth','contrast','rearWidth','rearOpacity','frontWidth','frontOpacity','lip'];
 const organicReliefPercent=new Set(['amount','organic','ambient','contrast','rearOpacity','frontOpacity']);
+// The mounted area's editable presentation draft; the canonical save owner
+// is captureSculptArea -> saveSculptWorldArea -> existing world persistence.
+let sculptOrganicRelief=null;
 function currentOrganicReliefPreview(){
-  if(!$('organic-relief-enabled')?.checked||sculptPlayActive||activeInteriorId||sculptWorldCurrentInterior())return null;
-  return normalizeReliefSettings(Object.fromEntries(organicReliefKeys.map(k=>[k,Number($('organic-relief-'+k).value)/(organicReliefPercent.has(k)?100:1)])));
+  if(!sculptOrganicRelief?.enabled||sculptPlayActive||activeInteriorId||sculptWorldCurrentInterior())return null;
+  return sculptOrganicRelief.settings;
 }
 function refreshOrganicReliefStatus(result){
   const el=$('organic-relief-status');if(!el)return;
-  const message=!$('organic-relief-enabled').checked?'Filtre désactivé — rendu d’origine':
+  const message=!sculptOrganicRelief?.enabled?'Filtre désactivé — rendu d’origine':
     !currentOrganicReliefPreview()?'Filtre disponible uniquement dans l’éditeur et Tester extérieur':
     result?.organicReliefWetContactCount?'Filtre local : '+(result.organicReliefPatchCount??0)+' relief(s), '+result.organicReliefWetContactCount+' bord(s) d’eau/lave (crêtes et contraste, forme native)':
     result?.organicReliefPatchCount?'Filtre local actif : '+result.organicReliefPatchCount+' relief(s) — zones complexes protégées':
-    result?.organicReliefActive?'Filtre actif — aperçu non enregistré':
+    result?.organicReliefActive?'Filtre actif — paramètres propres à cette carte':
     result?.organicReliefBlocked||'Préparation de l’aperçu';
   if(el.textContent!==message)el.textContent=message;
 }
+function syncOrganicReliefControls(){
+  if(!$('organic-relief-enabled'))return;
+  const values=sculptOrganicRelief?.settings??RELIEF_PRESETS.natural;
+  $('organic-relief-enabled').checked=!!sculptOrganicRelief?.enabled;
+  const preset=Object.entries(RELIEF_PRESETS).find(([,p])=>organicReliefKeys.every(k=>p[k]===values[k]));
+  $('organic-relief-preset').value=preset?.[0]??'custom';
+  for(const k of organicReliefKeys){
+    const el=$('organic-relief-'+k);
+    el.value=String(organicReliefPercent.has(k)?Math.round(values[k]*100):values[k]);
+    $('organic-relief-'+k+'-value').textContent=el.value+(organicReliefPercent.has(k)?' %':' px');
+    el.disabled=!sculptOrganicRelief?.enabled;
+  }
+  navTerrainCache=null;scheduleDraw();
+}
 function mountOrganicReliefControls(){
   if(!$('organic-relief-enabled'))return;
-  const update=()=>{for(const k of organicReliefKeys){const el=$('organic-relief-'+k);
-    $('organic-relief-'+k+'-value').textContent=el.value+(organicReliefPercent.has(k)?' %':' px');
-    el.disabled=!$('organic-relief-enabled').checked;}
-    navTerrainCache=null;scheduleDraw();};
-  for(const k of organicReliefKeys)$('organic-relief-'+k).addEventListener('input',()=>{$('organic-relief-preset').value='custom';update();});
+  const update=()=>{
+    if(sculptPlayActive||activeInteriorId||sculptWorldCurrentInterior()){syncOrganicReliefControls();return;}
+    sculptOrganicRelief=normalizeWorldOrganicReliefV1({version:1,enabled:$('organic-relief-enabled').checked,
+      settings:Object.fromEntries(organicReliefKeys.map(k=>[k,Number($('organic-relief-'+k).value)/(organicReliefPercent.has(k)?100:1)]))});
+    syncOrganicReliefControls();
+  };
+  for(const k of organicReliefKeys)$('organic-relief-'+k).addEventListener('input',update);
   $('organic-relief-enabled').addEventListener('change',update);
-  $('organic-relief-preset').addEventListener('change',()=>{const p=RELIEF_PRESETS[$('organic-relief-preset').value];if(p)for(const k of organicReliefKeys)$('organic-relief-'+k).value=String(p[k]*(organicReliefPercent.has(k)?100:1));update();});
-  update();
+  $('organic-relief-preset').addEventListener('change',()=>{
+    const p=RELIEF_PRESETS[$('organic-relief-preset').value];if(!p)return;
+    for(const k of organicReliefKeys)$('organic-relief-'+k).value=String(p[k]*(organicReliefPercent.has(k)?100:1));
+    update();
+  });
+  syncOrganicReliefControls();
 }
 function navigationBackground(){
   const rockPalette=$('rock').value,materialId=displayedBaseMaterialId();
@@ -6211,7 +6234,7 @@ $('interior-wall-redo').addEventListener('click',()=>{
 // V79 isolated, reversible area authoring. No reload, no alternative camera or
 // gameplay collision engine; portal links use WorldArea/Portal v1 throughout.
 function captureSculptArea(){
-  return {terrain,objects:placedObjects,actors:placedActors,surface,
+  return {terrain,objects:placedObjects,actors:placedActors,surface,organicRelief:sculptOrganicRelief,
     ...(!sculptWorldDraft&&sculptStandaloneShadowProfiles.length
       ?{objectShadowProfiles:sculptStandaloneShadowProfiles}:{}),
     ...(!sculptWorldDraft&&sculptStandaloneLighting?{lighting:sculptStandaloneLighting}:{}),
@@ -6235,6 +6258,7 @@ function mountSculptArea(snapshot,{preserveSharedLighting=false}={}){
       sculptStandaloneLighting=normalizeWorldLightingV1(snapshot.lighting);
   }
   sculptLightingPreview=undefined;syncSculptLightingControls();
+  sculptOrganicRelief=normalizeWorldOrganicReliefV1(snapshot.organicRelief);syncOrganicReliefControls();
   decorativeFringe=snapshot.decorativeFringe??null;
   fringeEditing=false;fringeGesture=null;fringeHistory=[];fringeRedo=[];
   fringeRasterCache.clear();
@@ -6658,7 +6682,7 @@ $('scene-export').addEventListener('click',()=>{
       outdoors.objects,outdoors.surface,outdoors.actors,{
         encounterConfig:sculptEncounterConfig,
         exteriorEncounters:sculptExteriorEncounters
-      },currentWorldShadowProfiles(),currentSculptLighting(),sculptGraphicContext()));
+      },currentWorldShadowProfiles(),currentSculptLighting(),{...sculptGraphicContext(),organicRelief:outdoors.organicRelief}));
   }catch(error){
     status('Export bloqué : '+error.message);
     return;
@@ -6687,6 +6711,7 @@ $('import').addEventListener('click',()=>{
   sculptInteriorTemplates=nextTemplates;refreshSculptTemplateSelector();
   persistSculptTemplates();
   const old=terrain;terrain=imported.terrain;commitUndo(old);
+  sculptOrganicRelief=normalizeWorldOrganicReliefV1(imported.organicRelief);syncOrganicReliefControls();
   exampleRoadEnabled=false;$('show-road').checked=false;$('show-road').disabled=true;
   if(ribbonTextures.road)ribbonTextures.road.visible=false;
   placedObjects=imported.objects;objectHistory=[];objectRedo=[];objectSelectedId=null;

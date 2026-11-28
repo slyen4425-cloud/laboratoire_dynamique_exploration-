@@ -1,3 +1,4 @@
+import {normalizeWorldOrganicReliefV1} from './world-organic-relief-v1.js';
 import {normalizeInteriorWalls} from './interior-wall-model.js';
 import {normalizeSculptDecorativeFringeV1} from './sculpt-decorative-fringe-v1.js';
 import {importSculptTerrain} from './sculpt-height-model.js';
@@ -176,6 +177,7 @@ export function normalizeWorldArea(raw, index = 0) {
     width: worldAreaWidth,
     height: worldAreaHeight,
     ...(sculptTerrain?{sculptTerrain}:{}),
+    ...(normalizeWorldOrganicReliefV1(raw.organicRelief)?{organicRelief:normalizeWorldOrganicReliefV1(raw.organicRelief)}:{}),
     // Additive presentation authoring. Never enlarges movement, portals or spawns.
     ...(raw.decorativeFringe!==undefined?{
       decorativeFringe:normalizeSculptDecorativeFringeV1(raw.decorativeFringe,

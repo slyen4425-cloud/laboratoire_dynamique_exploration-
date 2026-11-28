@@ -1,3 +1,5 @@
+import {normalizeReliefSettings} from '../world/world-organic-relief-v1.js';
+export {RELIEF_PRESETS,normalizeReliefSettings} from '../world/world-organic-relief-v1.js';
 // Opt-in organic relief preview. Purely visual; no collision or save writes.
 const key=(x,y)=>x+','+y;
 const dirs=[[1,0],[0,1],[-1,0],[0,-1]];
@@ -109,19 +111,6 @@ function pathLoop(ctx,loop,z,strength){
 function quad(ctx,a,b,top,bottom){ctx.moveTo(a[0],a[1]-top);ctx.lineTo(b[0],b[1]-top);
   ctx.lineTo(b[0],b[1]-bottom);ctx.lineTo(a[0],a[1]-bottom);ctx.closePath();}
 // Presentation-only settings: no terrain mutation or saved schema changes.
-export const RELIEF_PRESETS=Object.freeze({
-  light:Object.freeze({amount:.35,organic:.35,ambient:.45,shadowWidth:10,contrast:.45,rearWidth:2,rearOpacity:.35,frontWidth:1,frontOpacity:.25,lip:1}),
-  natural:Object.freeze({amount:.5,organic:.7,ambient:.78,shadowWidth:18,contrast:.75,rearWidth:4,rearOpacity:.65,frontWidth:2,frontOpacity:.45,lip:1}),
-  marked:Object.freeze({amount:.5,organic:.9,ambient:1,shadowWidth:26,contrast:1,rearWidth:7,rearOpacity:.9,frontWidth:5,frontOpacity:.8,lip:2})
-});
-export function normalizeReliefSettings(input={}){
-  const clamp=(key,max)=>{const n=Number(input[key]??RELIEF_PRESETS.natural[key]);return Number.isFinite(n)?Math.max(0,Math.min(max,n)):RELIEF_PRESETS.natural[key];};
-  return Object.freeze({amount:clamp('amount',.5),organic:clamp('organic',1),
-    ambient:clamp('ambient',1),shadowWidth:clamp('shadowWidth',32),
-    contrast:clamp('contrast',1),rearWidth:clamp('rearWidth',10),
-    rearOpacity:clamp('rearOpacity',1),frontWidth:clamp('frontWidth',10),
-    frontOpacity:clamp('frontOpacity',1),lip:clamp('lip',4)});
-}
 export function drawOrganicPilot(ctx,terrain,{surface,rock,paintTop=null,...options}={}){
   const {amount,ambient,lip,organic,shadowWidth,contrast,rearWidth,rearOpacity,frontWidth,frontOpacity}=normalizeReliefSettings(options);
   const p=reliefWallPlan(terrain,{amount});const {width:w,height:h,rise}=p;

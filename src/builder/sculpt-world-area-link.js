@@ -1,3 +1,4 @@
+import {normalizeWorldOrganicReliefV1} from '../world/world-organic-relief-v1.js';
 // One-way authoring adapter: WorldDocument v3 is the only saved authority.
 // Native SculptTerrain is WorldArea.sculptTerrain, while paint/objects/actors
 // already belong to the exact canonical WorldArea.surface/objects/actors.
@@ -48,6 +49,7 @@ export function sculptWorldAreaScene(area,{catalog,materialRegistry}={}){
       'ouverture refusée sans effacer les données du WorldDocument');
   return Object.freeze({
     terrain,objects,actors,surface:normalizeSculptSurface(area.surface,materialRegistry),
+    ...(area.organicRelief?{organicRelief:normalizeWorldOrganicReliefV1(area.organicRelief)}:{}),
     ...(area.decorativeFringe?{decorativeFringe:
       normalizeSculptDecorativeFringeV1(area.decorativeFringe,area)}:{})
   });
@@ -70,6 +72,7 @@ export function snapshotSculptWorldAreaForRecovery(draft,areaId,scene,{catalog,m
     ...a,
     sculptTerrain:JSON.parse(serializeSculptTerrain(terrain)),
     surface,objects,actors,
+    ...(scene.organicRelief!==undefined?{organicRelief:normalizeWorldOrganicReliefV1(scene.organicRelief)}:{}),
     ...(scene.decorativeFringe!==undefined?{
       decorativeFringe:normalizeSculptDecorativeFringeV1(scene.decorativeFringe,a)
     }:{})
