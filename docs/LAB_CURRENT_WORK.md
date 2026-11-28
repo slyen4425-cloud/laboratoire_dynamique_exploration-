@@ -1501,3 +1501,6 @@ R4 SHA 5c33ab2 : CI 46178572846 entièrement SUCCESS, 3 jobs; 900 arbres 5 FPS s
 
 
 R5 CI 46179886337 SUCCESS (3 jobs). Mesures: 143/900 dessinés sec, 147/900 humide; 4 FPS extrême, pas de gain FPS démontré; drawImage encore cher. R6: plan de géométrie eau/lave visible réutilisé selon appartenance exacte des cellules, union/teintes/rives en Path2D, profils de rive précompilés, cadence et masque inchangés. Cache borné à un plan par matériau/terrain (WeakMap); invalidation dimensions/terrain; test ordre et visibilité; cas 420 arbres DPR1 CPU1 ajouté (synthétique). Aucun changement visuel intentionnel ni sauvegarde; pas de fusion. Mesurer avant conclusion.
+
+
+R6 CI 46181013792 SUCCESS. 420 arbres DPR1: 58 FPS sec/49 humide. 900 arbres DPR2 CPU2: 8 FPS sec/humide; machine CI variable, pas de causalité attribuée. R7 expérimental: cache bitmap objet+ombre produit via peintre natif, résolution physique exacte, 24 Mio max / 3 Mio par entrée / 96 entrées, un build max par image, LRU; profondeur inchangée, édition/animations/objets spéciaux chemin natif. A/B même job URL auditStaticSpriteCache=off vs actif; vérifier hits, p95, mémoire et différence de pixels avant livraison. Le rééchantillonnage sous-pixel/composition alpha peut différer aux bords: pas de validation graphique finale encore. Main 571bca2 non modifié; aucune sauvegarde ni PWA touchée.

@@ -3,7 +3,7 @@
 export async function checkSculptMotionPerf({send,run,sleep,url}){
  const results=[];
  // R2 keeps the original controls and adds a matched high-DPR / CPU-throttled trio.
- for(const [water,border,objects=0,dpr=1,cpu=1] of [[false,false],[false,true],[true,false],[true,true],[false,true,0,2,2],[false,true,900,2,2],[true,true,900,2,2],[false,true,420,1,1],[true,true,420,1,1]]){
+ for(const [water,border,objects=0,dpr=1,cpu=1,cacheOn=true] of [[false,false],[false,true],[true,false],[true,true],[false,true,0,2,2],[false,true,900,2,2,false],[false,true,900,2,2,true],[true,true,900,2,2,false],[true,true,900,2,2,true],[false,true,420,1,1,false],[false,true,420,1,1,true],[true,true,420,1,1,false],[true,true,420,1,1,true]]){
   try{
   await send('Emulation.setDeviceMetricsOverride',{width:873,height:393,deviceScaleFactor:dpr,mobile:true});
   await send('Emulation.setCPUThrottlingRate',{rate:1});
@@ -11,7 +11,8 @@ export async function checkSculptMotionPerf({send,run,sleep,url}){
   // The preceding integration suite may leave a deliberate interrupted Combat
   // receipt. Only this disposable CI browser's session fixture is isolated.
   await run("sessionStorage.removeItem('gensrpg.capture.combat-handoff.v1');true");
-  await send('Page.navigate',{url});
+  const testUrl=new URL(url);if(!cacheOn)testUrl.searchParams.set('auditStaticSpriteCache','off');
+  await send('Page.navigate',{url:testUrl.href});
   let ready=false;
   for(let i=0;i<120&&!ready;i++){
    await sleep(120);
@@ -96,7 +97,7 @@ export async function checkSculptMotionPerf({send,run,sleep,url}){
     await new Promise(resolve=>{function frame(t){if(start===null)start=t;if(last!==null)intervals.push(t-last);last=t;if(t-start>=2200)resolve();else requestAnimationFrame(frame);}requestAnimationFrame(frame);});
     observer?.disconnect();
     const after=__sculptNavProbe(),objectProbe=__sculptObjectsProbe(),ordered=intervals.slice().sort((a,b)=>a-b),percentile=p=>ordered[Math.min(ordered.length-1,Math.floor(p*(ordered.length-1)))];
-    return {beforePlayer:before.player,afterPlayer:after.player,blocked:after.blocked,encounter:__sculptEncounterProbe(),frames:intervals.length,medianMs:percentile(.5),p95Ms:percentile(.95),p99Ms:percentile(.99),maxMs:ordered.at(-1),over25ms:intervals.filter(x=>x>25).length,over50ms:intervals.filter(x=>x>50).length,longTasks,renderFps:after.renderFps,tickFps:after.fps,terrainRebuilds:objectProbe.terrainRasterBuilds-builds,paintCounts:objectProbe.paintCounts,distance:after.player.x-before.player.x,cameraMoved:Math.abs((after.player.x-before.player.x)*after.zoom-(after.actorScreen.x-before.actorScreen.x))>5,waterCells:__sculptLabProbe().waterCells,routeCells:__sculptLabProbe().paintedCells};
+    return {beforePlayer:before.player,afterPlayer:after.player,blocked:after.blocked,encounter:__sculptEncounterProbe(),frames:intervals.length,medianMs:percentile(.5),p95Ms:percentile(.95),p99Ms:percentile(.99),maxMs:ordered.at(-1),over25ms:intervals.filter(x=>x>25).length,over50ms:intervals.filter(x=>x>50).length,longTasks,renderFps:after.renderFps,tickFps:after.fps,terrainRebuilds:objectProbe.terrainRasterBuilds-builds,paintCounts:objectProbe.paintCounts,staticSpriteCache:objectProbe.staticSpriteCache,distance:after.player.x-before.player.x,cameraMoved:Math.abs((after.player.x-before.player.x)*after.zoom-(after.actorScreen.x-before.actorScreen.x))>5,waterCells:__sculptLabProbe().waterCells,routeCells:__sculptLabProbe().paintedCells};
    })()`);
   }finally{
    if(profiling){const packet=await send('Profiler.stop');const p=packet.result?.profile;
@@ -104,7 +105,8 @@ export async function checkSculptMotionPerf({send,run,sleep,url}){
    await send('Input.dispatchKeyEvent',{type:'keyUp',...key});
   }
   if(!sample||sample.distance<30||!sample.cameraMoved||sample.frames<2||sample.routeCells<1||(water&&sample.waterCells<1))throw Error('Motion audit: invalid native walking sample '+JSON.stringify({water,border,sample}));
-  const result={water,border,objects,dpr,cpu,collisionBenchmark,profile,...sample};results.push(result);
+  const result={water,border,objects,dpr,cpu,cacheOn,collisionBenchmark,profile,...sample};
+  if(objects&&cacheOn&&!sample.staticSpriteCache?.hits)throw Error('Static sprite cache never used '+JSON.stringify(result));results.push(result);
   console.log('MOTION_PERF_CASE '+JSON.stringify(result));
   }finally{await send('Emulation.setCPUThrottlingRate',{rate:1});}
  }

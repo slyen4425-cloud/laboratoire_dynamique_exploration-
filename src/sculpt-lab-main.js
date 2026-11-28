@@ -72,6 +72,7 @@ import {drawWorldObjectSprite} from './render/world-object-frame-selector.js?rev
 import {createSculptMaterialFrameCacheV1} from './render/sculpt-material-frame-cache-v1.js';
 import {drawWorldObjectContactShadowV1} from './render/world-object-renderer.js';
 import {createSculptStaticVisualBoundsCacheV1,sculptStaticVisualOutsideV1} from './render/sculpt-static-visual-bounds-v1.js';
+import {createSculptStaticSpriteCacheV1} from './render/sculpt-static-sprite-cache-v1.js';
 import {normalizeWorldLightingV1,WORLD_LIGHTING_DEFAULT_V1} from './world/world-lighting-v1.js';
 import {drawSculptWarmLightV1,drawSculptWorldCloudShadowsV1} from './render/sculpt-world-lighting-v1.js';
 import {normalizeWorldObjectShadowSettingsV1,WORLD_OBJECT_SHADOW_DEFAULT_V1,normalizeWorldObjectShadowProfilesV1,worldObjectShadowProfileForAssetV1,setWorldObjectShadowProfileV1} from './world/world-object-shadow-settings-v1.js?rev=shadow-model-profiles-20261115';
@@ -1495,10 +1496,14 @@ function drawDecorativeFringeObjects(layer='back'){
 }
 let previewObjectViewport=null;
 const sculptStaticVisualBoundsCache=createSculptStaticVisualBoundsCacheV1();
+const sculptStaticSpriteCache=createSculptStaticSpriteCacheV1();
+// Diagnostic A/B switch only; never stored in a WorldDocument.
+const sculptStaticSpriteCacheEnabled=new URL(document.URL).searchParams.get('auditStaticSpriteCache')!=='off';
 let sculptObjectPaintCounts={drawn:0,culled:0,tightCulled:0};
 function draw(){
   framePending=false;
   sculptObjectPaintCounts={drawn:0,culled:0,tightCulled:0};
+  sculptStaticSpriteCache.beginFrame();
   // Invalidate only when a visible material frame actually changes. Keep
   // the sole native terrain/paint raster and all its occlusion semantics.
   if(materialFrames.update(activeMaterialFrameSources(),performance.now()/1000)){
@@ -4111,6 +4116,24 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
     }
   }
   sculptObjectPaintCounts.drawn++;
+  // Shared precomposed bitmap stays at its original foot and painter order.
+  // The native path remains authoritative for editor, animated and special
+  // objects, and for a miss beyond the bounded per-frame allocation budget.
+  const waterfallArt=sculptObjectAsset(object.visual?.assetId);
+  if(sculptStaticSpriteCacheEnabled&&bounds&&navigationTesting&&!objectEditing&&
+      !foregroundRailOnly&&!waterfallArt?.animation){
+    const matrix=ctx.getTransform();
+    if(matrix.a===matrix.d&&matrix.a>0&&matrix.b===0&&matrix.c===0){
+      const sprite=sculptStaticSpriteCache.get({kind:object.kind,width,height,
+        angle:rect.angle,flipX:object.transform?.flipX===true,footOffset:artShift,
+        pitch:projection.pitch,image:art,asset:waterfallArt,lighting,shadow:object.shadow??modelShadow},
+        bounds,matrix.a);
+      if(sprite){
+        ctx.drawImage(sprite.canvas,point.x+sprite.x,point.y+sprite.y,sprite.width,sprite.height);
+        return;
+      }
+    }
+  }
   // Native drawing (pre-#468): no upper-cap clipping of WorldObjects.
   ctx.save();
   ctx.translate(point.x,point.y);
@@ -4144,7 +4167,6 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
   // Contact shadows are drawn at the grounded WorldObject foot by the same
   // visual renderer, before the image. No phantom collision or second decal.
   // Foreground rails must never stamp an extra shadow on top of the actor.
-  const waterfallArt=sculptObjectAsset(object.visual?.assetId);
   const inspecting=objectEditing&&$('object-shadow-details')&&objectSelectedId;
   const sameModel=inspecting&&$('object-shadow-scope').value==='model'&&
     visualAssetId===selectedShadowVisualAssetId();
@@ -5675,7 +5697,7 @@ if($('object-library-tree')){
 window.__sculptObjectsProbe=()=>Object.freeze({
   active:objectEditing,count:placedObjects.length,selectedId:objectSelectedId,
   terrainRasterBuilds,cachedGround:!!navTerrainCache,
-  paintCounts:{...sculptObjectPaintCounts},
+  paintCounts:{...sculptObjectPaintCounts},staticSpriteCache:sculptStaticSpriteCache.stats(),
   shadowModelCount:currentWorldShadowProfiles().length,
   shadowModelHistoryCount:shadowProfileHistory.length,
   undoCount:objectHistory.length,redoCount:objectRedo.length,
