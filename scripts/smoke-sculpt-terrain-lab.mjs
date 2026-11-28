@@ -212,6 +212,40 @@ try{
     throw Error('Organic relief editor preview: '+JSON.stringify(organicGate));
   console.log('Organic relief editor preview GREEN:',JSON.stringify(organicGate));
 
+  // Actual Canvas proof: a painted cap survives filtering, and native
+  // road/water/geometry remain byte-identical outside an eligible component.
+  const organicPaintGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain}=await import('./src/world/sculpt-height-model.js');
+    const cliff=new Image();cliff.src='./assets/sculpt/cliff-base-hd-v49.webp';await cliff.decode();
+    const solid=color=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');g.fillStyle=color;g.fillRect(0,0,32,32);return c;};
+    const ground=solid('#267b28'),snow=solid('#eeeeff'),road=solid('#a56520');
+    const w=36,h=24,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+    for(let y=8;y<=11;y++)for(let x=5;x<=9;x++)levels[y*w+x]=4;
+    for(let y=16;y<=18;y++)for(let x=24;x<=27;x++)waterLevels[y*w+x]=2;
+    const terrain=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    const zones=[{materialId:'test.snow',points:[{x:150,y:200},{x:265,y:200}],width:110}];
+    const routes=[{materialId:'road.dirt',points:[{x:650,y:130},{x:900,y:130}],width:20}];
+    const paintImages=new Map([['test.snow',snow],['road.dirt',road]]);
+    const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21;return c;};
+    const native=make(),filtered=make(),maskA=make(),maskB=make(),before=JSON.stringify(terrain);
+    const args={terrain,texture:ground,cliffHD:cliff,rockPalette:'granite',paintSurface:{zones,routes},paintImages,drawOuterSouthRim:false,overlays:{water:{visible:true}}};
+    drawSculptTerrain(native.getContext('2d'),{...args,waterMask:maskA.getContext('2d')});
+    const result=drawSculptTerrain(filtered.getContext('2d'),{...args,waterMask:maskB.getContext('2d'),organicReliefPreview:{}});
+    const a=native.getContext('2d'),b=filtered.getContext('2d');
+    const cap=b.getImageData(200,128,1,1).data;
+    const region=(g,x,y,w,h)=>Array.from(g.getImageData(x,y,w,h).data).join(',');
+    return {active:result.organicReliefActive,patches:result.organicReliefPatchCount,
+      painted:cap[0]>170&&cap[1]>170&&cap[2]>170,changed:native.toDataURL()!==filtered.toDataURL(),
+      roadExact:region(a,620,100,320,65)===region(b,620,100,320,65),
+      waterExact:region(a,620,260,200,150)===region(b,620,260,200,150),
+      maskExact:maskA.toDataURL()===maskB.toDataURL(),unchanged:before===JSON.stringify(terrain)};
+  })()`);
+  if(!organicPaintGate.active||!organicPaintGate.patches||!organicPaintGate.painted||!organicPaintGate.changed||
+     !organicPaintGate.roadExact||!organicPaintGate.waterExact||!organicPaintGate.maskExact||!organicPaintGate.unchanged)
+    throw Error('Organic painted mixed map: '+JSON.stringify(organicPaintGate));
+  console.log('Organic painted mixed map GREEN:',JSON.stringify(organicPaintGate));
+
   // Real V11 UI: exactly level 3 with a single hard-edged tap, then repeated
   // touches MUST NOT stack another elevation. Test real DOM/control + mouse.
   await run("document.querySelector('#flat').click();document.querySelector('[data-mode=plateau]').click();document.querySelector('#target').value='3';document.querySelector('#target').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#edge').value='0';document.querySelector('#edge').dispatchEvent(new Event('input',{bubbles:true}));");

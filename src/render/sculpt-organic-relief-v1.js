@@ -122,7 +122,7 @@ export function normalizeReliefSettings(input={}){
     rearOpacity:clamp('rearOpacity',1),frontWidth:clamp('frontWidth',10),
     frontOpacity:clamp('frontOpacity',1),lip:clamp('lip',4)});
 }
-export function drawOrganicPilot(ctx,terrain,{surface,rock,...options}={}){
+export function drawOrganicPilot(ctx,terrain,{surface,rock,paintTop=null,...options}={}){
   const {amount,ambient,lip,organic,shadowWidth,contrast,rearWidth,rearOpacity,frontWidth,frontOpacity}=normalizeReliefSettings(options);
   const p=reliefWallPlan(terrain,{amount});const {width:w,height:h,rise}=p;
   const ground=ctx.createPattern(surface,'repeat'),wall=ctx.createPattern(rock,'repeat');
@@ -134,6 +134,9 @@ export function drawOrganicPilot(ctx,terrain,{surface,rock,...options}={}){
   const edges=p.edges.map(e=>({...e,front:e.b[0]<e.a[0]-1e-8,
     a:organicPoint(e.a,strength),b:organicPoint(e.b,strength)}));
   ctx.save();ctx.fillStyle=ground;ctx.fillRect(0,-p.base*rise,terrain.width*w,terrain.height*h+p.base*rise);
+  // Reuse the native WorldSurface painter at the projected altitude; the
+  // continuous top shape, not a square cell or second texture model, clips it.
+  if(paintTop){ctx.save();ctx.beginPath();ctx.rect(0,-p.base*rise,terrain.width*w,terrain.height*h);ctx.clip();paintTop(p.base);ctx.restore();}
   for(const t of p.terraces){
     const top=t.level*rise,active=edges.filter(e=>e.upper===t.level);
     const front=active.filter(e=>e.front);
@@ -172,6 +175,7 @@ export function drawOrganicPilot(ctx,terrain,{surface,rock,...options}={}){
     ctx.fillStyle=ground;ctx.fill('evenodd');
     // Altitude cue is subtle and continuous, not a per-tile tint.
     ctx.save();ctx.clip('evenodd');
+    if(paintTop)paintTop(t.level);
     ctx.fillStyle='rgba(255,255,255,'+Math.min(.13,(t.level-p.base)*.015)+')';
     ctx.fillRect(...extent);
     // A restrained neutral rear-edge shadow restores the plateau silhouette.
@@ -187,7 +191,7 @@ export function drawOrganicPilot(ctx,terrain,{surface,rock,...options}={}){
     }
     ctx.restore();
     // Optional native-material lip, separate from the front crest shading.
-    if(lip>0){ctx.save();ctx.strokeStyle=ground;ctx.lineWidth=Math.min(4,lip);
+    if(lip>0&&!paintTop){ctx.save();ctx.strokeStyle=ground;ctx.lineWidth=Math.min(4,lip);
       ctx.lineCap='round';ctx.beginPath();for(const e of front){ctx.moveTo(e.a[0],e.a[1]-top);ctx.lineTo(e.b[0],e.b[1]-top);}ctx.stroke();ctx.restore();}
     // Optional neutral front crest, clipped to the top surface, independent
     // of rear outline and material lip. Never paint a brown band on the rock.
@@ -203,12 +207,12 @@ export function drawOrganicPilot(ctx,terrain,{surface,rock,...options}={}){
 
 // Restrict first native-editor preview to the geometry validated in C1.
 // Return an explicit reason rather than silently replacing unsupported art.
-export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,cliffMoss=false,drawOuterSouthRim=false,tile={width:28,height:21,rise:18}}={}){
+export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady=false,cliffMoss=false,drawOuterSouthRim=false,tile={width:28,height:21,rise:18}}={}){
   if(!terrain||!Array.isArray(terrain.levels)||!terrain.levels.length)return 'Terrain indisponible';
   if(drawOuterSouthRim||tile.width!==28||tile.height!==21||tile.rise!==18)return 'Projection non compatible';
   if(terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]))return 'Eau/lave : rendu natif conservé';
   if(terrain.spheres?.length||terrain.ramps?.length)return 'Pentes ou reliefs sphériques : rendu natif conservé';
-  if(paintSurface?.zones?.length||paintSurface?.routes?.length||paintSurface?.rivers?.length)return 'Textures peintes ou routes : rendu natif conservé';
+  if((paintSurface?.zones?.length&&!paintZonesReady)||paintSurface?.routes?.length||paintSurface?.rivers?.length)return 'Textures peintes ou routes : rendu natif conservé';
   if(overlays?.road?.visible)return 'Route exemple : désactive-la pour tester le filtre';
   if(cliffMoss)return 'Mousse de falaise : désactive-la pour tester le filtre';
   if(!texture||!(texture.naturalWidth??texture.width)||!rock)return 'Textures en cours de chargement';
@@ -222,7 +226,7 @@ export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,t
 // Mixed-map trial: independent raised components above the dominant plane.
 // Protect projected feature pixels conservatively; never erase authored paint
 // or animate water through an organic overlay. No second height authority.
-export function organicReliefSafePatches(terrain,{paintSurface,overlays,shadowWidth=18,rearWidth=4,frontWidth=2}={}){
+export function organicReliefSafePatches(terrain,{paintSurface,overlays,paintZonesReady=false,shadowWidth=18,rearWidth=4,frontWidth=2}={}){
   const {width:w,height:h,levels}=terrain;
   const counts=new Map();for(const z of levels)counts.set(z,(counts.get(z)||0)+1);
   const base=[...counts].sort((a,b)=>b[1]-a[1]||a[0]-b[0])[0]?.[0];
@@ -251,7 +255,7 @@ export function organicReliefSafePatches(terrain,{paintSurface,overlays,shadowWi
   const blocked=[];
   const protect=(x,y,r,b)=>blocked.push({x,y,r,b});
   // Painted zones and route borders retain exact native raster ownership.
-  for(const f of [...(paintSurface?.zones??[]),...(paintSurface?.routes??[]),...(paintSurface?.rivers??[])]){
+  for(const f of [...(paintZonesReady?[]:(paintSurface?.zones??[])),...(paintSurface?.routes??[]),...(paintSurface?.rivers??[])]){
     const pts=f.points??[];if(!pts.length)return [];
     const reach=(Number(f.width)||0)/2+32;
     const x=Math.min(...pts.map(p=>p.x))-reach,r=Math.max(...pts.map(p=>p.x))+reach;

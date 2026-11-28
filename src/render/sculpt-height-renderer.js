@@ -7,7 +7,7 @@ import {sculptHeightAt,sculptFaces,sculptBrushFootprint,applySculptStroke,applyS
 import {drawSquareSurfaceStrokePath} from '../world/surface-brush-geometry.js';
 import {paintSculptRockDetails} from './sculpt-rock-detail.js';
 import {drawSculptCliffAtlas,cliffAtlasTheme} from './sculpt-cliff-atlas.js?rev=cliff-depth-v48';
-import {drawOrganicPilot,organicReliefPreviewBlockReason,organicReliefSafePatches} from './sculpt-organic-relief-v1.js?rev=editor-r5-mixed-20261128';
+import {drawOrganicPilot,organicReliefPreviewBlockReason,organicReliefSafePatches} from './sculpt-organic-relief-v1.js?rev=editor-r5-painted-20261128';
 import {sculptCliffHDLayers} from './sculpt-cliff-hd.js';
 import {sculptAltitudeVisualState} from './sculpt-altitude-visual.js?rev=hero-depth-v76-r13';
 import {sculptRoundedHillRegions,sculptHillRegionOutline,sculptClipRoundedHill} from './sculpt-hill-region-contour.js?rev=sculpt-whole-hill-v61';
@@ -881,20 +881,30 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
   if(pattern?.setTransform&&typeof DOMMatrix!=='undefined')
     pattern.setTransform(new DOMMatrix().scale(.55));
   const totalWidth=terrain.width*w,totalHeight=terrain.height*h;
-  let organicReliefBlocked='',organicReliefPatches=[],organicRock=null;
+  let organicReliefBlocked='',organicReliefPatches=[],organicRock=null,organicPaintTop=null,organicPaintedCells=0;
+  // Ordinary painted ground textures use exactly the existing WorldSurface
+  // painter. Route borders are still protected until their native joins can
+  // be guaranteed on a changed silhouette. Wait for all zone textures.
+  const zones=paintSurface?.zones??[];
+  const paintZonesReady=zones.length>0&&zones.every(f=>{const img=paintImages?.get(f.materialId);return !!(img?.naturalWidth??img?.width);});
+  if(organicReliefPreview&&paintZonesReady){
+    const zonePaint=sculptPaintByCell(ctx,terrain,tile,{...paintSurface,zones,routes:[]},paintImages);
+    organicPaintTop=(level)=>{for(let row=0;row<terrain.height;row++)for(let col=0;col<terrain.width;col++)
+      organicPaintedCells+=zonePaint(col,row,level,col*w,row*h-level*rise);};
+  }
   if(organicReliefPreview){
     const rock=sculptCliffHDLayers(cliffHD)?.[cliffAtlasTheme(rockPalette)];organicRock=rock;
-    organicReliefBlocked=organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,cliffMoss,drawOuterSouthRim,tile});
+    organicReliefBlocked=organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady,cliffMoss,drawOuterSouthRim,tile});
     if(!organicReliefBlocked&&waterMask)organicReliefBlocked='Masque d’eau actif : rendu natif conservé';
     if(!organicReliefBlocked){
       // Same canonical terrain raster owner, no live actor overlay, no saved data.
-      drawOrganicPilot(ctx,terrain,{...organicReliefPreview,surface:texture,rock});
+      drawOrganicPilot(ctx,terrain,{...organicReliefPreview,surface:texture,rock,paintTop:organicPaintTop});
       return {faceCount:sculptFaces(terrain).length,faceRuns:0,outerCliffRuns:0,
-        waterCells:0,roadCells:0,paintedCells:0,sphereCount:0,terrainRampCount:0,
+        waterCells:0,roadCells:0,paintedCells:organicPaintedCells,sphereCount:0,terrainRampCount:0,
         worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:true,organicReliefBlocked:''};
     }
     if(!drawOuterSouthRim&&w===28&&h===21&&rise===18&&texture&&(texture.naturalWidth??texture.width)&&rock&&!cliffMoss){
-      organicReliefPatches=organicReliefSafePatches(terrain,{...organicReliefPreview,paintSurface,overlays});
+      organicReliefPatches=organicReliefSafePatches(terrain,{...organicReliefPreview,paintSurface,overlays,paintZonesReady});
     }
   }
   // The outer cliff is deliberately disabled in the canonical 2.5D editor
@@ -995,11 +1005,11 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
       colors,seed:terrain.width*terrain.height+run.start,
       sun:1,smoothness:run.smoothness,rockPalette,cliffAtlas,cliffHD,cliffMoss});
   }
-  // Optional local visual finish on safe, unpainted dry raised islands.
+  // Optional local visual finish on protected dry raised components.
   // All native routes/water/paint outside these projected boxes remain exact.
   for(const patch of organicReliefPatches){
     const {x,y,r,b}=patch.box;ctx.save();ctx.beginPath();ctx.rect(x,y,r-x,b-y);ctx.clip();
-    drawOrganicPilot(ctx,patch.terrain,{...organicReliefPreview,surface:texture,rock:organicRock});ctx.restore();
+    drawOrganicPilot(ctx,patch.terrain,{...organicReliefPreview,surface:texture,rock:organicRock,paintTop:organicPaintTop});ctx.restore();
   }
   // V76: render independent analytic relief after the legacy stepped land.
   // Geometry and collision both read terrain.spheres; no fake rounded tiles.

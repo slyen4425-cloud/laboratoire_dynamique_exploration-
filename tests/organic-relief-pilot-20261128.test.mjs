@@ -101,3 +101,18 @@ test('mixed map skips hills whose projected pixels meet painted features or wate
  waterLevels[12*w+7]=4;
  assert.equal(organicReliefSafePatches(terrain).length,0);
 });
+
+test('ready painted zones are eligible without unprotecting routes or water',()=>{
+ const m=t([[0,0,0],[0,4,0],[0,0,0]]),ok={texture:{width:128},rock:{},paintZonesReady:true,paintSurface:{zones:[{}]}};
+ assert.equal(organicReliefPreviewBlockReason(m,ok),'');
+ assert.match(organicReliefPreviewBlockReason(m,{...ok,paintZonesReady:false}),/Textures/);
+ assert.match(organicReliefPreviewBlockReason(m,{...ok,paintSurface:{...ok.paintSurface,routes:[{}]}}),/routes/);
+ const w=36,h=24,levels=Array(w*h).fill(2),waterLevels=Array(w*h).fill(-1);
+ for(let y=8;y<=11;y++)for(let x=5;x<=9;x++)levels[y*w+x]=5;
+ const terrain={width:w,height:h,levels,waterLevels};
+ const zone={points:[{x:150,y:180},{x:230,y:210}],width:30};
+ assert.equal(organicReliefSafePatches(terrain,{paintSurface:{zones:[zone]},paintZonesReady:true}).length,1);
+ assert.equal(organicReliefSafePatches(terrain,{paintSurface:{zones:[zone],routes:[zone]},paintZonesReady:true}).length,0);
+ waterLevels[12*w+7]=4;
+ assert.equal(organicReliefSafePatches(terrain,{paintSurface:{zones:[zone]},paintZonesReady:true}).length,0);
+});
