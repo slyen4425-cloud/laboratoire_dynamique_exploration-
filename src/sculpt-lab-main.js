@@ -8307,13 +8307,12 @@ if($('graphic-library-import-form')||sculptPlayRequested||new URLSearchParams(lo
   catch(error){status('Bibliothèque personnelle indisponible : '+error.message);}
 }
 await installSculptWorldAreaEditing();
-if(document.documentElement.classList.contains('sculpt-world-editor-booting')&&
-   (sculptWorldAreaMounted||document.body.classList.contains('world-area-unavailable'))){
-  // Never expose the synchronous demo while IndexedDB / handoff is pending.
-  // The unavailable state hides the canvas and keeps the return action visible.
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    document.documentElement.classList.remove('sculpt-world-editor-booting');
-  }));
+if(document.documentElement.classList.contains('sculpt-world-editor-booting')){
+  const finishEditorBoot=()=>document.documentElement.classList.remove('sculpt-world-editor-booting');
+  // An unavailable Area already hides the canvas. Remove the blocking loading
+  // mask synchronously so its real recovery actions can receive pointer input.
+  if(document.body.classList.contains('world-area-unavailable'))finishEditorBoot();
+  else if(sculptWorldAreaMounted)requestAnimationFrame(()=>requestAnimationFrame(finishEditorBoot));
 }
 installSculptPlayMode();
 installSculptMapPresetPalette();
