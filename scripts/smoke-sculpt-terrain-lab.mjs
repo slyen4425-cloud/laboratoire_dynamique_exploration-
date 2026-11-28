@@ -356,6 +356,37 @@ try{
     throw Error('Organic wet contact: '+JSON.stringify(organicWetGate));
   console.log('Organic wet contact GREEN:',JSON.stringify(organicWetGate));
 
+  // C4 author regression: a lake touching one hill must not globally
+  // replace the organic geometry of other hills, even on a simple map.
+  // Compare the same untouched hill's projected pixels, not status text.
+  const organicWetNeighbourGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain}=await import('./src/world/sculpt-height-model.js');
+    const cliff=new Image();cliff.src='./assets/sculpt/cliff-base-hd-v49.webp';await cliff.decode();
+    const ground=document.createElement('canvas');ground.width=ground.height=32;
+    const g=ground.getContext('2d');g.fillStyle='#267b28';g.fillRect(0,0,32,32);
+    const w=36,h=24,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+    for(let y=8;y<=11;y++)for(let x=5;x<=9;x++)levels[y*w+x]=4;
+    for(let y=8;y<=11;y++)for(let x=23;x<=27;x++)levels[y*w+x]=4;
+    const dry=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    for(let y=12;y<=15;y++)for(let x=5;x<=9;x++)waterLevels[y*w+x]=2;
+    const wet=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21;return c;};
+    const a=make(),b=make(),mask=make(),before=JSON.stringify(wet);
+    const args={texture:ground,cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false,
+      overlays:{water:{visible:true,material:{id:'water.clear_blue',render:{waterColor:'#39aee5'}}}},organicReliefPreview:{}};
+    const first=drawSculptTerrain(a.getContext('2d'),{...args,terrain:dry});
+    const second=drawSculptTerrain(b.getContext('2d'),{...args,terrain:wet,waterMask:mask.getContext('2d')});
+    const region=(c,x,y,w,h)=>Array.from(c.getContext('2d').getImageData(x,y,w,h).data).join(',');
+    return {dryMode:first.organicReliefMode,wetMode:second.organicReliefMode,
+      untouchedHillExact:region(a,600,60,230,230)===region(b,600,60,230,230),
+      waterVisible:second.waterCells===20&&region(a,140,245,140,70)!==region(b,140,245,140,70),
+      unchanged:before===JSON.stringify(wet)};
+  })()`);
+  if(!organicWetNeighbourGate.untouchedHillExact||!organicWetNeighbourGate.waterVisible||!organicWetNeighbourGate.unchanged)
+    throw Error('Organic contacting water must not square remote reliefs: '+JSON.stringify(organicWetNeighbourGate));
+  console.log('Organic wet neighbour GREEN:',JSON.stringify(organicWetNeighbourGate));
+
   // Native complex map: raised boundary, actual continuous hill and ramp,
   // same mesh and water mask; only safe dry crests react to the filter.
   const organicComplexGate=await run(`(async()=>{
