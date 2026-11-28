@@ -17,7 +17,7 @@ test('bounds include actual native bitmap, rotated mirror, full shadow and conta
    const c=Math.cos(theta),s=Math.sin(theta);
    inside(p.x+p.scaleX*c*x+(p.shear*c-p.flatten*s)*y,p.footY+p.scaleX*s*x+(p.shear*s+p.flatten*c)*y);
   }
-  for(let i=0;i<32;i++){const t=i*Math.PI/16;inside(contact.x+contact.radiusX*Math.cos(t),contact.y+contact.radiusY*Math.sin(t));}
+  for(let i=0;i<32;i++){const t=i*Math.PI/16,u=contact.radiusX*Math.cos(t),v=contact.radiusY*Math.sin(t),theta=(p.rotationDeg??0)*Math.PI/180;inside(contact.x+Math.cos(theta)*u-Math.sin(theta)*v,contact.y+Math.sin(theta)*u+Math.cos(theta)*v);}
  }
 });
 test('offscreen bound is conservative; special objects always keep original path; cache changes with settings',()=>{
@@ -30,4 +30,10 @@ test('offscreen bound is conservative; special objects always keep original path
  assert.equal(sculptStaticVisualOutsideV1(a,{x:500,y:500},viewport,2),true);
  assert.equal(sculptStaticVisualBoundsV1({...rect,kind:'bridge'}),null);
  assert.equal(sculptStaticVisualOutsideV1(null,{x:500,y:500},viewport),false);
+});
+
+test('native snow spruce at 70 percent scale, DPR2 and zoom 200 fits the original 3 MiB entry limit',()=>{
+ const b=sculptStaticVisualBoundsV1({kind:'tree',width:205*.7,height:245*.7,angle:0,flipX:false,pitch:Math.sin(55*Math.PI/180)});
+ const w=Math.ceil(b.maxX*4)-Math.floor(b.minX*4)+4,h=Math.ceil(b.maxY*4)-Math.floor(b.minY*4)+4;
+ assert.ok(w*h*4<=3*1024*1024,'native bitmap request '+w*h*4+' bytes');
 });

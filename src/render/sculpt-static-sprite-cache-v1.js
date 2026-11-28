@@ -15,7 +15,7 @@ export function createSculptStaticSpriteCacheV1({
  createCanvas=()=>document.createElement('canvas'),paint=paintSculptStaticObjectV1
 }={}){
  const entries=new Map(),imageIds=new WeakMap();let nextId=0,bytes=0,buildBudget=0;
- let stats={hits:0,misses:0,built:0,evicted:0};
+ let stats={hits:0,misses:0,built:0,evicted:0,rejectedSize:0,rejectedInput:0,buildErrors:0,largestRequestedBytes:0};
  function evict(key){
   const item=entries.get(key);if(!item)return;
   entries.delete(key);bytes-=item.bytes;stats.evicted++;
@@ -25,15 +25,16 @@ export function createSculptStaticSpriteCacheV1({
   return imageIds.get(image);
  }
  return Object.freeze({
-  beginFrame(){buildBudget=1;stats={hits:0,misses:0,built:0,evicted:0};},
+  beginFrame(){buildBudget=1;stats={hits:0,misses:0,built:0,evicted:0,rejectedSize:0,rejectedInput:0,buildErrors:0,largestRequestedBytes:0};},
   get(args,bounds,scale){
-   if(!bounds||!args.image||args.asset?.animation||!Number.isFinite(scale)||scale<=0)return null;
+   if(!bounds||!args.image||args.asset?.animation||!Number.isFinite(scale)||scale<=0){stats.rejectedInput++;return null;}
    // Pixel size is never lowered to fit the cache; direct native rendering
    // remains the fallback for a large object or an unsupported scale.
    const left=Math.floor(bounds.minX*scale)-2,top=Math.floor(bounds.minY*scale)-2;
    const right=Math.ceil(bounds.maxX*scale)+2,bottom=Math.ceil(bounds.maxY*scale)+2;
    const w=right-left,h=bottom-top,cost=w*h*4;
-   if(!Number.isSafeInteger(cost)||cost<=0||cost>maxEntryBytes||cost>maxBytes||maxEntries<=0)return null;
+   stats.largestRequestedBytes=Math.max(stats.largestRequestedBytes,Number.isFinite(cost)?cost:0);
+   if(!Number.isSafeInteger(cost)||cost<=0||cost>maxEntryBytes||cost>maxBytes||maxEntries<=0){stats.rejectedSize++;return null;}
    const key=JSON.stringify([imageId(args.image),args.kind,args.width,args.height,args.angle,args.flipX,
     args.footOffset,args.pitch,args.shadow,args.lighting,scale,left,top,w,h]);
    const prior=entries.get(key);
@@ -46,10 +47,10 @@ export function createSculptStaticSpriteCacheV1({
    let canvas;
    try{
     canvas=createCanvas();canvas.width=w;canvas.height=h;
-    const ctx=canvas.getContext('2d',{alpha:true});if(!ctx)return null;
+    const ctx=canvas.getContext('2d',{alpha:true});if(!ctx){stats.buildErrors++;return null;}
     ctx.setTransform(scale,0,0,scale,-left,-top);
     paint(ctx,args);
-   }catch{return null;}
+   }catch{stats.buildErrors++;return null;}
    while(entries.size&&(bytes+cost>maxBytes||entries.size>=maxEntries))evict(entries.keys().next().value);
    const item=Object.freeze({canvas,x:left/scale,y:top/scale,width:w/scale,height:h/scale,bytes:cost});
    entries.set(key,item);bytes+=cost;stats.built++;return item;

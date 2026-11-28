@@ -1498,11 +1498,11 @@ let previewObjectViewport=null;
 const sculptStaticVisualBoundsCache=createSculptStaticVisualBoundsCacheV1();
 const sculptStaticSpriteCache=createSculptStaticSpriteCacheV1();
 // Diagnostic A/B switch only; never stored in a WorldDocument.
-const sculptStaticSpriteCacheEnabled=new URL(document.URL).searchParams.get('auditStaticSpriteCache')!=='off';
-let sculptObjectPaintCounts={drawn:0,culled:0,tightCulled:0};
+const sculptStaticSpriteCacheEnabled=new URL(document.URL).searchParams.get('auditStaticSpriteCache')==='on';
+let sculptObjectPaintCounts={drawn:0,culled:0,tightCulled:0,cacheCandidates:0,cacheMatrixRejected:0};
 function draw(){
   framePending=false;
-  sculptObjectPaintCounts={drawn:0,culled:0,tightCulled:0};
+  sculptObjectPaintCounts={drawn:0,culled:0,tightCulled:0,cacheCandidates:0,cacheMatrixRejected:0};
   sculptStaticSpriteCache.beginFrame();
   // Invalidate only when a visible material frame actually changes. Keep
   // the sole native terrain/paint raster and all its occlusion semantics.
@@ -4122,6 +4122,7 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
   const waterfallArt=sculptObjectAsset(object.visual?.assetId);
   if(sculptStaticSpriteCacheEnabled&&bounds&&navigationTesting&&!objectEditing&&
       !foregroundRailOnly&&!waterfallArt?.animation){
+    sculptObjectPaintCounts.cacheCandidates++;
     const matrix=ctx.getTransform();
     if(matrix.a===matrix.d&&matrix.a>0&&matrix.b===0&&matrix.c===0){
       const sprite=sculptStaticSpriteCache.get({kind:object.kind,width,height,
@@ -4132,7 +4133,7 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
         ctx.drawImage(sprite.canvas,point.x+sprite.x,point.y+sprite.y,sprite.width,sprite.height);
         return;
       }
-    }
+    }else sculptObjectPaintCounts.cacheMatrixRejected++;
   }
   // Native drawing (pre-#468): no upper-cap clipping of WorldObjects.
   ctx.save();

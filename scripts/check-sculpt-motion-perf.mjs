@@ -11,7 +11,7 @@ export async function checkSculptMotionPerf({send,run,sleep,url}){
   // The preceding integration suite may leave a deliberate interrupted Combat
   // receipt. Only this disposable CI browser's session fixture is isolated.
   await run("sessionStorage.removeItem('gensrpg.capture.combat-handoff.v1');true");
-  const testUrl=new URL(url);if(!cacheOn)testUrl.searchParams.set('auditStaticSpriteCache','off');
+  const testUrl=new URL(url);testUrl.searchParams.set('auditStaticSpriteCache',cacheOn?'on':'off');
   await send('Page.navigate',{url:testUrl.href});
   let ready=false;
   for(let i=0;i<120&&!ready;i++){
@@ -45,6 +45,35 @@ export async function checkSculptMotionPerf({send,run,sleep,url}){
   }
   if(!loaded)throw Error('Motion audit: native road assets not loaded');
   if(water)await run(`(async()=>!!(await (await import('./src/render/animated-surface-sprites-v1.js')).loadAnimatedSurfaceAtlas('water.clear_blue')))()`);
+  // Native renderer versus cached composition, using the actual authored
+  // tree and native shadow painter. Report differences rather than declare
+  // equivalence solely from an FPS measurement.
+  if(objects&&cacheOn&&!water&&dpr===2){
+   const parity=await run(`(async()=>{
+    const {paintSculptStaticObjectV1,createSculptStaticSpriteCacheV1}=await import('./src/render/sculpt-static-sprite-cache-v1.js');
+    const {sculptStaticVisualBoundsV1}=await import('./src/render/sculpt-static-visual-bounds-v1.js');
+    const image=new Image();image.src='./assets/exploration/objects/trees/tree_snow_spruce_dense_01.webp';await image.decode();
+    const cache=createSculptStaticSpriteCacheV1(),results=[];
+    for(const lighting of [null,{directionDeg:45,flattenPct:40,shadowOpacityPct:35,ambientOcclusionPct:25,shadowColor:'#1a1b3a'}]){
+     for(const [angle,flipX] of [[0,false],[.2,true]]){
+      const args={image,kind:'tree',width:143.5,height:171.5,angle,flipX,pitch:Math.sin(55*Math.PI/180),footOffset:0,shadow:null,lighting};
+      const bounds=sculptStaticVisualBoundsV1(args);cache.beginFrame();
+      const sprite=cache.get(args,bounds,2);if(!sprite)throw Error('Parity sample cache unavailable');
+      for(const shift of [0,.25,.5]){
+       const make=()=>{const canvas=document.createElement('canvas');canvas.width=800;canvas.height=800;const c=canvas.getContext('2d',{willReadFrequently:true});c.fillStyle='#60764b';c.fillRect(0,0,800,800);c.setTransform(2,0,0,2,400+shift,500+shift);return c;};
+       const native=make(),cached=make();paintSculptStaticObjectV1(native,args);
+       cached.drawImage(sprite.canvas,sprite.x,sprite.y,sprite.width,sprite.height);
+       const a=native.getImageData(0,0,800,800).data,b=cached.getImageData(0,0,800,800).data;
+       let sum=0,peak=0,changed=0,strong=0;
+       for(let i=0;i<a.length;i+=4){const d=Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]));sum+=d;peak=Math.max(peak,d);if(d>0)changed++;if(d>12)strong++;}
+       results.push({lighting:!!lighting,angle,flipX,shift,meanMaxChannelDelta:sum/(800*800),peak,changed,strong});
+      }
+     }
+    }
+    return results;
+   })()`);
+   console.log('STATIC_SPRITE_PIXEL_PARITY '+JSON.stringify(parity));
+  }
   // Measure the existing collision owner with identical clear positions and an
   // immutable, native placement array; no replacement algorithm or mock.
   let collisionBenchmark=null;

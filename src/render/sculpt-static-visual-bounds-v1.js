@@ -29,9 +29,15 @@ export function sculptStaticVisualBoundsV1({kind,width,height,angle=0,flipX=fals
   // Native alpha mask may trim the image, so bound the FULL untrimmed
   // silhouette, including every rotation, offset and flatten setting.
   corners(-width/2,-height,width/2,0,(x,y)=>point(p.x+a*x+d*y,p.footY+b*x+e*y));
-  // Also bound the fallback rotated contact ellipse and ambient gradient.
-  const radius=Math.max(3,contact.radiusX,contact.radiusY);
-  corners(contact.x-radius,contact.y-radius,contact.x+radius,contact.y+radius);
+  // Bound the actual rotated fallback ellipse, not an oversized square
+  // with its horizontal radius on the vertical axis. Ambient is unrotated.
+  const fallbackTheta=(p.rotationDeg??0)*Math.PI/180;
+  const fc=Math.cos(fallbackTheta),fs=Math.sin(fallbackTheta);
+  const rx=Math.hypot(contact.radiusX*fc,contact.radiusY*fs);
+  const ry=Math.hypot(contact.radiusX*fs,contact.radiusY*fc);
+  corners(contact.x-rx,contact.y-ry,contact.x+rx,contact.y+ry);
+  const ax=Math.max(3,contact.radiusX*.72),ay=Math.max(2,contact.radiusY*.8);
+  corners(contact.x-ax,contact.y-ay,contact.x+ax,contact.y+ay);
  }
  if(![minX,minY,maxX,maxY].every(Number.isFinite))return null;
  return Object.freeze({minX,minY,maxX,maxY});
