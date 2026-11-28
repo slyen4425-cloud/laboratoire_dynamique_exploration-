@@ -196,10 +196,10 @@ export function drawOrganicPilot(ctx,terrain,{surface,rock,paintTop=null,...opti
 
 // Restrict first native-editor preview to the geometry validated in C1.
 // Return an explicit reason rather than silently replacing unsupported art.
-export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady=false,cliffMoss=false,drawOuterSouthRim=false,separatedWater=false,tile={width:28,height:21,rise:18}}={}){
+export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady=false,cliffMoss=false,drawOuterSouthRim=false,separatedWater=false,foregroundWater=false,tile={width:28,height:21,rise:18}}={}){
   if(!terrain||!Array.isArray(terrain.levels)||!terrain.levels.length)return 'Terrain indisponible';
   if(drawOuterSouthRim||tile.width!==28||tile.height!==21||tile.rise!==18)return 'Projection non compatible';
-  if(!separatedWater&&terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]))return 'Contact eau/lave : rendu natif intégré';
+  if(!separatedWater&&!foregroundWater&&terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]))return 'Contact eau/lave : rendu natif intégré';
   if(terrain.spheres?.length||terrain.ramps?.length)return 'Pentes ou reliefs sphériques : rendu natif conservé';
   if((paintSurface?.zones?.length&&!paintZonesReady)||paintSurface?.routes?.length||paintSurface?.rivers?.length)return 'Textures peintes ou routes : rendu natif conservé';
   if(overlays?.road?.visible)return 'Route exemple : désactive-la pour tester le filtre';
@@ -518,4 +518,27 @@ export function organicWaterSeparated(terrain,tile={width:28,height:21,rise:18})
   }
   if(!wet.length||!raised.length)return false;
   return !wet.some(a=>raised.some(b=>a.x<b.r&&b.x<a.r&&a.y<b.b&&b.y<a.b));
+}
+
+// C4: foreground low-plane water may overlap a cliff's projected foot.
+// It is drawn AFTER the same continuous organic cap/wall raster. Reject
+// any wet footprint that could instead be occluded by foreground land.
+// Deliberately conservative for rear/side water and raised wet floors.
+export function organicWaterForegroundCompatible(terrain,tile={width:28,height:21,rise:18}){
+  const {width:cols,height:rows,levels,waterLevels}=terrain;
+  if(!levels?.length||!waterLevels)return false;
+  const {width:w,height:h,rise}=tile,base=Math.min(...levels),pad=Math.max(w,h)+20;
+  const raised=[],wet=[];
+  for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+    const i=row*cols+col,z=levels[i],v=waterLevels[i],x=col*w,y=row*h;
+    if(z>base)raised.push({row,x:x-pad,r:x+w+pad,y:y-z*rise-pad,b:y+h-base*rise+pad});
+    if(v>z){
+      if(z!==base)return false;
+      wet.push({row,x:x-3,r:x+w+3,y:y-v*rise-3,b:y+h-base*rise+8});
+    }
+  }
+  if(!wet.length||!raised.length)return false;
+  const overlaps=(a,b)=>a.x<b.r&&b.x<a.r&&a.y<b.b&&b.y<a.b;
+  return wet.some(a=>raised.some(b=>overlaps(a,b)))&&
+    !wet.some(a=>raised.some(b=>b.row>=a.row&&overlaps(a,b)));
 }
