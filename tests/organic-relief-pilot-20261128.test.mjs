@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {contourAt,chamferLoop,reliefPlan,reliefWallPlan,organicPoint,normalizeReliefSettings,RELIEF_PRESETS,organicReliefPreviewBlockReason,organicReliefSafePatches,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,organicComplexProtectionBounds,organicReliefAtMapBorder,organicProjectedCellProtected} from '../prototypes/organic-relief-pilot.mjs';
+import {contourAt,chamferLoop,reliefPlan,reliefWallPlan,organicPoint,normalizeReliefSettings,RELIEF_PRESETS,organicReliefPreviewBlockReason,organicReliefSafePatches,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,organicComplexProtectionBounds,organicReliefAtMapBorder,organicProjectedCellProtected,organicReliefSegmentWindows,organicDryCornerPlan,organicWaterSeparated,organicWaterForegroundCompatible,organicWaterDepthGroups,organicWaterPlaneLevel} from '../prototypes/organic-relief-pilot.mjs';
 const t=(rows)=>({width:rows[0].length,height:rows.length,levels:rows.flat()});
 test('single continuous contour for connected staircase; no input mutation',()=>{
  const m=t([[0,1,1],[1,1,0],[1,0,0]]),before=JSON.stringify(m);
@@ -73,7 +73,8 @@ test('R5 front crest settings are independent from rear crest and lip',()=>{
 test('editor preview falls back rather than erasing unsupported native features',()=>{
  const m=t([[0,0,0],[0,4,0],[0,0,0]]),ok={texture:{width:128},rock:{}};
  assert.equal(organicReliefPreviewBlockReason(m,ok),'');
- assert.match(organicReliefPreviewBlockReason({...m,waterLevels:[1]},ok),/Eau/);
+ const wet={...m,waterLevels:[1,-1,-1,-1,-1,-1,-1,-1,-1]};
+ assert.equal(organicReliefPreviewBlockReason(wet,ok),'Contact eau/lave : rendu natif intégré');
  assert.match(organicReliefPreviewBlockReason(m,{...ok,paintSurface:{routes:[{}]}}),/routes/);
  assert.match(organicReliefPreviewBlockReason(m,{...ok,paintSurface:{zones:[{}]}}),/Textures/);
  assert.match(organicReliefPreviewBlockReason({...m,ramps:[{}]},ok),/Pentes/);
@@ -180,4 +181,109 @@ test('distant hill stays eligible beside a native ramp and sphere',()=>{
  assert.equal(organicReliefSafePatches(m).length,1);
  m.ramps[0]={x:200,y:350,length:220,width:40,rotationDeg:0};
  assert.equal(organicReliefSafePatches(m).length,0);
+});
+
+test('C2: border-connected mountain no longer loses the entire organic filter',()=>{
+ const w=48,h=32,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+ for(let row=5;row<=17;row++)for(let col=0;col<=10+Math.floor(row/2);col++)levels[row*w+col]=4;
+ const terrain={width:w,height:h,levels,waterLevels,
+   ramps:[{x:260,y:420,width:40,length:130,rotationDeg:0}],
+   spheres:[{x:1000,y:500,radius:50}]};
+ const before=JSON.stringify(terrain),paintSurface={routes:[{width:20,points:[{x:245,y:330},{x:245,y:440}]}]};
+ assert.equal(organicReliefSafePatches(terrain,{paintSurface}).length,0);
+ const windows=organicReliefSegmentWindows(terrain,{paintSurface,settings:{amount:.5}});
+ assert.ok(windows.length>20,'local protection must not disable a connected mountain');
+ assert.ok(windows.some(b=>b.x<160));
+ assert.ok(windows.every(b=>!organicProjectedCellProtected(organicComplexProtectionBounds(terrain),b.x,b.y,b.r-b.x,b.b-b.y)));
+ assert.equal(JSON.stringify(terrain),before);
+ assert.deepEqual(organicReliefSegmentWindows(terrain,{overlays:{road:{visible:true}}}),[]);
+});
+
+test('C3 dry chamfer requires a real convex dry front drop, never an equal-height seam',()=>{
+ const m=t([[0,0,0],[0,5,0],[0,0,0]]);m.waterLevels=Array(9).fill(-1);
+ const before=JSON.stringify(m);
+ assert.equal(organicDryCornerPlan(m,1,1,{amount:.5,organic:0}).length,2);
+ assert.deepEqual(organicDryCornerPlan(m,1,1,{amount:0}),[]);
+ assert.equal(JSON.stringify(m),before);
+ m.levels[3]=5;assert.equal(organicDryCornerPlan(m,1,1).length,1);
+ m.levels[8]=5;assert.deepEqual(organicDryCornerPlan(m,1,1),[]);
+ m.levels[7]=5;assert.deepEqual(organicDryCornerPlan(m,1,1),[]);
+ m.levels.fill(5);assert.deepEqual(organicDryCornerPlan(m,1,1),[]);
+});
+test('C3 dry bevel never creates a water or outside-map corner',()=>{
+ const m=t([[0,0,0],[0,5,0],[0,0,0]]);m.waterLevels=Array(9).fill(-1);m.waterLevels[7]=2;
+ assert.deepEqual(organicDryCornerPlan(m,1,1),[]);
+ m.waterLevels[7]=-1;m.levels[3]=5;
+ assert.ok(organicDryCornerPlan(m,0,1).every(c=>c.side!=='west'));
+});
+
+test('C3-c isolated water preserves full R5; touching or raised water does not',()=>{
+ const w=36,h=24,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+ for(let row=8;row<=11;row++)for(let col=5;col<=9;col++)levels[row*w+col]=4;
+ for(let row=16;row<=18;row++)for(let col=24;col<=27;col++)waterLevels[row*w+col]=2;
+ const terrain={width:w,height:h,levels,waterLevels},before=JSON.stringify(terrain);
+ assert.equal(organicWaterSeparated(terrain),true);
+ const options={texture:{width:32},rock:{}};
+ assert.match(organicReliefPreviewBlockReason(terrain,options),/eau/i);
+ assert.equal(organicReliefPreviewBlockReason(terrain,{...options,separatedWater:true}),'');
+ assert.equal(JSON.stringify(terrain),before);
+ waterLevels[12*w+7]=2;assert.equal(organicWaterSeparated(terrain),false);
+ waterLevels[12*w+7]=-1;waterLevels[9*w+7]=6;
+ assert.equal(organicWaterSeparated(terrain),false);
+});
+test('C3-c projected water overlap rejects even when logical cells are remote',()=>{
+ const w=24,h=32,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+ levels[20*w+9]=16;waterLevels[9*w+9]=2;
+ assert.equal(organicWaterSeparated({width:w,height:h,levels,waterLevels}),false);
+});
+
+test('C4 foreground water can overlap organic cliff foot, rear water stays protected',()=>{
+ const w=36,h=24,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+ for(let y=8;y<=11;y++)for(let x=5;x<=9;x++)levels[y*w+x]=4;
+ for(let y=12;y<=15;y++)for(let x=5;x<=9;x++)waterLevels[y*w+x]=2;
+ const terrain={width:w,height:h,levels,waterLevels},before=JSON.stringify(terrain);
+ assert.equal(organicWaterSeparated(terrain),false);
+ assert.equal(organicWaterForegroundCompatible(terrain),true);
+ assert.equal(organicReliefPreviewBlockReason(terrain,{texture:{width:32},rock:{},foregroundWater:true}),'');
+ assert.equal(JSON.stringify(terrain),before);
+ waterLevels[7*w+7]=2;assert.equal(organicWaterForegroundCompatible(terrain),false);
+ waterLevels[7*w+7]=-1;waterLevels[9*w+7]=6;assert.equal(organicWaterForegroundCompatible(terrain),false);
+});
+
+test('C5 dry north-edge plateau preserves attachment and full internal diagonals',()=>{
+ const m=t([[0,4,4,0,0],[0,4,4,4,0],[0,0,4,4,0],[0,0,0,0,0]]),before=JSON.stringify(m);
+ const ok={texture:{width:128},rock:{}};
+ assert.match(organicReliefPreviewBlockReason(m,ok),/bord/);
+ assert.equal(organicReliefPreviewBlockReason(m,{...ok,pinNorth:true}),'');
+ const p=reliefWallPlan(m,{amount:.5,pinNorth:true});
+ assert.ok(p.terraces[0].loops[0].some(v=>v[0]===28&&v[1]===0));
+ assert.ok(p.terraces[0].loops[0].some(v=>v[0]===84&&v[1]===0));
+ assert.ok(p.edges.some(e=>e.a[0]!==e.b[0]&&e.a[1]!==e.b[1]&&e.a[1]>0&&e.b[1]>0));
+ assert.equal(JSON.stringify(m),before);
+ m.levels[0]=4;assert.match(organicReliefPreviewBlockReason(m,{...ok,pinNorth:true}),/bord/);
+});
+
+test('C6 separates low-plane rear and front water; refuses ambiguous or raised wet floors',()=>{
+ const w=36,h=24,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+ for(let y=8;y<=11;y++)for(let x=5;x<=9;x++)levels[y*w+x]=4;
+ for(let y=4;y<=7;y++)for(let x=5;x<=9;x++)waterLevels[y*w+x]=2;
+ for(let y=12;y<=15;y++)for(let x=5;x<=9;x++)waterLevels[y*w+x]=2;
+ const terrain={width:w,height:h,levels,waterLevels},before=JSON.stringify(terrain);
+ const groups=organicWaterDepthGroups(terrain);
+ assert.equal(groups.behind.size,20);assert.equal(groups.front.size,20);
+ assert.ok(groups.behind.has(7*w+7));assert.ok(groups.front.has(12*w+7));
+ assert.equal(organicReliefPreviewBlockReason(terrain,{texture:{width:32},rock:{},depthOrderedWater:true}),'');
+ assert.equal(JSON.stringify(terrain),before);
+ waterLevels[9*w+4]=2;assert.equal(organicWaterDepthGroups(terrain),null);
+ waterLevels[9*w+4]=-1;waterLevels[9*w+7]=6;assert.equal(organicWaterDepthGroups(terrain),null);
+});
+
+test('C7 uniform water plane is compatible with raised floors and ambiguous sides; multiple planes remain protected',()=>{
+ const m=t([[0,4,4],[0,3,6],[0,0,0]]);m.waterLevels=[-1,-1,-1,5,5,-1,-1,-1,-1];
+ const before=JSON.stringify(m);
+ assert.equal(organicWaterPlaneLevel(m),5);
+ assert.equal(organicReliefPreviewBlockReason(t([[0,0,0],[0,4,0],[0,0,0]]),{texture:{width:32},rock:{},planeWater:true}),'');
+ assert.equal(JSON.stringify(m),before);
+ m.waterLevels[3]=2;assert.equal(organicWaterPlaneLevel(m),null);
+ m.waterLevels[3]=-1;m.waterLevels[4]=3;assert.equal(organicWaterPlaneLevel(m),null);
 });

@@ -35,11 +35,13 @@ export function contourAt(terrain,level){
 // Chamfer in CELL units, not projected pixels. Half a cell on a one-cell
 // staircase joins successive diagonals exactly, including concave turns.
 // This keeps each move inside the adjacent half-cell and never warps a texture.
-export function chamferLoop(loop,{width=28,height=21,amount=.5}={}){
+export function chamferLoop(loop,{width=28,height=21,amount=.5,pinNorth=false}={}){
   const a=Math.max(0,Math.min(.5,Number(amount)||0));
   const p=loop.map(([x,y])=>[x*width,y*height]);
   if(!a)return p;
   const out=p.flatMap((v,i)=>{
+    // Keep exact attachment at the north seam; interior corners stay organic.
+    if(pinNorth&&v[1]===0)return [v];
     const prev=p[(i+p.length-1)%p.length],next=p[(i+1)%p.length];
     const cut=q=>{const dx=q[0]-v[0],dy=q[1]-v[1];
       const len=Math.hypot(dx/width,dy/height),n=Math.min(len*.5,a);
@@ -55,10 +57,10 @@ export function chamferLoop(loop,{width=28,height=21,amount=.5}={}){
     return Math.abs(ax*by-ay*bx)>1e-8||ax*bx+ay*by<0;
   });
 }
-export function reliefPlan(terrain,{width=28,height=21,rise=18,amount=.5}={}){
+export function reliefPlan(terrain,{width=28,height=21,rise=18,amount=.5,pinNorth=false}={}){
   const base=Math.min(...terrain.levels),levels=[...new Set(terrain.levels)].sort((a,b)=>a-b);
   return {base,width,height,rise,terraces:levels.slice(1).map((level,i)=>({
-    level,lower:levels[i],loops:contourAt(terrain,level).map(l=>chamferLoop(l,{width,height,amount}))
+    level,lower:levels[i],loops:contourAt(terrain,level).map(l=>chamferLoop(l,{width,height,amount,pinNorth}))
   }))};
 }
 
@@ -100,10 +102,13 @@ export function organicPoint([x,y],strength=.7){
   return [x+s*(1.8*Math.sin(y*.085+x*.042)+.9*Math.sin(x*.23-y*.09)),
     y+s*(2.1*Math.sin(x*.072-y*.037)+.7*Math.sin(y*.21+x*.11))];
 }
-function pathLoop(ctx,loop,z,strength){
+function projectedOrganicPoint(point,strength,pinNorth){
+  return pinNorth&&point[1]===0?point:organicPoint(point,strength);
+}
+function pathLoop(ctx,loop,z,strength,pinNorth=false){
   let first=true;
   for(let i=0;i<loop.length;i++)for(const point of splitEdge(loop[i],loop[(i+1)%loop.length]).slice(0,-1)){
-    const [x,y]=organicPoint(point,strength);
+    const [x,y]=projectedOrganicPoint(point,strength,pinNorth);
     if(first){ctx.moveTo(x,y-z);first=false;}else ctx.lineTo(x,y-z);
   }
   ctx.closePath();
@@ -111,9 +116,9 @@ function pathLoop(ctx,loop,z,strength){
 function quad(ctx,a,b,top,bottom){ctx.moveTo(a[0],a[1]-top);ctx.lineTo(b[0],b[1]-top);
   ctx.lineTo(b[0],b[1]-bottom);ctx.lineTo(a[0],a[1]-bottom);ctx.closePath();}
 // Presentation-only settings: no terrain mutation or saved schema changes.
-export function drawOrganicPilot(ctx,terrain,{surface,rock,paintTop=null,...options}={}){
+export function drawOrganicPilot(ctx,terrain,{surface,rock,paintTop=null,pinNorth=false,paintBaseWater=null,occlusionMask=null,...options}={}){
   const {amount,ambient,lip,organic,shadowWidth,contrast,rearWidth,rearOpacity,frontWidth,frontOpacity}=normalizeReliefSettings(options);
-  const p=reliefWallPlan(terrain,{amount});const {width:w,height:h,rise}=p;
+  const p=reliefWallPlan(terrain,{amount,pinNorth});const {width:w,height:h,rise}=p;
   const ground=ctx.createPattern(surface,'repeat'),wall=ctx.createPattern(rock,'repeat');
   if(!ground||!wall)throw Error('Canonical textures unavailable');
   if(ground.setTransform&&typeof DOMMatrix!=='undefined')ground.setTransform(new DOMMatrix().scale(.55));
@@ -121,11 +126,13 @@ export function drawOrganicPilot(ctx,terrain,{surface,rock,paintTop=null,...opti
   const shade=Math.max(0,Math.min(1,ambient));
   const extent=[-4,-16*rise-4,terrain.width*w+8,terrain.height*h+16*rise+8];
   const edges=p.edges.map(e=>({...e,front:e.b[0]<e.a[0]-1e-8,
-    a:organicPoint(e.a,strength),b:organicPoint(e.b,strength)}));
+    a:projectedOrganicPoint(e.a,strength,pinNorth),b:projectedOrganicPoint(e.b,strength,pinNorth)}));
   ctx.save();ctx.fillStyle=ground;ctx.fillRect(0,-p.base*rise,terrain.width*w,terrain.height*h+p.base*rise);
   // Reuse the native WorldSurface painter at the projected altitude; the
   // continuous top shape, not a square cell or second texture model, clips it.
   if(paintTop){ctx.save();ctx.beginPath();ctx.rect(0,-p.base*rise,terrain.width*w,terrain.height*h);ctx.clip();paintTop(p.base);ctx.restore();}
+  if(paintBaseWater)paintBaseWater();
+  if(occlusionMask){occlusionMask.save();occlusionMask.globalCompositeOperation='destination-out';occlusionMask.globalAlpha=1;occlusionMask.fillStyle='#fff';}
   for(const t of p.terraces){
     const top=t.level*rise,active=edges.filter(e=>e.upper===t.level);
     const front=active.filter(e=>e.front);
@@ -143,6 +150,8 @@ export function drawOrganicPilot(ctx,terrain,{surface,rock,paintTop=null,...opti
     // rock texture borders, no semi-transparent seams between segments.
     ctx.beginPath();for(const e of front)quad(ctx,e.a,e.b,top,e.lower*rise);
     ctx.fillStyle=wall;ctx.fill();
+    // Remove animated water exactly where the same opaque organic wall hides it.
+    if(occlusionMask){occlusionMask.beginPath();for(const e of front)quad(occlusionMask,e.a,e.b,top,e.lower*rise);occlusionMask.fill();}
     // Shade by normalized height within the full local cliff, not by
     // global Y or intermediate terrace. The gradient follows the edge.
     for(const e of front){
@@ -160,8 +169,9 @@ export function drawOrganicPilot(ctx,terrain,{surface,rock,paintTop=null,...opti
       ctx.beginPath();quad(ctx,a,b,top,e.lower*rise);ctx.fillStyle=g;ctx.fill();
     }
     // Same silhouette and same unwarped surface pattern as the wall.
-    ctx.beginPath();for(const loop of t.loops)pathLoop(ctx,loop,top,strength);
+    ctx.beginPath();for(const loop of t.loops)pathLoop(ctx,loop,top,strength,pinNorth);
     ctx.fillStyle=ground;ctx.fill('evenodd');
+    if(occlusionMask){occlusionMask.beginPath();for(const loop of t.loops)pathLoop(occlusionMask,loop,top,strength,pinNorth);occlusionMask.fill('evenodd');}
     // Altitude cue is subtle and continuous, not a per-tile tint.
     ctx.save();ctx.clip('evenodd');
     if(paintTop)paintTop(t.level);
@@ -185,21 +195,22 @@ export function drawOrganicPilot(ctx,terrain,{surface,rock,paintTop=null,...opti
     // Optional neutral front crest, clipped to the top surface, independent
     // of rear outline and material lip. Never paint a brown band on the rock.
     if(frontWidth>0&&frontOpacity>0){
-      ctx.save();ctx.beginPath();for(const loop of t.loops)pathLoop(ctx,loop,top,strength);
+      ctx.save();ctx.beginPath();for(const loop of t.loops)pathLoop(ctx,loop,top,strength,pinNorth);
       ctx.clip('evenodd');ctx.beginPath();for(const e of front){ctx.moveTo(e.a[0],e.a[1]-top);ctx.lineTo(e.b[0],e.b[1]-top);}
       ctx.lineWidth=frontWidth*2;ctx.lineCap='round';ctx.lineJoin='round';
       ctx.strokeStyle='rgba(20,28,34,'+frontOpacity+')';ctx.stroke();ctx.restore();
     }
   }
+  occlusionMask?.restore();
   ctx.restore();return p;
 }
 
 // Restrict first native-editor preview to the geometry validated in C1.
 // Return an explicit reason rather than silently replacing unsupported art.
-export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady=false,cliffMoss=false,drawOuterSouthRim=false,tile={width:28,height:21,rise:18}}={}){
+export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady=false,cliffMoss=false,drawOuterSouthRim=false,separatedWater=false,foregroundWater=false,depthOrderedWater=false,planeWater=false,pinNorth=false,tile={width:28,height:21,rise:18}}={}){
   if(!terrain||!Array.isArray(terrain.levels)||!terrain.levels.length)return 'Terrain indisponible';
   if(drawOuterSouthRim||tile.width!==28||tile.height!==21||tile.rise!==18)return 'Projection non compatible';
-  if(terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]))return 'Eau/lave : rendu natif conservé';
+  if(!separatedWater&&!foregroundWater&&!depthOrderedWater&&!planeWater&&terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]))return 'Contact eau/lave : rendu natif intégré';
   if(terrain.spheres?.length||terrain.ramps?.length)return 'Pentes ou reliefs sphériques : rendu natif conservé';
   if((paintSurface?.zones?.length&&!paintZonesReady)||paintSurface?.routes?.length||paintSurface?.rivers?.length)return 'Textures peintes ou routes : rendu natif conservé';
   if(overlays?.road?.visible)return 'Route exemple : désactive-la pour tester le filtre';
@@ -207,7 +218,7 @@ export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,t
   if(!texture||!(texture.naturalWidth??texture.width)||!rock)return 'Textures en cours de chargement';
   const low=Math.min(...terrain.levels),{width:w,height:h}=terrain;
   for(let y=0;y<h;y++)for(let x=0;x<w;x++)
-    if((x===0||y===0||x===w-1||y===h-1)&&terrain.levels[y*w+x]!==low)
+    if((x===0||(!pinNorth&&y===0)||x===w-1||y===h-1)&&terrain.levels[y*w+x]!==low)
       return 'Relief au bord de la carte : rendu natif conservé';
   return '';
 }
@@ -421,4 +432,204 @@ export function drawOrganicWetWall(ctx,{x,y,width,height,settings}){
   gradient.addColorStop(1,'rgba(20,26,30,'+Math.min(.85,.45*settings.contrast+.30*settings.ambient)+')');
   ctx.fillStyle=gradient;ctx.fillRect(x,y,width,height);
   ctx.restore();
+}
+
+// C2: a connected hill is not a unit of protection. Use the actual
+// contour edges and their projected local wall/crest/shadow footprint.
+// A protected crossing rejects only the adjoining short segment.
+// The same organic raster renderer is used, never a second relief model.
+export function organicReliefSegmentWindows(terrain,{paintSurface,paintZonesReady=false,overlays,settings={},tile={width:28,height:21,rise:18}}={}){
+  if(overlays?.road?.visible||!terrain?.levels?.length)return [];
+  const {width:w,height:h,rise}=tile,{width:cols,height:rows,levels,waterLevels}=terrain;
+  const values=normalizeReliefSettings(settings);
+  const bounds=organicComplexProtectionBounds(terrain,tile);if(!bounds)return [];
+  const protectedBoxes=[...bounds];
+  const protect=(x,y,r,b)=>protectedBoxes.push({x,y,r,b});
+  const lower=Math.min(...levels);
+  const hasRoads=!!paintSurface?.routes?.length;
+  // Preserve the full native road and its border footprint on every
+  // authored height, including where it crosses a cliff or stairs.
+  for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+    const i=row*cols+col,z=levels[i],water=waterLevels?.[i]??-1;
+    const x=col*w,y=row*h;
+    if(water>z)protect(x-w,y-Math.max(water,z)*rise-h,x+2*w,y+2*h-lower*rise);
+    if(hasRoads&&organicWetCornerRoadProtected(paintSurface,col,row,w,h))
+      protect(x-5,y-z*rise-5,x+w+5,y+h-z*rise+5);
+  }
+  // Missing textures must never be replaced by the base material.
+  for(const f of [...(paintZonesReady?[]:(paintSurface?.zones??[])),...(paintSurface?.rivers??[])]){
+    const pts=f.points??[];if(!pts.length||pts.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)))return [];
+    const pad=(Number(f.width)||0)*.5*Math.SQRT2+12;
+    for(let row=Math.max(0,Math.floor((Math.min(...pts.map(p=>p.y))-pad)/h));row<=Math.min(rows-1,Math.floor((Math.max(...pts.map(p=>p.y))+pad)/h));row++)
+      for(let col=Math.max(0,Math.floor((Math.min(...pts.map(p=>p.x))-pad)/w));col<=Math.min(cols-1,Math.floor((Math.max(...pts.map(p=>p.x))+pad)/w));col++){
+        const z=levels[row*cols+col]*rise;protect(col*w-5,row*h-z-5,(col+1)*w+5,(row+1)*h-z+5);
+      }
+  }
+  // A 7px segment is long enough to follow a continuous terrace while
+  // allowing the next stretch to remain organic after a local protection.
+  const plan=reliefWallPlan(terrain,{width:w,height:h,rise,amount:0});
+  const pad=Math.ceil(Math.max(w*.5+4,h*.5+4,values.shadowWidth*.5+4,values.frontWidth+4,values.rearWidth+4));
+  const windows=[],seen=new Set();
+  const overlaps=(a,b)=>a.x<b.r&&b.x<a.r&&a.y<b.b&&b.y<a.b;
+  for(const e of plan.edges){
+    const [ax,ay]=e.a,[bx,by]=e.b;
+    // No new outside-world cliff. Interior edges of a border-connected
+    // plateau remain eligible, even when the component itself is enormous.
+    if((ax===bx&&(ax===0||ax===cols*w))||(ay===by&&(ay===0||ay===rows*h)))continue;
+    const front=bx<ax,east=ax===bx&&by>ay;
+    const top=e.upper*rise,bottom=(front||east?e.lower:e.upper)*rise;
+    const box={x:Math.max(0,Math.min(ax,bx)-pad),r:Math.min(cols*w,Math.max(ax,bx)+pad),
+      y:Math.max(-lower*rise,Math.min(ay,by)-top-pad),
+      b:Math.min(rows*h,Math.max(ay,by)-bottom+pad)};
+    if(box.r<=box.x||box.b<=box.y||protectedBoxes.some(p=>overlaps(box,p)))continue;
+    const k=[box.x,box.y,box.r,box.b].join(':');
+    if(!seen.has(k)){seen.add(k);windows.push(box);}
+  }
+  return windows;
+}
+
+// C3: a dry chamfer requires a REAL convex front height drop. Never paint
+// a diagonal where equal-height or submerged neighbours meet. The bevel
+// changes only the material boundary inside the existing top silhouette.
+export function organicDryCornerPlan(terrain,col,row,settings={}){
+  const {width:w,height:h,levels,waterLevels}=terrain;
+  const {amount,organic}=normalizeReliefSettings(settings);
+  if(!amount||col<0||row<0||col>=w||row+1>=h)return [];
+  const i=row*w+col,z=levels[i],dryLower=(x,y)=>{
+    if(x<0||y<0||x>=w||y>=h)return false;
+    const n=y*w+x;
+    return levels[n]<z&&(waterLevels?.[n]??-1)<=levels[n];
+  };
+  if((waterLevels?.[i]??-1)>z||!dryLower(col,row+1))return [];
+  const out=[];
+  for(const [side,dx] of [['west',-1],['east',1]]){
+    if(!dryLower(col+dx,row)||!dryLower(col+dx,row+1))continue;
+    const variation=1-organic*.18*(.5+.5*Math.sin(col*17.7+row*9.3+dx));
+    out.push({side,amount:amount*variation});
+  }
+  return out;
+}
+
+// C3-c: a lake on the lowest plane, away from projected cliffs, needs no
+// terrain fallback. Include the full possible chamfer/shadow reach and
+// water wall footprint, not just adjacency in the logical grid.
+// Return false for ANY uncertain case; mixed/contact maps use native order.
+export function organicWaterSeparated(terrain,tile={width:28,height:21,rise:18}){
+  const {width:cols,height:rows,levels,waterLevels}=terrain;
+  if(!levels?.length||!waterLevels)return false;
+  const {width:w,height:h,rise}=tile,base=Math.min(...levels),pad=Math.max(w,h)+20;
+  const raised=[],wet=[];
+  for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+    const i=row*cols+col,z=levels[i],v=waterLevels[i],x=col*w,y=row*h;
+    if(z>base)raised.push({x:x-pad,r:x+w+pad,y:y-z*rise-pad,b:y+h-base*rise+pad});
+    if(v>z){
+      if(z!==base)return false;
+      wet.push({x:x-3,r:x+w+3,y:y-v*rise-3,b:y+h-base*rise+8});
+    }
+  }
+  if(!wet.length||!raised.length)return false;
+  return !wet.some(a=>raised.some(b=>a.x<b.r&&b.x<a.r&&a.y<b.b&&b.y<a.b));
+}
+
+// C4: foreground low-plane water may overlap a cliff's projected foot.
+// It is drawn AFTER the same continuous organic cap/wall raster. Reject
+// any wet footprint that could instead be occluded by foreground land.
+// Deliberately conservative for rear/side water and raised wet floors.
+export function organicWaterForegroundCompatible(terrain,tile={width:28,height:21,rise:18}){
+  const {width:cols,height:rows,levels,waterLevels}=terrain;
+  if(!levels?.length||!waterLevels)return false;
+  const {width:w,height:h,rise}=tile,base=Math.min(...levels),pad=Math.max(w,h)+20;
+  const raised=[],wet=[];
+  for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+    const i=row*cols+col,z=levels[i],v=waterLevels[i],x=col*w,y=row*h;
+    if(z>base)raised.push({row,x:x-pad,r:x+w+pad,y:y-z*rise-pad,b:y+h-base*rise+pad});
+    if(v>z){
+      if(z!==base)return false;
+      wet.push({row,x:x-3,r:x+w+3,y:y-v*rise-3,b:y+h-base*rise+8});
+    }
+  }
+  if(!wet.length||!raised.length)return false;
+  const overlaps=(a,b)=>a.x<b.r&&b.x<a.r&&a.y<b.b&&b.y<a.b;
+  return wet.some(a=>raised.some(b=>overlaps(a,b)))&&
+    !wet.some(a=>raised.some(b=>b.row>=a.row&&overlaps(a,b)));
+}
+
+// C6: partition low-plane water by relative depth, without changing the
+// terrain. Ambiguous projected overlap with both front and rear land remains
+// native until the general depth compositor is available.
+export function organicWaterDepthGroups(terrain,tile={width:28,height:21,rise:18}){
+  const {width:cols,height:rows,levels,waterLevels}=terrain;
+  if(!levels?.length||!waterLevels)return null;
+  const {width:w,height:h,rise}=tile,base=Math.min(...levels),pad=Math.max(w,h)+20;
+  const raised=[],wet=[];
+  for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+    const i=row*cols+col,z=levels[i],v=waterLevels[i],x=col*w,y=row*h;
+    if(z>base)raised.push({row,x:x-pad,r:x+w+pad,y:y-z*rise-pad,b:y+h-base*rise+pad});
+    if(v>z){
+      if(z!==base)return null;
+      wet.push({i,row,x:x-3,r:x+w+3,y:y-v*rise-3,b:y+h-base*rise+8});
+    }
+  }
+  const overlaps=(a,b)=>a.x<b.r&&b.x<a.r&&a.y<b.b&&b.y<a.b;
+  const behind=new Set(),front=new Set();
+  for(const a of wet){
+    let earlier=false,later=false;
+    for(const b of raised)if(overlaps(a,b)){
+      if(b.row<a.row)earlier=true;else later=true;
+      if(earlier&&later)return null;
+    }
+    (later?behind:front).add(a.i);
+  }
+  if(!behind.size)return null;
+  // Preserve the native wet-to-wet painter order for any projected overlap.
+  // Do not reorder coplanar shore cells in the same row.
+  for(const a of wet)if(front.has(a.i))
+    for(const b of wet)if(behind.has(b.i)&&a.row<=b.row&&overlaps(a,b))return null;
+  return {behind,front};
+}
+
+// C7: a horizontal water surface has an exact depth comparison with the
+// projected land: at the same screen point, a higher Z is further forward.
+// Only uniform wet elevations use this first plane compositor. Preserve
+// native handling of water-to-water vertical drops.
+export function organicWaterPlaneLevel(terrain){
+  let plane=null;
+  for(let i=0;i<(terrain.waterLevels?.length??0);i++){
+    const z=terrain.waterLevels[i];
+    if(z<=terrain.levels[i])continue;
+    if(plane!==null&&plane!==z)return null;
+    plane=z;
+  }
+  return plane;
+}
+
+// Intersect the drawable water with the complement of each opaque organic
+// cap and visible rock segment above its plane. Same paths, perturbation and
+// altitude as drawOrganicPilot; no rectangular replacement of land or second
+// terrain raster. Caller saves/restores the context, including animation mask.
+export function clipOrganicWaterPlane(ctx,terrain,plan,level,{pinNorth=false,...options}={}){
+  const {amount,organic}=normalizeReliefSettings(options);
+  const strength=amount>0?organic:0,{width:w,height:h,rise}=plan;
+  const plane=level*rise;
+  const extent=[-16,-16*rise-32,terrain.width*w+32,terrain.height*h+16*rise+64];
+  // Limit costly individual wall clips to the actual projected wet area.
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  for(let i=0;i<terrain.levels.length;i++)if(terrain.waterLevels[i]>terrain.levels[i]){
+    const x=i%terrain.width*w,y=Math.floor(i/terrain.width)*h-plane;
+    minX=Math.min(minX,x-8);minY=Math.min(minY,y-8);
+    maxX=Math.max(maxX,x+w+8);maxY=Math.max(maxY,y+h+12);
+  }
+  for(const t of plan.terraces)if(t.level>level){
+    ctx.beginPath();ctx.rect(...extent);
+    for(const loop of t.loops)pathLoop(ctx,loop,t.level*rise,strength,pinNorth);
+    ctx.clip('evenodd');
+  }
+  for(const e of plan.edges){
+    if(e.upper<=level||e.b[0]>=e.a[0]-1e-8)continue;
+    const a=projectedOrganicPoint(e.a,strength,pinNorth),b=projectedOrganicPoint(e.b,strength,pinNorth);
+    const top=e.upper*rise,bottom=Math.max(e.lower,level)*rise;
+    if(Math.max(a[0],b[0])<minX||Math.min(a[0],b[0])>maxX||
+       Math.max(a[1],b[1])-bottom<minY||Math.min(a[1],b[1])-top>maxY)continue;
+    ctx.beginPath();ctx.rect(...extent);quad(ctx,a,b,top,bottom);ctx.clip('evenodd');
+  }
 }
