@@ -5118,7 +5118,9 @@ try{
   let reloadedMap=null;
   for(let i=0;i<90;i++){
     await sleep(110);
-    try{reloadedMap=await run("window.__sculptWorldProbe?.()??null");}catch{}
+    // The editor probe is installed before the real boot mask is released.
+    // A reload is not yet interactive while that intentional mask is up.
+    try{reloadedMap=await run("document.documentElement.classList.contains('sculpt-world-editor-booting')?null:(window.__sculptWorldProbe?.()??null)");}catch{}
     if(reloadWarning)break;
     if(reloadedMap?.areaId)break;
   }
@@ -5132,7 +5134,7 @@ try{
     const button=document.querySelector('#world-workspace-return-float');
     const r=button.getBoundingClientRect();
     const element=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
-    return {display:getComputedStyle(button).display,fullscreen:
+    return {hit:element?.id??element?.tagName,bootMask:document.documentElement.classList.contains('sculpt-world-editor-booting'),display:getComputedStyle(button).display,fullscreen:
       document.body.classList.contains('sculpt-immersive'),
       x:r.x+r.width/2,y:r.y+r.height/2,
       width:r.width,height:r.height,
