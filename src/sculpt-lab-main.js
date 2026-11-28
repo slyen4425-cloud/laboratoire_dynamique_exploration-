@@ -84,7 +84,7 @@ import {createObjectLibraryLayoutControls} from './objects/object-library-layout
 import {resolveWorldObjectPlacements} from './world/world-object-placement-model.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71-waterfalls-v3-ramp-v77';
 import {sculptObjectVisualRect,findSculptVisualObjectAtPoint} from './render/sculpt-object-picking.js?rev=sculpt-bridge-deck-anchor-v67-deck-v70-rails-v71-directions-v72-stairs-dynamic-v78-ramp-v77';
 import {sculptBridgeForegroundRegions,sculptBridgeVisualFootLift,sculptBridgeDeckArtShift} from './render/sculpt-bridge-deck-layers.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-vertical-v73';
-import {isBlocked} from './core/collision.js?rev=sculpt-bridge-crossing-v60-deck-v70-rails-v71-north-r2-sphere-v76-stairs-v78';
+import {isBlocked,createWorldObjectCollisionCacheV1} from './core/collision.js?rev=sculpt-bridge-crossing-v60-deck-v70-rails-v71-north-r2-sphere-v76-stairs-v78';
 import {SCULPT_OBJECT_LIMIT,sculptObjectCanOccupyCell,listSculptPlaceableDefinitions,appendSculptPreviewObject,
   updateSculptPreviewObject,sculptPreviewVariants,
   removeSculptPreviewObject,findSculptPreviewObjectNear,serializeSculptPreviewScene,
@@ -3072,9 +3072,10 @@ function activeSculptBridge(){
     sculptBridgeDeckAt([bridge],navActor.x,navActor.y,
       Math.max(0,Number(navActor.radius)||0)))??null;
 }
+const sculptObjectCollisionCache=createWorldObjectCollisionCacheV1();
 function navigationContext(){
   const maxStep=navigationMaxStep();
-  return {objectCatalog:activeSculptCollisionCatalog(),
+  return {objectCatalog:activeSculptCollisionCatalog(),objectCollisionCache:sculptObjectCollisionCache,
     sculptNavigation:{terrain,cellWidth:SCULPT_TILE.width,
       cellHeight:SCULPT_TILE.height,projectionRise:SCULPT_TILE.rise,
        maxStepUp:maxStep,maxStepDown:maxStep,

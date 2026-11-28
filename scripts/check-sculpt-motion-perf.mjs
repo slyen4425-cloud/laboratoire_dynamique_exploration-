@@ -48,7 +48,7 @@ export async function checkSculptMotionPerf({send,run,sleep,url}){
   // immutable, native placement array; no replacement algorithm or mock.
   let collisionBenchmark=null;
   if(dpr===2)collisionBenchmark=await run(`(async()=>{
-   const {isBlocked}=await import('./src/core/collision.js');
+   const {isBlocked,createWorldObjectCollisionCacheV1}=await import('./src/core/collision.js');
    const {normalizeWorldObjectPlacements}=await import('./src/world/world-object-placement-model.js');
    const {sculptPreviewCollisionCatalog}=await import('./src/core/sculpt-preview-object-collisions.js');
    const scene=JSON.parse(document.getElementById('json').value);
@@ -56,13 +56,13 @@ export async function checkSculptMotionPerf({send,run,sleep,url}){
    const entity={radius:5,locomotion:{modes:['ground']}};
    const world={width:1792,height:840,objects:placements,obstacles:[]};
    const context={objectCatalog:sculptPreviewCollisionCatalog};
-   let blocked=0;const batches=[];
-   for(let pass=0;pass<6;pass++){
-    const begin=performance.now();for(let i=0;i<200;i++)blocked+=Number(isBlocked(world,entity,100+(i%100)*9,73.5,undefined,context));
-    const elapsed=performance.now()-begin;if(pass)batches.push(elapsed/200);
-   }
-   if(blocked)throw Error('Collision benchmark corridor obstructed');
-   return {objects:placements.length,msPerQuery:batches,medianMs:batches.slice().sort((a,b)=>a-b)[2]};
+   const measure=ctx=>{let blocked=0;const batches=[];
+    for(let pass=0;pass<6;pass++){
+     const begin=performance.now();for(let i=0;i<200;i++)blocked+=Number(isBlocked(world,entity,100+(i%100)*9,73.5,undefined,ctx));
+     const elapsed=performance.now()-begin;if(pass)batches.push(elapsed/200);
+    }
+    if(blocked)throw Error('Collision benchmark corridor obstructed');return {msPerQuery:batches,medianMs:batches.slice().sort((a,b)=>a-b)[2]};};
+   return {objects:placements.length,baseline:measure(context),cached:measure({...context,objectCollisionCache:createWorldObjectCollisionCacheV1()})};
   })()`);
   await send('Emulation.setCPUThrottlingRate',{rate:cpu});
   const activated=await run(`(()=>{

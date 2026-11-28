@@ -1488,3 +1488,7 @@ Départ `d55dd4d4f565baefc66bc5ccbde2f10e501f67fe`, checkpoint `checkpoint/explo
 
 
 - Routes V3, reprise du 28/11 : autorisation explicite auteur de fusion laboratoire malgré publication PWA eau/lave en cours. Base main 647e41953c3c38caa150289d468e8426b784208d (correctif eau/lave sans quadrillage, CI 46112505920, publication 46112505965). Réintégration exacte des sept hunks du main dans cinq fichiers partagés, tests de rendu eau/lave conservés. Candidat précédent 22b306015f27c2312adad1a2c8eb840022ea1716 (CI 46074463967, assemblage 46074463930 GREEN). Revalider CI et assemblage du nouveau SHA avant fusion PR #572 ; aucun raccord Capture/PWA, aucune modification d'autre dépôt. Vérifier ensuite publication HTTPS exacte.
+
+
+## Audit fluidité R3 (NON GREEN)
+R2 run 46175758898 : DPR1 60 FPS ; DPR2 CPU2x 41 FPS sans objets et 4 FPS avec 900 arbres (avec ou sans eau), p95 ~250 ms. Collision nue 0,289 ms/requête à 900 objets. Profiler confirme résolution placements et rectangles, drawImage important ; pas de reconstruction terrain. Échec CI ultérieur : smoke fringe GREEN fonctionnel puis ENOTEMPTY nettoyage profil Chrome, attendre exit exact avant rm. R3 cache collision dérivé par identité d'array immuable et catalogue, grille 128 unités conservatrice, test A/B booléens et benchmark ancien vs cache; pas de changement format, dessin, relief, PWA ni sauvegardes. Aucune publication avant validation.

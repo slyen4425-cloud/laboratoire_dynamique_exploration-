@@ -120,7 +120,10 @@ try{
   console.log('GREEN Chromium decorative edge: 4 sides, touch sculpt, original 36x24 gameplay footprint');
 }finally{
   try{socket?.close()}catch{}
-  try{chrome?.kill('SIGKILL')}catch{}
+  if(chrome&&chrome.exitCode===null&&chrome.signalCode===null){
+    const exited=new Promise(ok=>chrome.once('exit',ok));
+    chrome.kill('SIGKILL');await exited;
+  }
   await rm(profile,{recursive:true,force:true});
   await new Promise(ok=>server.close(ok));
 }
