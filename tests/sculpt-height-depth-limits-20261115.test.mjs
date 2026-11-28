@@ -58,9 +58,10 @@ test('editor and play reuse ONE cached terrain raster with pre-#468 object paint
   assert.doesNotMatch(editor,/cliffOcclusionImage|maskCtx\.globalCompositeOperation|sculptCliffOcclusionRectsV1/);
   assert.equal((editor.match(/drawOuterSouthRim:false/g)||[]).length,3,
     'cached, direct and decorative-fringe terrain draws retain the author-approved natural edge');
-  assert.match(editor,/function visualDecorativeFringe\(\)/);
-  assert.match(editor,/visualFringeCache=createSculptDecorativeFringeV1\(decorativeFringeArea\(\)\)/);
-  assert.match(editor,/if\(!sculptWorldDraft\|\|!sculptWorldAreaMounted\)return null/);
+  // C9 intentionally retires the artificial ring, not the terrain raster.
+  assert.match(editor,/function visualDecorativeFringe\(\)\{return null;\}/);
+  assert.doesNotMatch(editor,/visualFringeCache=createSculptDecorativeFringeV1\(decorativeFringeArea\(\)\)/);
+  assert.doesNotMatch(editor,/^  drawDecorativeFringeTerrain\(\);/m);
   assert.match(editor,/fringeRasterCache\.clear\(\)/);
   assert.doesNotMatch(editor,/paddingY=7\*SCULPT_TILE/);
 });

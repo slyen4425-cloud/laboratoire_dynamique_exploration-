@@ -7,7 +7,7 @@ import {sculptObjectInFrontOfCliffV1} from '../src/render/sculpt-cliff-object-de
 const main=readFileSync(new URL('../src/sculpt-lab-main.js',import.meta.url),'utf8');
 test('pre-#468 hero path: one native painter, no cliff redraw over it',()=>{
   const begin=main.indexOf('  if(navigationTesting){\n    // V57:');
-  const end=main.indexOf('  drawEditorPlayableLimit();',begin);
+  const end=main.indexOf('  const lighting=currentSculptLighting();',begin);
   assert.ok(begin>0&&end>begin);
   const foreground=main.slice(begin,end);
   assert.equal((foreground.match(/drawNavigationActor\(\)/g)||[]).length,1);
