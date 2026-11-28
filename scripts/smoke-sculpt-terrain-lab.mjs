@@ -238,8 +238,18 @@ try{
     const second=drawSculptTerrain(b.g,{...args,terrain,organicReliefPreview:{}});
     drawSculptTerrain(native.g,{...args,terrain});
     const region=(v,x,y,w,h)=>Array.from(v.g.getImageData(x,y+288,w,h).data).join(',');
+    const aPixels=a.g.getImageData(470,378,180,265).data,bPixels=b.g.getImageData(470,378,180,265).data;
+    let changed=0,maxDelta=0,sum=0,minX=180,minY=265,maxX=-1,maxY=-1;const examples=[];
+    for(let i=0;i<aPixels.length;i+=4){
+      const d=Math.max(...[0,1,2,3].map(k=>Math.abs(aPixels[i+k]-bPixels[i+k])));
+      if(!d)continue;
+      const x=(i/4)%180,y=Math.floor(i/4/180);
+      changed++;sum+=d;maxDelta=Math.max(maxDelta,d);
+      minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+      if(examples.length<8)examples.push({x:x+470,y:y+90,a:Array.from(aPixels.slice(i,i+4)),b:Array.from(bPixels.slice(i,i+4))});
+    }
     return {beforeMode:first.organicReliefMode,afterMode:second.organicReliefMode,reason:second.organicReliefFallbackReason,
-      remoteExact:region(a,470,90,180,265)===region(b,470,90,180,265),
+      remoteExact:changed===0,remoteDiff:{changed,maxDelta,sum,bounds:[minX+470,minY+90,maxX+470,maxY+90],examples},
       northDifferent:region(b,90,-105,240,190)!==region(native,90,-105,240,190),unchanged:before===JSON.stringify(terrain)};
   })()`);
   if(northEdgeGate.beforeMode!=='full'||northEdgeGate.afterMode!=='full'||!northEdgeGate.remoteExact||!northEdgeGate.northDifferent||!northEdgeGate.unchanged)
