@@ -249,3 +249,16 @@ test('C4 foreground water can overlap organic cliff foot, rear water stays prote
  waterLevels[7*w+7]=2;assert.equal(organicWaterForegroundCompatible(terrain),false);
  waterLevels[7*w+7]=-1;waterLevels[9*w+7]=6;assert.equal(organicWaterForegroundCompatible(terrain),false);
 });
+
+test('C5 dry north-edge plateau preserves attachment and full internal diagonals',()=>{
+ const m=t([[0,4,4,0,0],[0,4,4,4,0],[0,0,4,4,0],[0,0,0,0,0]]),before=JSON.stringify(m);
+ const ok={texture:{width:128},rock:{}};
+ assert.match(organicReliefPreviewBlockReason(m,ok),/bord/);
+ assert.equal(organicReliefPreviewBlockReason(m,{...ok,pinNorth:true}),'');
+ const p=reliefWallPlan(m,{amount:.5,pinNorth:true});
+ assert.ok(p.terraces[0].loops[0].some(v=>v[0]===28&&v[1]===0));
+ assert.ok(p.terraces[0].loops[0].some(v=>v[0]===84&&v[1]===0));
+ assert.ok(p.edges.some(e=>e.a[0]!==e.b[0]&&e.a[1]!==e.b[1]&&e.a[1]>0&&e.b[1]>0));
+ assert.equal(JSON.stringify(m),before);
+ m.levels[0]=4;assert.match(organicReliefPreviewBlockReason(m,{...ok,pinNorth:true}),/bord/);
+});

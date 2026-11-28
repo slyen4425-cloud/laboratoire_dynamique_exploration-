@@ -219,6 +219,33 @@ try{
     throw Error('Organic relief editor preview: '+JSON.stringify(organicGate));
   console.log('Organic relief editor preview GREEN:',JSON.stringify(organicGate));
 
+  // A dry north-edge plateau must not square a previously organic hill.
+  const northEdgeGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain}=await import('./src/world/sculpt-height-model.js');
+    const cliff=new Image();cliff.src='./assets/sculpt/cliff-base-hd-v49.webp';await cliff.decode();
+    const ground=document.createElement('canvas');ground.width=ground.height=32;
+    const g=ground.getContext('2d');g.fillStyle='#267b28';g.fillRect(0,0,32,32);
+    const w=36,h=24,levels=Array(w*h).fill(2);
+    for(let y=12;y<=15;y++)for(let x=18;x<=21;x++)levels[y*w+x]=6;
+    const initial=createSculptTerrain({width:w,height:h,levels});
+    const next=levels.slice();for(let y=0;y<=4;y++)for(let x=4;x<=8+Math.floor(y/2);x++)next[y*w+x]=6;
+    const terrain=createSculptTerrain({width:w,height:h,levels:next}),before=JSON.stringify(terrain);
+    const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21+288;const g=c.getContext('2d');g.translate(0,288);return {c,g};};
+    const a=make(),b=make(),native=make();
+    const args={texture:ground,cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false};
+    const first=drawSculptTerrain(a.g,{...args,terrain:initial,organicReliefPreview:{}});
+    const second=drawSculptTerrain(b.g,{...args,terrain,organicReliefPreview:{}});
+    drawSculptTerrain(native.g,{...args,terrain});
+    const region=(v,x,y,w,h)=>Array.from(v.g.getImageData(x,y+288,w,h).data).join(',');
+    return {beforeMode:first.organicReliefMode,afterMode:second.organicReliefMode,reason:second.organicReliefFallbackReason,
+      remoteExact:region(a,470,90,180,265)===region(b,470,90,180,265),
+      northDifferent:region(b,90,-105,240,190)!==region(native,90,-105,240,190),unchanged:before===JSON.stringify(terrain)};
+  })()`);
+  if(northEdgeGate.beforeMode!=='full'||northEdgeGate.afterMode!=='full'||!northEdgeGate.remoteExact||!northEdgeGate.northDifferent||!northEdgeGate.unchanged)
+    throw Error('Organic north edge parity: '+JSON.stringify(northEdgeGate));
+  console.log('Organic north edge parity GREEN:',JSON.stringify(northEdgeGate));
+
   // Actual Canvas proof: a painted cap survives filtering, and native
   // road/water/geometry remain byte-identical outside an eligible component.
   const organicPaintGate=await run(`(async()=>{
