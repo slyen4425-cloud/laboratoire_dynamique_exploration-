@@ -77,3 +77,5 @@ R8 CI 46186147326 : Chromium et HTTPS pixels SUCCESS, core 1605/1606 (assertion 
 R9 integration: main 7cf5c42 (C7), performance R8b cc4f099. Reconciliation checked by reconstructing both original files from their exact base patches; no overlapping runtime edits. Both histories retained. New CI required on the integrated revision; no change to main or PWA, no GREEN without exact tests and author validation.
 
 R9b: R8b CI 46188602640 all three jobs SUCCESS. Main advanced to 6cf0385 (#588 C8); its edits reconciled exactly against C7 and R9, no overlapping runtime edits. Integrated CI required, no main/PWA publication.
+
+R10 diagnostic: matched A/B against exact main 6cf0385 (same C8 terrain/relief), six pairs on same Chromium process, alternating order, zoom 200, native Tester, 420/900 objects, DPR1/2. Separate software and normal GPU-policy jobs; report actual CDP graphics backend, no hardware claim. Baseline serves only changed source bytes from git; assets shared, no preview/site duplication. Disable profiling during matched samples and keep all existing gates. No runtime visual or save change; no FPS claim before evidence. R9b CI protected until completion.

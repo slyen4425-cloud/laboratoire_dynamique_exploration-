@@ -1,9 +1,9 @@
 // Diagnostic only: real Tester, same native scene and input path, four visual configurations.
 // No runtime instrumentation, no source replacement, no threshold tied to CI hardware.
-export async function checkSculptMotionPerf({send,run,sleep,url}){
+export async function checkSculptMotionPerf({send,run,sleep,url,cases=null,baseline=false,label='candidate',profileEnabled=true}){
  const results=[];
  // R2 keeps the original controls and adds a matched high-DPR / CPU-throttled trio.
- for(const [water,border,objects=0,dpr=1,cpu=1,cacheOn=true] of [[false,false],[false,true],[true,false],[true,true],[false,true,0,2,2],[false,true,900,2,2,false],[false,true,900,2,2,true],[true,true,900,2,2,false],[true,true,900,2,2,true],[false,true,420,1,1,false],[false,true,420,1,1,true],[true,true,420,1,1,false],[true,true,420,1,1,true]]){
+ for(const [water,border,objects=0,dpr=1,cpu=1,cacheOn=true] of (cases??[[false,false],[false,true],[true,false],[true,true],[false,true,0,2,2],[false,true,900,2,2,false],[false,true,900,2,2,true],[true,true,900,2,2,false],[true,true,900,2,2,true],[false,true,420,1,1,false],[false,true,420,1,1,true],[true,true,420,1,1,false],[true,true,420,1,1,true]])){
   try{
   await send('Emulation.setDeviceMetricsOverride',{width:873,height:393,deviceScaleFactor:dpr,mobile:true});
   await send('Emulation.setCPUThrottlingRate',{rate:1});
@@ -77,7 +77,7 @@ export async function checkSculptMotionPerf({send,run,sleep,url}){
   // Measure the existing collision owner with identical clear positions and an
   // immutable, native placement array; no replacement algorithm or mock.
   let collisionBenchmark=null;
-  if(dpr===2)collisionBenchmark=await run(`(async()=>{
+  if(dpr===2&&!baseline)collisionBenchmark=await run(`(async()=>{
    const {isBlocked,createWorldObjectCollisionCacheV1}=await import('./src/core/collision.js');
    const {normalizeWorldObjectPlacements}=await import('./src/world/world-object-placement-model.js');
    const {sculptPreviewCollisionCatalog}=await import('./src/core/sculpt-preview-object-collisions.js');
@@ -118,7 +118,7 @@ export async function checkSculptMotionPerf({send,run,sleep,url}){
    })()`);
    if(started.advanced<8||started.nav.actorMotion!=='walk'||started.encounter.pending)throw Error('Motion audit walking prerequisite: '+JSON.stringify(started));
    await sleep(1700); // warm up raster and move past the initial camera clamp
-   if(dpr===2){await send('Profiler.enable');await send('Profiler.setSamplingInterval',{interval:1000});const p=await send('Profiler.start');profiling=!p.error;}
+   if(dpr===2&&profileEnabled){await send('Profiler.enable');await send('Profiler.setSamplingInterval',{interval:1000});const p=await send('Profiler.start');profiling=!p.error;}
    sample=await run(`(async()=>{
     const before=__sculptNavProbe(),builds=__sculptObjectsProbe().terrainRasterBuilds;
     const intervals=[],longTasks=[];let observer=null,last=null,start=null;
@@ -134,7 +134,7 @@ export async function checkSculptMotionPerf({send,run,sleep,url}){
    await send('Input.dispatchKeyEvent',{type:'keyUp',...key});
   }
   if(!sample||sample.distance<30||!sample.cameraMoved||sample.frames<2||sample.routeCells<1||(water&&sample.waterCells<1))throw Error('Motion audit: invalid native walking sample '+JSON.stringify({water,border,sample}));
-  const result={water,border,objects,dpr,cpu,cacheOn,collisionBenchmark,profile,...sample};
+  const result={label,water,border,objects,dpr,cpu,cacheOn,collisionBenchmark,profile,...sample};
   if(objects&&cacheOn&&!sample.staticSpriteCache?.hits)throw Error('Static sprite cache never used '+JSON.stringify(result));results.push(result);
   console.log('MOTION_PERF_CASE '+JSON.stringify(result));
   }finally{await send('Emulation.setCPUThrottlingRate',{rate:1});}
