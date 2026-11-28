@@ -607,18 +607,19 @@ export function organicWaterPlaneLevel(terrain){
 // cap and visible rock segment above its plane. Same paths, perturbation and
 // altitude as drawOrganicPilot; no rectangular replacement of land or second
 // terrain raster. Caller saves/restores the context, including animation mask.
-export function clipOrganicWaterPlane(ctx,terrain,plan,level,{pinNorth=false,...options}={}){
+export function clipOrganicWaterPlane(ctx,terrain,plan,level,{pinNorth=false,includeCells=null,wetBounds=null,...options}={}){
   const {amount,organic}=normalizeReliefSettings(options);
   const strength=amount>0?organic:0,{width:w,height:h,rise}=plan;
   const plane=level*rise;
   const extent=[-16,-16*rise-32,terrain.width*w+32,terrain.height*h+16*rise+64];
   // Limit costly individual wall clips to the actual projected wet area.
   let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
-  for(let i=0;i<terrain.levels.length;i++)if(terrain.waterLevels[i]>terrain.levels[i]){
+  for(let i=0;i<terrain.levels.length;i++)if((!includeCells||includeCells.has(i))&&terrain.waterLevels[i]>terrain.levels[i]){
     const x=i%terrain.width*w,y=Math.floor(i/terrain.width)*h-plane;
     minX=Math.min(minX,x-8);minY=Math.min(minY,y-8);
     maxX=Math.max(maxX,x+w+8);maxY=Math.max(maxY,y+h+12);
   }
+  if(wetBounds){[minX,minY,maxX,maxY]=wetBounds;}
   for(const t of plan.terraces)if(t.level>level){
     ctx.beginPath();ctx.rect(...extent);
     for(const loop of t.loops)pathLoop(ctx,loop,t.level*rise,strength,pinNorth);
@@ -632,4 +633,17 @@ export function clipOrganicWaterPlane(ctx,terrain,plan,level,{pinNorth=false,...
        Math.max(a[1],b[1])-bottom<minY||Math.min(a[1],b[1])-top>maxY)continue;
     ctx.beginPath();ctx.rect(...extent);quad(ctx,a,b,top,bottom);ctx.clip('evenodd');
   }
+}
+
+// C8: keep the canonical wet cells grouped by authored elevation. No
+// terrain copy, no mutation and no water material reassignment.
+export function organicWaterPlanes(terrain){
+  const groups=new Map();
+  for(let i=0;i<(terrain.waterLevels?.length??0);i++){
+    const z=terrain.waterLevels[i];
+    if(z<=terrain.levels[i])continue;
+    if(!groups.has(z))groups.set(z,new Set());
+    groups.get(z).add(i);
+  }
+  return new Map([...groups].sort((a,b)=>a[0]-b[0]));
 }

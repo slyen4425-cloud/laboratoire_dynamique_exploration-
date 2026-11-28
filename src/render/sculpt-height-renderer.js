@@ -7,7 +7,7 @@ import {sculptHeightAt,sculptFaces,sculptBrushFootprint,applySculptStroke,applyS
 import {drawSquareSurfaceStrokePath} from '../world/surface-brush-geometry.js';
 import {paintSculptRockDetails} from './sculpt-rock-detail.js';
 import {drawSculptCliffAtlas,cliffAtlasTheme} from './sculpt-cliff-atlas.js?rev=cliff-depth-v48';
-import {drawOrganicPilot,organicReliefPreviewBlockReason,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall,organicComplexProtectionBounds,organicProjectedCellProtected,organicDryCornerPlan,organicWaterSeparated,organicWaterForegroundCompatible,organicWaterDepthGroups,organicWaterPlaneLevel,clipOrganicWaterPlane} from './sculpt-organic-relief-v1.js?rev=editor-r5-water-plane-c7-20261128';
+import {drawOrganicPilot,organicReliefPreviewBlockReason,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall,organicComplexProtectionBounds,organicProjectedCellProtected,organicDryCornerPlan,organicWaterSeparated,organicWaterForegroundCompatible,organicWaterDepthGroups,organicWaterPlaneLevel,clipOrganicWaterPlane,organicWaterPlanes} from './sculpt-organic-relief-v1.js?rev=editor-r5-water-multi-c8-20261128';
 import {sculptCliffHDLayers} from './sculpt-cliff-hd.js';
 import {sculptAltitudeVisualState} from './sculpt-altitude-visual.js?rev=hero-depth-v76-r13';
 import {sculptRoundedHillRegions,sculptHillRegionOutline,sculptClipRoundedHill} from './sculpt-hill-region-contour.js?rev=sculpt-whole-hill-v61';
@@ -406,7 +406,7 @@ function drawSculptShoreFoam(ctx,{terrain,col,row,x,y,w,h,rim,timeSeconds=null,f
 // Render a volume of water per authored surface cell. Actual submerged depth
 // is the difference between water surface elevation and land elevation.
 // One cell can dry out after raising its ground without deleting water data.
-function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.height,waterMask=null,waterPatterns=null,includeCells=null}){
+function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.height,waterMask=null,waterPatterns=null,includeCells=null,part='all',wallBand=null}){
   if(!overlay?.visible||!terrain?.waterLevels)return 0;
   const {width:w,height:h,rise}=tile;
   const cells=overlay.living?sculptWaterMaterialCells(terrain):null;
@@ -435,6 +435,7 @@ function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.hei
     // A dry neighbor is an ordinary shore with foam, not a blue falling wall.
     const visibleWall=sculptWaterSouthDrop(terrain,col,row)*rise;
     // Water surface, optionally textured from the canonical Material Registry.
+    if(part!=='walls'){
     ctx.save();
     const shore=sculptWetShoreProfile(terrain,col,row,tile);
     if(shore.edges.length){
@@ -472,6 +473,15 @@ function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.hei
       }
       waterMask.fillStyle='#fff';waterMask.fillRect(x,y,w,h);waterMask.restore();
     }
+    }
+    if(part==='surface')continue;
+    // A cascade band shares the original full-height gradient; clip both
+    // static and animated layers, never restart the gradient at each band.
+    if(wallBand){ctx.save();waterMask?.save();
+      const top=row*h+h-wallBand[1]*rise,bottom=row*h+h-wallBand[0]*rise;
+      ctx.beginPath();ctx.rect(x-3,top,w+6,bottom-top);ctx.clip();
+      if(waterMask){waterMask.beginPath();waterMask.rect(x-3,top,w+6,bottom-top);waterMask.clip();}
+    }
     if(visibleWall>0){
       const grad=ctx.createLinearGradient(x,y+h,x,y+h+visibleWall);
       grad.addColorStop(0,lava?'rgba(255,176,41,.92)':'rgba(107,217,240,.83)');
@@ -489,6 +499,7 @@ function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.hei
       ctx.fillRect(x+w-2,y+h,3,Math.max(2,Math.min(depth*rise,6)));
       waterMask?.clearRect(x+w-2,y+h,3,Math.max(2,Math.min(depth*rise,6)));
     }
+    if(wallBand){waterMask?.restore();ctx.restore();}
   }
   return count;
 }
@@ -900,9 +911,11 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
     const foregroundWater=!separatedWater&&organicWaterForegroundCompatible(terrain,tile);
     const depthGroups=!separatedWater&&!foregroundWater?organicWaterDepthGroups(terrain,tile):null;
     const waterPlane=!separatedWater&&!foregroundWater&&!depthGroups?organicWaterPlaneLevel(terrain):null;
+    const waterPlanes=!separatedWater&&!foregroundWater&&!depthGroups&&waterPlane===null?organicWaterPlanes(terrain):null;
+    const multiPlane=!!waterPlanes&&waterPlanes.size>1;
     // Supported water uses the same pinned north seam as dry rendering.
-    const pinNorth=!!(separatedWater||foregroundWater||depthGroups)||waterPlane!==null||!terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]);
-    organicReliefBlocked=organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady,cliffMoss,drawOuterSouthRim,tile,separatedWater,foregroundWater,depthOrderedWater:!!depthGroups,planeWater:waterPlane!==null,pinNorth});
+    const pinNorth=!!(separatedWater||foregroundWater||depthGroups)||waterPlane!==null||multiPlane||!terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]);
+    organicReliefBlocked=organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady,cliffMoss,drawOuterSouthRim,tile,separatedWater,foregroundWater,depthOrderedWater:!!depthGroups,planeWater:waterPlane!==null||multiPlane,pinNorth});
     // The full R5 land raster can coexist with water on a separated low
     // plane; no second land pass or rectangular composite. Do not
     // generate any artificial plateau on an entirely level map.
@@ -929,10 +942,49 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
           planeCount=drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask});
         }finally{waterMask?.restore();ctx.restore();}
       }
+      if(multiPlane&&overlays.water?.visible){
+        const clipOptions={...organicReliefPreview,pinNorth};
+        const patterns=new Map(),groups=waterPlanes,wallGroups=new Map();
+        // Index the actual south drops and native east shore lips. The
+        // lowest band of each fall is rendered first, then its upper bands.
+        for(const [level,ids] of groups)for(const i of ids){
+          const col=i%terrain.width,row=Math.floor(i/terrain.width);
+          const drop=sculptWaterSouthDrop(terrain,col,row);
+          const east=col<terrain.width-1&&(level>(sculptWaterAt(terrain,col+1,row)?terrain.waterLevels[i+1]:sculptHeightAt(terrain,col+1,row)));
+          const bands=Math.max(drop,east?1:0);
+          for(let z=level-bands;z<level;z++){
+            if(!wallGroups.has(z))wallGroups.set(z,new Set());
+            wallGroups.get(z).add(i);
+          }
+        }
+        const drawClipped=(level,ids,part,wallBand=null)=>{
+          if(!ids?.size)return 0;
+          let wetBounds=null;
+          if(wallBand){
+            let l=Infinity,t=Infinity,rr=-Infinity,b=-Infinity;
+            for(const i of ids){const x=i%terrain.width*w,y=(Math.floor(i/terrain.width)+1)*h;
+              l=Math.min(l,x-4);rr=Math.max(rr,x+w+4);t=Math.min(t,y-wallBand[1]*rise-2);b=Math.max(b,y-wallBand[0]*rise+2);}
+            wetBounds=[l,t,rr,b];
+          }
+          ctx.save();waterMask?.save();
+          try{
+            const opts={...clipOptions,includeCells:ids,wetBounds};
+            clipOrganicWaterPlane(ctx,terrain,organicPlan,level,opts);
+            if(waterMask)clipOrganicWaterPlane(waterMask,terrain,organicPlan,level,opts);
+            return drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,waterPatterns:patterns,includeCells:ids,part,wallBand});
+          }finally{waterMask?.restore();ctx.restore();}
+        };
+        // For vertical drops use the conservative lower depth of the
+        // 1-level band, preventing water from showing through higher rock.
+        for(let level=0;level<=16;level++){
+          planeCount+=drawClipped(level,groups.get(level),'surface');
+          drawClipped(level,wallGroups.get(level),'walls',[level,level+1]);
+        }
+      }
       const isolatedWaterCells=planeCount+behindCount+((separatedWater||foregroundWater||depthGroups)?drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,includeCells:depthGroups?.front??null}):0);
       return {faceCount:sculptFaces(terrain).length,faceRuns:0,outerCliffRuns:0,
         waterCells:isolatedWaterCells,roadCells:0,paintedCells:organicPaintedCells,sphereCount:0,terrainRampCount:0,
-        worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:true,organicReliefMode:'full',organicReliefSeparatedWater:separatedWater,organicReliefForegroundWater:foregroundWater,organicReliefDepthOrderedWater:!!depthGroups,organicReliefPlaneWater:waterPlane!==null,organicReliefBlocked:''};
+        worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:true,organicReliefMode:'full',organicReliefSeparatedWater:separatedWater,organicReliefForegroundWater:foregroundWater,organicReliefDepthOrderedWater:!!depthGroups,organicReliefPlaneWater:waterPlane!==null,organicReliefMultiPlaneWater:multiPlane,organicReliefBlocked:''};
     }
   }
   // The outer cliff is deliberately disabled in the canonical 2.5D editor
