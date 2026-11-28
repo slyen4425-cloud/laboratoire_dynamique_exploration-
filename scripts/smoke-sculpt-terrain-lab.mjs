@@ -368,6 +368,7 @@ try{
     const solid=color=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');g.fillStyle=color;g.fillRect(0,0,32,32);return c;};
     const w=48,h=32,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
     for(let row=5;row<=17;row++)for(let col=0;col<=10+Math.floor(row/2);col++)levels[row*w+col]=4;
+    for(let row=25;row<=27;row++)for(let col=13;col<=15;col++)levels[row*w+col]=3;
     for(let row=23;row<=25;row++)for(let col=35;col<=39;col++)waterLevels[row*w+col]=2;
     let terrain=createSculptTerrain({width:w,height:h,levels,waterLevels});
     terrain=appendSculptTerrainRamp(terrain,{x:260,y:490,endX:260,endY:320,width:40});
@@ -414,6 +415,21 @@ try{
   const feather=await run("window.__sculptLabProbe()");
   if(feather.highestLevel!==6||feather.levelSpread<3)
     throw Error('V11 feathered brush not producing level 6 and intermediate heights: '+JSON.stringify(feather));
+
+  // Author report: build with the filter enabled, not only toggle on
+  // after construction. The actual editor must accept the maximum 16.
+  await run("document.querySelector('#flat').click();document.querySelector('[data-mode=plateau]').click();document.querySelector('#organic-relief-enabled').checked=true;document.querySelector('#organic-relief-enabled').dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#edge').value='0';document.querySelector('#edge').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#target').value='3';document.querySelector('#target').dispatchEvent(new Event('input',{bubbles:true}));");
+  await tapMouse();
+  const filteredThree=await run("window.__sculptLabProbe()");
+  await run("document.querySelector('#target').value='16';document.querySelector('#target').dispatchEvent(new Event('input',{bubbles:true}));");
+  await tapMouse();
+  const filteredSixteen=await run("window.__sculptLabProbe()");
+  if(filteredThree.highestLevel!==3||filteredSixteen.highestLevel!==16||filteredSixteen.target!==16||!filteredSixteen.organicReliefActive)
+    throw Error('Organic live construction level 16: '+JSON.stringify({filteredThree,filteredSixteen}));
+  console.log('Organic live construction GREEN:',JSON.stringify({first:filteredThree.highestLevel,max:filteredSixteen.highestLevel,target:filteredSixteen.target,mode:filteredSixteen.organicReliefMode}));
+  // Restore the exact pre-existing V11 scenario for subsequent smoke tests.
+  await run("document.querySelector('#organic-relief-enabled').checked=false;document.querySelector('#organic-relief-enabled').dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#flat').click();document.querySelector('[data-mode=plateau]').click();document.querySelector('#target').value='6';document.querySelector('#target').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#edge').value='80';document.querySelector('#edge').dispatchEvent(new Event('input',{bubbles:true}));");
+  await tapMouse();
 
   // R14 real Chromium gate: legacy rounded height data may still load,
   // but all four grass corners of the square hill render as square grass.
