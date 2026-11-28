@@ -1495,3 +1495,6 @@ R2 run 46175758898 : DPR1 60 FPS ; DPR2 CPU2x 41 FPS sans objets et 4 FPS avec 9
 
 
 R3 CI 46177088655 : core/pixels verts, tests de mesure exécutés : 900 arbres sans eau 0,2915 -> 0,0020 ms/requête (146×), avec eau 0,2975 -> 0,0015 ms/requête (198×). Rendu sous stress 4 -> 5 FPS sec, 4 -> 4 humide : goulot graphique restant. Smoke fringe valide le comportement puis échoue ENOTEMPTY : SIGKILL parent seul laisse les subprocessus Chromium écrire. R4 : fermeture CDP Browser.close, attente close du processus, secours groupe isolé; cache géométrique décor/frange préparé a00d747, tests dédiés. Pas de modification sauvegarde ni publication. Main divergé (reliefs) : réconcilier avant fusion; aucune fusion sans CI et validation.
+
+
+R4 SHA 5c33ab2 : CI 46178572846 entièrement SUCCESS, 3 jobs; 900 arbres 5 FPS sec / 4 humide, coût collision ~0,002ms. Goulot restant drawImage et large marge de culling. R5 candidat : enveloppe visuelle exacte/conservatrice dérivée du bitmap et de la projection native d'ombre (rotation, miroir, offsets, contact), cache par rectangle et éclairage, culling monde des franges en navigation uniquement; ponts/escaliers/rampes et éditeur inchangés. Mesurer compteurs drawn/culled, tests extrêmes; aucune promesse de gain avant CI. Pas de modification de l'original ni des sauvegardes. Main divergé 571bca2, réconciliation avant intégration.

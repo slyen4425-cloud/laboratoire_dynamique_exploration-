@@ -71,6 +71,7 @@ import {resolveWorldObjectAsset} from './assets/world-object-asset-adapter.js?re
 import {drawWorldObjectSprite} from './render/world-object-frame-selector.js?rev=waterfalls-v3';
 import {createSculptMaterialFrameCacheV1} from './render/sculpt-material-frame-cache-v1.js';
 import {drawWorldObjectContactShadowV1} from './render/world-object-renderer.js';
+import {createSculptStaticVisualBoundsCacheV1,sculptStaticVisualOutsideV1} from './render/sculpt-static-visual-bounds-v1.js';
 import {normalizeWorldLightingV1,WORLD_LIGHTING_DEFAULT_V1} from './world/world-lighting-v1.js';
 import {drawSculptWarmLightV1,drawSculptWorldCloudShadowsV1} from './render/sculpt-world-lighting-v1.js';
 import {normalizeWorldObjectShadowSettingsV1,WORLD_OBJECT_SHADOW_DEFAULT_V1,normalizeWorldObjectShadowProfilesV1,worldObjectShadowProfileForAssetV1,setWorldObjectShadowProfileV1} from './world/world-object-shadow-settings-v1.js?rev=shadow-model-profiles-20261115';
@@ -1486,17 +1487,18 @@ function drawDecorativeFringeObjects(layer='back'){
   })[layer];
   for(const {local,chunk,x,y} of entries){
     ctx.save();
-    if(navigationTesting){
-      const point=sculptCameraProject(view,x,y);
-      ctx.translate(point.x,point.y);
-    }else ctx.translate(x,y);
-    drawPreviewObject(local,{visualTerrain:chunk.terrain,decorative:true,projection:view});
+    const origin=navigationTesting?sculptCameraProject(view,x,y):{x,y};
+    ctx.translate(origin.x,origin.y);
+    drawPreviewObject(local,{visualTerrain:chunk.terrain,decorative:true,projection:view,globalOffset:origin});
     ctx.restore();
   }
 }
 let previewObjectViewport=null;
+const sculptStaticVisualBoundsCache=createSculptStaticVisualBoundsCacheV1();
+let sculptObjectPaintCounts={drawn:0,culled:0,tightCulled:0};
 function draw(){
   framePending=false;
+  sculptObjectPaintCounts={drawn:0,culled:0,tightCulled:0};
   // Invalidate only when a visible material frame actually changes. Keep
   // the sole native terrain/paint raster and all its occlusion semantics.
   if(materialFrames.update(activeMaterialFrameSources(),performance.now()/1000)){
@@ -4061,7 +4063,7 @@ const sculptPlayVisualRectCache=createSculptPlayVisualRectCacheV1((object,visual
     tileWidth:SCULPT_TILE.width,tileHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise});
   return Object.freeze({rect,artShift:sculptBridgeDeckArtShift(rect,object)});
 });
-function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrain,decorative=false,projection=cameraView()}={}){
+function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrain,decorative=false,projection=cameraView(),globalOffset=null}={}){
   if(object?.navigationOnly)return;
   // V77: the ramp is terrain, not a bitmap billboard. Draw its quad in the
   // shared world projection, including its genuine rise from foot to head.
@@ -4085,12 +4087,30 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
   };
   const radius=Math.hypot(width,height)*(2+Math.abs(projection.shear))+Math.abs(artShift);
   const viewport=previewObjectViewport;
-  // Decorative placements are converted to chunk-local coordinates for
-  // their native terrain height. The viewport is WORLD-global: culling the
-  // local position here incorrectly removes valid border trees on mobile.
-  if(viewport&&!decorative&&
-    (visiblePoint.x+radius<viewport.minX||visiblePoint.x-radius>viewport.maxX||
-     visiblePoint.y+radius<viewport.minY||visiblePoint.y-radius>viewport.maxY))return;
+  const lighting=currentSculptLighting();
+  const visualAssetId=object.visual?.assetId;
+  const modelShadow=worldObjectShadowProfileForAssetV1(currentWorldShadowProfiles(),visualAssetId);
+  // Play-only conservative bound includes the native silhouette and contact.
+  // Editor live controls and special bridge/stair/ramp render paths keep their
+  // previous behavior. Fringe points are converted BACK to global space.
+  const bounds=navigationTesting&&!foregroundRailOnly
+    ?sculptStaticVisualBoundsCache.get(rect,{kind:object.kind,flipX:object.transform?.flipX===true,
+      footOffset:artShift,pitch:projection.pitch,shadow:object.shadow??modelShadow,lighting}):null;
+  if(bounds&&(!decorative||globalOffset)){
+    const global=globalOffset?{x:visiblePoint.x+globalOffset.x,y:visiblePoint.y+globalOffset.y}:visiblePoint;
+    if(sculptStaticVisualOutsideV1(bounds,global,viewport,4/Math.max(.32,zoom))){
+      sculptObjectPaintCounts.culled++;sculptObjectPaintCounts.tightCulled++;return;
+    }
+  }else{
+    // Decorative placements are chunk-local: never compare them directly
+    // with the WORLD-global viewport.
+    if(viewport&&!decorative&&
+      (visiblePoint.x+radius<viewport.minX||visiblePoint.x-radius>viewport.maxX||
+       visiblePoint.y+radius<viewport.minY||visiblePoint.y-radius>viewport.maxY)){
+      sculptObjectPaintCounts.culled++;return;
+    }
+  }
+  sculptObjectPaintCounts.drawn++;
   // Native drawing (pre-#468): no upper-cap clipping of WorldObjects.
   ctx.save();
   ctx.translate(point.x,point.y);
@@ -4125,8 +4145,6 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
   // visual renderer, before the image. No phantom collision or second decal.
   // Foreground rails must never stamp an extra shadow on top of the actor.
   const waterfallArt=sculptObjectAsset(object.visual?.assetId);
-  const visualAssetId=object.visual?.assetId;
-  const modelShadow=worldObjectShadowProfileForAssetV1(currentWorldShadowProfiles(),visualAssetId);
   const inspecting=objectEditing&&$('object-shadow-details')&&objectSelectedId;
   const sameModel=inspecting&&$('object-shadow-scope').value==='model'&&
     visualAssetId===selectedShadowVisualAssetId();
@@ -4138,7 +4156,7 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
   if(!foregroundRailOnly)drawWorldObjectContactShadowV1(ctx,{
     kind:object.kind,width,height,footOffset:artShift,
     pitch:navigationTesting?projection.pitch:1,image:art,asset:waterfallArt,
-    lighting:currentSculptLighting(),objectAngle:rect.angle,flipX:object.transform?.flipX===true,
+    lighting,objectAngle:rect.angle,flipX:object.transform?.flipX===true,
     shadow:objectEditing&&objectSelectedId===object.id&&$('object-shadow-details')?
       ($('object-shadow-scope').value==='object'?
         (readSelectedObjectShadowControlsV1()??modelShadow):sharedShadow):sharedShadow
@@ -5657,6 +5675,7 @@ if($('object-library-tree')){
 window.__sculptObjectsProbe=()=>Object.freeze({
   active:objectEditing,count:placedObjects.length,selectedId:objectSelectedId,
   terrainRasterBuilds,cachedGround:!!navTerrainCache,
+  paintCounts:{...sculptObjectPaintCounts},
   shadowModelCount:currentWorldShadowProfiles().length,
   shadowModelHistoryCount:shadowProfileHistory.length,
   undoCount:objectHistory.length,redoCount:objectRedo.length,
