@@ -7,7 +7,7 @@ import {sculptHeightAt,sculptFaces,sculptBrushFootprint,applySculptStroke,applyS
 import {drawSquareSurfaceStrokePath} from '../world/surface-brush-geometry.js';
 import {paintSculptRockDetails} from './sculpt-rock-detail.js';
 import {drawSculptCliffAtlas,cliffAtlasTheme} from './sculpt-cliff-atlas.js?rev=cliff-depth-v48';
-import {drawOrganicPilot,organicReliefPreviewBlockReason,organicReliefSafePatches,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall,organicComplexProtectionBounds,organicReliefAtMapBorder,organicProjectedCellProtected} from './sculpt-organic-relief-v1.js?rev=editor-r5-complex-20261128';
+import {drawOrganicPilot,organicReliefPreviewBlockReason,organicReliefSafePatches,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall,organicComplexProtectionBounds,organicReliefAtMapBorder,organicProjectedCellProtected,organicReliefSegmentWindows} from './sculpt-organic-relief-v1.js?rev=editor-r5-segments-20261128';
 import {sculptCliffHDLayers} from './sculpt-cliff-hd.js';
 import {sculptAltitudeVisualState} from './sculpt-altitude-visual.js?rev=hero-depth-v76-r13';
 import {sculptRoundedHillRegions,sculptHillRegionOutline,sculptClipRoundedHill} from './sculpt-hill-region-contour.js?rev=sculpt-whole-hill-v61';
@@ -888,7 +888,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
   if(pattern?.setTransform&&typeof DOMMatrix!=='undefined')
     pattern.setTransform(new DOMMatrix().scale(.55));
   const totalWidth=terrain.width*w,totalHeight=terrain.height*h;
-  let organicReliefBlocked='',organicReliefPatches=[],organicRock=null,organicPaintTop=null,organicPaintedCells=0;
+  let organicReliefBlocked='',organicReliefPatches=[],organicReliefSegments=[],organicRock=null,organicPaintTop=null,organicPaintedCells=0;
   // Reuse the native surface and road-border painter, with every route
   // projected only on its true authored height. No duplicate border algorithm.
   const zones=paintSurface?.zones??[];
@@ -929,6 +929,12 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
     }
     if(!drawOuterSouthRim&&w===28&&h===21&&rise===18&&texture&&(texture.naturalWidth??texture.width)&&rock&&!cliffMoss){
       organicReliefPatches=organicReliefSafePatches(terrain,{...organicReliefPreview,paintSurface,overlays,paintZonesReady,paintRoutesReady});
+      // On maps with a border-connected plateau or continuous geometry
+      // the old component selector can reject the entire mountain.
+      // Recover its eligible individual contour sections instead.
+      if(!organicReliefPatches.length&&(terrain.ramps?.length||terrain.spheres?.length||organicReliefAtMapBorder(terrain))){
+        organicReliefSegments=organicReliefSegmentWindows(terrain,{paintSurface,paintZonesReady,overlays,settings:organicReliefPreview,tile});
+      }
     }
   }
   // The outer cliff is deliberately disabled in the canonical 2.5D editor
@@ -1058,6 +1064,15 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
     const {x,y,r,b}=patch.box;ctx.save();ctx.beginPath();ctx.rect(x,y,r-x,b-y);ctx.clip();
     drawOrganicPilot(ctx,patch.terrain,{...organicReliefPreview,surface:texture,rock:organicRock,paintTop:organicPaintTop});ctx.restore();
   }
+  if(organicReliefSegments.length){
+    // One pass over the canonical contour, clipped to the UNION of safe
+    // segment windows. No full-map replacement and no repeated per-segment
+    // rasterization. Native protected pixels and water mask remain intact.
+    ctx.save();ctx.beginPath();
+    for(const {x,y,r,b} of organicReliefSegments)ctx.rect(x,y,r-x,b-y);
+    ctx.clip();drawOrganicPilot(ctx,terrain,{...organicReliefPreview,surface:texture,rock:organicRock,paintTop:organicPaintTop});
+    ctx.restore();
+  }
   // V76: render independent analytic relief after the legacy stepped land.
   // Geometry and collision both read terrain.spheres; no fake rounded tiles.
   if(waterMask){
@@ -1084,7 +1099,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
     if(drawSculptRamp(ctx,ramp,terrain,{
       tileWidth:w,tileHeight:h,rise,texture,baseColor}))terrainRampCount++;
   }
-  return {faceCount:faces.length,faceRuns,outerCliffRuns:outerSouthRuns.length,waterCells,roadCells,paintedCells,sphereCount,terrainRampCount,worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:organicReliefPatches.length>0||organicWetContacts>0||organicNativeEdges>0,organicReliefNativeEdgeCount:organicNativeEdges,organicReliefPatchCount:organicReliefPatches.length,organicReliefWetContactCount:organicWetContacts,organicReliefWetCornerCount:organicWetCorners,organicReliefBlocked:organicReliefPatches.length||organicWetContacts||organicNativeEdges?'':organicReliefBlocked};
+  return {faceCount:faces.length,faceRuns,outerCliffRuns:outerSouthRuns.length,waterCells,roadCells,paintedCells,sphereCount,terrainRampCount,worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:organicReliefPatches.length>0||organicReliefSegments.length>0||organicWetContacts>0||organicNativeEdges>0,organicReliefSegmentCount:organicReliefSegments.length,organicReliefNativeEdgeCount:organicNativeEdges,organicReliefPatchCount:organicReliefPatches.length,organicReliefWetContactCount:organicWetContacts,organicReliefWetCornerCount:organicWetCorners,organicReliefBlocked:organicReliefPatches.length||organicReliefSegments.length||organicWetContacts||organicNativeEdges?'':organicReliefBlocked};
 }
 
 // Only the animated surface and real shore contacts; clipping is performed by

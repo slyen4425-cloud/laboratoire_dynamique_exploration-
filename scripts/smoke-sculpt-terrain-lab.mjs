@@ -357,6 +357,39 @@ try{
     throw Error('Organic complex map: '+JSON.stringify(organicComplexGate));
   console.log('Organic complex map GREEN:',JSON.stringify(organicComplexGate));
 
+  // Regression of the author's real-map symptom: a border-connected
+  // stepped mountain with an incline and a road. No isolated components;
+  // the true R5 contour renderer must still affect safe cliff sections.
+  const organicSegmentGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain,appendSculptTerrainRamp}=await import('./src/world/sculpt-height-model.js');
+    const cliff=new Image();cliff.src='./assets/sculpt/cliff-base-hd-v49.webp';await cliff.decode();
+    const solid=color=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');g.fillStyle=color;g.fillRect(0,0,32,32);return c;};
+    const w=48,h=32,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+    for(let row=5;row<=17;row++)for(let col=0;col<=10+Math.floor(row/2);col++)levels[row*w+col]=4;
+    for(let row=23;row<=25;row++)for(let col=35;col<=39;col++)waterLevels[row*w+col]=2;
+    let terrain=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    terrain=appendSculptTerrainRamp(terrain,{x:260,y:490,endX:260,endY:320,width:40});
+    const route={width:20,materialId:'road.dirt',points:[{x:245,y:330},{x:245,y:440}]};
+    const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21;return c;};
+    const native=make(),square=make(),organic=make(),maskA=make(),maskB=make(),maskC=make(),before=JSON.stringify(terrain);
+    const args={terrain,texture:solid('#267b28'),cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false,
+      paintSurface:{routes:[route]},paintImages:new Map([['road.dirt',solid('#cf7928')]]),overlays:{water:{visible:true}}};
+    const a=drawSculptTerrain(native.getContext('2d'),{...args,waterMask:maskA.getContext('2d')});
+    const s=drawSculptTerrain(square.getContext('2d'),{...args,waterMask:maskB.getContext('2d'),organicReliefPreview:{amount:0,organic:0}});
+    const z=drawSculptTerrain(organic.getContext('2d'),{...args,waterMask:maskC.getContext('2d'),organicReliefPreview:{amount:.5,organic:.7}});
+    const region=(c,x,y,w,h)=>Array.from(c.getContext('2d').getImageData(x,y,w,h).data).join(',');
+    return {active:z.organicReliefActive,segments:z.organicReliefSegmentCount,patches:z.organicReliefPatchCount,
+      ramp:a.terrainRampCount===1&&z.terrainRampCount===1,changed:region(square,340,100,240,270)!==region(organic,340,100,240,270),
+      roadExact:region(native,235,260,20,155)===region(organic,235,260,20,155),
+      waterExact:region(native,970,440,160,115)===region(organic,970,440,160,115),
+      maskExact:maskA.toDataURL()===maskB.toDataURL()&&maskB.toDataURL()===maskC.toDataURL(),unchanged:before===JSON.stringify(terrain)};
+  })()`);
+  if(!organicSegmentGate.active||organicSegmentGate.segments<20||organicSegmentGate.patches!==0||!organicSegmentGate.ramp||
+     !organicSegmentGate.changed||!organicSegmentGate.roadExact||!organicSegmentGate.waterExact||!organicSegmentGate.maskExact||!organicSegmentGate.unchanged)
+    throw Error('Organic segment regression: '+JSON.stringify(organicSegmentGate));
+  console.log('Organic segment regression GREEN:',JSON.stringify(organicSegmentGate));
+
   // Real V11 UI: exactly level 3 with a single hard-edged tap, then repeated
   // touches MUST NOT stack another elevation. Test real DOM/control + mouse.
   await run("document.querySelector('#flat').click();document.querySelector('[data-mode=plateau]').click();document.querySelector('#target').value='3';document.querySelector('#target').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#edge').value='0';document.querySelector('#edge').dispatchEvent(new Event('input',{bubbles:true}));");
