@@ -74,6 +74,43 @@ export async function checkSculptMotionPerf({send,run,sleep,url,cases=null,basel
    })()`);
    console.log('STATIC_SPRITE_PIXEL_PARITY '+JSON.stringify(parity));
   }
+  // Real authored trees, shadows, overlapping pixels and a hero depth cut.
+  // Compare native versus portions on the same opaque background at exact
+  // physical scale, including fractional camera translations. Diagnostic
+  // only: report differences; no claim of pixel equivalence until reviewed.
+  if(chunkOn&&objects===420&&!water){
+   const parity=await run(`(async()=>{
+    const {createSculptDecorPortionCacheV1}=await import('./src/render/sculpt-decor-portion-cache-v1.js');
+    const {paintSculptStaticObjectV1}=await import('./src/render/sculpt-static-sprite-cache-v1.js');
+    const {sculptStaticVisualBoundsV1}=await import('./src/render/sculpt-static-visual-bounds-v1.js');
+    const art=new Image();art.src='./assets/exploration/objects/trees/tree_snow_spruce_dense_01.webp';await art.decode();
+    const objects=Array.from({length:8},(_,i)=>({id:'tree-'+i,transform:{x:100+(i%4)*38,y:160+Math.floor(i/4)*30}}));
+    const scale=2,results=[];
+    for(const lighting of [null,{directionDeg:45,flattenPct:40,shadowOpacityPct:35,ambientOcclusionPct:25,shadowColor:'#1a1b3a'}]){
+     const describe=object=>{
+      const point=object.transform,args={kind:'tree',image:art,width:143.5,height:171.5,angle:object.id==='tree-2'?.2:0,flipX:object.id==='tree-3',pitch:.82,footOffset:0,lighting,shadow:null};
+      const b=sculptStaticVisualBoundsV1(args);return {point,args,bounds:{minX:point.x+b.minX,maxX:point.x+b.maxX,minY:point.y+b.minY,maxY:point.y+b.maxY}};
+     };
+     for(const shift of [0,.25,.5])for(const heroY of [150,170,210]){
+      const make=()=>{const canvas=document.createElement('canvas');canvas.width=800;canvas.height=600;const ctx=canvas.getContext('2d',{alpha:false});ctx.fillStyle='#60764b';ctx.fillRect(0,0,800,600);ctx.setTransform(scale,0,0,scale,80+shift,160+shift);return ctx;};
+      const native=make(),cached=make(),cache=createSculptDecorPortionCacheV1();
+      const draw=(ctx,o)=>{const d=describe(o);ctx.save();ctx.translate(d.point.x,d.point.y);paintSculptStaticObjectV1(ctx,d.args);ctx.restore();};
+      const hero=ctx=>{ctx.fillStyle='#d93b6d';ctx.fillRect(145,heroY-40,20,40);};
+      for(const o of objects)if(o.transform.y<=heroY)draw(native,o);hero(native);for(const o of objects)if(o.transform.y>heroY)draw(native,o);
+      cache.beginFrame();const groups=cache.plan(objects,[lighting,scale],describe);
+      const options={scale,native:o=>draw(cached,o),resolveImage:()=>art};
+      cache.draw(cached,groups,{...options,maxY:heroY});hero(cached);cache.draw(cached,groups,{...options,minY:heroY});
+      const a=native.getImageData(0,0,800,600).data,b=cached.getImageData(0,0,800,600).data;
+      let sum=0,peak=0,strong=0;
+      for(let i=0;i<a.length;i+=4){const d=Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]));sum+=d;peak=Math.max(peak,d);if(d>12)strong++;}
+      results.push({lighting:!!lighting,shift,heroY,meanMaxChannelDelta:sum/(800*600),peak,strong,stats:cache.stats()});
+     }
+    }
+    return results;
+   })()`);
+   if(!parity.some(x=>x.stats.objectsComposited>=2))throw Error('Decor portion parity never exercised cache');
+   console.log('DECOR_PORTION_PIXEL_PARITY '+JSON.stringify(parity));
+  }
   // Measure the existing collision owner with identical clear positions and an
   // immutable, native placement array; no replacement algorithm or mock.
   let collisionBenchmark=null;
