@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {normalizeWorldOrganicReliefV1,RELIEF_PRESETS} from '../src/world/world-organic-relief-v1.js';
 import {createSculptTerrain} from '../src/world/sculpt-height-model.js';
 import {normalizeWorldArea} from '../src/world/world-area-model.js';
-import {createWorldBuilderDraft,createBlankWorldBuilderDraft,addWorldArea} from '../src/builder/world-builder-draft.js';
+import {createWorldBuilderDraft,createBlankWorldBuilderDraft} from '../src/builder/world-builder-draft.js';
 import {sculptWorldAreaScene,saveSculptWorldArea,snapshotSculptWorldAreaForRecovery} from '../src/builder/sculpt-world-area-link.js';
 import {serializeSculptPreviewScene,importSculptPreviewScene} from '../src/world/sculpt-scene-preview.js';
 import {createSculptMapPreset,importSculptMapPreset} from '../src/builder/sculpt-map-preset-library.js';
@@ -18,9 +18,9 @@ test('legacy area has no visual override, optional values clamp and explicit off
  assert.deepEqual(normalizeWorldArea({...area,organicRelief:off}).organicRelief,off);
 });
 test('canonical world save and recovery carry a per-area filter without touching terrain or other maps',()=>{
- const a=normalizeWorldArea({id:'a',kind:'exterior',width:1008,height:504,sculptTerrain:terrain});
+ const a=normalizeWorldArea({id:'a',kind:'exterior',width:1008,height:504,sculptTerrain:terrain,spawns:[{id:'depart',x:504,y:252}]});
  const b=normalizeWorldArea({id:'b',kind:'exterior',width:1008,height:504,sculptTerrain:terrain});
- const base=createWorldBuilderDraft({...createBlankWorldBuilderDraft({id:'organic-test'}),areas:[a,b],portals:[]});
+ const base=createWorldBuilderDraft({...createBlankWorldBuilderDraft({id:'organic-test'}),initialAreaId:'a',initialSpawnId:'depart',areas:[a,b],portals:[]});
  const original=JSON.stringify(base.areas[0].sculptTerrain);
  const scene=sculptWorldAreaScene(base.areas[0]);
  const saved=saveSculptWorldArea(base,'a',{...scene,organicRelief:settings});

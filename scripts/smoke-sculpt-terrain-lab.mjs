@@ -204,11 +204,18 @@ try{
     const original=canvas.toDataURL();enabled.checked=true;enabled.dispatchEvent(new Event('change',{bubbles:true}));await tick();
     const p=window.__sculptLabProbe(),different=original!==canvas.toDataURL();
     document.querySelector('#export').click();const during=document.querySelector('#json').value;
+    const width=document.querySelector('#organic-relief-frontWidth');
+    width.value='6';width.dispatchEvent(new Event('input',{bubbles:true}));await tick();
+    document.querySelector('#scene-export').click();const saved=JSON.parse(document.querySelector('#json').value);
+    const exported=saved.organicRelief?.enabled===true&&saved.organicRelief?.settings?.frontWidth===6;
+    enabled.checked=false;enabled.dispatchEvent(new Event('change',{bubbles:true}));await tick();
+    document.querySelector('#import').click();await tick();
+    const restored=enabled.checked&&width.value==='6';
     enabled.checked=false;enabled.dispatchEvent(new Event('change',{bubbles:true}));await tick();
     document.querySelector('#export').click();return {active:p.organicReliefActive,blocked:p.organicReliefBlocked,
-      different,unchanged:before===during&&during===document.querySelector('#json').value,disabled:!window.__sculptLabProbe().organicReliefActive};
+      different,exported,restored,unchanged:before===during&&during===document.querySelector('#json').value,disabled:!window.__sculptLabProbe().organicReliefActive};
   })()`);
-  if(!organicGate.active||!organicGate.different||!organicGate.unchanged||!organicGate.disabled)
+  if(!organicGate.active||!organicGate.different||!organicGate.exported||!organicGate.restored||!organicGate.unchanged||!organicGate.disabled)
     throw Error('Organic relief editor preview: '+JSON.stringify(organicGate));
   console.log('Organic relief editor preview GREEN:',JSON.stringify(organicGate));
 
