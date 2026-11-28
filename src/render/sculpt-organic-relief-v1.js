@@ -422,3 +422,57 @@ export function drawOrganicWetWall(ctx,{x,y,width,height,settings}){
   ctx.fillStyle=gradient;ctx.fillRect(x,y,width,height);
   ctx.restore();
 }
+
+// C2: a connected hill is not a unit of protection. Use the actual
+// contour edges and their projected local wall/crest/shadow footprint.
+// A protected crossing rejects only the adjoining short segment.
+// The same organic raster renderer is used, never a second relief model.
+export function organicReliefSegmentWindows(terrain,{paintSurface,paintZonesReady=false,overlays,settings={},tile={width:28,height:21,rise:18}}={}){
+  if(overlays?.road?.visible||!terrain?.levels?.length)return [];
+  const {width:w,height:h,rise}=tile,{width:cols,height:rows,levels,waterLevels}=terrain;
+  const values=normalizeReliefSettings(settings);
+  const bounds=organicComplexProtectionBounds(terrain,tile);if(!bounds)return [];
+  const protectedBoxes=[...bounds];
+  const protect=(x,y,r,b)=>protectedBoxes.push({x,y,r,b});
+  const lower=Math.min(...levels);
+  const hasRoads=!!paintSurface?.routes?.length;
+  // Preserve the full native road and its border footprint on every
+  // authored height, including where it crosses a cliff or stairs.
+  for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+    const i=row*cols+col,z=levels[i],water=waterLevels?.[i]??-1;
+    const x=col*w,y=row*h;
+    if(water>z)protect(x-w,y-Math.max(water,z)*rise-h,x+2*w,y+2*h-lower*rise);
+    if(hasRoads&&organicWetCornerRoadProtected(paintSurface,col,row,w,h))
+      protect(x-5,y-z*rise-5,x+w+5,y+h-z*rise+5);
+  }
+  // Missing textures must never be replaced by the base material.
+  for(const f of [...(paintZonesReady?[]:(paintSurface?.zones??[])),...(paintSurface?.rivers??[])]){
+    const pts=f.points??[];if(!pts.length||pts.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)))return [];
+    const pad=(Number(f.width)||0)*.5*Math.SQRT2+12;
+    for(let row=Math.max(0,Math.floor((Math.min(...pts.map(p=>p.y))-pad)/h));row<=Math.min(rows-1,Math.floor((Math.max(...pts.map(p=>p.y))+pad)/h));row++)
+      for(let col=Math.max(0,Math.floor((Math.min(...pts.map(p=>p.x))-pad)/w));col<=Math.min(cols-1,Math.floor((Math.max(...pts.map(p=>p.x))+pad)/w));col++){
+        const z=levels[row*cols+col]*rise;protect(col*w-5,row*h-z-5,(col+1)*w+5,(row+1)*h-z+5);
+      }
+  }
+  // A 7px segment is long enough to follow a continuous terrace while
+  // allowing the next stretch to remain organic after a local protection.
+  const plan=reliefWallPlan(terrain,{width:w,height:h,rise,amount:0});
+  const pad=Math.ceil(Math.max(w*.5+4,h*.5+4,values.shadowWidth*.5+4,values.frontWidth+4,values.rearWidth+4));
+  const windows=[],seen=new Set();
+  const overlaps=(a,b)=>a.x<b.r&&b.x<a.r&&a.y<b.b&&b.y<a.b;
+  for(const e of plan.edges){
+    const [ax,ay]=e.a,[bx,by]=e.b;
+    // No new outside-world cliff. Interior edges of a border-connected
+    // plateau remain eligible, even when the component itself is enormous.
+    if((ax===bx&&(ax===0||ax===cols*w))||(ay===by&&(ay===0||ay===rows*h)))continue;
+    const front=bx<ax,east=ax===bx&&by>ay;
+    const top=e.upper*rise,bottom=(front||east?e.lower:e.upper)*rise;
+    const box={x:Math.max(0,Math.min(ax,bx)-pad),r:Math.min(cols*w,Math.max(ax,bx)+pad),
+      y:Math.max(-lower*rise,Math.min(ay,by)-top-pad),
+      b:Math.min(rows*h,Math.max(ay,by)-bottom+pad)};
+    if(box.r<=box.x||box.b<=box.y||protectedBoxes.some(p=>overlaps(box,p)))continue;
+    const k=[box.x,box.y,box.r,box.b].join(':');
+    if(!seen.has(k)){seen.add(k);windows.push(box);}
+  }
+  return windows;
+}

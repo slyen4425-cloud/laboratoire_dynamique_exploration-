@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {contourAt,chamferLoop,reliefPlan,reliefWallPlan,organicPoint,normalizeReliefSettings,RELIEF_PRESETS,organicReliefPreviewBlockReason,organicReliefSafePatches,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,organicComplexProtectionBounds,organicReliefAtMapBorder,organicProjectedCellProtected} from '../prototypes/organic-relief-pilot.mjs';
+import {contourAt,chamferLoop,reliefPlan,reliefWallPlan,organicPoint,normalizeReliefSettings,RELIEF_PRESETS,organicReliefPreviewBlockReason,organicReliefSafePatches,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,organicComplexProtectionBounds,organicReliefAtMapBorder,organicProjectedCellProtected,organicReliefSegmentWindows} from '../prototypes/organic-relief-pilot.mjs';
 const t=(rows)=>({width:rows[0].length,height:rows.length,levels:rows.flat()});
 test('single continuous contour for connected staircase; no input mutation',()=>{
  const m=t([[0,1,1],[1,1,0],[1,0,0]]),before=JSON.stringify(m);
@@ -180,4 +180,20 @@ test('distant hill stays eligible beside a native ramp and sphere',()=>{
  assert.equal(organicReliefSafePatches(m).length,1);
  m.ramps[0]={x:200,y:350,length:220,width:40,rotationDeg:0};
  assert.equal(organicReliefSafePatches(m).length,0);
+});
+
+test('C2: border-connected mountain no longer loses the entire organic filter',()=>{
+ const w=48,h=32,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+ for(let row=5;row<=17;row++)for(let col=0;col<=10+Math.floor(row/2);col++)levels[row*w+col]=4;
+ const terrain={width:w,height:h,levels,waterLevels,
+   ramps:[{x:260,y:420,width:40,length:130,rotationDeg:0}],
+   spheres:[{x:1000,y:500,radius:50}]};
+ const before=JSON.stringify(terrain),paintSurface={routes:[{width:20,points:[{x:245,y:330},{x:245,y:440}]}]};
+ assert.equal(organicReliefSafePatches(terrain,{paintSurface}).length,0);
+ const windows=organicReliefSegmentWindows(terrain,{paintSurface,settings:{amount:.5}});
+ assert.ok(windows.length>20,'local protection must not disable a connected mountain');
+ assert.ok(windows.some(b=>b.x<160));
+ assert.ok(windows.every(b=>!organicProjectedCellProtected(organicComplexProtectionBounds(terrain),b.x,b.y,b.r-b.x,b.b-b.y)));
+ assert.equal(JSON.stringify(terrain),before);
+ assert.deepEqual(organicReliefSegmentWindows(terrain,{overlays:{road:{visible:true}}}),[]);
 });
