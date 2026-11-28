@@ -114,7 +114,7 @@ try{
     const pair={case:cases[i]};
     for(const baseline of i%2?[false,true]:[true,false]){
       const label=baseline?'baseline':'candidate';
-      const [result]=await checkSculptMotionPerf({send,run,sleep,url:baseline?baseUrl:url,cases:[cases[i]],baseline,label,profileEnabled:false});
+      const [result]=await checkSculptMotionPerf({send,run,sleep,url:baseline?baseUrl:url,cases:[cases[i]],baseline,label,profileEnabled:false,collisionEnabled:false});
       pair[label]=result;
     }
     results.push(pair);
