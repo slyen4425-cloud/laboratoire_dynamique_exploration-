@@ -226,7 +226,7 @@ export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,t
 // Mixed-map trial: independent raised components above the dominant plane.
 // Protect projected feature pixels conservatively; never erase authored paint
 // or animate water through an organic overlay. No second height authority.
-export function organicReliefSafePatches(terrain,{paintSurface,overlays,paintZonesReady=false,shadowWidth=18,rearWidth=4,frontWidth=2}={}){
+export function organicReliefSafePatches(terrain,{paintSurface,overlays,paintZonesReady=false,paintRoutesReady=false,shadowWidth=18,rearWidth=4,frontWidth=2}={}){
   const {width:w,height:h,levels}=terrain;
   const counts=new Map();for(const z of levels)counts.set(z,(counts.get(z)||0)+1);
   const base=[...counts].sort((a,b)=>b[1]-a[1]||a[0]-b[0])[0]?.[0];
@@ -254,8 +254,8 @@ export function organicReliefSafePatches(terrain,{paintSurface,overlays,paintZon
   }
   const blocked=[];
   const protect=(x,y,r,b)=>blocked.push({x,y,r,b});
-  // Painted zones and route borders retain exact native raster ownership.
-  for(const f of [...(paintZonesReady?[]:(paintSurface?.zones??[])),...(paintSurface?.routes??[]),...(paintSurface?.rivers??[])]){
+  // Unready paints and routes retain exact native raster ownership.
+  for(const f of [...(paintZonesReady?[]:(paintSurface?.zones??[])),...(paintRoutesReady?[]:(paintSurface?.routes??[])),...(paintSurface?.rivers??[])]){
     const pts=f.points??[];if(!pts.length)return [];
     const reach=(Number(f.width)||0)/2+32;
     const x=Math.min(...pts.map(p=>p.x))-reach,r=Math.max(...pts.map(p=>p.x))+reach;

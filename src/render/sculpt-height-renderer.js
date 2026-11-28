@@ -1,4 +1,4 @@
-import {roadBorderCellPainter} from './road-border-renderer-v1.js';
+import {roadBorderCellPainter,ROAD_BORDER_ASSETS} from './road-border-renderer-v1.js';
 import {sculptWaterMaterialCells} from '../world/sculpt-water-materials-v1.js';
 import {surfaceMaterialFrame,animatedSurfaceSprite} from './animated-surface-sprites-v1.js';
 // Sculpt lab only. 2.5D projection of a canonical experimental height grid.
@@ -7,7 +7,7 @@ import {sculptHeightAt,sculptFaces,sculptBrushFootprint,applySculptStroke,applyS
 import {drawSquareSurfaceStrokePath} from '../world/surface-brush-geometry.js';
 import {paintSculptRockDetails} from './sculpt-rock-detail.js';
 import {drawSculptCliffAtlas,cliffAtlasTheme} from './sculpt-cliff-atlas.js?rev=cliff-depth-v48';
-import {drawOrganicPilot,organicReliefPreviewBlockReason,organicReliefSafePatches} from './sculpt-organic-relief-v1.js?rev=editor-r5-painted-20261128';
+import {drawOrganicPilot,organicReliefPreviewBlockReason,organicReliefSafePatches} from './sculpt-organic-relief-v1.js?rev=editor-r5-roads-20261128';
 import {sculptCliffHDLayers} from './sculpt-cliff-hd.js';
 import {sculptAltitudeVisualState} from './sculpt-altitude-visual.js?rev=hero-depth-v76-r13';
 import {sculptRoundedHillRegions,sculptHillRegionOutline,sculptClipRoundedHill} from './sculpt-hill-region-contour.js?rev=sculpt-whole-hill-v61';
@@ -882,15 +882,32 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
     pattern.setTransform(new DOMMatrix().scale(.55));
   const totalWidth=terrain.width*w,totalHeight=terrain.height*h;
   let organicReliefBlocked='',organicReliefPatches=[],organicRock=null,organicPaintTop=null,organicPaintedCells=0;
-  // Ordinary painted ground textures use exactly the existing WorldSurface
-  // painter. Route borders are still protected until their native joins can
-  // be guaranteed on a changed silhouette. Wait for all zone textures.
+  // Reuse the native surface and road-border painter, with every route
+  // projected only on its true authored height. No duplicate border algorithm.
   const zones=paintSurface?.zones??[];
   const paintZonesReady=zones.length>0&&zones.every(f=>{const img=paintImages?.get(f.materialId);return !!(img?.naturalWidth??img?.width);});
-  if(organicReliefPreview&&paintZonesReady){
-    const zonePaint=sculptPaintByCell(ctx,terrain,tile,{...paintSurface,zones,routes:[]},paintImages);
-    organicPaintTop=(level)=>{for(let row=0;row<terrain.height;row++)for(let col=0;col<terrain.width;col++)
-      organicPaintedCells+=zonePaint(col,row,level,col*w,row*h-level*rise);};
+  const routes=paintSurface?.routes??[];
+  const paintRoutesReady=routes.length>0&&routes.every(route=>{
+    const img=paintImages?.get(route.materialId);
+    if(!(img?.naturalWidth??img?.width))return false;
+    if(!route.border?.enabled)return true;
+    return ['left','right'].every(side=>{
+      const style=route.border[side];if(!style||!(style.opacity>0))return true;
+      const asset=ROAD_BORDER_ASSETS.find(a=>a.id===style.assetId);
+      const images=paintImages?.get(style.assetId);
+      const count=asset?.kind==='band'?1:asset?.paths?.length;
+      return !!count&&Array.isArray(images)&&images.length>=count&&images.slice(0,count).every(i=>i?.naturalWidth??i?.width);
+    });
+  });
+  if(organicReliefPreview&&(paintZonesReady||paintRoutesReady)){
+    const zonePaint=paintZonesReady?sculptPaintByCell(ctx,terrain,tile,{...paintSurface,zones,routes:[]},paintImages):null;
+    const routePaint=paintRoutesReady?sculptPaintByCell(ctx,terrain,tile,{...paintSurface,zones:[],routes},paintImages):null;
+    organicPaintTop=(level)=>{for(let row=0;row<terrain.height;row++)for(let col=0;col<terrain.width;col++){
+      const x=col*w,y=row*h-level*rise;
+      if(zonePaint)organicPaintedCells+=zonePaint(col,row,level,x,y);
+      if(routePaint&&terrain.levels[row*terrain.width+col]===level)
+        organicPaintedCells+=routePaint(col,row,level,x,y);
+    }};
   }
   if(organicReliefPreview){
     const rock=sculptCliffHDLayers(cliffHD)?.[cliffAtlasTheme(rockPalette)];organicRock=rock;
@@ -904,7 +921,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
         worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:true,organicReliefBlocked:''};
     }
     if(!drawOuterSouthRim&&w===28&&h===21&&rise===18&&texture&&(texture.naturalWidth??texture.width)&&rock&&!cliffMoss){
-      organicReliefPatches=organicReliefSafePatches(terrain,{...organicReliefPreview,paintSurface,overlays,paintZonesReady});
+      organicReliefPatches=organicReliefSafePatches(terrain,{...organicReliefPreview,paintSurface,overlays,paintZonesReady,paintRoutesReady});
     }
   }
   // The outer cliff is deliberately disabled in the canonical 2.5D editor

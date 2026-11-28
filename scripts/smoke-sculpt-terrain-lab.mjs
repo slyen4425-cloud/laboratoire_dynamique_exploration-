@@ -246,6 +246,41 @@ try{
     throw Error('Organic painted mixed map: '+JSON.stringify(organicPaintGate));
   console.log('Organic painted mixed map GREEN:',JSON.stringify(organicPaintGate));
 
+  // Real Chromium: a route crossing a raised plateau keeps its native
+  // material and native contour border, with no duplicate at base height.
+  const organicRoadGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain}=await import('./src/world/sculpt-height-model.js');
+    const load=async src=>{const i=new Image();i.src=src;await i.decode();return i;};
+    const cliff=await load('./assets/sculpt/cliff-base-hd-v49.webp');
+    const borderImage=await load('./assets/exploration/materials/road-borders/bandes/bordure_naturelle.webp');
+    const solid=color=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');g.fillStyle=color;g.fillRect(0,0,32,32);return c;};
+    const w=36,h=24,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+    for(let y=8;y<=11;y++)for(let x=5;x<=9;x++)levels[y*w+x]=4;
+    for(let y=16;y<=18;y++)for(let x=24;x<=27;x++)waterLevels[y*w+x]=2;
+    const terrain=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    const style={assetId:'road-border.bordure_naturelle',width:12,scale:1,offset:0,spacing:0,opacity:1};
+    const route={materialId:'road.dirt',points:[{x:120,y:200},{x:300,y:200}],width:24,border:{enabled:true,left:style,right:style}};
+    const images=new Map([['road.dirt',solid('#cf7928')],['road-border.bordure_naturelle',[borderImage]]]);
+    const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21;return c;};
+    const args={terrain,texture:solid('#267b28'),cliffHD:cliff,rockPalette:'granite',paintImages:images,drawOuterSouthRim:false,overlays:{water:{visible:true}}};
+    const native=make(),filtered=make(),noBorder=make(),notReady=make(),maskA=make(),maskB=make(),before=JSON.stringify(terrain);
+    drawSculptTerrain(native.getContext('2d'),{...args,paintSurface:{routes:[route]},waterMask:maskA.getContext('2d')});
+    const result=drawSculptTerrain(filtered.getContext('2d'),{...args,paintSurface:{routes:[route]},waterMask:maskB.getContext('2d'),organicReliefPreview:{}});
+    drawSculptTerrain(noBorder.getContext('2d'),{...args,paintSurface:{routes:[{...route,border:{enabled:false}}]},organicReliefPreview:{}});
+    const missing=drawSculptTerrain(notReady.getContext('2d'),{...args,paintSurface:{routes:[route]},paintImages:new Map([['road.dirt',images.get('road.dirt')]]),organicReliefPreview:{}});
+    const g=filtered.getContext('2d'),cap=g.getImageData(200,128,1,1).data;
+    const region=(c,x,y,w,h)=>Array.from(c.getContext('2d').getImageData(x,y,w,h).data).join(',');
+    return {active:result.organicReliefActive,patches:result.organicReliefPatchCount,road:cap[0]>cap[1]+35&&cap[0]>cap[2]+65,
+      border:region(filtered,160,109,95,40)!==region(noBorder,160,109,95,40),
+      changed:native.toDataURL()!==filtered.toDataURL(),waterExact:region(native,620,260,200,150)===region(filtered,620,260,200,150),
+      maskExact:maskA.toDataURL()===maskB.toDataURL(),missingProtected:!missing.organicReliefActive,unchanged:before===JSON.stringify(terrain)};
+  })()`);
+  if(!organicRoadGate.active||!organicRoadGate.patches||!organicRoadGate.road||!organicRoadGate.border||!organicRoadGate.changed||
+     !organicRoadGate.waterExact||!organicRoadGate.maskExact||!organicRoadGate.missingProtected||!organicRoadGate.unchanged)
+    throw Error('Organic road mixed map: '+JSON.stringify(organicRoadGate));
+  console.log('Organic road mixed map GREEN:',JSON.stringify(organicRoadGate));
+
   // Real V11 UI: exactly level 3 with a single hard-edged tap, then repeated
   // touches MUST NOT stack another elevation. Test real DOM/control + mouse.
   await run("document.querySelector('#flat').click();document.querySelector('[data-mode=plateau]').click();document.querySelector('#target').value='3';document.querySelector('#target').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#edge').value='0';document.querySelector('#edge').dispatchEvent(new Event('input',{bubbles:true}));");

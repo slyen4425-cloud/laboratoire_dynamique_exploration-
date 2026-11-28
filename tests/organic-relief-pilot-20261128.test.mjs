@@ -116,3 +116,14 @@ test('ready painted zones are eligible without unprotecting routes or water',()=
  waterLevels[12*w+7]=4;
  assert.equal(organicReliefSafePatches(terrain,{paintSurface:{zones:[zone]},paintZonesReady:true}).length,0);
 });
+
+test('ready route art allows dry hills to be filtered; unready roads remain protected',()=>{
+ const w=36,h=24,levels=Array(w*h).fill(2),waterLevels=Array(w*h).fill(-1);
+ for(let y=8;y<=11;y++)for(let x=5;x<=9;x++)levels[y*w+x]=5;
+ const terrain={width:w,height:h,levels,waterLevels};
+ const paintSurface={routes:[{points:[{x:120,y:200},{x:300,y:200}],width:24}]};
+ assert.equal(organicReliefSafePatches(terrain,{paintSurface}).length,0);
+ assert.equal(organicReliefSafePatches(terrain,{paintSurface,paintRoutesReady:true}).length,1);
+ waterLevels[12*w+7]=4;
+ assert.equal(organicReliefSafePatches(terrain,{paintSurface,paintRoutesReady:true}).length,0);
+});
