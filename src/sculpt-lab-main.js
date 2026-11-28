@@ -74,6 +74,7 @@ import {createSculptMaterialFrameCacheV1} from './render/sculpt-material-frame-c
 import {drawWorldObjectContactShadowV1} from './render/world-object-renderer.js';
 import {createSculptStaticVisualBoundsCacheV1,sculptStaticVisualOutsideV1} from './render/sculpt-static-visual-bounds-v1.js';
 import {createSculptStaticSpriteCacheV1} from './render/sculpt-static-sprite-cache-v1.js';
+import {createSculptDecorPortionCacheV1} from './render/sculpt-decor-portion-cache-v1.js';
 import {normalizeWorldLightingV1,WORLD_LIGHTING_DEFAULT_V1} from './world/world-lighting-v1.js';
 import {drawSculptWarmLightV1,drawSculptWorldCloudShadowsV1} from './render/sculpt-world-lighting-v1.js';
 import {normalizeWorldObjectShadowSettingsV1,WORLD_OBJECT_SHADOW_DEFAULT_V1,normalizeWorldObjectShadowProfilesV1,worldObjectShadowProfileForAssetV1,setWorldObjectShadowProfileV1} from './world/world-object-shadow-settings-v1.js?rev=shadow-model-profiles-20261115';
@@ -1503,11 +1504,14 @@ const sculptStaticVisualBoundsCache=createSculptStaticVisualBoundsCacheV1();
 const sculptStaticSpriteCache=createSculptStaticSpriteCacheV1();
 // Diagnostic A/B switch only; never stored in a WorldDocument.
 const sculptStaticSpriteCacheEnabled=new URL(document.URL).searchParams.get('auditStaticSpriteCache')==='on';
+const sculptDecorPortionsEnabled=new URL(document.URL).searchParams.get('auditDecorPortions')==='on';
+const sculptDecorPortions=createSculptDecorPortionCacheV1();
 let sculptObjectPaintCounts={drawn:0,culled:0,tightCulled:0,cacheCandidates:0,cacheMatrixRejected:0};
 function draw(){
   framePending=false;
   sculptObjectPaintCounts={drawn:0,culled:0,tightCulled:0,cacheCandidates:0,cacheMatrixRejected:0};
   sculptStaticSpriteCache.beginFrame();
+  sculptDecorPortions.beginFrame();
   // Invalidate only when a visible material frame actually changes. Keep
   // the sole native terrain/paint raster and all its occlusion semantics.
   if(materialFrames.update(activeMaterialFrameSources(),performance.now()/1000)){
@@ -4210,6 +4214,29 @@ const sculptPlayObjectDrawCache=createSculptPlayObjectDrawCacheV1(
 function drawPreviewObjects(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipStairId=null){
   const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:navigationTesting});
   const projection=cameraView();
+  if(sculptDecorPortionsEnabled&&navigationTesting&&!objectEditing&&!activeInteriorId&&!sculptWorldCurrentInterior()){
+    const matrix=ctx.getTransform(),lighting=currentSculptLighting(),profiles=currentWorldShadowProfiles();
+    if(matrix.a===matrix.d&&matrix.a>0&&matrix.b===0&&matrix.c===0&&Object.isFrozen(terrain)){
+      const groups=sculptDecorPortions.plan(objects,[terrain,activeSculptObjectCatalog(),lighting,profiles,projection.pitch,projection.shear,matrix.a],object=>{
+        if(object.navigationOnly||!['tree','rock','decor','building'].includes(object.kind))return null;
+        const asset=sculptObjectAsset(object.visual?.assetId);
+        if(!asset||asset.animation)return null;
+        const {rect,artShift}=sculptPlayVisualRectCache.get(object,terrain,{playing:true});
+        const point=sculptCameraProject(projection,rect.x,rect.y);
+        const args={kind:object.kind,width:rect.width,height:rect.height,angle:rect.angle,flipX:object.transform?.flipX===true,
+          footOffset:artShift,pitch:projection.pitch,asset,lighting,shadow:object.shadow??worldObjectShadowProfileForAssetV1(profiles,object.visual?.assetId)};
+        const b=sculptStaticVisualBoundsCache.get(rect,args);
+        if(!b)return null;
+        return {point,args,bounds:{minX:point.x+b.minX,minY:point.y+b.minY,maxX:point.x+b.maxX,maxY:point.y+b.maxY}};
+      });
+      sculptDecorPortions.draw(ctx,groups,{minY,maxY,skipIds:[skipBridgeId,skipStairId],viewport:previewObjectViewport,scale:matrix.a,padding:4/Math.max(.32,zoom),
+        native:object=>drawPreviewObject(object,{projection}),resolveImage:item=>{
+          const art=objectImage(item.object.visual?.assetId);
+          return art&&(!(art instanceof Image)||art.complete)&&(art.naturalWidth??art.width)>0?art:null;
+        }});
+      return;
+    }
+  }
   for(const object of objects){
     if(object.transform.y>maxY||object.transform.y<=minY||
        object.id===skipBridgeId||object.id===skipStairId)continue;
@@ -5704,7 +5731,7 @@ if($('object-library-tree')){
 window.__sculptObjectsProbe=()=>Object.freeze({
   active:objectEditing,count:placedObjects.length,selectedId:objectSelectedId,
   terrainRasterBuilds,cachedGround:!!navTerrainCache,
-  paintCounts:{...sculptObjectPaintCounts},staticSpriteCache:sculptStaticSpriteCache.stats(),neighborWarmup:sculptNeighborWarmup.stats(),
+  paintCounts:{...sculptObjectPaintCounts},staticSpriteCache:sculptStaticSpriteCache.stats(),decorPortions:sculptDecorPortions.stats(),neighborWarmup:sculptNeighborWarmup.stats(),
   shadowModelCount:currentWorldShadowProfiles().length,
   shadowModelHistoryCount:shadowProfileHistory.length,
   undoCount:objectHistory.length,redoCount:objectRedo.length,

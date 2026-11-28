@@ -118,6 +118,8 @@ try{
       const [result]=await checkSculptMotionPerf({send,run,sleep,url:baseline?baseUrl:url,cases:[cases[i]],baseline,label,profileEnabled:false,collisionEnabled:false});
       pair[label]=result;
     }
+    const [portion]=await checkSculptMotionPerf({send,run,sleep,url,cases:[cases[i]],label:'portions',profileEnabled:false,collisionEnabled:false,chunkOn:true});
+    pair.portions=portion;
     results.push(pair);
     console.log('MOTION_AB_PAIR '+JSON.stringify(pair));
   }

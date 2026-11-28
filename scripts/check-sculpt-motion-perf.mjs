@@ -1,6 +1,6 @@
 // Diagnostic only: real Tester, same native scene and input path, four visual configurations.
 // No runtime instrumentation, no source replacement, no threshold tied to CI hardware.
-export async function checkSculptMotionPerf({send,run,sleep,url,cases=null,baseline=false,label='candidate',profileEnabled=true,collisionEnabled=true}){
+export async function checkSculptMotionPerf({send,run,sleep,url,cases=null,baseline=false,label='candidate',profileEnabled=true,collisionEnabled=true,chunkOn=false}){
  const results=[];
  // R2 keeps the original controls and adds a matched high-DPR / CPU-throttled trio.
  for(const [water,border,objects=0,dpr=1,cpu=1,cacheOn=true] of (cases??[[false,false],[false,true],[true,false],[true,true],[false,true,0,2,2],[false,true,900,2,2,false],[false,true,900,2,2,true],[true,true,900,2,2,false],[true,true,900,2,2,true],[false,true,420,1,1,false],[false,true,420,1,1,true],[true,true,420,1,1,false],[true,true,420,1,1,true]])){
@@ -11,7 +11,7 @@ export async function checkSculptMotionPerf({send,run,sleep,url,cases=null,basel
   // The preceding integration suite may leave a deliberate interrupted Combat
   // receipt. Only this disposable CI browser's session fixture is isolated.
   await run("sessionStorage.removeItem('gensrpg.capture.combat-handoff.v1');true");
-  const testUrl=new URL(url);testUrl.searchParams.set('auditStaticSpriteCache',cacheOn?'on':'off');
+  const testUrl=new URL(url);testUrl.searchParams.set('auditStaticSpriteCache',cacheOn?'on':'off');testUrl.searchParams.set('auditDecorPortions',chunkOn?'on':'off');
   await send('Page.navigate',{url:testUrl.href});
   let ready=false;
   for(let i=0;i<120&&!ready;i++){
@@ -126,7 +126,7 @@ export async function checkSculptMotionPerf({send,run,sleep,url,cases=null,basel
     await new Promise(resolve=>{function frame(t){if(start===null)start=t;if(last!==null)intervals.push(t-last);last=t;if(t-start>=2200)resolve();else requestAnimationFrame(frame);}requestAnimationFrame(frame);});
     observer?.disconnect();
     const after=__sculptNavProbe(),objectProbe=__sculptObjectsProbe(),ordered=intervals.slice().sort((a,b)=>a-b),percentile=p=>ordered[Math.min(ordered.length-1,Math.floor(p*(ordered.length-1)))];
-    return {beforePlayer:before.player,afterPlayer:after.player,blocked:after.blocked,encounter:__sculptEncounterProbe(),frames:intervals.length,medianMs:percentile(.5),p95Ms:percentile(.95),p99Ms:percentile(.99),maxMs:ordered.at(-1),over25ms:intervals.filter(x=>x>25).length,over50ms:intervals.filter(x=>x>50).length,longTasks,renderFps:after.renderFps,tickFps:after.fps,terrainRebuilds:objectProbe.terrainRasterBuilds-builds,paintCounts:objectProbe.paintCounts,staticSpriteCache:objectProbe.staticSpriteCache,distance:after.player.x-before.player.x,cameraMoved:Math.abs((after.player.x-before.player.x)*after.zoom-(after.actorScreen.x-before.actorScreen.x))>5,waterCells:__sculptLabProbe().waterCells,routeCells:__sculptLabProbe().paintedCells};
+    return {beforePlayer:before.player,afterPlayer:after.player,blocked:after.blocked,encounter:__sculptEncounterProbe(),frames:intervals.length,medianMs:percentile(.5),p95Ms:percentile(.95),p99Ms:percentile(.99),maxMs:ordered.at(-1),over25ms:intervals.filter(x=>x>25).length,over50ms:intervals.filter(x=>x>50).length,longTasks,renderFps:after.renderFps,tickFps:after.fps,terrainRebuilds:objectProbe.terrainRasterBuilds-builds,paintCounts:objectProbe.paintCounts,staticSpriteCache:objectProbe.staticSpriteCache,decorPortions:objectProbe.decorPortions,distance:after.player.x-before.player.x,cameraMoved:Math.abs((after.player.x-before.player.x)*after.zoom-(after.actorScreen.x-before.actorScreen.x))>5,waterCells:__sculptLabProbe().waterCells,routeCells:__sculptLabProbe().paintedCells};
    })()`);
   }finally{
    if(profiling){const packet=await send('Profiler.stop');const p=packet.result?.profile;
@@ -134,7 +134,7 @@ export async function checkSculptMotionPerf({send,run,sleep,url,cases=null,basel
    await send('Input.dispatchKeyEvent',{type:'keyUp',...key});
   }
   if(!sample||sample.distance<30||!sample.cameraMoved||sample.frames<2||sample.routeCells<1||(water&&sample.waterCells<1))throw Error('Motion audit: invalid native walking sample '+JSON.stringify({water,border,sample}));
-  const result={label,water,border,objects,dpr,cpu,cacheOn,collisionBenchmark,profile,...sample};
+  const result={label,water,border,objects,dpr,cpu,cacheOn,chunkOn,collisionBenchmark,profile,...sample};
   if(objects&&cacheOn&&!sample.staticSpriteCache?.hits)throw Error('Static sprite cache never used '+JSON.stringify(result));results.push(result);
   console.log('MOTION_PERF_CASE '+JSON.stringify(result));
   }finally{await send('Emulation.setCPUThrottlingRate',{rate:1});}
