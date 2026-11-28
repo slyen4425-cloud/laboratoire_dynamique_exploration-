@@ -9,7 +9,7 @@ import {checkSculptMotionPerf} from './check-sculpt-motion-perf.mjs';
 
 import {buildLivingWaterAtlases} from './build-living-water-atlases.mjs';
 const root = process.cwd();
-const baselineSha='6cf03850664f1a94e6c1a3459af3b77d9b25f693';
+const baselineSha='25c60712d338d00d72779be1194f21162be984c6';
 const git=(args)=>{const r=spawnSync('git',args,{cwd:root,maxBuffer:64*1024*1024});if(r.status!==0)throw Error('git '+args.join(' ')+': '+r.stderr);return r.stdout;};
 // Exact tree-to-tree diff works with shallow checkouts; no history or duplicate asset tree needed.
 git(['cat-file','-e',baselineSha+'^{commit}']);

@@ -152,7 +152,7 @@ jobs:
         with:
           node-version: '22'
       - name: Fetch exact pre-performance baseline
-        run: git fetch --depth=1 --no-tags origin 6cf03850664f1a94e6c1a3459af3b77d9b25f693
+        run: git fetch --depth=1 --no-tags origin 25c60712d338d00d72779be1194f21162be984c6
       - name: Checkout canonical Capture visual authority
         uses: actions/checkout@v4
         with:

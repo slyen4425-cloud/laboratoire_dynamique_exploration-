@@ -7,7 +7,7 @@ import {sculptHeightAt,sculptFaces,sculptBrushFootprint,applySculptStroke,applyS
 import {drawSquareSurfaceStrokePath} from '../world/surface-brush-geometry.js';
 import {paintSculptRockDetails} from './sculpt-rock-detail.js';
 import {drawSculptCliffAtlas,cliffAtlasTheme} from './sculpt-cliff-atlas.js?rev=cliff-depth-v48';
-import {drawOrganicPilot,organicReliefPreviewBlockReason,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall,organicComplexProtectionBounds,organicProjectedCellProtected,organicDryCornerPlan,organicWaterSeparated,organicWaterForegroundCompatible,organicWaterDepthGroups,organicWaterPlaneLevel,clipOrganicWaterPlane,organicWaterPlanes} from './sculpt-organic-relief-v1.js?rev=editor-r5-water-multi-c8-20261128';
+import {drawOrganicPilot,organicReliefPreviewBlockReason,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall,organicComplexProtectionBounds,organicProjectedCellProtected,organicDryCornerPlan,organicWaterSeparated,organicWaterForegroundCompatible,organicWaterDepthGroups,organicWaterPlaneLevel,clipOrganicWaterPlane,organicWaterPlanes} from './sculpt-organic-relief-v1.js?rev=editor-r5-core-boundary-c9-20261128';
 import {sculptCliffHDLayers} from './sculpt-cliff-hd.js';
 import {sculptAltitudeVisualState} from './sculpt-altitude-visual.js?rev=hero-depth-v76-r13';
 import {sculptRoundedHillRegions,sculptHillRegionOutline,sculptClipRoundedHill} from './sculpt-hill-region-contour.js?rev=sculpt-whole-hill-v61';
@@ -916,7 +916,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
     const multiPlane=!!waterPlanes&&waterPlanes.size>1;
     // Supported water uses the same pinned north seam as dry rendering.
     const pinNorth=!!(separatedWater||foregroundWater||depthGroups)||waterPlane!==null||multiPlane||!terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]);
-    organicReliefBlocked=organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady,cliffMoss,drawOuterSouthRim,tile,separatedWater,foregroundWater,depthOrderedWater:!!depthGroups,planeWater:waterPlane!==null||multiPlane,pinNorth});
+    organicReliefBlocked=organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady,cliffMoss,drawOuterSouthRim,tile,separatedWater,foregroundWater,depthOrderedWater:!!depthGroups,planeWater:waterPlane!==null||multiPlane,pinNorth,allowMapEdges:true});
     // The full R5 land raster can coexist with water on a separated low
     // plane; no second land pass or rectangular composite. Do not
     // generate any artificial plateau on an entirely level map.

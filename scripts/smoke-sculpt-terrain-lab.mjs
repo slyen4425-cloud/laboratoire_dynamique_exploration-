@@ -263,6 +263,39 @@ try{
     throw Error('Organic north edge parity: '+JSON.stringify(northEdgeGate));
   console.log('Organic north edge parity GREEN:',JSON.stringify(northEdgeGate));
 
+  // C9: a raised attachment on each true map edge must not disable R5.
+  const allEdgesGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain}=await import('./src/world/sculpt-height-model.js');
+    const cliff=new Image();cliff.src='./assets/sculpt/cliff-base-hd-v49.webp';await cliff.decode();
+    const ground=document.createElement('canvas');ground.width=ground.height=32;
+    const gg=ground.getContext('2d');gg.fillStyle='#267b28';gg.fillRect(0,0,32,32);
+    const w=36,h=24,make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21+288;const g=c.getContext('2d');g.translate(0,288);return g;};
+    const args={texture:ground,cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false,organicReliefPreview:{}};
+    const results=[];
+    for(const side of ['west','east','south','north']){
+      const levels=Array(w*h).fill(2),waterLevels=Array(w*h).fill(-1);
+      for(let y=10;y<=13;y++)for(let x=16;x<=19;x++)levels[y*w+x]=6;
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        if(side==='west'&&x<=3&&y>=4&&y<=8||side==='east'&&x>=w-4&&y>=4&&y<=8||
+           side==='south'&&y>=h-4&&x>=5&&x<=9||side==='north'&&y<=3&&x>=5&&x<=9)levels[y*w+x]=6;
+      }
+      for(let y=18;y<=20;y++)for(let x=25;x<=28;x++)waterLevels[y*w+x]=4;
+      const terrain=createSculptTerrain({width:w,height:h,levels,waterLevels}),before=JSON.stringify(terrain);
+      const filtered=make(),native=make(),mask=make();
+      const overlays={water:{visible:true,material:{id:'water.clear_blue',render:{waterColor:'#39aee5'}}}};
+      const rr=drawSculptTerrain(filtered,{...args,terrain,overlays,waterMask:mask});
+      drawSculptTerrain(native,{...args,terrain,overlays,organicReliefPreview:null});
+      const pixels=c=>c.getImageData(430,350,180,200).data;
+      const a=pixels(filtered),b=pixels(native);
+      results.push({side,mode:rr.organicReliefMode,water:rr.waterCells,
+        organic:a.some((v,i)=>v!==b[i]),unchanged:before===JSON.stringify(terrain)});
+    }return results;
+  })()`);
+  if(allEdgesGate.some(x=>x.mode!=='full'||x.water!==12||!x.organic||!x.unchanged))
+    throw Error('Organic true map edges: '+JSON.stringify(allEdgesGate));
+  console.log('Organic true map edges GREEN:',JSON.stringify(allEdgesGate));
+
   // Actual Canvas proof: a painted cap survives filtering, and native
   // road/water/geometry remain byte-identical outside an eligible component.
   const organicPaintGate=await run(`(async()=>{

@@ -73,37 +73,21 @@ test('WorldDocument round-trip retains decorative sculpt and objects with no new
   assert.equal(final.decorativeFringe.schema,SCULPT_DECORATIVE_FRINGE_SCHEMA);
 });
 
-test('2.5D editor renders BOTH vertical fringes while collision remains on the core area',()=>{
+test('C9 editor and gameplay no longer render or edit the decorative fringe; historical data round-trips',()=>{
   const source=readFileSync(new URL('../src/sculpt-lab-main.js',import.meta.url),'utf8');
   const html=readFileSync(new URL('../sculpt-lab.html',import.meta.url),'utf8');
   const first=source.indexOf('function navigationWorld(){');
   const last=source.indexOf('function navigationMaxStep(){',first);
   assert.ok(first>0&&last>first);
   assert.doesNotMatch(source.slice(first,last),/decorativeFringe/);
-  assert.match(source,/sculptExteriorFringeCameraBoundsV1/);
-  assert.match(source,/fringeRows:8/);
-  assert.match(source,/skyFraction:\.12/);
-  assert.match(source,/drawDecorativeFringeTerrain\(\)/);
-  // The same authored fringe has two DEPTH passes, not two authorities.
-  assert.match(source,/drawDecorativeFringeObjects\('back'\)/);
-  assert.match(source,/drawDecorativeFringeObjects\('front'\)/);
-  const north=source.indexOf("drawDecorativeFringeObjects('back');");
-  const hero=source.indexOf('drawNavigationActor();',north);
-  const south=source.indexOf("drawDecorativeFringeObjects('front');",hero);
-  assert.ok(north>=0&&hero>north&&south>hero,
-    'northern decoration is behind, southern is in front of the hero');
-  assert.match(source,/chunk\.row<0\|\|chunk\.row\+8>terrain\.height/);
-  assert.match(source,/ctx\.rect\(0,terrain\.height\*SCULPT_TILE\.height/);
-  assert.match(source,/sculptFringeObjectDrawCache\.get\(fringe,\{/);
-  const cache=readFileSync(new URL('../src/render/sculpt-play-object-draw-cache-v1.js',import.meta.url),'utf8');
-  assert.match(cache,/\(y>=height\?front:back\)\.push/);
-  assert.match(source,/ctx\.clip\(\)/);
-  assert.match(source,/const maxY=Math\.max\(coreBounds\.maxY,southY\)/);
-  assert.match(source,/return \{\.\.\.coreBounds,minY,maxY,height:maxY-minY\}/);
-  assert.match(source,/screenToDecorativeFringeCell/);
-  assert.match(source,/paintSculptDecorativeFringeV1/);
-  assert.match(html,/id="scenery-fringe-toggle"/);
-  assert.match(html,/hors zone jouable/);
+  const camera=source.slice(source.indexOf('function cameraBounds(){'),source.indexOf('function clampSculptEditorCamera(){'));
+  assert.doesNotMatch(camera,/fringeRows|visualDecorativeFringe|decorativeFringe/);
+  assert.match(source,/function visualDecorativeFringe\(\)\{return null;\}/);
+  assert.doesNotMatch(source,/^  drawDecorativeFringe(?:Terrain|Objects)\(/m);
+  assert.match(source,/decorativeFringe=snapshot\.decorativeFringe\?\?null/);
+  assert.match(source,/\.\.\.\(decorativeFringe\?\{decorativeFringe\}:\{\}\)/);
+  assert.match(html,/hidden style="display:none" aria-hidden="true">\s*<summary>🌳 Bordures décoratives/);
+  assert.match(html,/disabled id="scenery-fringe-toggle"/);
 });
 
 test('80 by 64 allows eight exterior decorative cells on all sides',()=>{
