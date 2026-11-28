@@ -148,12 +148,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Fetch exact pre-performance baseline
-        run: git fetch --no-tags origin 6cf03850664f1a94e6c1a3459af3b77d9b25f693
+        run: git fetch --depth=1 --no-tags origin 6cf03850664f1a94e6c1a3459af3b77d9b25f693
       - name: Checkout canonical Capture visual authority
         uses: actions/checkout@v4
         with:

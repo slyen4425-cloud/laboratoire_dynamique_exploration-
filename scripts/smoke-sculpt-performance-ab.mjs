@@ -11,7 +11,8 @@ import {buildLivingWaterAtlases} from './build-living-water-atlases.mjs';
 const root = process.cwd();
 const baselineSha='6cf03850664f1a94e6c1a3459af3b77d9b25f693';
 const git=(args)=>{const r=spawnSync('git',args,{cwd:root,maxBuffer:64*1024*1024});if(r.status!==0)throw Error('git '+args.join(' ')+': '+r.stderr);return r.stdout;};
-git(['merge-base','--is-ancestor',baselineSha,'HEAD']);
+// Exact tree-to-tree diff works with shallow checkouts; no history or duplicate asset tree needed.
+git(['cat-file','-e',baselineSha+'^{commit}']);
 const changed=new Set(git(['diff','--name-only',baselineSha,'HEAD']).toString().trim().split('\n').filter(Boolean));
 const basePaths=new Set(git(['ls-tree','-r','--name-only',baselineSha]).toString().trim().split('\n'));
 const oldFiles=new Map();
