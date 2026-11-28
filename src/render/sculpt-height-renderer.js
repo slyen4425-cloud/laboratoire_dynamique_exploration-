@@ -7,7 +7,7 @@ import {sculptHeightAt,sculptFaces,sculptBrushFootprint,applySculptStroke,applyS
 import {drawSquareSurfaceStrokePath} from '../world/surface-brush-geometry.js';
 import {paintSculptRockDetails} from './sculpt-rock-detail.js';
 import {drawSculptCliffAtlas,cliffAtlasTheme} from './sculpt-cliff-atlas.js?rev=cliff-depth-v48';
-import {drawOrganicPilot,organicReliefPreviewBlockReason,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall,organicComplexProtectionBounds,organicProjectedCellProtected,organicDryCornerPlan} from './sculpt-organic-relief-v1.js?rev=editor-r5-native-joins-20261128';
+import {drawOrganicPilot,organicReliefPreviewBlockReason,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall,organicComplexProtectionBounds,organicProjectedCellProtected,organicDryCornerPlan,organicWaterSeparated} from './sculpt-organic-relief-v1.js?rev=editor-r5-separated-water-20261128';
 import {sculptCliffHDLayers} from './sculpt-cliff-hd.js';
 import {sculptAltitudeVisualState} from './sculpt-altitude-visual.js?rev=hero-depth-v76-r13';
 import {sculptRoundedHillRegions,sculptHillRegionOutline,sculptClipRoundedHill} from './sculpt-hill-region-contour.js?rev=sculpt-whole-hill-v61';
@@ -895,9 +895,10 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
   const paintZonesReady=zones.length>0&&zones.every(f=>{const img=paintImages?.get(f.materialId);return !!(img?.naturalWidth??img?.width);});
   if(organicReliefPreview){
     const rock=sculptCliffHDLayers(cliffHD)?.[cliffAtlasTheme(rockPalette)];organicRock=rock;
-    organicReliefBlocked=organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady,cliffMoss,drawOuterSouthRim,tile});
-    // The full validated R5 raster is exclusive on a genuinely simple dry
-    // map. A wet visibility mask alone is not evidence of water. Do not
+    const separatedWater=organicWaterSeparated(terrain,tile);
+    organicReliefBlocked=organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady,cliffMoss,drawOuterSouthRim,tile,separatedWater});
+    // The full R5 land raster can coexist with water on a separated low
+    // plane; no second land pass or rectangular composite. Do not
     // generate any artificial plateau on an entirely level map.
     const hasHeightDrop=terrain.levels.some(z=>z!==terrain.levels[0]);
     if(!organicReliefBlocked&&hasHeightDrop){
@@ -908,9 +909,13 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
       }
       waterMask?.clearRect(0,-16*rise,totalWidth,totalHeight+16*rise);
       drawOrganicPilot(ctx,terrain,{...organicReliefPreview,surface:texture,rock,paintTop:organicPaintTop});
+      // The guard proves that no projected wet footprint intersects
+      // organic relief. Native water surface, shores, materials and mask
+      // are still rendered by the same canonical water owner.
+      const isolatedWaterCells=separatedWater?drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask}):0;
       return {faceCount:sculptFaces(terrain).length,faceRuns:0,outerCliffRuns:0,
-        waterCells:0,roadCells:0,paintedCells:organicPaintedCells,sphereCount:0,terrainRampCount:0,
-        worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:true,organicReliefMode:'full',organicReliefBlocked:''};
+        waterCells:isolatedWaterCells,roadCells:0,paintedCells:organicPaintedCells,sphereCount:0,terrainRampCount:0,
+        worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:true,organicReliefMode:'full',organicReliefSeparatedWater:separatedWater,organicReliefBlocked:''};
     }
   }
   // The outer cliff is deliberately disabled in the canonical 2.5D editor

@@ -289,6 +289,37 @@ try{
     throw Error('Organic road mixed map: '+JSON.stringify(organicRoadGate));
   console.log('Organic road mixed map GREEN:',JSON.stringify(organicRoadGate));
 
+  // A remote lake must NOT turn the same mountain back into square
+  // relief. Compare the identical R5 hill region before/after adding water.
+  const organicIsolatedWaterGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain}=await import('./src/world/sculpt-height-model.js');
+    const cliff=new Image();cliff.src='./assets/sculpt/cliff-base-hd-v49.webp';await cliff.decode();
+    const ground=document.createElement('canvas');ground.width=ground.height=32;
+    const g=ground.getContext('2d');g.fillStyle='#267b28';g.fillRect(0,0,32,32);
+    const w=36,h=24,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+    for(let row=8;row<=11;row++)for(let col=5;col<=9;col++)levels[row*w+col]=4;
+    const dry=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    for(let row=16;row<=18;row++)for(let col=24;col<=27;col++)waterLevels[row*w+col]=2;
+    const wet=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21;return c;};
+    const a=make(),b=make(),native=make(),maskA=make(),maskB=make(),before=JSON.stringify(wet);
+    const args={texture:ground,cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false,
+      overlays:{water:{visible:true,material:{id:'water.clear_blue',render:{waterColor:'#39aee5'}}}}};
+    const first=drawSculptTerrain(a.getContext('2d'),{...args,terrain:dry,organicReliefPreview:{}});
+    const second=drawSculptTerrain(b.getContext('2d'),{...args,terrain:wet,organicReliefPreview:{},waterMask:maskA.getContext('2d')});
+    drawSculptTerrain(native.getContext('2d'),{...args,terrain:wet,waterMask:maskB.getContext('2d')});
+    const region=(c,x,y,w,h)=>Array.from(c.getContext('2d').getImageData(x,y,w,h).data).join(',');
+    return {dryMode:first.organicReliefMode,wetMode:second.organicReliefMode,separated:second.organicReliefSeparatedWater,
+      hillExact:region(a,100,60,240,230)===region(b,100,60,240,230),
+      waterVisible:second.waterCells===12&&region(a,672,300,112,70)!==region(b,672,300,112,70),
+      maskExact:maskA.toDataURL()===maskB.toDataURL(),unchanged:before===JSON.stringify(wet)};
+  })()`);
+  if(organicIsolatedWaterGate.dryMode!=='full'||organicIsolatedWaterGate.wetMode!=='full'||!organicIsolatedWaterGate.separated||
+     !organicIsolatedWaterGate.hillExact||!organicIsolatedWaterGate.waterVisible||!organicIsolatedWaterGate.maskExact||!organicIsolatedWaterGate.unchanged)
+    throw Error('Organic isolated water: '+JSON.stringify(organicIsolatedWaterGate));
+  console.log('Organic isolated water GREEN:',JSON.stringify(organicIsolatedWaterGate));
+
   // Native water-contact finish: no mask modification, no geometry edits,
   // and the same actual water pixels below the exposed cliff.
   const organicWetGate=await run(`(async()=>{

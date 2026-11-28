@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {contourAt,chamferLoop,reliefPlan,reliefWallPlan,organicPoint,normalizeReliefSettings,RELIEF_PRESETS,organicReliefPreviewBlockReason,organicReliefSafePatches,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,organicComplexProtectionBounds,organicReliefAtMapBorder,organicProjectedCellProtected,organicReliefSegmentWindows,organicDryCornerPlan} from '../prototypes/organic-relief-pilot.mjs';
+import {contourAt,chamferLoop,reliefPlan,reliefWallPlan,organicPoint,normalizeReliefSettings,RELIEF_PRESETS,organicReliefPreviewBlockReason,organicReliefSafePatches,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,organicComplexProtectionBounds,organicReliefAtMapBorder,organicProjectedCellProtected,organicReliefSegmentWindows,organicDryCornerPlan,organicWaterSeparated} from '../prototypes/organic-relief-pilot.mjs';
 const t=(rows)=>({width:rows[0].length,height:rows.length,levels:rows.flat()});
 test('single continuous contour for connected staircase; no input mutation',()=>{
  const m=t([[0,1,1],[1,1,0],[1,0,0]]),before=JSON.stringify(m);
@@ -214,4 +214,24 @@ test('C3 dry bevel never creates a water or outside-map corner',()=>{
  assert.deepEqual(organicDryCornerPlan(m,1,1),[]);
  m.waterLevels[7]=-1;m.levels[3]=5;
  assert.ok(organicDryCornerPlan(m,0,1).every(c=>c.side!=='west'));
+});
+
+test('C3-c isolated water preserves full R5; touching or raised water does not',()=>{
+ const w=36,h=24,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+ for(let row=8;row<=11;row++)for(let col=5;col<=9;col++)levels[row*w+col]=4;
+ for(let row=16;row<=18;row++)for(let col=24;col<=27;col++)waterLevels[row*w+col]=2;
+ const terrain={width:w,height:h,levels,waterLevels},before=JSON.stringify(terrain);
+ assert.equal(organicWaterSeparated(terrain),true);
+ const options={texture:{width:32},rock:{}};
+ assert.match(organicReliefPreviewBlockReason(terrain,options),/eau/i);
+ assert.equal(organicReliefPreviewBlockReason(terrain,{...options,separatedWater:true}),'');
+ assert.equal(JSON.stringify(terrain),before);
+ waterLevels[12*w+7]=2;assert.equal(organicWaterSeparated(terrain),false);
+ waterLevels[12*w+7]=-1;waterLevels[9*w+7]=6;
+ assert.equal(organicWaterSeparated(terrain),false);
+});
+test('C3-c projected water overlap rejects even when logical cells are remote',()=>{
+ const w=24,h=32,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+ levels[20*w+9]=16;waterLevels[9*w+9]=2;
+ assert.equal(organicWaterSeparated({width:w,height:h,levels,waterLevels}),false);
 });
