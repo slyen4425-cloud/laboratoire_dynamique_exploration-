@@ -45,7 +45,7 @@ test('east-facing side uses the lower-right foot, not the south-row test',()=>{
 test('rollback: Tester draws one native hero with no separate cliff replay',()=>{
   const source=readFileSync(new URL('../src/sculpt-lab-main.js',import.meta.url),'utf8');
   const begin=source.indexOf('  if(navigationTesting){\n    // V57:');
-  const end=source.indexOf('  drawEditorPlayableLimit();',begin);
+  const end=source.indexOf('  const lighting=currentSculptLighting();',begin);
   assert.ok(begin>0&&end>begin);
   const painter=source.slice(begin,end);
   assert.equal((painter.match(/drawNavigationActor\(\)/g)||[]).length,1);

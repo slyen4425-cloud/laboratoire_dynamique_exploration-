@@ -207,7 +207,7 @@ export function drawOrganicPilot(ctx,terrain,{surface,rock,paintTop=null,pinNort
 
 // Restrict first native-editor preview to the geometry validated in C1.
 // Return an explicit reason rather than silently replacing unsupported art.
-export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady=false,cliffMoss=false,drawOuterSouthRim=false,separatedWater=false,foregroundWater=false,depthOrderedWater=false,planeWater=false,pinNorth=false,tile={width:28,height:21,rise:18}}={}){
+export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady=false,cliffMoss=false,drawOuterSouthRim=false,separatedWater=false,foregroundWater=false,depthOrderedWater=false,planeWater=false,pinNorth=false,allowMapEdges=false,tile={width:28,height:21,rise:18}}={}){
   if(!terrain||!Array.isArray(terrain.levels)||!terrain.levels.length)return 'Terrain indisponible';
   if(drawOuterSouthRim||tile.width!==28||tile.height!==21||tile.rise!==18)return 'Projection non compatible';
   if(!separatedWater&&!foregroundWater&&!depthOrderedWater&&!planeWater&&terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]))return 'Contact eau/lave : rendu natif intégré';
@@ -217,7 +217,7 @@ export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,t
   if(cliffMoss)return 'Mousse de falaise : désactive-la pour tester le filtre';
   if(!texture||!(texture.naturalWidth??texture.width)||!rock)return 'Textures en cours de chargement';
   const low=Math.min(...terrain.levels),{width:w,height:h}=terrain;
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++)
+  if(!allowMapEdges)for(let y=0;y<h;y++)for(let x=0;x<w;x++)
     if((x===0||(!pinNorth&&y===0)||x===w-1||y===h-1)&&terrain.levels[y*w+x]!==low)
       return 'Relief au bord de la carte : rendu natif conservé';
   return '';

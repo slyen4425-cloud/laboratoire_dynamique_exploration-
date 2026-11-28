@@ -51,22 +51,13 @@ test('equal-height baseline keeps the original unshaded texture path',()=>{
  assert.equal(clipped.length,0,'no tint and no new layering on baseline');
 });
 
-test('north border trees remain backdrop, SOUTH border trees draw after the player',()=>{
+test('C9 retired outside trees never enter the active draw passes or occlude the player',()=>{
  const start=src.indexOf('function draw(){');
  const end=src.indexOf('function scheduleDraw(',start);
  const draw=end>start?src.slice(start,end):src.slice(start);
- const back=draw.indexOf("drawDecorativeFringeObjects('back')");
- const hero=draw.indexOf('drawNavigationActor();');
- const south=draw.indexOf("drawDecorativeFringeObjects('front')");
- const markers=draw.indexOf('drawSculptWorldPortalMarkers();');
- assert.ok(back>=0&&hero>=0&&south>=0&&markers>=0);
- assert.ok(back<hero&&hero<south&&south<markers,
-  'the real player stays behind south trees but in front of northern trees');
- assert.equal((draw.match(/drawDecorativeFringeObjects\('back'\)/g)||[]).length,1);
- assert.equal((draw.match(/drawDecorativeFringeObjects\('front'\)/g)||[]).length,1);
- assert.match(src,/layer==='front'\s*\?o\.transform\.y>=terrain\.height\*SCULPT_TILE\.height:o\.transform\.y<0/);
- assert.match(src,/if\(viewport&&!decorative&&/,
-  'the global viewport must not cull chunk-local fringe object coordinates');
+ assert.ok(draw.includes('drawNavigationActor();'));
+ assert.doesNotMatch(draw,/drawDecorativeFringe(?:Terrain|Objects)\(/);
+ assert.match(src,/function visualDecorativeFringe\(\)\{return null;\}/);
 });
 
 test('raised roads no longer receive tile-wide translucent rectangles',()=>{
