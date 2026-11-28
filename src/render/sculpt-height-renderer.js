@@ -7,7 +7,7 @@ import {sculptHeightAt,sculptFaces,sculptBrushFootprint,applySculptStroke,applyS
 import {drawSquareSurfaceStrokePath} from '../world/surface-brush-geometry.js';
 import {paintSculptRockDetails} from './sculpt-rock-detail.js';
 import {drawSculptCliffAtlas,cliffAtlasTheme} from './sculpt-cliff-atlas.js?rev=cliff-depth-v48';
-import {drawOrganicPilot,organicReliefPreviewBlockReason,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall,organicComplexProtectionBounds,organicProjectedCellProtected,organicDryCornerPlan,organicWaterSeparated,organicWaterForegroundCompatible,organicWaterDepthGroups} from './sculpt-organic-relief-v1.js?rev=editor-r5-water-depth-c6-20261128';
+import {drawOrganicPilot,organicReliefPreviewBlockReason,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall,organicComplexProtectionBounds,organicProjectedCellProtected,organicDryCornerPlan,organicWaterSeparated,organicWaterForegroundCompatible,organicWaterDepthGroups,organicWaterPlaneLevel,clipOrganicWaterPlane} from './sculpt-organic-relief-v1.js?rev=editor-r5-water-plane-c7-20261128';
 import {sculptCliffHDLayers} from './sculpt-cliff-hd.js';
 import {sculptAltitudeVisualState} from './sculpt-altitude-visual.js?rev=hero-depth-v76-r13';
 import {sculptRoundedHillRegions,sculptHillRegionOutline,sculptClipRoundedHill} from './sculpt-hill-region-contour.js?rev=sculpt-whole-hill-v61';
@@ -899,9 +899,10 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
     const separatedWater=organicWaterSeparated(terrain,tile);
     const foregroundWater=!separatedWater&&organicWaterForegroundCompatible(terrain,tile);
     const depthGroups=!separatedWater&&!foregroundWater?organicWaterDepthGroups(terrain,tile):null;
-    // Low-plane water is compatible with the same pinned north seam.
-    const pinNorth=!!(separatedWater||foregroundWater||depthGroups)||!terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]);
-    organicReliefBlocked=organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady,cliffMoss,drawOuterSouthRim,tile,separatedWater,foregroundWater,depthOrderedWater:!!depthGroups,pinNorth});
+    const waterPlane=!separatedWater&&!foregroundWater&&!depthGroups?organicWaterPlaneLevel(terrain):null;
+    // Supported water uses the same pinned north seam as dry rendering.
+    const pinNorth=!!(separatedWater||foregroundWater||depthGroups)||waterPlane!==null||!terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]);
+    organicReliefBlocked=organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady,cliffMoss,drawOuterSouthRim,tile,separatedWater,foregroundWater,depthOrderedWater:!!depthGroups,planeWater:waterPlane!==null,pinNorth});
     // The full R5 land raster can coexist with water on a separated low
     // plane; no second land pass or rectangular composite. Do not
     // generate any artificial plateau on an entirely level map.
@@ -915,13 +916,23 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
       waterMask?.clearRect(0,-16*rise,totalWidth,totalHeight+16*rise);
       let behindCount=0;
       const paintBaseWater=depthGroups?()=>{behindCount=drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,includeCells:depthGroups.behind});}:null;
-      drawOrganicPilot(ctx,terrain,{...organicReliefPreview,surface:texture,rock,paintTop:organicPaintTop,pinNorth,
+      const organicPlan=drawOrganicPilot(ctx,terrain,{...organicReliefPreview,surface:texture,rock,paintTop:organicPaintTop,pinNorth,
         paintBaseWater,occlusionMask:depthGroups?waterMask:null});
       // Same native water owner, before and after the single organic land pass.
-      const isolatedWaterCells=behindCount+((separatedWater||foregroundWater||depthGroups)?drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,includeCells:depthGroups?.front??null}):0);
+      let planeCount=0;
+      if(waterPlane!==null&&overlays.water?.visible){
+        const clipOptions={...organicReliefPreview,pinNorth};
+        ctx.save();waterMask?.save();
+        try{
+          clipOrganicWaterPlane(ctx,terrain,organicPlan,waterPlane,clipOptions);
+          if(waterMask)clipOrganicWaterPlane(waterMask,terrain,organicPlan,waterPlane,clipOptions);
+          planeCount=drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask});
+        }finally{waterMask?.restore();ctx.restore();}
+      }
+      const isolatedWaterCells=planeCount+behindCount+((separatedWater||foregroundWater||depthGroups)?drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,includeCells:depthGroups?.front??null}):0);
       return {faceCount:sculptFaces(terrain).length,faceRuns:0,outerCliffRuns:0,
         waterCells:isolatedWaterCells,roadCells:0,paintedCells:organicPaintedCells,sphereCount:0,terrainRampCount:0,
-        worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:true,organicReliefMode:'full',organicReliefSeparatedWater:separatedWater,organicReliefForegroundWater:foregroundWater,organicReliefDepthOrderedWater:!!depthGroups,organicReliefBlocked:''};
+        worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:true,organicReliefMode:'full',organicReliefSeparatedWater:separatedWater,organicReliefForegroundWater:foregroundWater,organicReliefDepthOrderedWater:!!depthGroups,organicReliefPlaneWater:waterPlane!==null,organicReliefBlocked:''};
     }
   }
   // The outer cliff is deliberately disabled in the canonical 2.5D editor

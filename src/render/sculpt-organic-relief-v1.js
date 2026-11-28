@@ -207,10 +207,10 @@ export function drawOrganicPilot(ctx,terrain,{surface,rock,paintTop=null,pinNort
 
 // Restrict first native-editor preview to the geometry validated in C1.
 // Return an explicit reason rather than silently replacing unsupported art.
-export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady=false,cliffMoss=false,drawOuterSouthRim=false,separatedWater=false,foregroundWater=false,depthOrderedWater=false,pinNorth=false,tile={width:28,height:21,rise:18}}={}){
+export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady=false,cliffMoss=false,drawOuterSouthRim=false,separatedWater=false,foregroundWater=false,depthOrderedWater=false,planeWater=false,pinNorth=false,tile={width:28,height:21,rise:18}}={}){
   if(!terrain||!Array.isArray(terrain.levels)||!terrain.levels.length)return 'Terrain indisponible';
   if(drawOuterSouthRim||tile.width!==28||tile.height!==21||tile.rise!==18)return 'Projection non compatible';
-  if(!separatedWater&&!foregroundWater&&!depthOrderedWater&&terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]))return 'Contact eau/lave : rendu natif intégré';
+  if(!separatedWater&&!foregroundWater&&!depthOrderedWater&&!planeWater&&terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]))return 'Contact eau/lave : rendu natif intégré';
   if(terrain.spheres?.length||terrain.ramps?.length)return 'Pentes ou reliefs sphériques : rendu natif conservé';
   if((paintSurface?.zones?.length&&!paintZonesReady)||paintSurface?.routes?.length||paintSurface?.rivers?.length)return 'Textures peintes ou routes : rendu natif conservé';
   if(overlays?.road?.visible)return 'Route exemple : désactive-la pour tester le filtre';
@@ -586,4 +586,50 @@ export function organicWaterDepthGroups(terrain,tile={width:28,height:21,rise:18
   for(const a of wet)if(front.has(a.i))
     for(const b of wet)if(behind.has(b.i)&&a.row<=b.row&&overlaps(a,b))return null;
   return {behind,front};
+}
+
+// C7: a horizontal water surface has an exact depth comparison with the
+// projected land: at the same screen point, a higher Z is further forward.
+// Only uniform wet elevations use this first plane compositor. Preserve
+// native handling of water-to-water vertical drops.
+export function organicWaterPlaneLevel(terrain){
+  let plane=null;
+  for(let i=0;i<(terrain.waterLevels?.length??0);i++){
+    const z=terrain.waterLevels[i];
+    if(z<=terrain.levels[i])continue;
+    if(plane!==null&&plane!==z)return null;
+    plane=z;
+  }
+  return plane;
+}
+
+// Intersect the drawable water with the complement of each opaque organic
+// cap and visible rock segment above its plane. Same paths, perturbation and
+// altitude as drawOrganicPilot; no rectangular replacement of land or second
+// terrain raster. Caller saves/restores the context, including animation mask.
+export function clipOrganicWaterPlane(ctx,terrain,plan,level,{pinNorth=false,...options}={}){
+  const {amount,organic}=normalizeReliefSettings(options);
+  const strength=amount>0?organic:0,{width:w,height:h,rise}=plan;
+  const plane=level*rise;
+  const extent=[-16,-16*rise-32,terrain.width*w+32,terrain.height*h+16*rise+64];
+  // Limit costly individual wall clips to the actual projected wet area.
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  for(let i=0;i<terrain.levels.length;i++)if(terrain.waterLevels[i]>terrain.levels[i]){
+    const x=i%terrain.width*w,y=Math.floor(i/terrain.width)*h-plane;
+    minX=Math.min(minX,x-8);minY=Math.min(minY,y-8);
+    maxX=Math.max(maxX,x+w+8);maxY=Math.max(maxY,y+h+12);
+  }
+  for(const t of plan.terraces)if(t.level>level){
+    ctx.beginPath();ctx.rect(...extent);
+    for(const loop of t.loops)pathLoop(ctx,loop,t.level*rise,strength,pinNorth);
+    ctx.clip('evenodd');
+  }
+  for(const e of plan.edges){
+    if(e.upper<=level||e.b[0]>=e.a[0]-1e-8)continue;
+    const a=projectedOrganicPoint(e.a,strength,pinNorth),b=projectedOrganicPoint(e.b,strength,pinNorth);
+    const top=e.upper*rise,bottom=Math.max(e.lower,level)*rise;
+    if(Math.max(a[0],b[0])<minX||Math.min(a[0],b[0])>maxX||
+       Math.max(a[1],b[1])-bottom<minY||Math.min(a[1],b[1])-top>maxY)continue;
+    ctx.beginPath();ctx.rect(...extent);quad(ctx,a,b,top,bottom);ctx.clip('evenodd');
+  }
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {contourAt,chamferLoop,reliefPlan,reliefWallPlan,organicPoint,normalizeReliefSettings,RELIEF_PRESETS,organicReliefPreviewBlockReason,organicReliefSafePatches,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,organicComplexProtectionBounds,organicReliefAtMapBorder,organicProjectedCellProtected,organicReliefSegmentWindows,organicDryCornerPlan,organicWaterSeparated,organicWaterForegroundCompatible,organicWaterDepthGroups} from '../prototypes/organic-relief-pilot.mjs';
+import {contourAt,chamferLoop,reliefPlan,reliefWallPlan,organicPoint,normalizeReliefSettings,RELIEF_PRESETS,organicReliefPreviewBlockReason,organicReliefSafePatches,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,organicComplexProtectionBounds,organicReliefAtMapBorder,organicProjectedCellProtected,organicReliefSegmentWindows,organicDryCornerPlan,organicWaterSeparated,organicWaterForegroundCompatible,organicWaterDepthGroups,organicWaterPlaneLevel} from '../prototypes/organic-relief-pilot.mjs';
 const t=(rows)=>({width:rows[0].length,height:rows.length,levels:rows.flat()});
 test('single continuous contour for connected staircase; no input mutation',()=>{
  const m=t([[0,1,1],[1,1,0],[1,0,0]]),before=JSON.stringify(m);
@@ -276,4 +276,14 @@ test('C6 separates low-plane rear and front water; refuses ambiguous or raised w
  assert.equal(JSON.stringify(terrain),before);
  waterLevels[9*w+4]=2;assert.equal(organicWaterDepthGroups(terrain),null);
  waterLevels[9*w+4]=-1;waterLevels[9*w+7]=6;assert.equal(organicWaterDepthGroups(terrain),null);
+});
+
+test('C7 uniform water plane is compatible with raised floors and ambiguous sides; multiple planes remain protected',()=>{
+ const m=t([[0,4,4],[0,3,6],[0,0,0]]);m.waterLevels=[-1,-1,-1,5,5,-1,-1,-1,-1];
+ const before=JSON.stringify(m);
+ assert.equal(organicWaterPlaneLevel(m),5);
+ assert.equal(organicReliefPreviewBlockReason(t([[0,0,0],[0,4,0],[0,0,0]]),{texture:{width:32},rock:{},planeWater:true}),'');
+ assert.equal(JSON.stringify(m),before);
+ m.waterLevels[3]=2;assert.equal(organicWaterPlaneLevel(m),null);
+ m.waterLevels[3]=-1;m.waterLevels[4]=3;assert.equal(organicWaterPlaneLevel(m),null);
 });
