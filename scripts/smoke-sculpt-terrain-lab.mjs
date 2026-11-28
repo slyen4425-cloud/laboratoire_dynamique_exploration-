@@ -219,6 +219,49 @@ try{
     throw Error('Organic relief editor preview: '+JSON.stringify(organicGate));
   console.log('Organic relief editor preview GREEN:',JSON.stringify(organicGate));
 
+  // A dry north-edge plateau must not square a previously organic hill.
+  const northEdgeGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain}=await import('./src/world/sculpt-height-model.js');
+    const cliff=new Image();cliff.src='./assets/sculpt/cliff-base-hd-v49.webp';await cliff.decode();
+    const ground=document.createElement('canvas');ground.width=ground.height=32;
+    const g=ground.getContext('2d');g.fillStyle='#267b28';g.fillRect(0,0,32,32);
+    const w=36,h=24,levels=Array(w*h).fill(2);
+    for(let y=12;y<=15;y++)for(let x=18;x<=21;x++)levels[y*w+x]=6;
+    const initial=createSculptTerrain({width:w,height:h,levels});
+    const next=levels.slice();for(let y=0;y<=4;y++)for(let x=4;x<=8+Math.floor(y/2);x++)next[y*w+x]=6;
+    const terrain=createSculptTerrain({width:w,height:h,levels:next}),before=JSON.stringify(terrain);
+    const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21+288;const g=c.getContext('2d');g.translate(0,288);return {c,g};};
+    const a=make(),b=make(),native=make();
+    const args={texture:ground,cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false};
+    const first=drawSculptTerrain(a.g,{...args,terrain:initial,organicReliefPreview:{}});
+    const second=drawSculptTerrain(b.g,{...args,terrain,organicReliefPreview:{}});
+    drawSculptTerrain(native.g,{...args,terrain});
+    const region=(v,x,y,w,h)=>Array.from(v.g.getImageData(x,y+288,w,h).data).join(',');
+    const aPixels=a.g.getImageData(470,378,180,265).data,bPixels=b.g.getImageData(470,378,180,265).data;
+    let changed=0,maxDelta=0,sum=0,minX=180,minY=265,maxX=-1,maxY=-1;const examples=[];
+    for(let i=0;i<aPixels.length;i+=4){
+      const d=Math.max(...[0,1,2,3].map(k=>Math.abs(aPixels[i+k]-bPixels[i+k])));
+      if(!d)continue;
+      const x=(i/4)%180,y=Math.floor(i/4/180);
+      changed++;sum+=d;maxDelta=Math.max(maxDelta,d);
+      minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+      if(examples.length<8)examples.push({x:x+470,y:y+90,a:Array.from(aPixels.slice(i,i+4)),b:Array.from(bPixels.slice(i,i+4))});
+    }
+    return {beforeMode:first.organicReliefMode,afterMode:second.organicReliefMode,reason:second.organicReliefFallbackReason,
+      remoteExact:changed===0,remoteDiff:{changed,maxDelta,sum,bounds:[minX+470,minY+90,maxX+470,maxY+90],examples},
+      northDifferent:region(b,90,-105,240,190)!==region(native,90,-105,240,190),unchanged:before===JSON.stringify(terrain)};
+  })()`);
+  // Canvas antialiasing can differ by one 8-bit channel unit at a few pixels
+  // when an independent subpath is added to the same fill. Measured on the
+  // unchanged remote hill: 23 / 47700 pixels, max delta 1. Reject any larger
+  // channel change or changes in >0.1% of pixels; never accept a geometry shift.
+  const remoteRasterStable=northEdgeGate.remoteExact||
+    (northEdgeGate.remoteDiff.maxDelta<=1&&northEdgeGate.remoteDiff.changed<=Math.floor(180*265*.001));
+  if(northEdgeGate.beforeMode!=='full'||northEdgeGate.afterMode!=='full'||!remoteRasterStable||!northEdgeGate.northDifferent||!northEdgeGate.unchanged)
+    throw Error('Organic north edge parity: '+JSON.stringify(northEdgeGate));
+  console.log('Organic north edge parity GREEN:',JSON.stringify(northEdgeGate));
+
   // Actual Canvas proof: a painted cap survives filtering, and native
   // road/water/geometry remain byte-identical outside an eligible component.
   const organicPaintGate=await run(`(async()=>{
@@ -4501,6 +4544,52 @@ try{
   if(worldSculpt?.areaId!=='area-principale'||worldSculpt.areaCount!==4||
      worldSculpt.portalCount!==4||worldSculpt.terrainWidth!==36)
     throw Error('Sculpt editor did not load canonical host Area: '+JSON.stringify(worldSculpt));
+
+  // Author parity: actual World Builder -> WorldArea, not a standalone fixture.
+  // Keep the existing world graph and restore the test stroke via native Undo.
+  const scopedSetup=await run(`(()=>{
+    const el=id=>document.getElementById(id);
+    const p=window.__sculptLabProbe();
+    const precision=el('precision-mode'),previousPrecision=precision.checked;precision.checked=false;
+    precision.dispatchEvent(new Event('change',{bubbles:true}));
+    document.querySelector('[data-mode=plateau]').click();
+    el('organic-relief-enabled').checked=true;
+    el('organic-relief-enabled').dispatchEvent(new Event('change',{bubbles:true}));
+    el('organic-relief-preset').value='natural';
+    el('organic-relief-preset').dispatchEvent(new Event('change',{bubbles:true}));
+    el('edge').value='0';el('edge').dispatchEvent(new Event('input',{bubbles:true}));
+    el('target').value='6';el('target').dispatchEvent(new Event('input',{bubbles:true}));
+    const rect=el('sculpt-canvas').getBoundingClientRect();
+    const world=window.__sculptWorldProbe();
+    // Choose an actual central logical cell via the real inverse camera.
+    let point=null,best=Infinity;
+    for(let y=rect.top+10;y<rect.bottom-10;y+=10)
+      for(let x=rect.left+10;x<rect.right-10;x+=10){
+        const cell=window.__sculptLabProbe({x,y}).probedCell;
+        if(!cell)continue;
+        const score=Math.abs(cell.x-world.terrainWidth/2)+Math.abs(cell.y-world.terrainHeight/2);
+        if(score<best){best=score;point={x:Math.round(x),y:Math.round(y)};}
+      }
+    return {point,before:p.highestLevel,best,previousPrecision,kind:world.areaKind};
+  })()`);
+  if(scopedSetup.kind!=='exterior'||!scopedSetup.point||scopedSetup.best>4)throw Error('Organic WorldArea center unavailable '+JSON.stringify(scopedSetup));
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',...scopedSetup.point});
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',...scopedSetup.point,button:'left',clickCount:1});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',...scopedSetup.point,button:'left',clickCount:1});
+  await sleep(180);
+  const scopedRelief=await run(`(()=>{
+    const p=window.__sculptLabProbe();return {world:window.__sculptWorldProbe().editable,
+      mode:p.organicReliefMode,active:p.organicReliefActive,
+      reason:p.organicReliefFallbackReason,status:document.querySelector('#organic-relief-status').textContent,
+      highest:p.highestLevel,lowest:p.lowestLevel,spheres:p.sphereCount,ramps:p.terrainRampCount,
+      road:p.roadVisible,camera:p.cameraView};
+  })()`);
+  if(!scopedRelief.world||scopedRelief.highest!==6||scopedRelief.mode!=='full'||!scopedRelief.active)
+    throw Error('Organic WorldArea author parity: '+JSON.stringify(scopedRelief));
+  console.log('Organic WorldArea author parity GREEN:',JSON.stringify(scopedRelief));
+  await run("document.querySelector('#undo').click();document.querySelector('#organic-relief-enabled').checked=false;document.querySelector('#organic-relief-enabled').dispatchEvent(new Event('change',{bubbles:true}));");
+  await run(`(()=>{const el=document.querySelector("#precision-mode");el.checked=${scopedSetup.previousPrecision};el.dispatchEvent(new Event("change",{bubbles:true}));})()`);
+  await sleep(100);
 
   // Real mobile viewport, not merely a CSS/text assertion: the collapsed
   // Portal palette must leave the playfield visible and fullscreen reachable.

@@ -5,7 +5,7 @@ import {createMaterialRegistry} from './materials/material-registry.js';
 import {materialPackV1} from './materials/material-pack-v1.js';
 import {resolveMaterialAsset} from './assets/material-asset-adapter.js';
 import {sculptNavigationWaterSupports,SCULPT_TERRAIN_MAX_LEVEL,createSculptTerrain,sculptDemo,applySculptStroke,applySculptWaterStroke,setSculptWaterAnimation,applySculptNavigationBlockStroke,appendSculptNavigationAllowedCorridor,removeSculptNavigationAllowedCorridorAt,sculptWaterAt,serializeSculptTerrain,importSculptTerrain,sculptHeightAt,sculptFaces,appendSculptSphere,removeSculptSphereAt,sculptSphereAt,sculptSphereDisplacementAt,sculptTerrainRampProjections,appendSculptTerrainRamp,removeSculptTerrainRampAt} from './world/sculpt-height-model.js?rev=terrain-sixteen-author-maps-three-v1-repaired-20261115-living-water-author-atlas-v1';
-import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-foreground-water-c4-status';
+import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-foreground-water-c4-status-north-c5';
 import {RELIEF_PRESETS,normalizeReliefSettings,normalizeWorldOrganicReliefV1} from './world/world-organic-relief-v1.js?rev=per-area-v1';
 import {loadAnimatedSurfaceAtlas,SURFACE_RENDER_FPS} from './render/animated-surface-sprites-v1.js';
 import {SCULPT_WATER_MATERIAL_IDS,DEFAULT_SCULPT_WATER_MATERIAL} from './world/sculpt-water-materials-v1.js';
@@ -8307,13 +8307,12 @@ if($('graphic-library-import-form')||sculptPlayRequested||new URLSearchParams(lo
   catch(error){status('Bibliothèque personnelle indisponible : '+error.message);}
 }
 await installSculptWorldAreaEditing();
-if(document.documentElement.classList.contains('sculpt-world-editor-booting')&&
-   (sculptWorldAreaMounted||document.body.classList.contains('world-area-unavailable'))){
-  // Never expose the synchronous demo while IndexedDB / handoff is pending.
-  // The unavailable state hides the canvas and keeps the return action visible.
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    document.documentElement.classList.remove('sculpt-world-editor-booting');
-  }));
+if(document.documentElement.classList.contains('sculpt-world-editor-booting')){
+  const finishEditorBoot=()=>document.documentElement.classList.remove('sculpt-world-editor-booting');
+  // An unavailable Area already hides the canvas. Remove the blocking loading
+  // mask synchronously so its real recovery actions can receive pointer input.
+  if(document.body.classList.contains('world-area-unavailable'))finishEditorBoot();
+  else if(sculptWorldAreaMounted)requestAnimationFrame(()=>requestAnimationFrame(finishEditorBoot));
 }
 installSculptPlayMode();
 installSculptMapPresetPalette();

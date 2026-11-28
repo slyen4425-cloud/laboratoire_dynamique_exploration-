@@ -7,7 +7,7 @@ import {sculptHeightAt,sculptFaces,sculptBrushFootprint,applySculptStroke,applyS
 import {drawSquareSurfaceStrokePath} from '../world/surface-brush-geometry.js';
 import {paintSculptRockDetails} from './sculpt-rock-detail.js';
 import {drawSculptCliffAtlas,cliffAtlasTheme} from './sculpt-cliff-atlas.js?rev=cliff-depth-v48';
-import {drawOrganicPilot,organicReliefPreviewBlockReason,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall,organicComplexProtectionBounds,organicProjectedCellProtected,organicDryCornerPlan,organicWaterSeparated,organicWaterForegroundCompatible} from './sculpt-organic-relief-v1.js?rev=editor-r5-foreground-water-c4-20261128';
+import {drawOrganicPilot,organicReliefPreviewBlockReason,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall,organicComplexProtectionBounds,organicProjectedCellProtected,organicDryCornerPlan,organicWaterSeparated,organicWaterForegroundCompatible} from './sculpt-organic-relief-v1.js?rev=editor-r5-north-edge-c5-20261128';
 import {sculptCliffHDLayers} from './sculpt-cliff-hd.js';
 import {sculptAltitudeVisualState} from './sculpt-altitude-visual.js?rev=hero-depth-v76-r13';
 import {sculptRoundedHillRegions,sculptHillRegionOutline,sculptClipRoundedHill} from './sculpt-hill-region-contour.js?rev=sculpt-whole-hill-v61';
@@ -897,7 +897,9 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
     const rock=sculptCliffHDLayers(cliffHD)?.[cliffAtlasTheme(rockPalette)];organicRock=rock;
     const separatedWater=organicWaterSeparated(terrain,tile);
     const foregroundWater=!separatedWater&&organicWaterForegroundCompatible(terrain,tile);
-    organicReliefBlocked=organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady,cliffMoss,drawOuterSouthRim,tile,separatedWater,foregroundWater});
+    // Dry north attachments do not need an exterior cliff: keep the seam pinned.
+    const pinNorth=!terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]);
+    organicReliefBlocked=organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady,cliffMoss,drawOuterSouthRim,tile,separatedWater,foregroundWater,pinNorth});
     // The full R5 land raster can coexist with water on a separated low
     // plane; no second land pass or rectangular composite. Do not
     // generate any artificial plateau on an entirely level map.
@@ -909,7 +911,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
           organicPaintedCells+=zonePaint(col,row,level,col*w,row*h-level*rise);};
       }
       waterMask?.clearRect(0,-16*rise,totalWidth,totalHeight+16*rise);
-      drawOrganicPilot(ctx,terrain,{...organicReliefPreview,surface:texture,rock,paintTop:organicPaintTop});
+      drawOrganicPilot(ctx,terrain,{...organicReliefPreview,surface:texture,rock,paintTop:organicPaintTop,pinNorth});
       // Water is either separated or provably in front of every overlapping
       // raised cell. The native water owner draws the same shores and mask
       // over the continuous diagonal rock, never a second land raster.
