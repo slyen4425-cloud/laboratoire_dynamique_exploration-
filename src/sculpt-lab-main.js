@@ -195,8 +195,14 @@ for(const id of ['mode-ground','mode-water','mode-objects','mode-waypoints','mod
 }
 
 const sculptUniverseId=new URLSearchParams(window.location.search).get('universe');
-const sculptWorldAccess=await openWorldDocumentReleaseAccessV1({storage:window.localStorage,
- sessionStorage:window.sessionStorage,universeId:sculptUniverseId});
+const scopedPlayBoot=new URLSearchParams(window.location.search);
+const canOpenPlayRevisionFirst=scopedPlayBoot.get('play')==='1'&&
+ scopedPlayBoot.has('adventureSession')&&scopedPlayBoot.get('worldAssembler')!=='1';
+// Existing immutable revisions must remain playable even when the editor's
+// mutable archive cannot open. Only legacy recovery needs its native owner.
+const openSculptAuthoringAccess=async()=>await openWorldDocumentReleaseAccessV1({
+ storage:window.localStorage,sessionStorage:window.sessionStorage,universeId:sculptUniverseId});
+const sculptWorldAccess=canOpenPlayRevisionFirst?null:await openSculptAuthoringAccess();
 const worldStorage=sculptUniverseId===null?window.localStorage:
  createExplorationUniverseWorkspaceStorageV1(window.localStorage,sculptUniverseId);
 // Only the official Capture host may supply a SoundtrackProject Map scene;
@@ -7639,7 +7645,8 @@ async function installSculptPlayMode(access=sculptWorldAccess){
       storage:worldStorage,universeId:sculptUniverseId,sessionId:playOptions.sessionId,
       legacyStorage:window.localStorage,
       loadCandidates:async id=>{
-        const draft=await access.readDraft();
+        const author=access??await openSculptAuthoringAccess();
+        const draft=await author.readDraft();
         if(draft?.id===id){
           // Direct lab play can start from an unarchived exact draft.
           const fingerprint=playWorldFingerprint(draft);
@@ -7647,7 +7654,7 @@ async function installSculptPlayMode(access=sculptWorldAccess){
           const saved=JSON.parse(worldStorage.getItem(key)??(sculptUniverseId!==null?window.localStorage.getItem(key):null));
           if(fingerprint===saved?.worldFingerprint)return [draft];
         }
-        return access.readPlayCandidates(id);
+        return author.readPlayCandidates(id);
       }
     }):await access.readDraft();
     if(!world)throw Error('Aucun monde enregistré : crée-le dans World Builder avant de jouer.');
