@@ -139,6 +139,7 @@ import {openWorldDocumentReleaseAccessV1} from './storage/world-document-release
 import {installWorldExternalBackupPanelV1} from './storage/world-document-external-backup-panel-v1.js';
 import {createSculptWorldPersistenceV1,installSculptWorldAutosaveV1} from './storage/sculpt-world-persistence-v1.js';
 import {readExplorationPlay,createExplorationPlayProgressWriter} from './play/exploration-play-session.js';
+import {resolveScopedPlayWorldV1} from './play/exploration-play-world-resolution-v1.js';
 import {emitExplorationPlayNavigationCommittedV1
 } from './play/exploration-play-events-v1.js';
 import {createExplorationPeerVisualProjectionV1,EXPLORATION_PEER_SNAPSHOT_EVENT_V1,
@@ -7634,7 +7635,10 @@ async function installSculptPlayMode(access=sculptWorldAccess){
     console.error('Lancement Jouer refusé :',error);
   };
   try{
-    const world=await access.readDraft();
+    const world=playOptions?await resolveScopedPlayWorldV1({
+      storage:worldStorage,universeId:sculptUniverseId,sessionId:playOptions.sessionId,
+      loadCandidates:async()=>[await access.readDraft()]
+    }):await access.readDraft();
     if(!world)throw Error('Aucun monde enregistré : crée-le dans World Builder avant de jouer.');
     assertSculptWorldGraphicsAvailableV1(world,sculptGraphics);
     const checkpoint=readExplorationPlay(worldStorage,world,playOptions);
