@@ -93,3 +93,40 @@ test('camera movement can replace an offscreen entry without losing visible entr
  assert.equal(cache.stats().totalBuilds-before.totalBuilds,1);
  assert.ok(cache.stats().bytes<=1000);
 });
+
+test('neighbor raster shares the global budget and is adopted only on exact scene signature',async()=>{
+ const {cache,groups,paints}=fixture(10000);
+ await cache.prewarm(groups,{scale:1,resolveImage:art});
+ const before=cache.stats(),targetTerrain={},objs=objects.slice();
+ const keys=[targetTerrain,{},null,[],.8,.1,1];
+ const viewport={minX:-10,maxX:20,minY:-10,maxY:20};
+ cache.prepareNeighbor(objs,keys,describe,{scale:1,viewport,resolveImage:art});
+ const warm=cache.stats();
+ assert.equal(warm.neighborBuilds,1);
+ assert.ok(warm.standbyBytes>0&&warm.standbyBytes<=2500);
+ assert.ok(warm.bytes<=10000);
+ assert.equal(warm.totalEvictions,before.totalEvictions);
+ const adopted=cache.plan(objs,keys,describe);
+ assert.equal(cache.stats().neighborAdoptedEntries,1);
+ assert.equal(cache.stats().standbyBytes,0);
+ const n=paints();
+ cache.beginFrame();let composites=0;
+ cache.draw({drawImage(){composites++;}},adopted,{scale:1,viewport,resolveImage:art,native(){}});
+ assert.equal(composites,1);assert.equal(paints(),n);
+});
+test('neighbor cannot consume active budget or adopt stale projection',async()=>{
+ const {cache,groups}=fixture(10000);
+ await cache.prewarm(groups,{scale:1,resolveImage:art});
+ const target={},objs=objects.slice(),keys=[target,{},null,[],.8,.1,1];
+ const viewport={minX:-10,maxX:20,minY:-10,maxY:20};
+ cache.prepareNeighbor(objs,keys,describe,{scale:1,viewport,resolveImage:art});
+ assert.equal(cache.stats().neighborBuilds,1);
+ cache.plan(objs,[...keys.slice(0,-1),2],describe);
+ assert.equal(cache.stats().neighborAdoptedEntries,0);
+ assert.equal(cache.stats().standbyBytes,0);
+ const full=fixture(1000);await full.cache.prewarm(full.groups,{scale:1,resolveImage:art});
+ const before=full.cache.stats();
+ full.cache.prepareNeighbor(objs,keys,describe,{scale:1,viewport,resolveImage:art});
+ assert.equal(full.cache.stats().bytes,before.bytes);
+ assert.equal(full.cache.stats().totalEvictions,before.totalEvictions);
+});
