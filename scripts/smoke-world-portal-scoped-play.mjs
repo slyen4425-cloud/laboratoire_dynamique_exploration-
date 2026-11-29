@@ -141,6 +141,7 @@ try{
  }
  const initialFrames=preloadAudit?await sampleMotion():null;
  if(!preloadAudit)await waitFor("window.__sculptObjectsProbe().decorPortions.neighborBuilds>0", 'idle neighbor raster built before traversal');
+ if(!preloadAudit)await waitFor("window.__sculptObjectsProbe().neighborGround.builds>0", 'native dry neighboring ground prepared before travel');
  // Non-benchmark native smoke: prove speculative neighbor scenes are
  // actually consumed by the canonical portal, then rotate on arrival.
  if(!preloadAudit)await waitFor("(()=>{const n=window.__sculptObjectsProbe().neighborWarmup;return n.sourceId==="+JSON.stringify(fixture.from)+"&&n.sceneIds.includes("+JSON.stringify(fixture.to)+")})()", 'prepared directly linked destination');
@@ -162,6 +163,10 @@ try{
  await waitFor(coverReady(),'native return Portal scene ready');
  const portalMs=Date.now()-portalStart;
  if(!preloadAudit)await waitFor("window.__sculptObjectsProbe().decorPortions.neighborAdoptedEntries>0", 'native draw adopted prebuilt neighboring raster');
+ if(!preloadAudit){
+  const ground=await waitFor("(()=>{const g=window.__sculptObjectsProbe().neighborGround;return g.hits>0?g:null})()", 'native arrival used exact prepared ground raster');
+  console.log('GREEN Chromium neighboring ground adoption',JSON.stringify(ground));
+ }
  if(!preloadAudit)await waitFor("(()=>{const n=window.__sculptObjectsProbe().neighborWarmup;return n.sourceId==="+JSON.stringify(fixture.to)+"&&n.sceneHits>=1&&n.sceneIds.includes("+JSON.stringify(fixture.from)+")})()", 'neighbor scene consumed and reverse destination prepared');
 
  const portalWarmup=await evaluate('window.__sculptPlayProbe().areaPreload');
