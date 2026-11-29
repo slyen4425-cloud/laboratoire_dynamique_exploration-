@@ -168,6 +168,11 @@ try{
  if(preloadAudit&&mode==='on'&&portalWarmup?.areaId!==fixture.to)throw Error('P1 portal did not prewarm arrival');
  const portalFrames=preloadAudit?await sampleMotion():null;
  const back=await walkTo(fixture.from);
+ if(!preloadAudit){
+  await waitFor(coverReady(),'return loading cover cleared');
+  const retained=await waitFor("(()=>{const s=window.__sculptObjectsProbe().decorPortions;return s.returnAdoptedEntries>0?s:null})()", 'native return adopted retained departing raster');
+  console.log('GREEN Chromium retained return raster',JSON.stringify({retainedDepartures:retained.retainedDepartures,retainedEntries:retained.retainedEntries,returnAdoptedEntries:retained.returnAdoptedEntries,bytes:retained.bytes}));
+ }
  if(back.saved.worldId!==fixture.initial.worldId||back.saved.sessionId!==sessionId)
   throw Error('Portal traveled outside the official player session');
  if(exceptions.some(x=>/ReferenceError|TypeError|is not defined/.test(x)))
