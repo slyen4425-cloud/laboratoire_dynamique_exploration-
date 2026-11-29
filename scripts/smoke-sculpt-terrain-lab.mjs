@@ -380,7 +380,8 @@ try{
     for(let y=8;y<=15;y++)for(let x=10;x<=17;x++)levels[y*w+x]=6;
     for(let y=25;y<=29;y++)for(let x=25;x<=30;x++)waterLevels[y*w+x]=4;
     const plain=createSculptTerrain({width:w,height:h,levels,waterLevels});
-    const terrain=appendSculptNavigationAllowedCorridor(plain,{x:350,y:370,endX:350,endY:270,width:28});
+    // A four-level rise requires at least 4 × 28 world units in the native ramp builder.
+    const terrain=appendSculptNavigationAllowedCorridor(plain,{x:350,y:400,endX:350,endY:270,width:28});
     const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21+288;const g=c.getContext('2d');g.translate(0,288);return {c,g};};
     const a=make(),b=make(),ma=make(),mb=make(),before=JSON.stringify(terrain);
     const args={texture:solid('#267b28'),cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false,organicReliefPreview:{},
