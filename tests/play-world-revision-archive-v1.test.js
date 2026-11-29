@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import {createBlankWorldBuilderDraft,serializeWorldBuilderDraft,importWorldBuilderDocument} from '../src/builder/world-builder-draft.js';
+import {createNewExplorationPlay,saveExplorationPlayPosition,readExplorationPlay} from '../src/play/exploration-play-session.js';
+import {preparePlayWorldRevisionV1,createPlayWorldRevisionArchiveV1} from '../src/storage/play-world-revision-archive-v1.js';
+const subtle=webcrypto.subtle;
+const prepare=w=>preparePlayWorldRevisionV1(w,{subtle});
+const world=()=>createBlankWorldBuilderDraft({id:'Monde_alpha',width:36*28,height:24*21});
+const storage=()=>{const items=new Map();return {getItem:k=>items.get(k)??null,setItem:(k,v)=>items.set(k,v)};};
+test('canonical revision is content-addressed and old navigation resumes on its exact version',async()=>{
+ const v1=world(),old=await prepare(v1);
+ const exact=importWorldBuilderDocument(old.serialized);
+ const scope={sessionId:'adventure-A'},s=storage();
+ createNewExplorationPlay(s,exact,scope);
+ saveExplorationPlayPosition(s,exact,{currentAreaId:exact.initialAreaId,x:300,y:200},scope);
+ const v2={...exact,areas:exact.areas.map(a=>({...a,label:'Version 2'}))};
+ const next=await prepare(v2);
+ assert.notEqual(next.digest,old.digest);
+ assert.notEqual(next.fingerprint,old.fingerprint);
+ assert.equal((await prepare(exact)).digest,old.digest);
+ assert.match(old.digest,/^[a-f0-9]{64}$/);
+ assert.equal(old.worldId,exact.id);
+ assert.equal(old.serialized,serializeWorldBuilderDraft(v1));
+ assert.throws(()=>readExplorationPlay(s,importWorldBuilderDocument(next.serialized),scope),/modifié/);
+ assert.equal(readExplorationPlay(s,importWorldBuilderDocument(old.serialized),scope).x,300);
+ assert.equal(readExplorationPlay(s,importWorldBuilderDocument(old.serialized),scope).y,200);
+});
+test('unavailable storage, invalid identity and mismatched historical checkpoint fail closed',async()=>{
+ const archive=createPlayWorldRevisionArchiveV1({indexedDBFactory:null,subtle});
+ const scope={sessionId:'adventure-A'};
+ await assert.rejects(archive.bind(scope,world(),{expectedFingerprint:'wrong'}),/incompatible/);
+ await assert.rejects(archive.bind(scope,world()),/indisponible/);
+ await assert.rejects(archive.read(scope),/indisponible/);
+ await assert.rejects(archive.read({sessionId:'../other'}),/session identifier/);
+ await assert.rejects(archive.read({sessionId:'adventure-A',universeId:'wrong'}),/univers/);
+ await assert.rejects(preparePlayWorldRevisionV1(world(),{subtle:null}),/sécurisé/);
+});

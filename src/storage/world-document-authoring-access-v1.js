@@ -1,7 +1,7 @@
 // World authoring access seam: same native commands, async acknowledgement.
 // The caller selects ONE owner for its lifetime. No fallback or dual writes.
 // Until all consumers migrate, the default entry point uses legacy storage.
-import {createExplorationWorldDocumentLibraryV1} from '../builder/exploration-world-document-library-v1.js';
+import {createExplorationWorldDocumentLibraryV1,EXPLORATION_WORLD_LIBRARY_SLOT_V1} from '../builder/exploration-world-document-library-v1.js';
 import {createExplorationUniverseWorldProjectsV1} from '../builder/exploration-universe-world-projects-v1.js';
 import {readWorldAssemblerDraft,saveWorldAssemblerDraft,readWorldAssemblerHandoff,saveWorldAssemblerHandoff,WORLD_ASSEMBLER_DRAFT_KEY,WORLD_ASSEMBLER_HANDOFF_KEY} from '../builder/world-assembler-handoff.js';
 import {createExplorationUniverseWorkspaceStorageV1} from './exploration-universe-workspace-storage-v1.js';
@@ -55,6 +55,24 @@ export function createWorldAuthoringAccessV1({storage,sessionStorage,universeId=
   async list(){return list();},
   async load(id){return run(({library,projects})=>universeId===null?library.load(id):projects.load(universeId,id));},
   async readDraft(){return run(({readDraft})=>readDraft(universeId));},
+  // Historical recovery is read-only and scoped to a world the caller owns.
+  // The play resolver still verifies the exact checkpoint fingerprint.
+  async readPlayCandidates(id){
+   const current=await run(({library,projects})=>universeId===null?library.load(id):projects.load(universeId,id));
+   const candidates=[current];
+   if(owner){
+    await owner.verifyCutover?.();
+    const archive=await store.read(EXPLORATION_WORLD_LIBRARY_SLOT_V1+encodeURIComponent(id));
+    const draft=await store.read(draftKey);
+    await owner.verifyCutover?.();
+    for(const value of [archive?.document,archive?.previous,draft?.document,draft?.previous])
+     if(value?.id===id)candidates.push(value);
+   }else{
+    const draft=await run(({readDraft})=>readDraft(universeId));
+    if(draft?.id===id)candidates.push(draft);
+   }
+   return Object.freeze(candidates);
+  },
   async saveDraft(document,expectedDocument){return run(({saveDraft})=>saveDraft(document,{universeId,expectedDocument}));},
   // Unload has no async durability guarantee. Only the existing synchronous
   // legacy owner may be invoked here, never a fallback writer for IndexedDB.

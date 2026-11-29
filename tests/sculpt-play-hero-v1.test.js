@@ -20,7 +20,9 @@ test('Hero selection never replaces navigation, collision, or camera owner',()=>
  assert.match(source,/stepMovement\(world,navActor,intent,dt/);
  assert.match(source,/navigationActorRenderer\.draw/);
  assert.match(source,/isBlocked\(navigationWorld\(\),point/);
- assert.match(source,/const world=await access\.readDraft\(\)/);
+ assert.match(source,/const world=playOptions\?await resolveScopedPlayWorldV1\(\{[\s\S]*?storage:worldStorage,universeId:sculptUniverseId,sessionId:playOptions\.sessionId,[\s\S]*?return author\.readPlayCandidates\(id\);[\s\S]*?\}\):await access\.readDraft\(\)/);
+ assert.match(source,/readExplorationPlay\(worldStorage,world,playOptions\)/);
+ assert.match(source,/createExplorationPlayProgressWriter\(worldStorage,world,playOptions\)/);
  assert.match(source,/await openWorldDocumentReleaseAccessV1\(/);
   assert.match(source,/const worldStorage=sculptUniverseId===null\?window\.localStorage/);
 });

@@ -138,7 +138,8 @@ import {describeWorldAreaSpawnsForEditorV1,describeWorldAreaIncomingPortalsForEd
 import {openWorldDocumentReleaseAccessV1} from './storage/world-document-release-access-v1.js';
 import {installWorldExternalBackupPanelV1} from './storage/world-document-external-backup-panel-v1.js';
 import {createSculptWorldPersistenceV1,installSculptWorldAutosaveV1} from './storage/sculpt-world-persistence-v1.js';
-import {readExplorationPlay,createExplorationPlayProgressWriter} from './play/exploration-play-session.js';
+import {readExplorationPlay,createExplorationPlayProgressWriter,playWorldFingerprint,explorationPlayNavigationKey} from './play/exploration-play-session.js';
+import {resolveScopedPlayWorldV1} from './play/exploration-play-world-resolution-v1.js';
 import {emitExplorationPlayNavigationCommittedV1
 } from './play/exploration-play-events-v1.js';
 import {createExplorationPeerVisualProjectionV1,EXPLORATION_PEER_SNAPSHOT_EVENT_V1,
@@ -194,8 +195,14 @@ for(const id of ['mode-ground','mode-water','mode-objects','mode-waypoints','mod
 }
 
 const sculptUniverseId=new URLSearchParams(window.location.search).get('universe');
-const sculptWorldAccess=await openWorldDocumentReleaseAccessV1({storage:window.localStorage,
- sessionStorage:window.sessionStorage,universeId:sculptUniverseId});
+const scopedPlayBoot=new URLSearchParams(window.location.search);
+const canOpenPlayRevisionFirst=scopedPlayBoot.get('play')==='1'&&
+ scopedPlayBoot.has('adventureSession')&&scopedPlayBoot.get('worldAssembler')!=='1';
+// Existing immutable revisions must remain playable even when the editor's
+// mutable archive cannot open. Only legacy recovery needs its native owner.
+const openSculptAuthoringAccess=async()=>await openWorldDocumentReleaseAccessV1({
+ storage:window.localStorage,sessionStorage:window.sessionStorage,universeId:sculptUniverseId});
+const sculptWorldAccess=canOpenPlayRevisionFirst?null:await openSculptAuthoringAccess();
 const worldStorage=sculptUniverseId===null?window.localStorage:
  createExplorationUniverseWorkspaceStorageV1(window.localStorage,sculptUniverseId);
 // Only the official Capture host may supply a SoundtrackProject Map scene;
@@ -7634,7 +7641,22 @@ async function installSculptPlayMode(access=sculptWorldAccess){
     console.error('Lancement Jouer refusé :',error);
   };
   try{
-    const world=await access.readDraft();
+    const world=playOptions?await resolveScopedPlayWorldV1({
+      storage:worldStorage,universeId:sculptUniverseId,sessionId:playOptions.sessionId,
+      legacyStorage:window.localStorage,
+      loadCandidates:async id=>{
+        const author=access??await openSculptAuthoringAccess();
+        const draft=await author.readDraft();
+        if(draft?.id===id){
+          // Direct lab play can start from an unarchived exact draft.
+          const fingerprint=playWorldFingerprint(draft);
+          const key=explorationPlayNavigationKey(playOptions.sessionId);
+          const saved=JSON.parse(worldStorage.getItem(key)??(sculptUniverseId!==null?window.localStorage.getItem(key):null));
+          if(fingerprint===saved?.worldFingerprint)return [draft];
+        }
+        return author.readPlayCandidates(id);
+      }
+    }):await access.readDraft();
     if(!world)throw Error('Aucun monde enregistré : crée-le dans World Builder avant de jouer.');
     assertSculptWorldGraphicsAvailableV1(world,sculptGraphics);
     const checkpoint=readExplorationPlay(worldStorage,world,playOptions);

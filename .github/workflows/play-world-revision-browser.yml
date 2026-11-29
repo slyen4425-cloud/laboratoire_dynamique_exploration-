@@ -1,0 +1,36 @@
+name: Immutable play world browser gate
+
+on:
+  pull_request:
+    paths:
+      - 'src/play/**'
+      - 'src/storage/**'
+      - 'src/sculpt-lab-main.js'
+      - 'src/builder/**'
+      - 'scripts/smoke-play-world-revision-resume.mjs'
+      - '.github/workflows/play-world-revision-browser.yml'
+
+concurrency:
+  group: play-world-revision-browser-${{ github.head_ref }}
+  cancel-in-progress: true
+
+jobs:
+  native-resume:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Checkout canonical Capture visual authority
+        uses: actions/checkout@v4
+        with:
+          repository: slyen4425-cloud/GenSrpg_labo_combat_dynamique
+          ref: global-assets
+          path: capture-assets
+      - run: npm run build:water && npm run build:road-borders
+      - name: Real Chromium — immutable IndexedDB revisions, native Portals, edited author draft and exact resume
+        run: node scripts/smoke-play-world-revision-resume.mjs
