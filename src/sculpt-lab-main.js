@@ -1007,13 +1007,14 @@ const organicReliefPercent=new Set(['amount','organic','ambient','contrast','rea
 // is captureSculptArea -> saveSculptWorldArea -> existing world persistence.
 let sculptOrganicRelief=null;
 function currentOrganicReliefPreview(){
-  if(!sculptOrganicRelief?.enabled||sculptPlayActive||activeInteriorId||sculptWorldCurrentInterior())return null;
+  // Jouer uses the mounted immutable WorldArea's presentation settings too.
+  if(!sculptOrganicRelief?.enabled||activeInteriorId||sculptWorldCurrentInterior())return null;
   return sculptOrganicRelief.settings;
 }
 function refreshOrganicReliefStatus(result){
   const el=$('organic-relief-status');if(!el)return;
   const message=!sculptOrganicRelief?.enabled?'Filtre désactivé — rendu d’origine':
-    !currentOrganicReliefPreview()?'Filtre disponible uniquement dans l’éditeur et Tester extérieur':
+    !currentOrganicReliefPreview()?'Filtre disponible uniquement en extérieur':
     result?.organicReliefMode==='native'&&result?.organicReliefActive?'Filtre partiel (géométrie native)'+(result.organicReliefFallbackReason?' — '+result.organicReliefFallbackReason:'')+' · '+(result.organicReliefDryCornerCount??0)+' angles secs, '+(result.organicReliefNativeEdgeCount??0)+' crêtes, '+(result.organicReliefWetContactCount??0)+' bords eau/lave — sans superposition de terrain':
     result?.organicReliefMultiPlaneWater?'Filtre R5 complet — eau/lave à plusieurs niveaux':
     result?.organicReliefPlaneWater?'Filtre R5 complet — eau/lave au niveau du relief':
