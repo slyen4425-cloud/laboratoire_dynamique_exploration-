@@ -74,7 +74,7 @@ import {createSculptMaterialFrameCacheV1} from './render/sculpt-material-frame-c
 import {drawWorldObjectContactShadowV1} from './render/world-object-renderer.js';
 import {createSculptStaticVisualBoundsCacheV1,sculptStaticVisualOutsideV1} from './render/sculpt-static-visual-bounds-v1.js';
 import {createSculptStaticSpriteCacheV1} from './render/sculpt-static-sprite-cache-v1.js';
-import {createSculptDecorPortionCacheV1} from './render/sculpt-decor-portion-cache-v1.js';
+import {createSculptDecorPortionCacheV1,sculptDecorPortionsActiveV1} from './render/sculpt-decor-portion-cache-v1.js';
 import {normalizeWorldLightingV1,WORLD_LIGHTING_DEFAULT_V1} from './world/world-lighting-v1.js';
 import {drawSculptWarmLightV1,drawSculptWorldCloudShadowsV1} from './render/sculpt-world-lighting-v1.js';
 import {normalizeWorldObjectShadowSettingsV1,WORLD_OBJECT_SHADOW_DEFAULT_V1,normalizeWorldObjectShadowProfilesV1,worldObjectShadowProfileForAssetV1,setWorldObjectShadowProfileV1} from './world/world-object-shadow-settings-v1.js?rev=shadow-model-profiles-20261115';
@@ -1477,8 +1477,21 @@ const sculptStaticVisualBoundsCache=createSculptStaticVisualBoundsCacheV1();
 const sculptStaticSpriteCache=createSculptStaticSpriteCacheV1();
 // Diagnostic A/B switch only; never stored in a WorldDocument.
 const sculptStaticSpriteCacheEnabled=new URL(document.URL).searchParams.get('auditStaticSpriteCache')==='on';
-const sculptDecorPortionsEnabled=new URL(document.URL).searchParams.get('auditDecorPortions')==='on';
+let sculptDecorPortionsOverride=new URL(document.URL).searchParams.get('auditDecorPortions');
 const sculptDecorPortions=createSculptDecorPortionCacheV1();
+function sculptDecorPortionsEnabled(){
+ return sculptDecorPortionsActiveV1({navigation:navigationTesting,worldMounted:sculptWorldAreaMounted,
+  playing:sculptPlayActive,interior:!!activeInteriorId||!!sculptWorldCurrentInterior(),
+  editing:objectEditing,override:sculptDecorPortionsOverride});
+}
+function syncSculptDecorPortionsControl(){
+ const control=$('navigation-decor-portions');
+ if(control)control.checked=sculptDecorPortionsEnabled();
+}
+$('navigation-decor-portions')?.addEventListener('change',()=>{
+ sculptDecorPortionsOverride=$('navigation-decor-portions').checked?'on':'off';
+ sculptDecorPortions.clear();syncSculptDecorPortionsControl();scheduleDraw();
+});
 let sculptObjectPaintCounts={drawn:0,culled:0,tightCulled:0,cacheCandidates:0,cacheMatrixRejected:0};
 function draw(){
   framePending=false;
@@ -3788,6 +3801,7 @@ function setNavigationTesting(on){
     navActor=navigationSpawn();
     if(!navActor){status('Aucune case sèche disponible pour le test');return;}
     navigationTesting=true;
+    syncSculptDecorPortionsControl();
     npcWanderRuntime.reset(npcActorsWithDefinitions());npcWanderElapsed=0;
     npcWanderAggressiveNearId=null;
     navTrainerArrivalPending=true;
@@ -4173,7 +4187,7 @@ const sculptPlayObjectDrawCache=createSculptPlayObjectDrawCacheV1(
 function drawPreviewObjects(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipStairId=null){
   const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:navigationTesting});
   const projection=cameraView();
-  if(sculptDecorPortionsEnabled&&navigationTesting&&!objectEditing&&!activeInteriorId&&!sculptWorldCurrentInterior()){
+  if(sculptDecorPortionsEnabled()){
     const matrix=ctx.getTransform(),lighting=currentSculptLighting(),profiles=currentWorldShadowProfiles();
     if(matrix.a===matrix.d&&matrix.a>0&&matrix.b===0&&matrix.c===0&&Object.isFrozen(terrain)){
       const groups=sculptDecorPortions.plan(objects,[terrain,activeSculptObjectCatalog(),lighting,profiles,projection.pitch,projection.shear,matrix.a],object=>{
@@ -5687,7 +5701,7 @@ if($('object-library-tree')){
 window.__sculptObjectsProbe=()=>Object.freeze({
   active:objectEditing,count:placedObjects.length,selectedId:objectSelectedId,
   terrainRasterBuilds,cachedGround:!!navTerrainCache,
-  paintCounts:{...sculptObjectPaintCounts},staticSpriteCache:sculptStaticSpriteCache.stats(),decorPortions:sculptDecorPortions.stats(),neighborWarmup:sculptNeighborWarmup.stats(),
+  paintCounts:{...sculptObjectPaintCounts},staticSpriteCache:sculptStaticSpriteCache.stats(),decorPortions:sculptDecorPortions.stats(),decorPortionsEnabled:sculptDecorPortionsEnabled(),neighborWarmup:sculptNeighborWarmup.stats(),
   shadowModelCount:currentWorldShadowProfiles().length,
   shadowModelHistoryCount:shadowProfileHistory.length,
   undoCount:objectHistory.length,redoCount:objectRedo.length,
@@ -7752,6 +7766,7 @@ async function installSculptPlayMode(access=sculptWorldAccess){
       heroDisplayName:sculptPlayHeroDisplayName,
       heroVisualPrepared:!!navigationActorPreparer.get(navigationActorVisual.assetId),
       areaId:sculptWorldAreaId,playing:navigationTesting,
+      decorPortionsEnabled:sculptDecorPortionsEnabled(),
       creatorCameraAngle:sculptCreatorCameraAngle,
       zoomAdjustable:!$('navigation-camera-zoom').disabled,
       actor:navActor?{x:navActor.x,y:navActor.y}:null,
