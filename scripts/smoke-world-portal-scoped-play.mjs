@@ -180,6 +180,36 @@ try{
  const back=await walkTo(fixture.from);
  if(back.saved.worldId!==fixture.initial.worldId||back.saved.sessionId!==fixture.sessionId)
   throw Error('Portal traveled outside the official player session');
+ // Update the actual authoring IndexedDB draft without modifying the saved
+ // checkpoint, then load the real Jouer entry again, not a demo scene.
+ const edited=await evaluate(`(async()=>{
+  const data=${JSON.stringify(fixture)};
+  const {openWorldDocumentReleaseAccessV1}=await import('/src/storage/world-document-release-access-v1.js');
+  const {playWorldFingerprint,explorationPlayNavigationKey}=await import('/src/play/exploration-play-session.js');
+  const access=await openWorldDocumentReleaseAccessV1();
+  const current=await access.readDraft();
+  const changed={...current,areas:current.areas.map(a=>({...a,label:'Edited after save '+a.label}))};
+  await access.saveDraft(changed,current);
+  const draft=await access.readDraft(),saved=JSON.parse(localStorage.getItem(explorationPlayNavigationKey(data.sessionId)));
+  if(playWorldFingerprint(draft)===saved.worldFingerprint)throw Error('Author change did not change fingerprint');
+  return {saved,editedFingerprint:playWorldFingerprint(draft)};
+ })()`);
+ await send('Page.navigate',{url:origin+'/sculpt-lab.html?play=1&adventureSession='+fixture.sessionId+'&revision-reload=2'});
+ await waitFor("location.search.includes('revision-reload=2')&&document.readyState==='complete'",'native revised-world reload');
+ const resumed=await waitFor("(()=>{const p=window.__sculptPlayProbe?.();return p?.active&&p?.playing?p:document.body.classList.contains('sculpt-play-unavailable')?{error:document.getElementById('play-start-error-message')?.textContent}:null})()", 'native resume on old revision');
+ if(resumed.error||resumed.areaId!==edited.saved.currentAreaId||!resumed.actor||
+    Math.abs(resumed.actor.x-edited.saved.x)>.01||Math.abs(resumed.actor.y-edited.saved.y)>.01)
+  throw Error('Native resume did not preserve saved position '+JSON.stringify({resumed,edited}));
+ const after=await evaluate(`(async()=>{
+  const {openWorldDocumentReleaseAccessV1}=await import('/src/storage/world-document-release-access-v1.js');
+  const {playWorldFingerprint,explorationPlayNavigationKey}=await import('/src/play/exploration-play-session.js');
+  const access=await openWorldDocumentReleaseAccessV1();
+  return {draft:playWorldFingerprint(await access.readDraft()),
+   saved:JSON.parse(localStorage.getItem(explorationPlayNavigationKey(${JSON.stringify(fixture.sessionId)})))};
+ })()`);
+ if(after.draft!==edited.editedFingerprint||after.saved.worldFingerprint!==edited.saved.worldFingerprint)
+  throw Error('Native resume overwrote author draft or changed checkpoint revision');
+ console.log('GREEN native Jouer resumes after author world edit',JSON.stringify({area:resumed.areaId,position:resumed.actor}));
  if(exceptions.some(x=>/ReferenceError|TypeError|is not defined/.test(x)))
   throw Error('Browser runtime exception '+JSON.stringify(exceptions));
  console.log('GREEN Chromium scoped Jouer two-way Portal traversal',JSON.stringify({from:fixture.from,to:crossed.probe.areaId,back:back.probe.areaId}));
