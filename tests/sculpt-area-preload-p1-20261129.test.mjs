@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createSculptDecorPortionCacheV1} from '../src/render/sculpt-decor-portion-cache-v1.js';
+
+const objects=[0,1,100,101,200,201].map((x,i)=>({id:String(i),transform:{y:i},x}));
+const describe=o=>({point:{x:o.x,y:0},args:{},bounds:{minX:o.x,minY:0,maxX:o.x+10,maxY:10}});
+function fixture(maxBytes=100000){
+ let paints=0;
+ const fake={setTransform(){},save(){},translate(){},restore(){}};
+ const cache=createSculptDecorPortionCacheV1({maxBytes,maxEntries:20,createCanvas:()=>({getContext:()=>fake}),paint:()=>paints++});
+ // Force separated groups via non-adjacent depth/geometry in three runs.
+ const objs=[...objects.slice(0,2),{id:'a',transform:{y:1.5}},...objects.slice(2,4),{id:'b',transform:{y:3.5}},...objects.slice(4)];
+ const groups=cache.plan(objs,['stable'],o=>o.x===undefined?null:describe(o));
+ return {cache,groups,paints:()=>paints};
+}
+const art=()=>({});
+test('prewarm prepares all eligible native portions, reused by first paint',async()=>{
+ const {cache,groups,paints}=fixture();
+ let yields=0;
+ const result=await cache.prewarm(groups,{scale:1,resolveImage:art,batchSize:1,yieldFrame:async()=>{yields++;}});
+ assert.equal(result.built,3);assert.equal(result.complete,true);assert.equal(yields,3);assert.equal(paints(),6);
+ cache.beginFrame();let composites=0,native=0;
+ cache.draw({drawImage(){composites++;}},groups,{scale:1,resolveImage:art,native(){native++;}});
+ assert.equal(composites,3);assert.equal(native,2);assert.equal(cache.stats().builds,0);assert.equal(paints(),6);
+});
+test('bounded warmup prioritizes arrival viewport without evicting earlier portions',async()=>{
+ const {cache,groups}=fixture(1000);
+ const result=await cache.prewarm(groups,{scale:1,viewport:{minX:190,maxX:220,minY:-10,maxY:20},resolveImage:art});
+ assert.equal(result.built,1);assert.equal(result.skipped,2);assert.equal(result.complete,false);assert.ok(result.bytes<=1000);
+ cache.beginFrame();let composites=0;
+ cache.draw({drawImage(){composites++;}},groups,{scale:1,viewport:{minX:190,maxX:220,minY:-10,maxY:20},resolveImage:art,native(){}});
+ assert.equal(composites,1);assert.equal(cache.stats().builds,0);
+});
+test('stale preparation stops on scene change, missing images fall back',async()=>{
+ const {cache,groups}=fixture();
+ const result=await cache.prewarm(groups,{scale:1,resolveImage:art,batchSize:1,yieldFrame:async()=>cache.clear()});
+ assert.equal(result.visited,1);assert.equal(result.complete,false);assert.equal(cache.stats().entries,0);
+ const next=fixture();
+ const missing=await next.cache.prewarm(next.groups,{scale:1,resolveImage:()=>null});
+ assert.equal(missing.skipped,3);assert.equal(missing.built,0);
+});
