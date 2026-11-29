@@ -55,7 +55,7 @@ test('diagnostic names exact changed signature keys and counts lost raster bytes
  assert.notEqual(next,groups);
  const after=cache.stats();
  assert.equal(after.invalidations,before.invalidations+1);
- assert.equal(after.changedKeys.scale,1);
+ assert.equal(after.changedKeys.scale,(before.changedKeys.scale??0)+1);
  assert.equal(after.invalidatedBytes,before.invalidatedBytes+before.bytes);
  assert.equal(after.bytes,0);
 });
