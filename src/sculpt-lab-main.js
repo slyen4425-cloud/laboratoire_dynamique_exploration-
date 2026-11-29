@@ -26,7 +26,7 @@ import {
   sculptDecorativeFringeCellIsOuterV1
 } from './world/sculpt-decorative-fringe-v1.js';
 import {createSculptPlaySceneReadinessCacheV1} from './play/sculpt-play-scene-readiness-cache-v1.js';
-import {createSculptNeighborWarmupV1} from './play/sculpt-neighbor-warmup-v1.js';
+import {createSculptNeighborWarmupV1,freezeSculptPlayWorldV1} from './play/sculpt-neighbor-warmup-v1.js';
 import {waitForSculptVisualImageV1,waitForSculptVisualSetV1} from './play/sculpt-play-visual-readiness-v1.js';
 import {drawSculptSkyBackdrop} from './render/sculpt-sky-backdrop.js';
 import {normalizeSculptBorderPreview,resolveSculptBorderBiome,
@@ -7721,6 +7721,7 @@ async function installSculptPlayMode(access=sculptWorldAccess){
     }
     // Single world, scene, camera, renderer and collision authority: NO new
     // scene graph, competing world graph or authored area copy in save.
+    freezeSculptPlayWorldV1(world); // Only the validated gameplay document, never the author draft.
     sculptWorldDraft=world;
     sculptEncounterConfig=world.encounterConfig;
     document.body.classList.add('world-area-editing');
