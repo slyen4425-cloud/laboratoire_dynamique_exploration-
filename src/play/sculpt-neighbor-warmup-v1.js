@@ -69,6 +69,6 @@ export function createSculptNeighborWarmupV1({schedule,isCurrent,prepare,load,ma
    if(hit)stats.sceneHits++;
    return hit?.scene??null;
   },
-  stats(){return {...stats,scenes:scenes.size,attempted:attempted.size,loadedKeys:loadedKeys.size,pending};}
+  stats(){return {...stats,scenes:scenes.size,attempted:attempted.size,loadedKeys:loadedKeys.size,sourceId:context?.sourceId??null,sceneIds:[...scenes.keys()].map(a=>a.id),pending};}
  });
 }
