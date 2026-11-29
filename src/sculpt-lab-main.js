@@ -916,6 +916,7 @@ let navInputElapsedMs=0;
 let navTerrainCache=null,navSkyCache=null,terrainRasterBuilds=0;
 const sculptNeighborGround=createSculptNeighborGroundCacheV1();
 const sculptNeighborGroundAssets=new WeakMap();
+let sculptNeighborGroundDiagnostic=null;
 let cliffAtlasImage=null,cliffAtlasReady=false,cliffAtlasError=false;
 const cliffAtlasLoader=new Image();
 cliffAtlasLoader.onload=()=>{
@@ -5777,7 +5778,7 @@ if($('object-library-tree')){
 window.__sculptObjectsProbe=()=>Object.freeze({
   active:objectEditing,count:placedObjects.length,selectedId:objectSelectedId,
   terrainRasterBuilds,cachedGround:!!navTerrainCache,
-  paintCounts:{...sculptObjectPaintCounts},staticSpriteCache:sculptStaticSpriteCache.stats(),decorPortions:sculptDecorPortions.stats(),decorPortionsEnabled:sculptDecorPortionsEnabled(),neighborWarmup:sculptNeighborWarmup.stats(),neighborGround:sculptNeighborGround.stats(),
+  paintCounts:{...sculptObjectPaintCounts},staticSpriteCache:sculptStaticSpriteCache.stats(),decorPortions:sculptDecorPortions.stats(),decorPortionsEnabled:sculptDecorPortionsEnabled(),neighborWarmup:sculptNeighborWarmup.stats(),neighborGround:{...sculptNeighborGround.stats(),diagnostic:sculptNeighborGroundDiagnostic},
   shadowModelCount:currentWorldShadowProfiles().length,
   shadowModelHistoryCount:shadowProfileHistory.length,
   undoCount:objectHistory.length,redoCount:objectRedo.length,
@@ -7271,14 +7272,24 @@ const sculptNeighborWarmup=createSculptNeighborWarmupV1({
   // P4a: only static dry ground, small enough for a single idle native paint.
   // Animated/wet/oversized destinations retain the established loading path.
   const groundAssets=sculptNeighborGroundAssets.get(scene.surface);
-  if(sculptDecorAuditParams.get('auditNeighborGround')!=='off'&&groundAssets?.registry===context.materialRegistry&&groundAssets.texture&&!terrainHasWater(scene.terrain)&&!ribbonTextures.road?.visible){
+  const enabled=sculptDecorAuditParams.get('auditNeighborGround')!=='off',dry=!terrainHasWater(scene.terrain),roadVisible=!!ribbonTextures.road?.visible;
+  const ready=!!groundAssets&&groundAssets.registry===context.materialRegistry;
+  sculptNeighborGroundDiagnostic={areaId:area.id,enabled,dry,roadVisible,ready,texture:!!groundAssets?.texture};
+  // A successfully resolved null texture is the native solid-colour fallback,
+  // not a missing promise. Its exact null key cannot match a textured raster.
+  if(enabled&&ready&&dry&&!roadVisible){
    const organic=scene.organicRelief?.enabled?scene.organicRelief.settings:null;
    const input=sculptGroundInputs(scene.terrain,scene.surface,groundAssets.texture,scene.surface.baseMaterialId,organic,Boolean(scene.decorativeFringe));
    const {keys,paintRefs}=sculptGroundExactKey(input);
-   if(paintRefs.every(Boolean)&&!materialFrames.maxFps([input.texture,...paintRefs])){
+   const missing=sculptGroundPaintIds(scene.surface).filter((id,i)=>!paintRefs[i]);
+   const animated=materialFrames.maxFps([input.texture,...paintRefs]);
+   sculptNeighborGroundDiagnostic={...sculptNeighborGroundDiagnostic,missing,animated};
+   if(!missing.length&&!animated){
     const w=Math.ceil((scene.terrain.width*SCULPT_TILE.width+36)*input.scale);
     const h=Math.ceil((scene.terrain.height*SCULPT_TILE.height+SCULPT_TERRAIN_MAX_LEVEL*SCULPT_TILE.rise+38)*input.scale);
-    if(sculptNeighborGround.prepare(keys,{bytes:w*h*4,cells:scene.terrain.width*scene.terrain.height,build:()=>buildSculptGroundRaster(input)}))return false;
+    const cells=scene.terrain.width*scene.terrain.height,bytes=w*h*4;
+    sculptNeighborGroundDiagnostic={...sculptNeighborGroundDiagnostic,bytes,cells};
+    if(sculptNeighborGround.prepare(keys,{bytes,cells,build:()=>buildSculptGroundRaster(input)}))return false;
    }
   }
   const portal=context.world.portals.find(p=>p.enabled===true&&p.sourceAreaId===context.sourceId&&p.targetAreaId===area.id);
