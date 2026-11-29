@@ -151,8 +151,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Fetch exact R13 cache baseline
-        run: git fetch --depth=1 --no-tags origin e391a52d9da0f159113768d31de4a383cda3d00b
+      - name: Fetch exact R14 cache baseline
+        run: git fetch --depth=1 --no-tags origin 12abdde91c75562bde1bb99f88bc3cdaf7c839bc
       - name: Checkout canonical Capture visual authority
         uses: actions/checkout@v4
         with:

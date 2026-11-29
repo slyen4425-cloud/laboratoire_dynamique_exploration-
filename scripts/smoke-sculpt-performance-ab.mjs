@@ -9,7 +9,7 @@ import {checkSculptMotionPerf} from './check-sculpt-motion-perf.mjs';
 
 import {buildLivingWaterAtlases} from './build-living-water-atlases.mjs';
 const root = process.cwd();
-const baselineSha='e391a52d9da0f159113768d31de4a383cda3d00b';
+const baselineSha='12abdde91c75562bde1bb99f88bc3cdaf7c839bc';
 const git=(args)=>{const r=spawnSync('git',args,{cwd:root,maxBuffer:64*1024*1024});if(r.status!==0)throw Error('git '+args.join(' ')+': '+r.stderr);return r.stdout;};
 // Exact tree-to-tree diff works with shallow checkouts; no history or duplicate asset tree needed.
 git(['cat-file','-e',baselineSha+'^{commit}']);
@@ -127,7 +127,7 @@ try{
       const [result]=await checkSculptMotionPerf({send,run,sleep,url:baseline?baseUrl:url,cases:[cases[i]],baseline,label,profileEnabled:false,collisionEnabled:false,chunkOn:baseline});
       pair[label]=result;
     }
-    const [portion]=await checkSculptMotionPerf({send,run,sleep,url,cases:[cases[i]],label:'portions',profileEnabled:false,collisionEnabled:false,chunkOn:true});
+    const [portion]=await checkSculptMotionPerf({send,run,sleep,url,cases:[cases[i]],label:'window',profileEnabled:false,collisionEnabled:false,chunkOn:true,windowOn:true});
     pair.portions=portion;
     results.push(pair);
     console.log('MOTION_AB_PAIR '+JSON.stringify(pair));

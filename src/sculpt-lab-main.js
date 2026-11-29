@@ -75,6 +75,7 @@ import {drawWorldObjectContactShadowV1} from './render/world-object-renderer.js'
 import {createSculptStaticVisualBoundsCacheV1,sculptStaticVisualOutsideV1} from './render/sculpt-static-visual-bounds-v1.js';
 import {createSculptStaticSpriteCacheV1} from './render/sculpt-static-sprite-cache-v1.js';
 import {createSculptDecorPortionCacheV1,sculptDecorPortionsActiveV1} from './render/sculpt-decor-portion-cache-v1.js';
+import {createSculptDecorWindowCacheV1} from './render/sculpt-decor-window-cache-v1.js';
 import {normalizeWorldLightingV1,WORLD_LIGHTING_DEFAULT_V1} from './world/world-lighting-v1.js';
 import {drawSculptWarmLightV1,drawSculptWorldCloudShadowsV1} from './render/sculpt-world-lighting-v1.js';
 import {normalizeWorldObjectShadowSettingsV1,WORLD_OBJECT_SHADOW_DEFAULT_V1,normalizeWorldObjectShadowProfilesV1,worldObjectShadowProfileForAssetV1,setWorldObjectShadowProfileV1} from './world/world-object-shadow-settings-v1.js?rev=shadow-model-profiles-20261115';
@@ -1478,7 +1479,8 @@ const sculptStaticSpriteCache=createSculptStaticSpriteCacheV1();
 // Diagnostic A/B switch only; never stored in a WorldDocument.
 const sculptStaticSpriteCacheEnabled=new URL(document.URL).searchParams.get('auditStaticSpriteCache')==='on';
 let sculptDecorPortionsOverride=new URL(document.URL).searchParams.get('auditDecorPortions');
-const sculptDecorPortions=createSculptDecorPortionCacheV1();
+const sculptDecorWindowTrial=new URL(document.URL).searchParams.get('auditDecorWindow')==='on';
+const sculptDecorPortions=sculptDecorWindowTrial?createSculptDecorWindowCacheV1():createSculptDecorPortionCacheV1();
 function sculptDecorPortionsEnabled(){
  return sculptDecorPortionsActiveV1({navigation:navigationTesting,worldMounted:sculptWorldAreaMounted,
   playing:sculptPlayActive,interior:!!activeInteriorId||!!sculptWorldCurrentInterior(),
