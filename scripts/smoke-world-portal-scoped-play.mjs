@@ -10,6 +10,7 @@ import {once} from 'node:events';
 
 const root=process.cwd();
 const preloadAudit=process.env.SCULPT_AREA_PRELOAD_AUDIT==='1';
+const stress=preloadAudit&&process.env.SCULPT_AREA_PRELOAD_STRESS==='1';
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript',
  '.json':'application/json','.png':'image/png','.webp':'image/webp',
  '.svg':'image/svg+xml','.css':'text/css','.mp3':'audio/mpeg'};
@@ -104,10 +105,11 @@ try{
  // the unchanged Portal traversal and persistence assertions.
  await waitFor("(()=>location.pathname==='/sculpt-lab.html'&&document.readyState==='complete'&&document.baseURI.startsWith("+JSON.stringify(origin)+"))()",'same-origin native Explorer page');
 
- const fixture=await evaluate("(async()=>{\n const {createBlankWorldBuilderDraft,addWorldArea,connectWorldAreas,updateSpawn,addWorldObject}\n  =await import('/src/builder/world-builder-draft.js');\n const {openWorldDocumentReleaseAccessV1}=await import('/src/storage/world-document-release-access-v1.js');\n const {createNewExplorationPlay}=await import('/src/play/exploration-play-session.js');\n let world=createBlankWorldBuilderDraft({id:'native-linked-play',width:36*28,height:24*21});\n world=addWorldArea(world,{name:'Deuxième zone',kind:'exterior',width:36*28,height:24*21});\n const from=world.initialAreaId,to=world.areas[1].id;\n world=connectWorldAreas(world,{sourceAreaId:from,targetAreaId:to,returnPortal:true});\n const forward=world.portals.find(p=>p.sourceAreaId===from);\n const reverse=world.portals.find(p=>p.sourceAreaId===to);\n world=updateSpawn(world,from,world.initialSpawnId,{x:forward.trigger.x-forward.trigger.radius-25,y:forward.trigger.y});\n world=updateSpawn(world,to,forward.targetSpawnId,{x:reverse.trigger.x-reverse.trigger.radius-25,y:reverse.trigger.y});\n "+(preloadAudit?"for(const area of world.areas){for(let i=0;i<180;i++){const x=40+(i%20)*46,y=35+Math.floor(i/20)*48;if(world.portals.some(p=>p.sourceAreaId===area.id&&Math.abs(y-p.trigger.y)<100))continue;world=addWorldObject(world,area.id,{objectDefinitionId:'objectdef.tree.snow.spruce_dense_01',transform:{x,y,scaleX:.55,scaleY:.55}});}}":"")+"\n const access=await openWorldDocumentReleaseAccessV1();await access.saveDraft(world,await access.readDraft());\n world=await access.readDraft();\n if(!world)throw Error('Persisted audit WorldDocument unavailable');\n const sessionId='native-portal-'+crypto.randomUUID();\n const initial=createNewExplorationPlay(localStorage,world,{sessionId});\n const auditSessionId='native-portal-audit-'+crypto.randomUUID();\n createNewExplorationPlay(localStorage,world,{sessionId:auditSessionId});\n return {sessionId,auditSessionId,from,to,initial,portals:world.portals.length};\n})()");
+ const fixture=await evaluate("(async()=>{\n const {createBlankWorldBuilderDraft,addWorldArea,connectWorldAreas,updateSpawn,addWorldObject}\n  =await import('/src/builder/world-builder-draft.js');\n const {openWorldDocumentReleaseAccessV1}=await import('/src/storage/world-document-release-access-v1.js');\n const {createNewExplorationPlay}=await import('/src/play/exploration-play-session.js');\n let world=createBlankWorldBuilderDraft({id:'native-linked-play',width:"+(stress?64:36)+"*28,height:"+(stress?40:24)+"*21});\n world=addWorldArea(world,{name:'Deuxième zone',kind:'exterior',width:"+(stress?64:36)+"*28,height:"+(stress?40:24)+"*21});\n const from=world.initialAreaId,to=world.areas[1].id;\n world=connectWorldAreas(world,{sourceAreaId:from,targetAreaId:to,returnPortal:true});\n const forward=world.portals.find(p=>p.sourceAreaId===from);\n const reverse=world.portals.find(p=>p.sourceAreaId===to);\n world=updateSpawn(world,from,world.initialSpawnId,{x:forward.trigger.x-forward.trigger.radius-25,y:forward.trigger.y});\n world=updateSpawn(world,to,forward.targetSpawnId,{x:reverse.trigger.x-reverse.trigger.radius-25,y:reverse.trigger.y});\n "+(preloadAudit?"for(const area of world.areas){for(let i=0;i<"+(stress?1100:180)+";i++){const columns="+(stress?40:20)+",x=40+(i%columns)*"+(stress?42:46)+",y=35+Math.floor(i/columns)*"+(stress?28:48)+";if(world.portals.some(p=>p.sourceAreaId===area.id&&Math.abs(y-p.trigger.y)<100))continue;world=addWorldObject(world,area.id,{objectDefinitionId:'objectdef.tree.snow.spruce_dense_01',transform:{x,y,scaleX:.55,scaleY:.55}});}}":"")+"\n const access=await openWorldDocumentReleaseAccessV1();await access.saveDraft(world,await access.readDraft());\n world=await access.readDraft();\n if(!world)throw Error('Persisted audit WorldDocument unavailable');\n const sessionId='native-portal-'+crypto.randomUUID();\n const initial=createNewExplorationPlay(localStorage,world,{sessionId});\n const auditSessionId='native-portal-audit-'+crypto.randomUUID();\n createNewExplorationPlay(localStorage,world,{sessionId:auditSessionId});\n return {sessionId,auditSessionId,from,to,initial,portals:world.portals.length,objectCounts:world.areas.map(a=>a.objects.length)};\n})()");
  if(fixture.portals!==2||fixture.initial.currentAreaId!==fixture.from)
   throw Error('Invalid official linked WorldDocument '+JSON.stringify(fixture));
- const modes=preloadAudit?['off','on']:['on'];
+ const modes=preloadAudit?(stress?['on','off']:['off','on']):['on'];
+ if(stress&&fixture.objectCounts.some(n=>n<700))throw Error('Stress fixture too sparse '+JSON.stringify(fixture.objectCounts));
  const metrics=[];
  for(const mode of modes){
  const sessionId=preloadAudit&&mode==='on'?fixture.auditSessionId:fixture.sessionId;
@@ -125,9 +127,9 @@ try{
  if(preloadAudit&&mode==='on'&&!(initialWarmup?.eligible>0&&initialWarmup.built+initialWarmup.reused>0))
   throw Error('P1 initial load did not prepare native decor '+JSON.stringify(initialWarmup));
  if(preloadAudit&&mode==='off'&&initialWarmup!=null)throw Error('P1 control unexpectedly prewarmed');
- const sample=()=>evaluate(`(async()=>{const dt=[];let previous=performance.now();
+ const sample=()=>evaluate(`(async()=>{const dt=[],before=window.__sculptObjectsProbe().decorPortions,actorBefore=window.__sculptPlayProbe().actor;let previous=performance.now();
    for(let i=0;i<75;i++){await new Promise(requestAnimationFrame);const now=performance.now();dt.push(now-previous);previous=now;}
-   dt.sort((a,b)=>a-b);return {frames:dt.length,meanMs:dt.reduce((a,b)=>a+b,0)/dt.length,p95Ms:dt[Math.ceil(dt.length*.95)-1],p99Ms:dt[Math.ceil(dt.length*.99)-1],cache:window.__sculptObjectsProbe().decorPortions};})()`);
+   dt.sort((a,b)=>a-b);return {frames:dt.length,meanMs:dt.reduce((a,b)=>a+b,0)/dt.length,p95Ms:dt[Math.ceil(dt.length*.95)-1],p99Ms:dt[Math.ceil(dt.length*.99)-1],cache:window.__sculptObjectsProbe().decorPortions,before,actorBefore,actorAfter:window.__sculptPlayProbe().actor};})()`);
  async function sampleMotion(){
   await evaluate("document.activeElement?.blur()");
   const key={key:'a',code:'KeyA',windowsVirtualKeyCode:65,nativeVirtualKeyCode:65};
@@ -160,7 +162,13 @@ try{
  if(exceptions.some(x=>/ReferenceError|TypeError|is not defined/.test(x)))
   throw Error('Browser runtime exception '+JSON.stringify(exceptions));
  console.log('GREEN Chromium scoped Jouer two-way Portal traversal',JSON.stringify({from:fixture.from,to:crossed.probe.areaId,back:back.probe.areaId}));
- if(preloadAudit)metrics.push({mode,initialMs,portalMs,initialWarmup,portalWarmup,initialFrames,portalFrames});
+ if(preloadAudit){
+  for(const sample of [initialFrames,portalFrames]){
+   if(sample.cache.invalidations!==sample.before.invalidations)throw Error('Decor cache invalidated during motion '+JSON.stringify(sample));
+   if(sample.cache.bytes<=0||sample.cache.bytes>48*1024*1024)throw Error('Decor cache outside budget '+JSON.stringify(sample));
+  }
+  metrics.push({mode,stress,objectCounts:fixture.objectCounts,initialMs,portalMs,initialWarmup,portalWarmup,initialFrames,portalFrames});
+ }
  }
  if(preloadAudit)console.log('AREA_PRELOAD_AB '+JSON.stringify(metrics));
 }finally{
