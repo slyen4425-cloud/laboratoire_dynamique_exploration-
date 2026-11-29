@@ -59,3 +59,37 @@ test('diagnostic names exact changed signature keys and counts lost raster bytes
  assert.equal(after.invalidatedBytes,before.invalidatedBytes+before.bytes);
  assert.equal(after.bytes,0);
 });
+
+test('saturated viewport never evicts visible surfaces across depth passes',async()=>{
+ const {cache,groups,paints}=fixture(1000);
+ const viewport={minX:-10,maxX:230,minY:-10,maxY:20};
+ await cache.prewarm(groups,{scale:1,viewport,resolveImage:art});
+ const before=cache.stats();
+ assert.equal(before.entries,1);
+ let composites=0,native=0;
+ for(let i=0;i<20;i++){
+  cache.beginFrame();
+  const opts={scale:1,viewport,resolveImage:art,native(){native++;}};
+  const ctx={drawImage(){composites++;}};
+  cache.draw(ctx,groups,{...opts,maxY:2.5});
+  cache.draw(ctx,groups,{...opts,minY:2.5});
+ }
+ const after=cache.stats();
+ assert.equal(after.totalEvictions,before.totalEvictions);
+ assert.equal(after.totalBuilds,before.totalBuilds);
+ assert.equal(after.totalProtectedFallbacks-before.totalProtectedFallbacks,40);
+ assert.equal(composites,20);
+ assert.equal(native,120);
+ assert.equal(paints(),2);
+});
+test('camera movement can replace an offscreen entry without losing visible entries',async()=>{
+ const {cache,groups}=fixture(1000);
+ await cache.prewarm(groups,{scale:1,viewport:{minX:-10,maxX:20,minY:-10,maxY:20},resolveImage:art});
+ const before=cache.stats();
+ cache.beginFrame();let composites=0;
+ cache.draw({drawImage(){composites++;}},groups,{scale:1,viewport:{minX:190,maxX:220,minY:-10,maxY:20},resolveImage:art,native(){}});
+ assert.equal(composites,1);
+ assert.equal(cache.stats().totalEvictions-before.totalEvictions,1);
+ assert.equal(cache.stats().totalBuilds-before.totalBuilds,1);
+ assert.ok(cache.stats().bytes<=1000);
+});
