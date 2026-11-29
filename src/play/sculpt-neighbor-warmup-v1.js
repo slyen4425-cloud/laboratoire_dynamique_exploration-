@@ -1,6 +1,18 @@
 // Read-only rolling preparation of directly adjacent WorldAreas.
 // One idle task and one asset request in flight; the existing native
 // renderer remains the only art owner. No mutation of authored/saved worlds.
+// Only call at the validated native play mount, never on author drafts.
+// WorldDocument consists of JSON data; freeze in place, no second graph.
+export function freezeSculptPlayWorldV1(world){
+ const seen=new WeakSet();
+ function freeze(value){
+  if(!value||typeof value!=='object'||seen.has(value))return;
+  seen.add(value);
+  for(const child of Object.values(value))freeze(child);
+  Object.freeze(value);
+ }
+ freeze(world);return world;
+}
 export function createSculptNeighborWarmupV1({schedule,isCurrent,prepare,load,maxAreas=2,maxAssets=24}){
  let context=null,targets=[],tasks=[],pending=false,scenes=new Map(),attempted=new Set(),loadedKeys=new Set();
  let stats={prepared:0,loaded:0,failed:0,reused:0,transitions:0,sceneHits:0};
