@@ -209,6 +209,30 @@ try{
  if(after.draft!==edited.editedFingerprint||after.saved.worldFingerprint!==edited.saved.worldFingerprint)
   throw Error('Native resume overwrote author draft or changed checkpoint revision');
  console.log('GREEN native Jouer resumes after author world edit',JSON.stringify({area:resumed.areaId,position:resumed.actor}));
+ // Legacy game created before immutable revisions were available. Preserve
+ // its old checkpoint using only a verified previous native archive row.
+ const legacy=await evaluate(`(async()=>{
+  const {createBlankWorldBuilderDraft}=await import('/src/builder/world-builder-draft.js');
+  const {openWorldDocumentReleaseAccessV1}=await import('/src/storage/world-document-release-access-v1.js');
+  const {createNewExplorationPlay,saveExplorationPlayPosition,explorationPlayNavigationKey}=await import('/src/play/exploration-play-session.js');
+  const access=await openWorldDocumentReleaseAccessV1();
+  const old=createBlankWorldBuilderDraft({id:'legacy-revision-browser',width:36*28,height:24*21});
+  await access.archive(old);
+  const sessionId='legacy-revision-'+crypto.randomUUID();
+  createNewExplorationPlay(localStorage,old,{sessionId});
+  saveExplorationPlayPosition(localStorage,old,{currentAreaId:old.initialAreaId,x:300,y:200},{sessionId});
+  const changed={...old,areas:old.areas.map(a=>({...a,label:'Archive changed'}))};
+  await access.archive(changed,{replace:true});
+  await access.saveDraft(changed,await access.readDraft());
+  return {sessionId,saved:JSON.parse(localStorage.getItem(explorationPlayNavigationKey(sessionId)))};
+ })()`);
+ await send('Page.navigate',{url:origin+'/sculpt-lab.html?play=1&adventureSession='+legacy.sessionId+'&revision-reload=3'});
+ await waitFor("location.search.includes('revision-reload=3')&&document.readyState==='complete'",'native legacy revision reload');
+ const oldResume=await waitFor("(()=>{const p=window.__sculptPlayProbe?.();return p?.active&&p?.playing?p:document.body.classList.contains('sculpt-play-unavailable')?{error:document.getElementById('play-start-error-message')?.textContent}:null})()", 'native legacy archive resume');
+ if(oldResume.error||oldResume.areaId!==legacy.saved.currentAreaId||!oldResume.actor||
+   Math.abs(oldResume.actor.x-legacy.saved.x)>.01||Math.abs(oldResume.actor.y-legacy.saved.y)>.01)
+  throw Error('Legacy revision did not restore exact position '+JSON.stringify({oldResume,legacy}));
+ console.log('GREEN native legacy checkpoint recovered from previous archive row',JSON.stringify(oldResume.actor));
  if(exceptions.some(x=>/ReferenceError|TypeError|is not defined/.test(x)))
   throw Error('Browser runtime exception '+JSON.stringify(exceptions));
  console.log('GREEN Chromium scoped Jouer two-way Portal traversal',JSON.stringify({from:fixture.from,to:crossed.probe.areaId,back:back.probe.areaId}));
