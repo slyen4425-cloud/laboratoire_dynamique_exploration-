@@ -4184,13 +4184,11 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
 // depth order during play, and always recalculate live editor placements.
 const sculptPlayObjectDrawCache=createSculptPlayObjectDrawCacheV1(
   placements=>resolveWorldObjectPlacements(placements,activeSculptObjectCatalog()));
-function drawPreviewObjects(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipStairId=null){
-  const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:navigationTesting});
-  const projection=cameraView();
-  if(sculptDecorPortionsEnabled()){
-    const matrix=ctx.getTransform(),lighting=currentSculptLighting(),profiles=currentWorldShadowProfiles();
-    if(matrix.a===matrix.d&&matrix.a>0&&matrix.b===0&&matrix.c===0&&Object.isFrozen(terrain)){
-      const groups=sculptDecorPortions.plan(objects,[terrain,activeSculptObjectCatalog(),lighting,profiles,projection.pitch,projection.shear,matrix.a],object=>{
+// Shared native plan: gameplay and loading cover must use identical keys,
+ // geometry, depth grouping and raster scale.
+function planSculptDecorForView(objects,projection,scale){
+ const lighting=currentSculptLighting(),profiles=currentWorldShadowProfiles();
+ return sculptDecorPortions.plan(objects,[terrain,activeSculptObjectCatalog(),lighting,profiles,projection.pitch,projection.shear,scale],object=>{
         if(object.navigationOnly||!['tree','rock','decor','building'].includes(object.kind))return null;
         const asset=sculptObjectAsset(object.visual?.assetId);
         if(!asset||asset.animation)return null;
@@ -4202,11 +4200,34 @@ function drawPreviewObjects(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipS
         if(!b)return null;
         return {point,args,bounds:{minX:point.x+b.minX,minY:point.y+b.minY,maxX:point.x+b.maxX,maxY:point.y+b.maxY}};
       });
+}
+function resolveSculptDecorArt(item){
+ const art=objectImage(item.object.visual?.assetId);
+ return art&&(!(art instanceof Image)||art.complete)&&(art.naturalWidth??art.width)>0?art:null;
+}
+let sculptAreaPreloadStatus=null;
+async function prewarmSculptActiveArea(){
+ if(new URL(document.URL).searchParams.get('auditAreaPreload')==='off'||!sculptDecorPortionsEnabled()||!Object.isFrozen(terrain))return;
+ const area=sculptWorldAreaId,initialTerrain=terrain,projection=cameraView(),scale=Math.min(2,window.devicePixelRatio||1)*zoom;
+ const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:true});
+ const groups=planSculptDecorForView(objects,projection,scale);
+ const {width,height}=dimensions();
+ const viewport={minX:-pan.x/zoom,maxX:(width-pan.x)/zoom,minY:-pan.y/zoom,maxY:(height-pan.y)/zoom};
+ const started=performance.now();
+ const result=await sculptDecorPortions.prewarm(groups,{scale,viewport,resolveImage:resolveSculptDecorArt,
+  isCurrent:()=>sculptWorldAreaId===area&&terrain===initialTerrain&&Math.min(2,window.devicePixelRatio||1)*zoom===scale&&cameraView().pitch===projection.pitch&&cameraView().shear===projection.shear,
+  yieldFrame:()=>new Promise(resolve=>requestAnimationFrame(resolve))});
+ sculptAreaPreloadStatus={areaId:area,ms:performance.now()-started,...result};
+}
+function drawPreviewObjects(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipStairId=null){
+  const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:navigationTesting});
+  const projection=cameraView();
+  if(sculptDecorPortionsEnabled()){
+    const matrix=ctx.getTransform();
+    if(matrix.a===matrix.d&&matrix.a>0&&matrix.b===0&&matrix.c===0&&Object.isFrozen(terrain)){
+      const groups=planSculptDecorForView(objects,projection,matrix.a);
       sculptDecorPortions.draw(ctx,groups,{minY,maxY,skipIds:[skipBridgeId,skipStairId],viewport:previewObjectViewport,scale:matrix.a,padding:4/Math.max(.32,zoom),
-        native:object=>drawPreviewObject(object,{projection}),resolveImage:item=>{
-          const art=objectImage(item.object.visual?.assetId);
-          return art&&(!(art instanceof Image)||art.complete)&&(art.naturalWidth??art.width)>0?art:null;
-        }});
+        native:object=>drawPreviewObject(object,{projection}),resolveImage:resolveSculptDecorArt});
       return;
     }
   }
@@ -7395,6 +7416,10 @@ async function awaitSculptPlayArtReady(){
     waitForSculptVisualImageV1(cliffHDLoader,{optional:true})
   ]);
   navTerrainCache=null;
+  // The native ground raster and decor preparation share the existing
+  // loading owner. No authored map mutation or second renderer.
+  navigationBackground();
+  await prewarmSculptActiveArea();
   scheduleDraw();
   // First final paint is after decoded assets, not before their load callbacks.
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
@@ -7767,6 +7792,7 @@ async function installSculptPlayMode(access=sculptWorldAccess){
       heroVisualPrepared:!!navigationActorPreparer.get(navigationActorVisual.assetId),
       areaId:sculptWorldAreaId,playing:navigationTesting,
       decorPortionsEnabled:sculptDecorPortionsEnabled(),
+      areaPreload:sculptAreaPreloadStatus,
       creatorCameraAngle:sculptCreatorCameraAngle,
       zoomAdjustable:!$('navigation-camera-zoom').disabled,
       actor:navActor?{x:navActor.x,y:navActor.y}:null,
