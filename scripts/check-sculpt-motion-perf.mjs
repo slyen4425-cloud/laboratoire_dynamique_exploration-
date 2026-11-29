@@ -1,6 +1,6 @@
 // Diagnostic only: real Tester, same native scene and input path, four visual configurations.
 // No runtime instrumentation, no source replacement, no threshold tied to CI hardware.
-export async function checkSculptMotionPerf({send,run,sleep,url,cases=null,baseline=false,label='candidate',profileEnabled=true,collisionEnabled=true,chunkOn=false}){
+export async function checkSculptMotionPerf({send,run,sleep,url,cases=null,baseline=false,label='candidate',profileEnabled=true,collisionEnabled=true,chunkOn=false,windowOn=false}){
  const results=[];
  // R2 keeps the original controls and adds a matched high-DPR / CPU-throttled trio.
  for(const [water,border,objects=0,dpr=1,cpu=1,cacheOn=true] of (cases??[[false,false],[false,true],[true,false],[true,true],[false,true,0,2,2],[false,true,900,2,2,false],[false,true,900,2,2,true],[true,true,900,2,2,false],[true,true,900,2,2,true],[false,true,420,1,1,false],[false,true,420,1,1,true],[true,true,420,1,1,false],[true,true,420,1,1,true]])){
@@ -11,7 +11,7 @@ export async function checkSculptMotionPerf({send,run,sleep,url,cases=null,basel
   // The preceding integration suite may leave a deliberate interrupted Combat
   // receipt. Only this disposable CI browser's session fixture is isolated.
   await run("sessionStorage.removeItem('gensrpg.capture.combat-handoff.v1');true");
-  const testUrl=new URL(url);testUrl.searchParams.set('auditStaticSpriteCache',cacheOn?'on':'off');testUrl.searchParams.set('auditDecorPortions',chunkOn?'on':'off');
+  const testUrl=new URL(url);testUrl.searchParams.set('auditStaticSpriteCache',cacheOn?'on':'off');testUrl.searchParams.set('auditDecorPortions',chunkOn?'on':'off');testUrl.searchParams.set('auditDecorWindow',windowOn?'on':'off');
   await send('Page.navigate',{url:testUrl.href});
   let ready=false;
   for(let i=0;i<120&&!ready;i++){
@@ -93,13 +93,13 @@ export async function checkSculptMotionPerf({send,run,sleep,url,cases=null,basel
      };
      for(const shift of [0,.25,.5])for(const heroY of [150,170,210]){
       const make=()=>{const canvas=document.createElement('canvas');canvas.width=800;canvas.height=600;const ctx=canvas.getContext('2d',{alpha:false});ctx.fillStyle='#60764b';ctx.fillRect(0,0,800,600);ctx.setTransform(scale,0,0,scale,80+shift,160+shift);return ctx;};
-      const native=make(),cached=make(),cache=createSculptDecorPortionCacheV1();
+      const native=make();let cached=make();const cache=${windowOn}? (await import('./src/render/sculpt-decor-window-cache-v1.js')).createSculptDecorWindowCacheV1():createSculptDecorPortionCacheV1();
       const draw=(ctx,o)=>{const d=describe(o);ctx.save();ctx.translate(d.point.x,d.point.y);paintSculptStaticObjectV1(ctx,d.args);ctx.restore();};
       const hero=ctx=>{ctx.fillStyle='#d93b6d';ctx.fillRect(145,heroY-40,20,40);};
       for(const o of objects)if(o.transform.y<=heroY)draw(native,o);hero(native);for(const o of objects)if(o.transform.y>heroY)draw(native,o);
-      cache.beginFrame();const groups=cache.plan(objects,[lighting,scale],describe);
-      const options={scale,native:o=>draw(cached,o),resolveImage:()=>art};
-      cache.draw(cached,groups,{...options,maxY:heroY});hero(cached);cache.draw(cached,groups,{...options,minY:heroY});
+      const groups=cache.plan(objects,[lighting,scale],describe);
+      const options={scale,viewport:{minX:-(80+shift)/scale,maxX:(800-80-shift)/scale,minY:-(160+shift)/scale,maxY:(600-160-shift)/scale},native:o=>draw(cached,o),resolveImage:()=>art};
+      for(let frame=0;frame<(${windowOn}?4:1);frame++){cached=make();cache.beginFrame();cache.draw(cached,groups,{...options,maxY:heroY});hero(cached);cache.draw(cached,groups,{...options,minY:heroY});}
       const a=native.getImageData(0,0,800,600).data,b=cached.getImageData(0,0,800,600).data;
       let sum=0,peak=0,strong=0;
       for(let i=0;i<a.length;i+=4){const d=Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]));sum+=d;peak=Math.max(peak,d);if(d>12)strong++;}
@@ -109,7 +109,7 @@ export async function checkSculptMotionPerf({send,run,sleep,url,cases=null,basel
     return results;
    })()`);
    if(!parity.some(x=>x.stats.objectsComposited>=2))throw Error('Decor portion parity never exercised cache');
-   console.log('DECOR_PORTION_PIXEL_PARITY '+JSON.stringify(parity));
+   console.log((windowOn?'DECOR_WINDOW_PIXEL_PARITY ':'DECOR_PORTION_PIXEL_PARITY ')+JSON.stringify(parity));
   }
   // Measure the existing collision owner with identical clear positions and an
   // immutable, native placement array; no replacement algorithm or mock.
@@ -171,7 +171,7 @@ export async function checkSculptMotionPerf({send,run,sleep,url,cases=null,basel
    await send('Input.dispatchKeyEvent',{type:'keyUp',...key});
   }
   if(!sample||sample.distance<30||!sample.cameraMoved||sample.frames<2||sample.routeCells<1||(water&&sample.waterCells<1))throw Error('Motion audit: invalid native walking sample '+JSON.stringify({water,border,sample}));
-  const result={label,water,border,objects,dpr,cpu,cacheOn,chunkOn,collisionBenchmark,profile,...sample};
+  const result={label,water,border,objects,dpr,cpu,cacheOn,chunkOn,windowOn,collisionBenchmark,profile,...sample};
   if(objects&&cacheOn&&!sample.staticSpriteCache?.hits)throw Error('Static sprite cache never used '+JSON.stringify(result));results.push(result);
   console.log('MOTION_PERF_CASE '+JSON.stringify(result));
   }finally{await send('Emulation.setCPUThrottlingRate',{rate:1});}
