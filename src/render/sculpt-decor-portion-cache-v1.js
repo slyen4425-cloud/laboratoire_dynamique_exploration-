@@ -83,7 +83,7 @@ export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryB
   plan(objects,keys,describe){
    const next=[objects,...keys];
    if(!plan||!equal(next,signature)){
-    if(plan){invalidations++;invalidatedBytes+=bytes;for(let i=0;i<Math.max(next.length,signature.length);i++)if(next[i]!==signature[i]){const k=keyNames[i]??String(i);changedKeys[k]=(changedKeys[k]??0)+1;}}
+    if(plan){invalidations++;invalidatedBytes+=bytes-standbyBytes();for(let i=0;i<Math.max(next.length,signature.length);i++)if(next[i]!==signature[i]){const k=keyNames[i]??String(i);changedKeys[k]=(changedKeys[k]??0)+1;}}
     const ready=standby.get(keys[0]);
     const match=ready&&equal(ready.signature,next)?ready:null;
     // Only the exact native scene/geometry/scale may be adopted. Old active
