@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createSculptNeighborWarmupV1} from '../src/play/sculpt-neighbor-warmup-v1.js';
+import {createSculptNeighborWarmupV1,freezeSculptPlayWorldV1} from '../src/play/sculpt-neighbor-warmup-v1.js';
 test('neighbor warmup is bounded, idle, deduplicated and exact-revision scoped',async()=>{
  const a=Object.freeze({id:'a'}),b=Object.freeze({id:'b'}),c=Object.freeze({id:'c'}),d=Object.freeze({id:'d'});
  const world=Object.freeze({areas:[a,b,c,d],portals:[{enabled:true,sourceAreaId:'a',targetAreaId:'b'},{enabled:true,sourceAreaId:'a',targetAreaId:'b'},{enabled:true,sourceAreaId:'a',targetAreaId:'c'},{enabled:true,sourceAreaId:'a',targetAreaId:'d'}]});
@@ -49,4 +49,17 @@ test('A to B rotates neighbors and asset budget; previously prepared scenes stay
  current={...current,sourceId:'d'};await drain();
  assert.equal(w.get(c,current),null);assert.equal(w.get(a,current).id,'a');
  assert.equal(w.stats().scenes,2);
+});
+
+test('canonical play mount freezes a validated JSON world in place without copying or changing bytes',()=>{
+ const world={id:'world',areas:[{id:'a',objects:[{transform:{x:20,y:30}}]}],portals:[]};
+ const original=JSON.stringify(world),area=world.areas[0];
+ assert.equal(freezeSculptPlayWorldV1(world),world);
+ assert.equal(world.areas[0],area);
+ assert.equal(JSON.stringify(world),original);
+ assert.ok(Object.isFrozen(world));
+ assert.ok(Object.isFrozen(world.areas));
+ assert.ok(Object.isFrozen(area));
+ assert.ok(Object.isFrozen(area.objects[0].transform));
+ assert.throws(()=>{area.objects[0].transform.x=99;},TypeError);
 });
