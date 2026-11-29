@@ -7,7 +7,7 @@ import {sculptHeightAt,sculptFaces,sculptBrushFootprint,applySculptStroke,applyS
 import {drawSquareSurfaceStrokePath} from '../world/surface-brush-geometry.js';
 import {paintSculptRockDetails} from './sculpt-rock-detail.js';
 import {drawSculptCliffAtlas,cliffAtlasTheme} from './sculpt-cliff-atlas.js?rev=cliff-depth-v48';
-import {drawOrganicPilot,organicReliefPreviewBlockReason,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall,organicComplexProtectionBounds,organicProjectedCellProtected,organicDryCornerPlan,organicWaterSeparated,organicWaterForegroundCompatible,organicWaterDepthGroups,organicWaterPlaneLevel,clipOrganicWaterPlane,organicWaterPlanes} from './sculpt-organic-relief-v1.js?rev=editor-r5-core-boundary-c9-20261128';
+import {drawOrganicPilot,organicReliefPreviewBlockReason,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall,organicComplexProtectionBounds,organicProjectedCellProtected,organicDryCornerPlan,organicWaterSeparated,organicWaterForegroundCompatible,organicWaterDepthGroups,organicWaterPlaneLevel,clipOrganicWaterPlane,organicWaterPlanes} from './sculpt-organic-relief-v1.js?rev=editor-r5-existing-maps-c10-20261128';
 import {sculptCliffHDLayers} from './sculpt-cliff-hd.js';
 import {sculptAltitudeVisualState} from './sculpt-altitude-visual.js?rev=hero-depth-v76-r13';
 import {sculptRoundedHillRegions,sculptHillRegionOutline,sculptClipRoundedHill} from './sculpt-hill-region-contour.js?rev=sculpt-whole-hill-v61';
@@ -906,6 +906,18 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
   // projected only on its true authored height. No duplicate border algorithm.
   const zones=paintSurface?.zones??[];
   const paintZonesReady=zones.length>0&&zones.every(f=>{const img=paintImages?.get(f.materialId);return !!(img?.naturalWidth??img?.width);});
+  const routes=paintSurface?.routes??[];
+  // Use the original route and border assets. Never silently drop a side.
+  const paintRoutesReady=routes.length>0&&routes.every(f=>{
+    const img=paintImages?.get(f.materialId);
+    if(!(img?.naturalWidth??img?.width))return false;
+    if(!f.border?.enabled)return true;
+    return [f.border.left,f.border.right].every(side=>{
+      if(!side?.assetId||side.enabled===false)return true;
+      const asset=ROAD_BORDER_ASSETS.find(a=>a.id===side.assetId),imgs=paintImages?.get(side.assetId);
+      return !!asset&&Array.isArray(imgs)&&imgs.length===(asset.paths?.length??1)&&imgs.every(im=>!!(im?.naturalWidth??im?.width));
+    });
+  });
   if(organicReliefPreview){
     const rock=sculptCliffHDLayers(cliffHD)?.[cliffAtlasTheme(rockPalette)];organicRock=rock;
     const separatedWater=organicWaterSeparated(terrain,tile);
@@ -916,16 +928,23 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
     const multiPlane=!!waterPlanes&&waterPlanes.size>1;
     // Supported water uses the same pinned north seam as dry rendering.
     const pinNorth=!!(separatedWater||foregroundWater||depthGroups)||waterPlane!==null||multiPlane||!terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]);
-    organicReliefBlocked=organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady,cliffMoss,drawOuterSouthRim,tile,separatedWater,foregroundWater,depthOrderedWater:!!depthGroups,planeWater:waterPlane!==null||multiPlane,pinNorth,allowMapEdges:true});
+    organicReliefBlocked=organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady,paintRoutesReady,allowInvisibleCorridors:true,cliffMoss,drawOuterSouthRim,tile,separatedWater,foregroundWater,depthOrderedWater:!!depthGroups,planeWater:waterPlane!==null||multiPlane,pinNorth,allowMapEdges:true});
     // The full R5 land raster can coexist with water on a separated low
     // plane; no second land pass or rectangular composite. Do not
     // generate any artificial plateau on an entirely level map.
     const hasHeightDrop=terrain.levels.some(z=>z!==terrain.levels[0]);
     if(!organicReliefBlocked&&hasHeightDrop){
-      if(paintZonesReady){
-        const zonePaint=sculptPaintByCell(ctx,terrain,tile,{...paintSurface,zones,routes:[]},paintImages);
-        organicPaintTop=(level)=>{for(let row=0;row<terrain.height;row++)for(let col=0;col<terrain.width;col++)
-          organicPaintedCells+=zonePaint(col,row,level,col*w,row*h-level*rise);};
+      if(paintZonesReady||paintRoutesReady){
+        const zonePaint=paintZonesReady?sculptPaintByCell(ctx,terrain,tile,{...paintSurface,zones,routes:[]},paintImages):null;
+        const routePaint=paintRoutesReady?sculptPaintByCell(ctx,terrain,tile,{...paintSurface,zones:[],routes},paintImages):null;
+        // Zones follow the continuous organic cap. Roads and their borders
+        // remain on their authored cell altitude only, never on a duplicate
+        // lower terrace or underneath a raised plateau.
+        organicPaintTop=(level)=>{for(let row=0;row<terrain.height;row++)for(let col=0;col<terrain.width;col++){
+          const x=col*w,y=row*h-level*rise;
+          if(zonePaint)organicPaintedCells+=zonePaint(col,row,level,x,y);
+          if(routePaint&&terrain.levels[row*terrain.width+col]===level)organicPaintedCells+=routePaint(col,row,level,x,y);
+        }};
       }
       waterMask?.clearRect(0,-16*rise,totalWidth,totalHeight+16*rise);
       let behindCount=0;

@@ -207,12 +207,12 @@ export function drawOrganicPilot(ctx,terrain,{surface,rock,paintTop=null,pinNort
 
 // Restrict first native-editor preview to the geometry validated in C1.
 // Return an explicit reason rather than silently replacing unsupported art.
-export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady=false,cliffMoss=false,drawOuterSouthRim=false,separatedWater=false,foregroundWater=false,depthOrderedWater=false,planeWater=false,pinNorth=false,allowMapEdges=false,tile={width:28,height:21,rise:18}}={}){
+export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady=false,paintRoutesReady=false,allowInvisibleCorridors=false,cliffMoss=false,drawOuterSouthRim=false,separatedWater=false,foregroundWater=false,depthOrderedWater=false,planeWater=false,pinNorth=false,allowMapEdges=false,tile={width:28,height:21,rise:18}}={}){
   if(!terrain||!Array.isArray(terrain.levels)||!terrain.levels.length)return 'Terrain indisponible';
   if(drawOuterSouthRim||tile.width!==28||tile.height!==21||tile.rise!==18)return 'Projection non compatible';
   if(!separatedWater&&!foregroundWater&&!depthOrderedWater&&!planeWater&&terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]))return 'Contact eau/lave : rendu natif intégré';
-  if(terrain.spheres?.length||terrain.ramps?.length)return 'Pentes ou reliefs sphériques : rendu natif conservé';
-  if((paintSurface?.zones?.length&&!paintZonesReady)||paintSurface?.routes?.length||paintSurface?.rivers?.length)return 'Textures peintes ou routes : rendu natif conservé';
+  if(terrain.spheres?.length||terrain.ramps?.some(r=>!allowInvisibleCorridors||r.navigationOnly!==true||r.support))return 'Pentes ou reliefs sphériques : rendu natif conservé';
+  if((paintSurface?.zones?.length&&!paintZonesReady)||(paintSurface?.routes?.length&&!paintRoutesReady)||paintSurface?.rivers?.length)return 'Textures peintes ou routes : rendu natif conservé';
   if(overlays?.road?.visible)return 'Route exemple : désactive-la pour tester le filtre';
   if(cliffMoss)return 'Mousse de falaise : désactive-la pour tester le filtre';
   if(!texture||!(texture.naturalWidth??texture.width)||!rock)return 'Textures en cours de chargement';

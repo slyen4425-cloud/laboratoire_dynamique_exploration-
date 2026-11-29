@@ -152,7 +152,7 @@ jobs:
         with:
           node-version: '22'
       - name: Fetch exact R14 cache baseline
-        run: git fetch --depth=1 --no-tags origin 12abdde91c75562bde1bb99f88bc3cdaf7c839bc
+        run: git fetch --depth=1 --no-tags origin e0e0e7380dad378707e817b0eb56384b88a795bf
       - name: Checkout canonical Capture visual authority
         uses: actions/checkout@v4
         with:
