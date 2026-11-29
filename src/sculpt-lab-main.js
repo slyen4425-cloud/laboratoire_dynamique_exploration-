@@ -26,7 +26,7 @@ import {
   sculptDecorativeFringeCellIsOuterV1
 } from './world/sculpt-decorative-fringe-v1.js';
 import {createSculptPlaySceneReadinessCacheV1} from './play/sculpt-play-scene-readiness-cache-v1.js';
-import {createSculptNeighborWarmupV1} from './play/sculpt-neighbor-warmup-v1.js';
+import {createSculptNeighborWarmupV1,freezeSculptPlayWorldV1} from './play/sculpt-neighbor-warmup-v1.js';
 import {waitForSculptVisualImageV1,waitForSculptVisualSetV1} from './play/sculpt-play-visual-readiness-v1.js';
 import {drawSculptSkyBackdrop} from './render/sculpt-sky-backdrop.js';
 import {normalizeSculptBorderPreview,resolveSculptBorderBiome,
@@ -1485,7 +1485,16 @@ const sculptStaticSpriteCache=createSculptStaticSpriteCacheV1();
 // Diagnostic A/B switch only; never stored in a WorldDocument.
 const sculptStaticSpriteCacheEnabled=new URL(document.URL).searchParams.get('auditStaticSpriteCache')==='on';
 let sculptDecorPortionsOverride=new URL(document.URL).searchParams.get('auditDecorPortions');
-const sculptDecorPortions=createSculptDecorPortionCacheV1();
+// Audit-only fixed budgets; production stays at the conservative 48 MiB.
+// No automatic allocation of desktop-sized caches on mobile.
+const sculptDecorAuditParams=new URL(document.URL).searchParams;
+const sculptDecorAuditMiB=Number(sculptDecorAuditParams.get('auditDecorBudget'));
+const sculptDecorBudgetMiB=[48,96,128,256].includes(sculptDecorAuditMiB)?sculptDecorAuditMiB:48;
+const sculptDecorPortions=createSculptDecorPortionCacheV1({
+ maxBytes:sculptDecorBudgetMiB*1024*1024,
+ maxEntries:Math.floor(96*sculptDecorBudgetMiB/48),
+ protectVisible:sculptDecorAuditParams.get('auditDecorEviction')!=='legacy'
+});
 function sculptDecorPortionsEnabled(){
  return sculptDecorPortionsActiveV1({navigation:navigationTesting,worldMounted:sculptWorldAreaMounted,
   playing:sculptPlayActive,interior:!!activeInteriorId||!!sculptWorldCurrentInterior(),
@@ -4191,29 +4200,61 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
 // depth order during play, and always recalculate live editor placements.
 const sculptPlayObjectDrawCache=createSculptPlayObjectDrawCacheV1(
   placements=>resolveWorldObjectPlacements(placements,activeSculptObjectCatalog()));
-function drawPreviewObjects(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipStairId=null){
-  const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:navigationTesting});
-  const projection=cameraView();
-  if(sculptDecorPortionsEnabled()){
-    const matrix=ctx.getTransform(),lighting=currentSculptLighting(),profiles=currentWorldShadowProfiles();
-    if(matrix.a===matrix.d&&matrix.a>0&&matrix.b===0&&matrix.c===0&&Object.isFrozen(terrain)){
-      const groups=sculptDecorPortions.plan(objects,[terrain,activeSculptObjectCatalog(),lighting,profiles,projection.pitch,projection.shear,matrix.a],object=>{
+// Shared native plan: gameplay and loading cover must use identical keys,
+ // geometry, depth grouping and raster scale.
+function sculptDecorRasterScale(){return Math.min(2,window.devicePixelRatio||1)*zoom;}
+function sculptDecorPlanInputs(visualTerrain,projection,scale){
+ const lighting=currentSculptLighting(),profiles=currentWorldShadowProfiles();
+ const keys=[visualTerrain,activeSculptObjectCatalog(),lighting,profiles,projection.pitch,projection.shear,scale];
+ const describe=object=>{
         if(object.navigationOnly||!['tree','rock','decor','building'].includes(object.kind))return null;
         const asset=sculptObjectAsset(object.visual?.assetId);
         if(!asset||asset.animation)return null;
-        const {rect,artShift}=sculptPlayVisualRectCache.get(object,terrain,{playing:true});
+        const {rect,artShift}=sculptPlayVisualRectCache.get(object,visualTerrain,{playing:true});
         const point=sculptCameraProject(projection,rect.x,rect.y);
         const args={kind:object.kind,width:rect.width,height:rect.height,angle:rect.angle,flipX:object.transform?.flipX===true,
           footOffset:artShift,pitch:projection.pitch,asset,lighting,shadow:object.shadow??worldObjectShadowProfileForAssetV1(profiles,object.visual?.assetId)};
         const b=sculptStaticVisualBoundsCache.get(rect,args);
         if(!b)return null;
         return {point,args,bounds:{minX:point.x+b.minX,minY:point.y+b.minY,maxX:point.x+b.maxX,maxY:point.y+b.maxY}};
-      });
-      sculptDecorPortions.draw(ctx,groups,{minY,maxY,skipIds:[skipBridgeId,skipStairId],viewport:previewObjectViewport,scale:matrix.a,padding:4/Math.max(.32,zoom),
-        native:object=>drawPreviewObject(object,{projection}),resolveImage:item=>{
-          const art=objectImage(item.object.visual?.assetId);
-          return art&&(!(art instanceof Image)||art.complete)&&(art.naturalWidth??art.width)>0?art:null;
-        }});
+      };
+ return {keys,describe};
+}
+function planSculptDecorForView(objects,projection,scale){
+ const {keys,describe}=sculptDecorPlanInputs(terrain,projection,scale);
+ return sculptDecorPortions.plan(objects,keys,describe);
+}
+function resolveSculptDecorArt(item){
+ const art=objectImage(item.object.visual?.assetId);
+ return art&&(!(art instanceof Image)||art.complete)&&(art.naturalWidth??art.width)>0?art:null;
+}
+let sculptAreaPreloadStatus=null;
+async function prewarmSculptActiveArea(){
+ if(new URL(document.URL).searchParams.get('auditAreaPreload')==='off'||!sculptDecorPortionsEnabled()||!Object.isFrozen(terrain))return;
+ const area=sculptWorldAreaId,initialTerrain=terrain,projection=cameraView(),scale=sculptDecorRasterScale();
+ const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:true});
+ const groups=planSculptDecorForView(objects,projection,scale);
+ const {width,height}=dimensions();
+ const viewport={minX:-pan.x/zoom,maxX:(width-pan.x)/zoom,minY:-pan.y/zoom,maxY:(height-pan.y)/zoom};
+ const started=performance.now();
+ const result=await sculptDecorPortions.prewarm(groups,{scale,viewport,resolveImage:resolveSculptDecorArt,
+  isCurrent:()=>sculptWorldAreaId===area&&terrain===initialTerrain&&sculptDecorRasterScale()===scale&&cameraView().pitch===projection.pitch&&cameraView().shear===projection.shear,
+  yieldFrame:()=>new Promise(resolve=>requestAnimationFrame(resolve))});
+ sculptAreaPreloadStatus={areaId:area,ms:performance.now()-started,...result};
+}
+function drawPreviewObjects(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipStairId=null){
+  const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:navigationTesting});
+  const projection=cameraView();
+  if(sculptDecorPortionsEnabled()){
+    const matrix=ctx.getTransform(),scale=sculptDecorRasterScale();
+    // The Canvas implementation may round transform coefficients internally.
+    // Use the same native DPR*zoom key for both depth passes and warmup;
+    // refuse any truly different transform rather than changing quality.
+    const close=v=>Math.abs(v-scale)<=Math.max(1,scale)*1e-6;
+    if(close(matrix.a)&&close(matrix.d)&&scale>0&&matrix.b===0&&matrix.c===0&&Object.isFrozen(terrain)){
+      const groups=planSculptDecorForView(objects,projection,scale);
+      sculptDecorPortions.draw(ctx,groups,{minY,maxY,skipIds:[skipBridgeId,skipStairId],viewport:previewObjectViewport,scale,padding:4/Math.max(.32,zoom),
+        native:object=>drawPreviewObject(object,{projection}),resolveImage:resolveSculptDecorArt});
       return;
     }
   }
@@ -4311,8 +4352,9 @@ if($('world-light-enabled')){
  $('world-light-reset').addEventListener('click',()=>commitSculptLighting(null));
  syncSculptLightingControls();
 }
+const emptyWorldShadowProfiles=Object.freeze([]);
 function currentWorldShadowProfiles(){
- return sculptWorldDraft?(sculptWorldDraft.objectShadowProfiles??[]):sculptStandaloneShadowProfiles;
+ return sculptWorldDraft?(sculptWorldDraft.objectShadowProfiles??emptyWorldShadowProfiles):sculptStandaloneShadowProfiles;
 }
 function selectedShadowVisualAssetId(){
  const selected=placedObjects.find(item=>item.id===objectSelectedId);
@@ -7159,8 +7201,9 @@ function sculptPortalMarkerTexture(materialId){
 // Only the Portal HUD preview is cached. The actual traversal still validates
 // the destination independently, so no stale readiness can permit entry.
 const sculptPortalPreviewReadiness=createSculptPlaySceneReadinessCacheV1(sculptWorldAreaScene);
+let sculptMountedWorldScene=null;
 function sculptNeighborContext(){
- return {world:sculptWorldDraft,sourceId:sculptWorldAreaId,
+ return {world:sculptWorldDraft,sourceId:sculptWorldAreaId,activeScene:sculptMountedWorldScene,
   catalog:activeSculptObjectCatalog(),materialRegistry:activeSculptMaterialRegistry()};
 }
 const sculptNeighborWarmup=createSculptNeighborWarmupV1({
@@ -7194,6 +7237,22 @@ const sculptNeighborWarmup=createSculptNeighborWarmupV1({
    add('object',o.visual?.assetId);
   return {scene,assets};
  },
+ prepareVisual(area,scene,context){
+  if(area.kind!=='exterior'||sculptWorldCurrentInterior()||!sculptDecorPortionsEnabled()||sculptDecorAuditParams.get('auditAreaPreload')==='off'||sculptDecorAuditParams.get('auditNeighborRaster')==='off')return true;
+  const portal=context.world.portals.find(p=>p.enabled===true&&p.sourceAreaId===context.sourceId&&p.targetAreaId===area.id);
+  const spawn=area.spawns.find(s=>s.id===portal?.targetSpawnId);if(!spawn)return true;
+  const projection=cameraView(),scale=sculptDecorRasterScale();
+  const {width,height}=dimensions();
+  const level=sculptHeightAt(scene.terrain,Math.floor(spawn.x/SCULPT_TILE.width),Math.floor(spawn.y/SCULPT_TILE.height));
+  const point=sculptCameraProject(projection,spawn.x,spawn.y-level*SCULPT_TILE.rise);
+  // Conservative arrival envelope; never change the canonical camera or mount
+  // a hidden scene. Actual draw/arrival validates the exact raster signature.
+  const viewport={minX:point.x-width/zoom,maxX:point.x+width/zoom,minY:point.y-height/zoom,maxY:point.y+height/zoom};
+  const objects=sculptPlayObjectDrawCache.get(scene.objects,{playing:true});
+  const {keys,describe}=sculptDecorPlanInputs(scene.terrain,projection,scale);
+  return sculptDecorPortions.prepareNeighbor(objects,keys,describe,{scale,viewport,resolveImage:resolveSculptDecorArt});
+ },
+ pruneVisual(scenes){sculptDecorPortions.pruneNeighbors(scenes.map(scene=>scene.terrain));},
  async load(task){
   // Use only the renderer's existing memoized sources; no duplicate bytes.
   if(task.type==='object')await waitForSculptVisualImageV1(objectImage(task.id),{optional:true});
@@ -7354,6 +7413,7 @@ function mountWorldSculptArea(areaId,validatedScene=null){
   // Use the already validated destination scene after a real Portal. Rebuilding
   // it two or three times on the same transition blocks Android's render thread.
   const scene=validatedScene??sculptWorldAreaScene(area,sculptGraphicContext());
+  sculptMountedWorldScene=scene;
   sculptWorldAreaId=areaId;
   activeInteriorId=null;sculptInteriors=Object.freeze([]);
   outsideAreaSnapshot=null;
@@ -7402,6 +7462,10 @@ async function awaitSculptPlayArtReady(){
     waitForSculptVisualImageV1(cliffHDLoader,{optional:true})
   ]);
   navTerrainCache=null;
+  // The native ground raster and decor preparation share the existing
+  // loading owner. No authored map mutation or second renderer.
+  navigationBackground();
+  await prewarmSculptActiveArea();
   scheduleDraw();
   // First final paint is after decoded assets, not before their load callbacks.
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
@@ -7500,8 +7564,13 @@ async function traverseSculptWorldPortal(){
       :sculptWorldAreaScene(document.areas.find(a=>a.id===transition.currentAreaId),sculptGraphicContext());
     if(!destinationScene)throw Error('Scene de destination invalide');
     const mountDestination=()=>{
+      const canReturn=sculptPlayActive&&target.kind==='exterior'&&sculptWorldArea()?.kind==='exterior'&&
+        document.portals.some(p=>p.enabled===true&&p.sourceAreaId===target.id&&p.targetAreaId===sculptWorldAreaId);
+      if(canReturn&&sculptDecorAuditParams.get('auditAreaPreload')!=='off'&&sculptDecorAuditParams.get('auditReturnRaster')!=='off')
+        sculptDecorPortions.retainActiveForReturn(destinationScene.terrain);
       if(navigationTesting)setNavigationTesting(false);
       mountWorldSculptArea(transition.currentAreaId,destinationScene);
+      if(sculptPlayActive)sculptNeighborWarmup.rememberActive(sculptNeighborContext());
       setNavigationTesting(true);
     };
     // Tester is an authoring transition: acknowledge the current WorldDocument
@@ -7681,6 +7750,7 @@ async function installSculptPlayMode(access=sculptWorldAccess){
     }
     // Single world, scene, camera, renderer and collision authority: NO new
     // scene graph, competing world graph or authored area copy in save.
+    freezeSculptPlayWorldV1(world); // Only the validated gameplay document, never the author draft.
     sculptWorldDraft=world;
     sculptEncounterConfig=world.encounterConfig;
     document.body.classList.add('world-area-editing');
@@ -7701,6 +7771,7 @@ async function installSculptPlayMode(access=sculptWorldAccess){
     }
     playPositionWriter=createExplorationPlayProgressWriter(worldStorage,world,playOptions);
     sculptPlayActive=true;
+    sculptNeighborWarmup.rememberActive(sculptNeighborContext());
     setImmersive(true);
     setNavigationTesting(true);
     if(!navigationTesting||!navActor)
@@ -7789,6 +7860,7 @@ async function installSculptPlayMode(access=sculptWorldAccess){
       heroVisualPrepared:!!navigationActorPreparer.get(navigationActorVisual.assetId),
       areaId:sculptWorldAreaId,playing:navigationTesting,
       decorPortionsEnabled:sculptDecorPortionsEnabled(),
+      areaPreload:sculptAreaPreloadStatus,
       creatorCameraAngle:sculptCreatorCameraAngle,
       zoomAdjustable:!$('navigation-camera-zoom').disabled,
       actor:navActor?{x:navActor.x,y:navActor.y}:null,
