@@ -1067,10 +1067,13 @@ function sculptGroundInputs(visualTerrain,visualSurface,texture,materialId,organ
     ribbonTextures.water?.visible,ribbonTextures.road?.visible,
     ribbonTextures.water?.material?.id,ribbonTextures.road?.material?.id].join('|');
   const scale=Math.min(1.5,Math.max(1,window.devicePixelRatio||1));
-  const paintRefs=sculptGroundPaintIds(visualSurface).map(id=>surfacePaintImages.get(id));
-  const keys=[visualTerrain,visualSurface,texture,signature,scale,fringePresent,activeSculptMaterialRegistry(),cliffAtlasImage,cliffHDImage,
+  return {visualTerrain,visualSurface,texture,materialId,organicReliefPreview,fringePresent,rockPalette,signature,scale};
+}
+function sculptGroundExactKey(input){
+  const paintRefs=sculptGroundPaintIds(input.visualSurface).map(id=>surfacePaintImages.get(id));
+  const keys=[input.visualTerrain,input.visualSurface,input.texture,input.signature,input.scale,input.fringePresent,activeSculptMaterialRegistry(),cliffAtlasImage,cliffHDImage,
     ribbonTextures.water?.texture,ribbonTextures.road?.texture,sphereWallImages.grass,sphereWallImages.earth,...paintRefs];
-  return {visualTerrain,visualSurface,texture,materialId,organicReliefPreview,fringePresent,rockPalette,signature,scale,keys,paintRefs};
+  return {keys,paintRefs};
 }
 function navigationBackground(){
   const inputs=sculptGroundInputs(terrain,surface,currentTexture,displayedBaseMaterialId(),currentOrganicReliefPreview(),Boolean(decorativeFringe));
@@ -1082,8 +1085,9 @@ function navigationBackground(){
     navTerrainCache.paintSurface===surface&&
     navTerrainCache.fringePresent===Boolean(decorativeFringe)&&navTerrainCache.scale===scale;
   if(same)return navTerrainCache;
-  const prepared=sculptPlayActive?sculptNeighborGround.take(inputs.keys):null;
+  const prepared=sculptPlayActive?sculptNeighborGround.take(sculptGroundExactKey(inputs).keys):null;
   if(prepared){navTerrainCache={...prepared,preloaded:true};return navTerrainCache;}
+  terrainRasterBuilds++;
   navTerrainCache=buildSculptGroundRaster(inputs);
   return navTerrainCache;
 }
@@ -1111,7 +1115,6 @@ function buildSculptGroundRaster(inputs){
     waterMask:waterMaskContext,drawOuterSouthRim:false,organicReliefPreview});
   // Pre-#468 paint order: cache one native terrain raster, then draw
   // objects/actors normally. Never build an extra cliff alpha overlay.
-  terrainRasterBuilds++;
   return {terrain,texture:currentTexture,signature,
     waterTexture:ribbonTextures.water?.texture,roadTexture:ribbonTextures.road?.texture,
     paintSurface:surface,fringePresent,image:raster,scale,paddingX,paddingY,result,waterMask};
@@ -7271,10 +7274,11 @@ const sculptNeighborWarmup=createSculptNeighborWarmupV1({
   if(sculptDecorAuditParams.get('auditNeighborGround')!=='off'&&groundAssets?.registry===context.materialRegistry&&groundAssets.texture&&!terrainHasWater(scene.terrain)&&!ribbonTextures.road?.visible){
    const organic=scene.organicRelief?.enabled?scene.organicRelief.settings:null;
    const input=sculptGroundInputs(scene.terrain,scene.surface,groundAssets.texture,scene.surface.baseMaterialId,organic,Boolean(scene.decorativeFringe));
-   if(input.paintRefs.every(Boolean)&&!materialFrames.maxFps([input.texture,...input.paintRefs])){
+   const {keys,paintRefs}=sculptGroundExactKey(input);
+   if(paintRefs.every(Boolean)&&!materialFrames.maxFps([input.texture,...paintRefs])){
     const w=Math.ceil((scene.terrain.width*SCULPT_TILE.width+36)*input.scale);
     const h=Math.ceil((scene.terrain.height*SCULPT_TILE.height+SCULPT_TERRAIN_MAX_LEVEL*SCULPT_TILE.rise+38)*input.scale);
-    if(sculptNeighborGround.prepare(input.keys,{bytes:w*h*4,cells:scene.terrain.width*scene.terrain.height,build:()=>buildSculptGroundRaster(input)}))return false;
+    if(sculptNeighborGround.prepare(keys,{bytes:w*h*4,cells:scene.terrain.width*scene.terrain.height,build:()=>buildSculptGroundRaster(input)}))return false;
    }
   }
   const portal=context.world.portals.find(p=>p.enabled===true&&p.sourceAreaId===context.sourceId&&p.targetAreaId===area.id);
