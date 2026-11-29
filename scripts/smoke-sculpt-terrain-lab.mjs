@@ -5001,6 +5001,16 @@ try{
       placedWorldPortal.sculpt.traverseVisible)
     throw Error('Automatic host Portal must not show an Enter action: '+
       JSON.stringify({stagedWorldPortal,placedWorldPortal}));
+  const decorTrial=await run(`(()=>{
+    const checkbox=document.querySelector('#navigation-decor-portions');
+    const probe=()=>window.__sculptObjectsProbe().decorPortionsEnabled;
+    const enabled=probe(),checked=checkbox.checked;
+    checkbox.click();const disabled=probe();
+    checkbox.click();return {enabled,checked,disabled,restored:probe()};
+  })()`);
+  if(!decorTrial.enabled||!decorTrial.checked||decorTrial.disabled||!decorTrial.restored)
+    throw Error('Canonical World Builder Tester decor trial switch failed: '+JSON.stringify(decorTrial));
+  console.log('GREEN real WorldArea Tester decor cache default and toggle',JSON.stringify(decorTrial));
   console.log('IndexedDB portal gate: Tester enabled, traversing host');
   const enteredDungeon=await walkThroughPortal('grotte-du-nord','Host to dungeon',stagedWorldPortal.portal.id);
   const savedHostGate=await run(`(async()=>{const access=await (await import('./src/storage/world-document-release-access-v1.js')).openWorldDocumentReleaseAccessV1();return {durable:access.durable,trigger:(await access.readDraft()).portals.find(p=>p.id===${JSON.stringify(stagedWorldPortal.portal.id)})?.trigger};})()`);

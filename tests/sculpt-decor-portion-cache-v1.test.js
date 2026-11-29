@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {planSculptDecorPortionsV1,createSculptDecorPortionCacheV1} from '../src/render/sculpt-decor-portion-cache-v1.js';
+import {planSculptDecorPortionsV1,createSculptDecorPortionCacheV1,sculptDecorPortionsActiveV1} from '../src/render/sculpt-decor-portion-cache-v1.js';
 const obj=(id,x,y)=>({id,transform:{x,y}});
 const describe=o=>o.id==='bridge'?null:{point:o.transform,args:{id:o.id},bounds:{minX:o.transform.x-5,maxX:o.transform.x+5,minY:o.transform.y-10,maxY:o.transform.y}};
 const setup=()=>{const painted=[],drawn=[],native=[];const cache=createSculptDecorPortionCacheV1({createCanvas:()=>({getContext:()=>({setTransform(){},save(){},restore(){},translate(){}})}),paint:(_,a)=>painted.push(a.id)});
@@ -28,4 +28,14 @@ test('no image readiness means native fallback and no cached blank portion',()=>
  const {cache,ctx,options,native}=setup(),objects=[obj('a',10,1),obj('b',20,2)];
  cache.beginFrame();const p=cache.plan(objects,[1],describe);cache.draw(ctx,p,{...options,resolveImage:()=>null});
  assert.deepEqual(native,['a','b']);assert.equal(cache.stats().entries,0);
+});
+
+test('real mounted Tester and Jouer use decor trial without editing the WorldDocument',()=>{
+ const base={navigation:true,worldMounted:true,playing:false,interior:false,editing:false};
+ assert.equal(sculptDecorPortionsActiveV1(base),true);
+ assert.equal(sculptDecorPortionsActiveV1({...base,worldMounted:false,playing:true}),true);
+ assert.equal(sculptDecorPortionsActiveV1({...base,worldMounted:false}),false);
+ assert.equal(sculptDecorPortionsActiveV1({...base,worldMounted:false,override:'on'}),true);
+ assert.equal(sculptDecorPortionsActiveV1({...base,override:'off'}),false);
+ for(const options of [{navigation:false},{interior:true},{editing:true}])assert.equal(sculptDecorPortionsActiveV1({...base,...options,override:'on'}),false);
 });

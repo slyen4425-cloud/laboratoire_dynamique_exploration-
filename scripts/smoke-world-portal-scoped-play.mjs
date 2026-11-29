@@ -108,7 +108,7 @@ try{
   throw Error('Invalid official linked WorldDocument '+JSON.stringify(fixture));
  await send('Page.navigate',{url:origin+'/sculpt-lab.html?play=1&adventureSession='+fixture.sessionId});
  const ready=await waitFor("(()=>{const p=window.__sculptPlayProbe?.();return p?.active&&p?.playing?p:document.body.classList.contains('sculpt-play-unavailable')?{error:document.getElementById('play-start-error-message')?.textContent}:null})()", 'scoped native Jouer');
- if(ready.error||ready.areaId!==fixture.from)throw Error('Play start invalid '+JSON.stringify(ready));
+ if(ready.error||ready.areaId!==fixture.from||!ready.decorPortionsEnabled)throw Error('Play start or default decor cache invalid '+JSON.stringify(ready));
  // The hero starts OUTSIDE both Portal hitboxes. Walk across the actual
  // Collision World via Chromium key events: no synthetic click on an Enter UI.
  const coverReady=()=> "(()=>{const cover=document.querySelector('#play-area-loading');return !cover||cover.hidden})()";

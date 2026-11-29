@@ -64,3 +64,9 @@ export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryB
   clear(){clear();plan=null;signature=[];}
  });
 }
+
+// Rendering preference only. Canonical world navigation defaults to the trial;
+// the standalone laboratory remains opt-in and explicit URL overrides win.
+export function sculptDecorPortionsActiveV1({navigation,worldMounted,playing,interior,editing,override}){
+ return !!navigation&&!interior&&!editing&&(override==='on'||(override!=='off'&&(!!worldMounted||!!playing)));
+}
