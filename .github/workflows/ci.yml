@@ -177,7 +177,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        stress: ['0', '1']
+        include:
+          - {stress: '0', budget: '48', eviction: protected}
+          - {stress: '1', budget: '48', eviction: legacy}
+          - {stress: '1', budget: '48', eviction: protected}
+          - {stress: '1', budget: '96', eviction: protected}
+          - {stress: '1', budget: '128', eviction: protected}
+          - {stress: '1', budget: '256', eviction: protected}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -199,4 +205,6 @@ jobs:
         env:
           SCULPT_AREA_PRELOAD_AUDIT: '1'
           SCULPT_AREA_PRELOAD_STRESS: ${{ matrix.stress }}
+          SCULPT_AREA_PRELOAD_BUDGET: ${{ matrix.budget }}
+          SCULPT_AREA_PRELOAD_EVICTION: ${{ matrix.eviction }}
         run: node scripts/smoke-world-portal-scoped-play.mjs
