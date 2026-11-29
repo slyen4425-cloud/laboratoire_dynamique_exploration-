@@ -4203,20 +4203,26 @@ const sculptPlayObjectDrawCache=createSculptPlayObjectDrawCacheV1(
 // Shared native plan: gameplay and loading cover must use identical keys,
  // geometry, depth grouping and raster scale.
 function sculptDecorRasterScale(){return Math.min(2,window.devicePixelRatio||1)*zoom;}
-function planSculptDecorForView(objects,projection,scale){
+function sculptDecorPlanInputs(visualTerrain,projection,scale){
  const lighting=currentSculptLighting(),profiles=currentWorldShadowProfiles();
- return sculptDecorPortions.plan(objects,[terrain,activeSculptObjectCatalog(),lighting,profiles,projection.pitch,projection.shear,scale],object=>{
+ const keys=[visualTerrain,activeSculptObjectCatalog(),lighting,profiles,projection.pitch,projection.shear,scale];
+ const describe=object=>{
         if(object.navigationOnly||!['tree','rock','decor','building'].includes(object.kind))return null;
         const asset=sculptObjectAsset(object.visual?.assetId);
         if(!asset||asset.animation)return null;
-        const {rect,artShift}=sculptPlayVisualRectCache.get(object,terrain,{playing:true});
+        const {rect,artShift}=sculptPlayVisualRectCache.get(object,visualTerrain,{playing:true});
         const point=sculptCameraProject(projection,rect.x,rect.y);
         const args={kind:object.kind,width:rect.width,height:rect.height,angle:rect.angle,flipX:object.transform?.flipX===true,
           footOffset:artShift,pitch:projection.pitch,asset,lighting,shadow:object.shadow??worldObjectShadowProfileForAssetV1(profiles,object.visual?.assetId)};
         const b=sculptStaticVisualBoundsCache.get(rect,args);
         if(!b)return null;
         return {point,args,bounds:{minX:point.x+b.minX,minY:point.y+b.minY,maxX:point.x+b.maxX,maxY:point.y+b.maxY}};
-      });
+      };
+ return {keys,describe};
+}
+function planSculptDecorForView(objects,projection,scale){
+ const {keys,describe}=sculptDecorPlanInputs(terrain,projection,scale);
+ return sculptDecorPortions.plan(objects,keys,describe);
 }
 function resolveSculptDecorArt(item){
  const art=objectImage(item.object.visual?.assetId);
@@ -7230,6 +7236,22 @@ const sculptNeighborWarmup=createSculptNeighborWarmupV1({
    add('object',o.visual?.assetId);
   return {scene,assets};
  },
+ prepareVisual(area,scene,context){
+  if(area.kind!=='exterior'||sculptWorldCurrentInterior()||!sculptDecorPortionsEnabled()||sculptDecorAuditParams.get('auditAreaPreload')==='off'||sculptDecorAuditParams.get('auditNeighborRaster')==='off')return true;
+  const portal=context.world.portals.find(p=>p.enabled===true&&p.sourceAreaId===context.sourceId&&p.targetAreaId===area.id);
+  const spawn=area.spawns.find(s=>s.id===portal?.targetSpawnId);if(!spawn)return true;
+  const projection=cameraView(),scale=sculptDecorRasterScale();
+  const {width,height}=dimensions();
+  const level=sculptHeightAt(scene.terrain,Math.floor(spawn.x/SCULPT_TILE.width),Math.floor(spawn.y/SCULPT_TILE.height));
+  const point=sculptCameraProject(projection,spawn.x,spawn.y-level*SCULPT_TILE.rise);
+  // Conservative arrival envelope; never change the canonical camera or mount
+  // a hidden scene. Actual draw/arrival validates the exact raster signature.
+  const viewport={minX:point.x-width/zoom,maxX:point.x+width/zoom,minY:point.y-height/zoom,maxY:point.y+height/zoom};
+  const objects=sculptPlayObjectDrawCache.get(scene.objects,{playing:true});
+  const {keys,describe}=sculptDecorPlanInputs(scene.terrain,projection,scale);
+  return sculptDecorPortions.prepareNeighbor(objects,keys,describe,{scale,viewport,resolveImage:resolveSculptDecorArt});
+ },
+ pruneVisual(scenes){sculptDecorPortions.pruneNeighbors(scenes.map(scene=>scene.terrain));},
  async load(task){
   // Use only the renderer's existing memoized sources; no duplicate bytes.
   if(task.type==='object')await waitForSculptVisualImageV1(objectImage(task.id),{optional:true});
