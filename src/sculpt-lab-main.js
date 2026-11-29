@@ -8,7 +8,7 @@ import {sculptNavigationWaterSupports,SCULPT_TERRAIN_MAX_LEVEL,createSculptTerra
 import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-foreground-water-c4-status-north-c5-depth-c6-plane-c7-multi-c8-core-boundary-c9';
 import {RELIEF_PRESETS,normalizeReliefSettings,normalizeWorldOrganicReliefV1} from './world/world-organic-relief-v1.js?rev=per-area-v1';
 import {loadAnimatedSurfaceAtlas,SURFACE_RENDER_FPS} from './render/animated-surface-sprites-v1.js';
-import {SCULPT_WATER_MATERIAL_IDS,DEFAULT_SCULPT_WATER_MATERIAL} from './world/sculpt-water-materials-v1.js';
+import {SCULPT_WATER_MATERIAL_IDS,DEFAULT_SCULPT_WATER_MATERIAL,sculptWaterMaterialCells} from './world/sculpt-water-materials-v1.js';
 import {drawSculptSphereCursor} from './render/sculpt-sphere-mesh.js?rev=real-spherical-v76-volume-r2-frustum-r9-depth-r11-altitude-r12';
 import {resolveSculptCliffAtlasUrl} from './render/sculpt-cliff-atlas.js';
 import {resolveSculptCliffHDUrl,sculptCliffHDReady} from './render/sculpt-cliff-hd.js';
@@ -26,6 +26,7 @@ import {
   sculptDecorativeFringeCellIsOuterV1
 } from './world/sculpt-decorative-fringe-v1.js';
 import {createSculptPlaySceneReadinessCacheV1} from './play/sculpt-play-scene-readiness-cache-v1.js';
+import {createSculptNeighborWarmupV1} from './play/sculpt-neighbor-warmup-v1.js';
 import {waitForSculptVisualImageV1,waitForSculptVisualSetV1} from './play/sculpt-play-visual-readiness-v1.js';
 import {drawSculptSkyBackdrop} from './render/sculpt-sky-backdrop.js';
 import {normalizeSculptBorderPreview,resolveSculptBorderBiome,
@@ -71,10 +72,13 @@ import {resolveWorldObjectAsset} from './assets/world-object-asset-adapter.js?re
 import {drawWorldObjectSprite} from './render/world-object-frame-selector.js?rev=waterfalls-v3';
 import {createSculptMaterialFrameCacheV1} from './render/sculpt-material-frame-cache-v1.js';
 import {drawWorldObjectContactShadowV1} from './render/world-object-renderer.js';
+import {createSculptStaticVisualBoundsCacheV1,sculptStaticVisualOutsideV1} from './render/sculpt-static-visual-bounds-v1.js';
+import {createSculptStaticSpriteCacheV1} from './render/sculpt-static-sprite-cache-v1.js';
+import {createSculptDecorPortionCacheV1} from './render/sculpt-decor-portion-cache-v1.js';
 import {normalizeWorldLightingV1,WORLD_LIGHTING_DEFAULT_V1} from './world/world-lighting-v1.js';
 import {drawSculptWarmLightV1,drawSculptWorldCloudShadowsV1} from './render/sculpt-world-lighting-v1.js';
 import {normalizeWorldObjectShadowSettingsV1,WORLD_OBJECT_SHADOW_DEFAULT_V1,normalizeWorldObjectShadowProfilesV1,worldObjectShadowProfileForAssetV1,setWorldObjectShadowProfileV1} from './world/world-object-shadow-settings-v1.js?rev=shadow-model-profiles-20261115';
-import {createSculptPlayObjectDrawCacheV1} from './render/sculpt-play-object-draw-cache-v1.js';
+import {createSculptPlayObjectDrawCacheV1,createSculptPlayVisualRectCacheV1,createSculptFringeObjectDrawCacheV1} from './render/sculpt-play-object-draw-cache-v1.js';
 import {prepareSculptBridgeImage} from './assets/sculpt-bridge-alpha.js?rev=sculpt-bridge-foot-clean-v58';
 import {objectDefinitionCatalogV1} from './objects/object-definition-catalog.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71-waterfalls-v3-ramp-v77';
 import {createObjectLibraryPicker} from './objects/object-library-picker-v1.js';
@@ -84,7 +88,7 @@ import {createObjectLibraryLayoutControls} from './objects/object-library-layout
 import {resolveWorldObjectPlacements} from './world/world-object-placement-model.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71-waterfalls-v3-ramp-v77';
 import {sculptObjectVisualRect,findSculptVisualObjectAtPoint} from './render/sculpt-object-picking.js?rev=sculpt-bridge-deck-anchor-v67-deck-v70-rails-v71-directions-v72-stairs-dynamic-v78-ramp-v77';
 import {sculptBridgeForegroundRegions,sculptBridgeVisualFootLift,sculptBridgeDeckArtShift} from './render/sculpt-bridge-deck-layers.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-vertical-v73';
-import {isBlocked} from './core/collision.js?rev=sculpt-bridge-crossing-v60-deck-v70-rails-v71-north-r2-sphere-v76-stairs-v78';
+import {isBlocked,createWorldObjectCollisionCacheV1} from './core/collision.js?rev=sculpt-bridge-crossing-v60-deck-v70-rails-v71-north-r2-sphere-v76-stairs-v78';
 import {SCULPT_OBJECT_LIMIT,sculptObjectCanOccupyCell,listSculptPlaceableDefinitions,appendSculptPreviewObject,
   updateSculptPreviewObject,sculptPreviewVariants,
   removeSculptPreviewObject,findSculptPreviewObjectNear,serializeSculptPreviewScene,
@@ -1450,35 +1454,37 @@ function drawDecorativeFringeTerrain(){
   }
   ctx.restore();
 }
+const sculptFringeObjectDrawCache=createSculptFringeObjectDrawCacheV1(resolveWorldObjectPlacements);
 function drawDecorativeFringeObjects(layer='back'){
   const fringe=visualDecorativeFringe();
   if(!fringe)return;
   const view=cameraView();
-  const objects=resolveWorldObjectPlacements(fringe.objects,activeSculptObjectCatalog())
-    .filter(o=>(layer==='front'
-      ?o.transform.y>=terrain.height*SCULPT_TILE.height:o.transform.y<0)&&
-      o.transform.x>=0&&o.transform.x<terrain.width*SCULPT_TILE.width)
-    .sort((a,b)=>a.transform.y-b.transform.y);
-  for(const object of objects){
-    const col=Math.floor(object.transform.x/SCULPT_TILE.width/8)*8;
-    const row=Math.floor(object.transform.y/SCULPT_TILE.height/8)*8;
-    const chunk=fringe.chunks.find(c=>c.col===col&&c.row===row);
-    if(!chunk)continue;
-    const x=col*SCULPT_TILE.width,y=row*SCULPT_TILE.height;
-    const local={...object,transform:{...object.transform,
-      x:object.transform.x-x,y:object.transform.y-y}};
+  const entries=sculptFringeObjectDrawCache.get(fringe,{
+    width:terrain.width*SCULPT_TILE.width,height:terrain.height*SCULPT_TILE.height,
+    catalog:activeSculptObjectCatalog(),tileWidth:SCULPT_TILE.width,
+    tileHeight:SCULPT_TILE.height,playing:navigationTesting
+  })[layer];
+  for(const {local,chunk,x,y} of entries){
     ctx.save();
-    if(navigationTesting){
-      const point=sculptCameraProject(view,x,y);
-      ctx.translate(point.x,point.y);
-    }else ctx.translate(x,y);
-    drawPreviewObject(local,{visualTerrain:chunk.terrain,decorative:true});
+    const origin=navigationTesting?sculptCameraProject(view,x,y):{x,y};
+    ctx.translate(origin.x,origin.y);
+    drawPreviewObject(local,{visualTerrain:chunk.terrain,decorative:true,projection:view,globalOffset:origin});
     ctx.restore();
   }
 }
 let previewObjectViewport=null;
+const sculptStaticVisualBoundsCache=createSculptStaticVisualBoundsCacheV1();
+const sculptStaticSpriteCache=createSculptStaticSpriteCacheV1();
+// Diagnostic A/B switch only; never stored in a WorldDocument.
+const sculptStaticSpriteCacheEnabled=new URL(document.URL).searchParams.get('auditStaticSpriteCache')==='on';
+const sculptDecorPortionsEnabled=new URL(document.URL).searchParams.get('auditDecorPortions')==='on';
+const sculptDecorPortions=createSculptDecorPortionCacheV1();
+let sculptObjectPaintCounts={drawn:0,culled:0,tightCulled:0,cacheCandidates:0,cacheMatrixRejected:0};
 function draw(){
   framePending=false;
+  sculptObjectPaintCounts={drawn:0,culled:0,tightCulled:0,cacheCandidates:0,cacheMatrixRejected:0};
+  sculptStaticSpriteCache.beginFrame();
+  sculptDecorPortions.beginFrame();
   // Invalidate only when a visible material frame actually changes. Keep
   // the sole native terrain/paint raster and all its occlusion semantics.
   if(materialFrames.update(activeMaterialFrameSources(),performance.now()/1000)){
@@ -3035,9 +3041,10 @@ function activeSculptBridge(){
     sculptBridgeDeckAt([bridge],navActor.x,navActor.y,
       Math.max(0,Number(navActor.radius)||0)))??null;
 }
+const sculptObjectCollisionCache=createWorldObjectCollisionCacheV1();
 function navigationContext(){
   const maxStep=navigationMaxStep();
-  return {objectCatalog:activeSculptCollisionCatalog(),
+  return {objectCatalog:activeSculptCollisionCatalog(),objectCollisionCache:sculptObjectCollisionCache,
     sculptNavigation:{terrain,cellWidth:SCULPT_TILE.width,
       cellHeight:SCULPT_TILE.height,projectionRise:SCULPT_TILE.rise,
        maxStepUp:maxStep,maxStepDown:maxStep,
@@ -3720,6 +3727,8 @@ function navigationTick(time){
       scheduleDraw();
     }
     if(npcStepped&&!navActor.moving&&!sculptPendingEncounter)startNearbyWildContact();
+    if(sculptPlayActive&&sculptWorldDraft&&!navActor.moving&&Math.hypot(intent.x,intent.y)<=.13)
+      sculptNeighborWarmup.pump(sculptNeighborContext());
     const previousVisualLevel=navVisualLevel;
     navVisualLevel=sculptVisualHeightStep(navVisualLevel,navHeight(),elapsed);
     // Smooth only the pictured elevation and vertical follow, never collision.
@@ -4023,7 +4032,12 @@ function drawPlacedActors(maxY=Infinity,minY=-Infinity){
     captureActorRenderer.draw(ctx,{camera:{x:0,y:0},
       actors:renderActors,timeSeconds:navVisualTime});
 }
-function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrain,decorative=false}={}){
+const sculptPlayVisualRectCache=createSculptPlayVisualRectCacheV1((object,visualTerrain)=>{
+  const rect=sculptObjectVisualRect(object,visualTerrain,{
+    tileWidth:SCULPT_TILE.width,tileHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise});
+  return Object.freeze({rect,artShift:sculptBridgeDeckArtShift(rect,object)});
+});
+function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrain,decorative=false,projection=cameraView(),globalOffset=null}={}){
   if(object?.navigationOnly)return;
   // V77: the ramp is terrain, not a bitmap billboard. Draw its quad in the
   // shared world projection, including its genuine rise from foot to head.
@@ -4039,23 +4053,57 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
   const art=objectImage(object.visual?.assetId);
   if(!art||(art instanceof Image&&!art.complete)||
      !(art.naturalWidth??art.width))return;
-  const rect=sculptObjectVisualRect(object,visualTerrain,{
-    tileWidth:SCULPT_TILE.width,tileHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise});
+  const {rect,artShift}=sculptPlayVisualRectCache.get(object,visualTerrain,{playing:navigationTesting});
   const {width,height}=rect;
-  const artShift=sculptBridgeDeckArtShift(rect,object);
-  const point=navigationTesting?sculptCameraProject(cameraView(),rect.x,rect.y):rect;
-  const projection=cameraView();
+  const point=navigationTesting?sculptCameraProject(projection,rect.x,rect.y):rect;
   const visiblePoint=navigationTesting?point:{
     x:rect.x,y:projection.shear*rect.x+projection.pitch*rect.y
   };
   const radius=Math.hypot(width,height)*(2+Math.abs(projection.shear))+Math.abs(artShift);
   const viewport=previewObjectViewport;
-  // Decorative placements are converted to chunk-local coordinates for
-  // their native terrain height. The viewport is WORLD-global: culling the
-  // local position here incorrectly removes valid border trees on mobile.
-  if(viewport&&!decorative&&
-    (visiblePoint.x+radius<viewport.minX||visiblePoint.x-radius>viewport.maxX||
-     visiblePoint.y+radius<viewport.minY||visiblePoint.y-radius>viewport.maxY))return;
+  const lighting=currentSculptLighting();
+  const visualAssetId=object.visual?.assetId;
+  const modelShadow=worldObjectShadowProfileForAssetV1(currentWorldShadowProfiles(),visualAssetId);
+  // Play-only conservative bound includes the native silhouette and contact.
+  // Editor live controls and special bridge/stair/ramp render paths keep their
+  // previous behavior. Fringe points are converted BACK to global space.
+  const bounds=navigationTesting&&!foregroundRailOnly
+    ?sculptStaticVisualBoundsCache.get(rect,{kind:object.kind,flipX:object.transform?.flipX===true,
+      footOffset:artShift,pitch:projection.pitch,shadow:object.shadow??modelShadow,lighting}):null;
+  if(bounds&&(!decorative||globalOffset)){
+    const global=globalOffset?{x:visiblePoint.x+globalOffset.x,y:visiblePoint.y+globalOffset.y}:visiblePoint;
+    if(sculptStaticVisualOutsideV1(bounds,global,viewport,4/Math.max(.32,zoom))){
+      sculptObjectPaintCounts.culled++;sculptObjectPaintCounts.tightCulled++;return;
+    }
+  }else{
+    // Decorative placements are chunk-local: never compare them directly
+    // with the WORLD-global viewport.
+    if(viewport&&!decorative&&
+      (visiblePoint.x+radius<viewport.minX||visiblePoint.x-radius>viewport.maxX||
+       visiblePoint.y+radius<viewport.minY||visiblePoint.y-radius>viewport.maxY)){
+      sculptObjectPaintCounts.culled++;return;
+    }
+  }
+  sculptObjectPaintCounts.drawn++;
+  // Shared precomposed bitmap stays at its original foot and painter order.
+  // The native path remains authoritative for editor, animated and special
+  // objects, and for a miss beyond the bounded per-frame allocation budget.
+  const waterfallArt=sculptObjectAsset(object.visual?.assetId);
+  if(sculptStaticSpriteCacheEnabled&&bounds&&navigationTesting&&!objectEditing&&
+      !foregroundRailOnly&&!waterfallArt?.animation){
+    sculptObjectPaintCounts.cacheCandidates++;
+    const matrix=ctx.getTransform();
+    if(matrix.a===matrix.d&&matrix.a>0&&matrix.b===0&&matrix.c===0){
+      const sprite=sculptStaticSpriteCache.get({kind:object.kind,width,height,
+        angle:rect.angle,flipX:object.transform?.flipX===true,footOffset:artShift,
+        pitch:projection.pitch,image:art,asset:waterfallArt,lighting,shadow:object.shadow??modelShadow},
+        bounds,matrix.a);
+      if(sprite){
+        ctx.drawImage(sprite.canvas,point.x+sprite.x,point.y+sprite.y,sprite.width,sprite.height);
+        return;
+      }
+    }else sculptObjectPaintCounts.cacheMatrixRejected++;
+  }
   // Native drawing (pre-#468): no upper-cap clipping of WorldObjects.
   ctx.save();
   ctx.translate(point.x,point.y);
@@ -4089,9 +4137,6 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
   // Contact shadows are drawn at the grounded WorldObject foot by the same
   // visual renderer, before the image. No phantom collision or second decal.
   // Foreground rails must never stamp an extra shadow on top of the actor.
-  const waterfallArt=sculptObjectAsset(object.visual?.assetId);
-  const visualAssetId=object.visual?.assetId;
-  const modelShadow=worldObjectShadowProfileForAssetV1(currentWorldShadowProfiles(),visualAssetId);
   const inspecting=objectEditing&&$('object-shadow-details')&&objectSelectedId;
   const sameModel=inspecting&&$('object-shadow-scope').value==='model'&&
     visualAssetId===selectedShadowVisualAssetId();
@@ -4102,8 +4147,8 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
   // The old selected-object path remains the sole explicit visual override.
   if(!foregroundRailOnly)drawWorldObjectContactShadowV1(ctx,{
     kind:object.kind,width,height,footOffset:artShift,
-    pitch:navigationTesting?cameraView().pitch:1,image:art,asset:waterfallArt,
-    lighting:currentSculptLighting(),objectAngle:rect.angle,flipX:object.transform?.flipX===true,
+    pitch:navigationTesting?projection.pitch:1,image:art,asset:waterfallArt,
+    lighting,objectAngle:rect.angle,flipX:object.transform?.flipX===true,
     shadow:objectEditing&&objectSelectedId===object.id&&$('object-shadow-details')?
       ($('object-shadow-scope').value==='object'?
         (readSelectedObjectShadowControlsV1()??modelShadow):sharedShadow):sharedShadow
@@ -4127,10 +4172,34 @@ const sculptPlayObjectDrawCache=createSculptPlayObjectDrawCacheV1(
   placements=>resolveWorldObjectPlacements(placements,activeSculptObjectCatalog()));
 function drawPreviewObjects(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipStairId=null){
   const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:navigationTesting});
+  const projection=cameraView();
+  if(sculptDecorPortionsEnabled&&navigationTesting&&!objectEditing&&!activeInteriorId&&!sculptWorldCurrentInterior()){
+    const matrix=ctx.getTransform(),lighting=currentSculptLighting(),profiles=currentWorldShadowProfiles();
+    if(matrix.a===matrix.d&&matrix.a>0&&matrix.b===0&&matrix.c===0&&Object.isFrozen(terrain)){
+      const groups=sculptDecorPortions.plan(objects,[terrain,activeSculptObjectCatalog(),lighting,profiles,projection.pitch,projection.shear,matrix.a],object=>{
+        if(object.navigationOnly||!['tree','rock','decor','building'].includes(object.kind))return null;
+        const asset=sculptObjectAsset(object.visual?.assetId);
+        if(!asset||asset.animation)return null;
+        const {rect,artShift}=sculptPlayVisualRectCache.get(object,terrain,{playing:true});
+        const point=sculptCameraProject(projection,rect.x,rect.y);
+        const args={kind:object.kind,width:rect.width,height:rect.height,angle:rect.angle,flipX:object.transform?.flipX===true,
+          footOffset:artShift,pitch:projection.pitch,asset,lighting,shadow:object.shadow??worldObjectShadowProfileForAssetV1(profiles,object.visual?.assetId)};
+        const b=sculptStaticVisualBoundsCache.get(rect,args);
+        if(!b)return null;
+        return {point,args,bounds:{minX:point.x+b.minX,minY:point.y+b.minY,maxX:point.x+b.maxX,maxY:point.y+b.maxY}};
+      });
+      sculptDecorPortions.draw(ctx,groups,{minY,maxY,skipIds:[skipBridgeId,skipStairId],viewport:previewObjectViewport,scale:matrix.a,padding:4/Math.max(.32,zoom),
+        native:object=>drawPreviewObject(object,{projection}),resolveImage:item=>{
+          const art=objectImage(item.object.visual?.assetId);
+          return art&&(!(art instanceof Image)||art.complete)&&(art.naturalWidth??art.width)>0?art:null;
+        }});
+      return;
+    }
+  }
   for(const object of objects){
     if(object.transform.y>maxY||object.transform.y<=minY||
        object.id===skipBridgeId||object.id===skipStairId)continue;
-    drawPreviewObject(object);
+    drawPreviewObject(object,{projection});
   }
 }
 function refreshObjectOptions(){
@@ -5618,6 +5687,7 @@ if($('object-library-tree')){
 window.__sculptObjectsProbe=()=>Object.freeze({
   active:objectEditing,count:placedObjects.length,selectedId:objectSelectedId,
   terrainRasterBuilds,cachedGround:!!navTerrainCache,
+  paintCounts:{...sculptObjectPaintCounts},staticSpriteCache:sculptStaticSpriteCache.stats(),decorPortions:sculptDecorPortions.stats(),neighborWarmup:sculptNeighborWarmup.stats(),
   shadowModelCount:currentWorldShadowProfiles().length,
   shadowModelHistoryCount:shadowProfileHistory.length,
   undoCount:objectHistory.length,redoCount:objectRedo.length,
@@ -7068,6 +7138,49 @@ function sculptPortalMarkerTexture(materialId){
 // Only the Portal HUD preview is cached. The actual traversal still validates
 // the destination independently, so no stale readiness can permit entry.
 const sculptPortalPreviewReadiness=createSculptPlaySceneReadinessCacheV1(sculptWorldAreaScene);
+function sculptNeighborContext(){
+ return {world:sculptWorldDraft,sourceId:sculptWorldAreaId,
+  catalog:activeSculptObjectCatalog(),materialRegistry:activeSculptMaterialRegistry()};
+}
+const sculptNeighborWarmup=createSculptNeighborWarmupV1({
+ // No forced timeout: never interrupt a busy rendering frame to speculate.
+ schedule:callback=>typeof window.requestIdleCallback==='function'
+  ?window.requestIdleCallback(callback):setTimeout(()=>callback({timeRemaining:()=>5}),200),
+ isCurrent:context=>navigationTesting&&sculptPlayActive&&!sculptPortalLoading&&
+  !npcDialogueOpen&&!sculptPendingEncounter&&!navActor?.moving&&
+  Math.hypot(navigationInput().x,navigationInput().y)<=.13&&
+  context.world===sculptWorldDraft&&context.sourceId===sculptWorldAreaId&&
+  context.catalog===activeSculptObjectCatalog()&&context.materialRegistry===activeSculptMaterialRegistry(),
+ prepare(area,context){
+  const scene=sculptWorldAreaScene(area,{catalog:context.catalog,materialRegistry:context.materialRegistry});
+  const assets=[],seen=new Set();
+  const add=(type,id,kind)=>{
+   if(!id)return;
+   const key=type+':'+id+':'+(kind??'');
+   if(seen.has(key))return;
+   seen.add(key);assets.push({key,type,id,kind});
+  };
+  add('material',scene.surface.baseMaterialId,'surface');
+  const surfaces=[scene.surface]; // C9: archived fringe is never prewarmed.
+  for(const surface of surfaces)for(const feature of [...surface.routes,...surface.zones]){
+   const meta=[...SCULPT_SURFACE_MATERIALS,...personalSurfaceChoices()].find(m=>m.id===feature.materialId);
+   if(meta)add('material',meta.id,meta.assetKind);
+  }
+  const waterIds=sculptWaterMaterialCells(scene.terrain);
+  for(let i=0;i<waterIds.length;i++)if(scene.terrain.waterLevels[i]>scene.terrain.levels[i])
+   add('water',waterIds[i]);
+  for(const o of resolveWorldObjectPlacements(scene.objects,context.catalog))
+   add('object',o.visual?.assetId);
+  return {scene,assets};
+ },
+ async load(task){
+  // Use only the renderer's existing memoized sources; no duplicate bytes.
+  if(task.type==='object')await waitForSculptVisualImageV1(objectImage(task.id),{optional:true});
+  else if(task.type==='water')await loadAnimatedSurfaceAtlas(task.id);
+  else await imageFor(task.id,task.kind);
+ }
+});
+
 function sculptWorldPortalAtHero(){
   if(!navigationTesting||!navActor||!sculptWorldDraft)return null;
   return findTriggeredPortal(sculptWorldDraft,sculptWorldAreaId,navActor);
@@ -7253,10 +7366,11 @@ function mountWorldSculptArea(areaId,validatedScene=null){
 // second map loader. It is called only when the native gameplay cover is shown.
 async function awaitSculptPlayArtReady(){
   await Promise.all([setTheme(),loadSurfacePaintAssets(),initialRibbonImagesReady,initialSphereImagesReady]);
-  const objects=placedObjects;
-  // objectImage is the official renderer's memoized asset source.
-  await waitForSculptVisualSetV1(objects.map(o=>o.visual?.assetId)
-    .filter(Boolean).map(id=>objectImage(id)));
+  const objects=resolveWorldObjectPlacements(placedObjects,activeSculptObjectCatalog());
+  // Placements contain definition IDs, not visual IDs. Resolve using the
+  // canonical catalog before waiting for the native memoized image source.
+  await waitForSculptVisualSetV1([...new Set(objects.map(o=>o.visual?.assetId)
+    .filter(Boolean))].map(id=>objectImage(id)));
   const visibleDoors=[...placedObjects].map(o=>
     interiorVisualImages.get(o.visual?.assetId)).filter(Boolean);
   await waitForSculptVisualSetV1(visibleDoors);
@@ -7332,7 +7446,7 @@ async function traverseSculptWorldPortal(){
   try{
     let target=sculptWorldDraft.areas.find(a=>a.id===portal.targetAreaId);
     let validatedTargetScene=null;
-    try{validatedTargetScene=sculptWorldAreaScene(target,sculptGraphicContext());}
+    try{validatedTargetScene=(sculptPlayActive?sculptNeighborWarmup.get(target,sculptNeighborContext()):null)??sculptWorldAreaScene(target,sculptGraphicContext());}
     catch(error){
       if(sculptPlayActive||portal.trigger?.kind!=='point'||!playableExteriorArea(sculptWorldArea()))throw error;
       if(!window.confirm('Cette sortie mène à une ancienne zone non jouable en 2,5D. '+ 

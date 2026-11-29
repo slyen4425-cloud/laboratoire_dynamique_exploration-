@@ -358,15 +358,16 @@ export function sculptRockToeSegments(terrain,row,from,to){
   }
   return Object.freeze(segments);
 }
-function drawSculptShoreFoam(ctx,{terrain,col,row,x,y,w,h,rim,timeSeconds=null,foamPct=60}){
-  const edges=sculptWetShoreEdges(terrain,col,row);
+function drawSculptShoreFoam(ctx,{terrain,col,row,x,y,w,h,rim,timeSeconds=null,foamPct=60,profile=null}){
+  const shore=profile??sculptWetShoreProfile(terrain,col,row,{width:w,height:h});
+  const edges=shore.edges;
   if(!edges.length||foamPct===0)return;
   const gain=foamPct/60;
   const phase=(hash(col,row,83)%100)/100;
   const pulse=timeSeconds===null?0:Math.sin(timeSeconds*2.8+phase*Math.PI*2);
   const jitter=(hash(col,row,84)%5-2)*.18+pulse*.6;
   ctx.save();
-  sculptWetShorePath(ctx,x,y,w,h,sculptWetShoreProfile(terrain,col,row,{width:w,height:h}));
+  sculptWetShorePath(ctx,x,y,w,h,shore);
   ctx.clip();
   ctx.lineCap='round';ctx.lineJoin='round';
   for(const edge of edges){
@@ -1155,21 +1156,62 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
 // the caller with the water visibility mask produced in native painter order.
 const wetCellCache=new WeakMap();
 function visibleWaterCells(terrain,tile){
- if(wetCellCache.has(terrain))return wetCellCache.get(terrain);
+ const signature=[tile.width,tile.height,tile.rise].join(':');
+ const cached=wetCellCache.get(terrain);
+ if(cached?.signature===signature)return cached.groups;
  const ids=sculptWaterMaterialCells(terrain),groups=new Map();
  for(let row=0;row<terrain.height;row++)for(let col=0;col<terrain.width;col++){
   if(!sculptWaterAt(terrain,col,row))continue;
   const i=row*terrain.width+col,id=ids[i];
   if(!groups.has(id))groups.set(id,[]);
+  const profile=sculptWetShoreProfile(terrain,col,row,tile);
   groups.get(id).push({row,col,x:col*tile.width,y:row*tile.height-terrain.waterLevels[i]*tile.rise,
-    depth:sculptWaterAt(terrain,col,row),shore:sculptWetShoreEdges(terrain,col,row).length>0});
+    depth:sculptWaterAt(terrain,col,row),shore:profile.edges.length>0,profile});
  }
- wetCellCache.set(terrain,groups);return groups;
+ wetCellCache.set(terrain,{signature,groups});return groups;
 }
-// Coalesce a rectangular region into one native fillRect, matching Canvas
-// rectangle rasterization exactly; irregular regions retain the union path.
-function fillWetRegion(ctx,cells,w,h){
- if(!cells.length)return;
+// One exact, bounded, most-recent visible geometry per material group. A
+// fractional camera shift that does not change cell membership cannot
+// invalidate the plan. Neither time nor authored surface pixels live here.
+const wetRegionPlanCache=new WeakMap();
+function wetRegionPlan(cells,w,h,viewport){
+ const inView=c=>!viewport||(c.x+w>=viewport.minX&&c.x<=viewport.maxX&&c.y+h>=viewport.minY&&c.y<=viewport.maxY);
+ const prior=wetRegionPlanCache.get(cells);
+ // Cell positions and extents are integral with the native tile. Use an
+ // equivalent integer comparison key, never a padded/approximate viewport.
+ const integral=Number.isInteger(w)&&Number.isInteger(h)&&cells.every(c=>Number.isInteger(c.x)&&Number.isInteger(c.y));
+ const key=!viewport?'all':integral?[Math.ceil(viewport.minX-w),Math.floor(viewport.maxX),Math.ceil(viewport.minY-h),Math.floor(viewport.maxY)].join(':'):
+  [viewport.minX,viewport.maxX,viewport.minY,viewport.maxY].join(':');
+ if(prior?.key===key)return prior.plan;
+ const selected=cells.filter(inView);
+ // A camera may move within the same set of visible tiles even if the
+ // integer bounds have changed. Reuse exactly the same compound paths.
+ if(prior&&selected.length===prior.selected.length&&selected.every((c,i)=>c===prior.selected[i])){
+  prior.key=key;return prior.plan;
+ }
+ const depths=new Map(),shores=new Map();
+ for(const cell of selected){
+  const {x,y,depth}=cell;
+  if(!depths.has(depth))depths.set(depth,[]);
+  depths.get(depth).push(cell);
+  if(cell.shore)for(const edge of cell.profile.edges){
+   const horizontal=edge==='north'||edge==='south';
+   const line=horizontal?y+(edge==='south'?h:0):x+(edge==='east'?w:0);
+   const key=edge+':'+line;
+   if(!shores.has(key))shores.set(key,{edge,line,cells:[]});
+   shores.get(key).cells.push(cell);
+  }
+ }
+ const plan={visible:selected.length,region:prepareWetRegion(selected,w,h),
+  depths:[...depths].map(([depth,region])=>({depth,region:prepareWetRegion(region,w,h)})),
+  shores:[...shores.values()].map(({edge,line,cells})=>({edge,line,region:prepareWetRegion(cells,w,h)})),
+  foam:selected.filter(c=>c.shore)};
+ wetRegionPlanCache.set(cells,{key,selected,plan});return plan;
+}
+// Preserve the exact native rectangle union (including overlapping water
+// elevations). Store one compound path, not a second painted surface.
+function prepareWetRegion(cells,w,h){
+ if(!cells.length)return null;
  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
  const seen=new Set();
  for(const {x,y} of cells){
@@ -1179,11 +1221,18 @@ function fillWetRegion(ctx,cells,w,h){
  }
  const nx=(maxX-minX)/w+1,ny=(maxY-minY)/h+1;
  if(Number.isInteger(nx)&&Number.isInteger(ny)&&seen.size===nx*ny&&
-    cells.every(({x,y})=>Number.isInteger((x-minX)/w)&&Number.isInteger((y-minY)/h))){
-  ctx.fillRect(minX,minY,nx*w,ny*h);return;
- }
+    cells.every(({x,y})=>Number.isInteger((x-minX)/w)&&Number.isInteger((y-minY)/h)))
+  return {rect:[minX,minY,nx*w,ny*h]};
+ const path=typeof Path2D==='function'?new Path2D():null;
+ if(path)for(const {x,y} of cells)path.rect(x,y,w,h);
+ return {path,cells,w,h};
+}
+function fillPreparedWetRegion(ctx,region){
+ if(!region)return;
+ if(region.rect){ctx.fillRect(...region.rect);return;}
+ if(region.path){ctx.fill(region.path);return;}
  ctx.beginPath();
- for(const {x,y} of cells)ctx.rect(x,y,w,h);
+ for(const {x,y} of region.cells)ctx.rect(x,y,region.w,region.h);
  ctx.fill();
 }
 export function drawSculptLivingWaterLayer(ctx,{terrain,tile=SCULPT_TILE,timeSeconds=0,fps=8,viewport,foamPct=60}){
@@ -1192,49 +1241,32 @@ export function drawSculptLivingWaterLayer(ctx,{terrain,tile=SCULPT_TILE,timeSec
  for(const [id,cells] of groups){
   const sprite=animatedSurfaceSprite(id,surfaceMaterialFrame(id,timeSeconds,fps));
   const pattern=sprite?ctx.createPattern(sprite,'repeat'):null;
-  const inView=c=>!viewport||(c.x+w>=viewport.minX&&c.x<=viewport.maxX&&c.y+h>=viewport.minY&&c.y<=viewport.maxY);
+  const plan=wetRegionPlan(cells,w,h,viewport);
   if(pattern){
-   // Authored RGB frames are opaque. The native visibility mask alone
-   // controls coverage; the old translucent backing showed its tile seams.
-   // A compound path paints the union once, rather than alpha stacking.
-   const depths=new Map(),shores=new Map(),lava=id==='water.lava';
-   const regionCells=[];
+   const lava=id==='water.lava';
    ctx.save();ctx.fillStyle=pattern;ctx.globalAlpha=1;
-   for(const cell of cells)if(inView(cell)){
-    const {x,y,depth}=cell;
-    regionCells.push(cell);visible++;
-    if(!depths.has(depth))depths.set(depth,[]);
-    depths.get(depth).push(cell);
-    if(cell.shore)for(const edge of sculptWetShoreEdges(terrain,cell.col,cell.row)){
-     const horizontal=edge==='north'||edge==='south';
-     const line=horizontal?y+(edge==='south'?h:0):x+(edge==='east'?w:0);
-     const key=edge+':'+line;
-     if(!shores.has(key))shores.set(key,{edge,line,cells:[]});
-     shores.get(key).cells.push(cell);
-    }
-   }
-   fillWetRegion(ctx,regionCells,w,h);
-   // Each equal-depth region receives one tint, including at shared edges.
+   visible+=plan.visible;
+   fillPreparedWetRegion(ctx,plan.region);
    ctx.fillStyle=lava?'#40110a':'#102a51';
-   for(const [depth,region] of depths){
+   for(const {depth,region} of plan.depths){
     ctx.globalAlpha=Math.min(.26,.035*depth);
-    fillWetRegion(ctx,region,w,h);
+    fillPreparedWetRegion(ctx,region);
    }
    // A continuous gradient per aligned real shore, never per tile seam.
    // Orthogonal gradients can still meet naturally at an outer corner.
    ctx.globalAlpha=.68;
-   for(const {edge,line,cells:region} of shores.values()){
+   for(const {edge,line,region} of plan.shores){
     const horizontal=edge==='north'||edge==='south',sign=edge==='north'||edge==='west'?1:-1;
     const gx=horizontal?0:line,gy=horizontal?line:0;
     const gradient=ctx.createLinearGradient(gx,gy,gx+(horizontal?0:sign*w*.40),gy+(horizontal?sign*h*.45:0));
     gradient.addColorStop(0,lava?'rgba(255,139,36,.78)':'rgba(79,209,197,.70)');
     gradient.addColorStop(1,lava?'rgba(255,139,36,0)':'rgba(79,209,197,0)');
-    ctx.fillStyle=gradient;fillWetRegion(ctx,region,w,h);
+    ctx.fillStyle=gradient;fillPreparedWetRegion(ctx,region);
    }
    ctx.restore();
   }
-  if(id!=='water.lava'&&foamPct>0)for(const cell of cells)if(cell.shore&&inView(cell)){
-   drawSculptShoreFoam(ctx,{terrain,col:cell.col,row:cell.row,x:cell.x,y:cell.y,w,h,rim:'#f1fff9',timeSeconds,foamPct});
+  if(id!=='water.lava'&&foamPct>0)for(const cell of plan.foam){
+   drawSculptShoreFoam(ctx,{terrain,col:cell.col,row:cell.row,x:cell.x,y:cell.y,w,h,rim:'#f1fff9',timeSeconds,foamPct,profile:cell.profile});
   }
  }
  return visible;
