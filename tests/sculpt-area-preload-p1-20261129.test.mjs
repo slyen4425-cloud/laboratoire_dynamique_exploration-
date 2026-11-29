@@ -39,3 +39,23 @@ test('stale preparation stops on scene change, missing images fall back',async()
  const missing=await next.cache.prewarm(next.groups,{scale:1,resolveImage:()=>null});
  assert.equal(missing.skipped,3);assert.equal(missing.built,0);
 });
+
+test('diagnostic names exact changed signature keys and counts lost raster bytes',async()=>{
+ const {cache}=fixture();
+ const terrain={},catalog={},lighting=null,shadowProfiles=Object.freeze([]);
+ const objs=objects.slice();
+ const keys=[terrain,catalog,lighting,shadowProfiles,.8,.1,2.25];
+ const groups=cache.plan(objs,keys,describe);
+ await cache.prewarm(groups,{scale:2.25,resolveImage:art});
+ const before=cache.stats();
+ assert.ok(before.bytes>0);
+ assert.equal(cache.plan(objs,[...keys],describe),groups);
+ assert.equal(cache.stats().invalidations,before.invalidations);
+ const next=cache.plan(objs,[terrain,catalog,lighting,shadowProfiles,.8,.1,2.5],describe);
+ assert.notEqual(next,groups);
+ const after=cache.stats();
+ assert.equal(after.invalidations,before.invalidations+1);
+ assert.equal(after.changedKeys.scale,1);
+ assert.equal(after.invalidatedBytes,before.invalidatedBytes+before.bytes);
+ assert.equal(after.bytes,0);
+});
