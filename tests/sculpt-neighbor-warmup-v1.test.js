@@ -28,3 +28,25 @@ test('a pending idle callback cannot prepare a stale area after transition',asyn
  w.pump({world,sourceId:'a'});valid=false;await queued.shift()({timeRemaining:()=>10});
  assert.equal(w.stats().prepared,0);assert.equal(w.stats().failed,0);
 });
+
+test('A to B rotates neighbors and asset budget; previously prepared scenes stay bounded',async()=>{
+ const [a,b,c,d]=['a','b','c','d'].map(id=>Object.freeze({id}));
+ const world=Object.freeze({areas:[a,b,c,d],portals:[['a','b'],['a','c'],['b','c'],['b','d'],['d','a']].map(([sourceAreaId,targetAreaId])=>({enabled:true,sourceAreaId,targetAreaId}))});
+ let current={world,sourceId:'a',catalog:{},materialRegistry:{}};
+ const queue=[],prepared=[],loaded=[];
+ const w=createSculptNeighborWarmupV1({schedule:f=>queue.push(f),isCurrent:x=>x.sourceId===current.sourceId,maxAssets:2,
+  prepare(area){prepared.push(area.id);return {scene:Object.freeze({id:area.id}),assets:[{key:'shared'},{key:area.id}]};},
+  async load(task){loaded.push(task.key);}});
+ async function drain(){for(let i=0;i<12;i++){w.pump(current);if(!queue.length)return;await queue.shift()({timeRemaining:()=>10});}throw Error('Idle queue did not drain');}
+ await drain();
+ assert.deepEqual(prepared,['b','c']);assert.deepEqual(loaded,['shared','b']);
+ const cScene=w.get(c,current);assert.ok(cScene);
+ current={...current,sourceId:'b'};await drain();
+ assert.equal(w.get(c,current),cScene);
+ assert.equal(w.get(d,current).id,'d');
+ assert.deepEqual(prepared,['b','c','d']);assert.deepEqual(loaded,['shared','b','c','d']);
+ assert.equal(w.stats().scenes,3);
+ current={...current,sourceId:'d'};await drain();
+ assert.equal(w.get(c,current),null);assert.equal(w.get(a,current).id,'a');
+ assert.equal(w.stats().scenes,2);
+});
