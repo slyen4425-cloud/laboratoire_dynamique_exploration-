@@ -233,6 +233,29 @@ try{
    Math.abs(oldResume.actor.x-legacy.saved.x)>.01||Math.abs(oldResume.actor.y-legacy.saved.y)>.01)
   throw Error('Legacy revision did not restore exact position '+JSON.stringify({oldResume,legacy}));
  console.log('GREEN native legacy checkpoint recovered from previous archive row',JSON.stringify(oldResume.actor));
+ // Corrupt only this disposable test profile's AUTHOR draft. The bound
+ // session must still mount from its independent, validated revision.
+ await evaluate(`(async()=>{
+  const {WORLD_DOCUMENT_DB_NAME,WORLD_DOCUMENT_STORE_NAME}=await import('/src/storage/world-document-indexeddb-store-v1.js');
+  const {WORLD_ASSEMBLER_DRAFT_KEY}=await import('/src/builder/world-assembler-handoff.js');
+  await new Promise((ok,fail)=>{
+   const req=indexedDB.open(WORLD_DOCUMENT_DB_NAME,1);
+   req.onerror=()=>fail(req.error);
+   req.onsuccess=()=>{
+    const db=req.result,tx=db.transaction(WORLD_DOCUMENT_STORE_NAME,'readwrite');
+    const store=tx.objectStore(WORLD_DOCUMENT_STORE_NAME),get=store.get(WORLD_ASSEMBLER_DRAFT_KEY);
+    get.onsuccess=()=>{if(!get.result){tx.abort();return;}store.put({...get.result,serialized:'invalid test bytes'});};
+    tx.oncomplete=()=>{db.close();ok();};tx.onabort=()=>{db.close();fail(tx.error??Error('test draft missing'));};
+   };
+  });
+ })()`);
+ await send('Page.navigate',{url:origin+'/sculpt-lab.html?play=1&adventureSession='+legacy.sessionId+'&revision-reload=4'});
+ await waitFor("location.search.includes('revision-reload=4')&&document.readyState==='complete'",'bound play with corrupt author draft');
+ const isolated=await waitFor("(()=>{const p=window.__sculptPlayProbe?.();return p?.active&&p?.playing?p:document.body.classList.contains('sculpt-play-unavailable')?{error:document.getElementById('play-start-error-message')?.textContent}:null})()", 'bound play independent from author draft');
+ if(isolated.error||isolated.areaId!==legacy.saved.currentAreaId||
+    Math.abs(isolated.actor.x-legacy.saved.x)>.01||Math.abs(isolated.actor.y-legacy.saved.y)>.01)
+  throw Error('Corrupt author draft affected bound play '+JSON.stringify(isolated));
+ console.log('GREEN native bound play independent from unreadable author draft',JSON.stringify(isolated.actor));
  if(exceptions.some(x=>/ReferenceError|TypeError|is not defined/.test(x)))
   throw Error('Browser runtime exception '+JSON.stringify(exceptions));
  console.log('GREEN Chromium scoped Jouer two-way Portal traversal',JSON.stringify({from:fixture.from,to:crossed.probe.areaId,back:back.probe.areaId}));
