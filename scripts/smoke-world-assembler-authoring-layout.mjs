@@ -27,13 +27,13 @@ const server=createServer(async(req,res)=>{
     }
     if(durableFixture&&path===resolve(root,'src/sculpt-lab-main.js')){
       const original=bytes.toString('utf8');
-      const anchor='const sculptWorldAccess=await openWorldDocumentReleaseAccessV1({storage:window.localStorage,';
+      const anchor='const openSculptAuthoringAccess=async()=>await openWorldDocumentReleaseAccessV1({';
       if(!original.includes(anchor))throw Error('Sculpt composition root moved');
       bytes=original.replace(anchor,
         "const {createWorldDocumentIndexedDbStoreV1}=await import('./storage/world-document-indexeddb-store-v1.js');\n"+
         "const {createWorldDocumentTransactionalOwnerV1}=await import('./storage/world-document-transactional-owner-v1.js');\n"+
         'const durableStore=createWorldDocumentIndexedDbStoreV1(),durableOwner=createWorldDocumentTransactionalOwnerV1({store:durableStore});\n'+
-        'const sculptWorldAccess=await openWorldDocumentReleaseAccessV1({owner:durableOwner,store:durableStore,storage:window.localStorage,');
+        'const openSculptAuthoringAccess=async()=>await openWorldDocumentReleaseAccessV1({owner:durableOwner,store:durableStore,');
     }
     if(durableFixture&&path===resolve(root,'src/builder/world-assembler-main.js')){
       const original=bytes.toString('utf8');
