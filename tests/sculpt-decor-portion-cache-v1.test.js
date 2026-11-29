@@ -39,3 +39,24 @@ test('real mounted Tester and Jouer use decor trial without editing the WorldDoc
  assert.equal(sculptDecorPortionsActiveV1({...base,override:'off'}),false);
  for(const options of [{navigation:false},{interior:true},{editing:true}])assert.equal(sculptDecorPortionsActiveV1({...base,...options,override:'on'}),false);
 });
+
+test('saturated viewport keeps visible portions across frames and depth passes',()=>{
+ const paintIds=[],native=[],drawn=[];
+ const cache=createSculptDecorPortionCacheV1({maxEntries:1,maxBytes:4096,createCanvas:()=>({getContext:()=>({setTransform(){},save(){},restore(){},translate(){}})}),paint:(_,a)=>paintIds.push(a.id)});
+ const objects=[obj('a',10,1),obj('b',20,2),obj('bridge',0,3),obj('c',100,4),obj('d',110,5)];
+ const ctx={drawImage(){drawn.push(1)}},options={scale:1,native:o=>native.push(o.id),resolveImage:()=>({}),viewport:{minX:0,maxX:130,minY:-20,maxY:20}};
+ cache.beginFrame();const p=cache.plan(objects,[1],describe);
+ cache.draw(ctx,p,{...options,maxY:2});
+ cache.draw(ctx,p,{...options,minY:2});
+ assert.equal(cache.stats().builds,1);
+ for(let i=0;i<20;i++){
+  cache.beginFrame();cache.draw(ctx,p,{...options,maxY:2});cache.draw(ctx,p,{...options,minY:2});
+  assert.equal(cache.stats().hits,1);assert.equal(cache.stats().builds,0);assert.equal(cache.stats().evictions,0);assert.equal(cache.stats().saturated,1);
+ }
+ assert.deepEqual(paintIds,['a','b']);
+ cache.beginFrame();cache.draw(ctx,p,{...options,viewport:{minX:80,maxX:130,minY:-20,maxY:20}});
+ assert.equal(cache.stats().evictions,1);assert.equal(cache.stats().builds,1);
+ assert.deepEqual(paintIds,['a','b','c','d']);assert.equal(cache.stats().entries,1);
+ cache.beginFrame();cache.draw(ctx,p,{...options,viewport:{minX:80,maxX:130,minY:-20,maxY:20}});
+ assert.equal(cache.stats().hits,1);assert.equal(cache.stats().builds,0);
+});

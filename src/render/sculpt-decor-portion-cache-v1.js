@@ -17,9 +17,22 @@ export function planSculptDecorPortionsV1(objects,describe,{maxObjects=12,maxSpa
 export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryBytes=8*1024*1024,maxEntries=96,createCanvas=()=>document.createElement('canvas'),paint=paintSculptStaticObjectV1}={}){
  let plan=null,signature=[],bytes=0,budget=0,stats={};const entries=new Map();
  const clear=()=>{entries.clear();bytes=0;};
- const evict=()=>{const key=entries.keys().next().value;bytes-=entries.get(key).bytes;entries.delete(key);};
+ // All visible portions remain resident, including those in later depth passes.
+ // A new miss cannot evict a visible hit merely because it is earlier in painter order.
+ const outside=(b,v,p)=>!!v&&(b.maxX+p<v.minX||b.minX-p>v.maxX||b.maxY+p<v.minY||b.minY-p>v.maxY);
+ const reserve=(cost,viewport,padding)=>{
+  let remaining=bytes,count=entries.size;const victims=[];
+  if(remaining+cost<=maxBytes&&count<maxEntries)return victims;
+  for(const [group,entry] of entries){
+   if(!outside(group.bounds,viewport,padding))continue;
+   victims.push(group);remaining-=entry.bytes;count--;
+   if(remaining+cost<=maxBytes&&count<maxEntries)return victims;
+  }
+  return null;
+ };
+ const evict=key=>{bytes-=entries.get(key).bytes;entries.delete(key);stats.evictions++;};
  return Object.freeze({
-  beginFrame(){budget=1;stats={hits:0,builds:0,misses:0,objectsComposited:0,culled:0,fallback:0};},
+  beginFrame(){budget=1;stats={hits:0,builds:0,misses:0,objectsComposited:0,culled:0,fallback:0,evictions:0,saturated:0};},
   plan(objects,keys,describe){
    const next=[objects,...keys];
    if(!plan||next.length!==signature.length||next.some((x,i)=>x!==signature[i])){
@@ -33,7 +46,7 @@ export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryB
     const eligible=group.bounds&&group.items.length>=2&&group.minY>minY&&group.maxY<=maxY&&!group.items.some(i=>skipIds.includes(i.object.id));
     if(eligible){
      const b=group.bounds;
-     if(viewport&&(b.maxX+padding<viewport.minX||b.minX-padding>viewport.maxX||b.maxY+padding<viewport.minY||b.minY-padding>viewport.maxY)){stats.culled+=group.items.length;continue;}
+     if(outside(b,viewport,padding)){stats.culled+=group.items.length;continue;}
      let entry=entries.get(group);
      if(entry){entries.delete(group);entries.set(group,entry);stats.hits++;}
      else{
@@ -41,15 +54,17 @@ export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryB
       const left=Math.floor(b.minX*scale)-2,top=Math.floor(b.minY*scale)-2;
       const w=Math.ceil(b.maxX*scale)+2-left,h=Math.ceil(b.maxY*scale)+2-top,cost=w*h*4;
       if(budget>0&&Number.isSafeInteger(cost)&&cost>0&&cost<=maxEntryBytes&&cost<=maxBytes&&maxEntries>0){
-       const arts=group.items.map(i=>resolveImage(i));
-       if(arts.every(Boolean)){
+       const victims=reserve(cost,viewport,padding);
+       if(!victims)stats.saturated++;
+       const arts=victims?group.items.map(i=>resolveImage(i)):null;
+       if(arts?.every(Boolean)){
         budget--;
         try{
          const canvas=createCanvas();canvas.width=w;canvas.height=h;
          const c=canvas.getContext('2d',{alpha:true});if(!c)throw Error('canvas unavailable');
          c.setTransform(scale,0,0,scale,-left,-top);
          for(let i=0;i<group.items.length;i++){const item=group.items[i];c.save();c.translate(item.point.x,item.point.y);paint(c,{...item.args,image:arts[i]});c.restore();}
-         while(entries.size&&(bytes+cost>maxBytes||entries.size>=maxEntries))evict();
+         for(const key of victims)evict(key);
          entry={canvas,x:left/scale,y:top/scale,width:w/scale,height:h/scale,bytes:cost};entries.set(group,entry);bytes+=cost;stats.builds++;
         }catch{/* Native fallback: allocation or source failure. */}
        }
