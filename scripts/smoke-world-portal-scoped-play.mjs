@@ -11,6 +11,9 @@ import {once} from 'node:events';
 const root=process.cwd();
 const preloadAudit=process.env.SCULPT_AREA_PRELOAD_AUDIT==='1';
 const stress=preloadAudit&&process.env.SCULPT_AREA_PRELOAD_STRESS==='1';
+const budgetMiB=preloadAudit?Number(process.env.SCULPT_AREA_PRELOAD_BUDGET||48):48;
+const eviction=preloadAudit&&process.env.SCULPT_AREA_PRELOAD_EVICTION==='legacy'?'legacy':'protected';
+if(![48,96,128,256].includes(budgetMiB))throw Error('Invalid audit budget');
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript',
  '.json':'application/json','.png':'image/png','.webp':'image/webp',
  '.svg':'image/svg+xml','.css':'text/css','.mp3':'audio/mpeg'};
@@ -114,7 +117,7 @@ try{
  for(const mode of modes){
  const sessionId=preloadAudit&&mode==='on'?fixture.auditSessionId:fixture.sessionId;
  const start=Date.now();
- await send('Page.navigate',{url:origin+'/sculpt-lab.html?play=1&adventureSession='+sessionId+'&auditAreaPreload='+mode});
+ await send('Page.navigate',{url:origin+'/sculpt-lab.html?play=1&adventureSession='+sessionId+'&auditAreaPreload='+mode+'&auditDecorBudget='+budgetMiB+'&auditDecorEviction='+eviction});
  const ready=await waitFor("(()=>{const p=window.__sculptPlayProbe?.();return p?.active&&p?.playing?p:document.body.classList.contains('sculpt-play-unavailable')?{error:document.getElementById('play-start-error-message')?.textContent}:null})()", 'scoped native Jouer');
  if(ready.error||ready.areaId!==fixture.from||!ready.decorPortionsEnabled)throw Error('Play start or default decor cache invalid '+JSON.stringify(ready));
  // The hero starts OUTSIDE both Portal hitboxes. Walk across the actual
@@ -165,9 +168,9 @@ try{
  if(preloadAudit){
   for(const sample of [initialFrames,portalFrames]){
    if(sample.cache.invalidations!==sample.before.invalidations)throw Error('Decor cache invalidated during motion '+JSON.stringify(sample));
-   if(sample.cache.bytes<=0||sample.cache.bytes>48*1024*1024)throw Error('Decor cache outside budget '+JSON.stringify(sample));
+   if(sample.cache.maxBytes!==budgetMiB*1024*1024||sample.cache.protectVisible!==(eviction==='protected')||sample.cache.bytes<=0||sample.cache.bytes>budgetMiB*1024*1024)throw Error('Decor cache outside budget '+JSON.stringify(sample));
   }
-  metrics.push({mode,stress,objectCounts:fixture.objectCounts,initialMs,portalMs,initialWarmup,portalWarmup,initialFrames,portalFrames});
+  metrics.push({mode,stress,budgetMiB,eviction,objectCounts:fixture.objectCounts,initialMs,portalMs,initialWarmup,portalWarmup,initialFrames,portalFrames});
  }
  }
  if(preloadAudit)console.log('AREA_PRELOAD_AB '+JSON.stringify(metrics));
