@@ -16,6 +16,11 @@ export function planSculptDecorPortionsV1(objects,describe,{maxObjects=12,maxSpa
 }
 export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryBytes=8*1024*1024,maxEntries=96,protectVisible=true,createCanvas=()=>document.createElement('canvas'),paint=paintSculptStaticObjectV1}={}){
  let plan=null,signature=[],bytes=0,budget=0,stats={};const entries=new Map();
+ const standby=new Map();let activeGroups=new Set(),neighborBuilds=0,neighborAdoptions=0,neighborAdoptedEntries=0;
+ const equal=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+ const dropGroup=g=>{const entry=entries.get(g);if(entry){bytes-=entry.bytes;entries.delete(g);}};
+ const dropStandby=key=>{const record=standby.get(key);if(record){for(const g of record.groups)dropGroup(g);standby.delete(key);}};
+ const standbyBytes=()=>{let n=0;for(const [g,e] of entries)if(!activeGroups.has(g))n+=e.bytes;return n;};
  const clear=()=>{entries.clear();bytes=0;};
  const evict=key=>{bytes-=entries.get(key).bytes;entries.delete(key);totalEvictions++;};
  let lastWarmup=null,planBuilds=0,totalBuilds=0,totalEvictions=0,totalHits=0,invalidations=0,invalidatedBytes=0,totalProtectedFallbacks=0;
@@ -34,7 +39,7 @@ export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryB
   if(remainingBytes+cost>maxBytes||remainingCount>=maxEntries){
    if(!allowEviction)return null;
    for(const [key,entry] of entries){
-    if(protectVisible&&intersects(key,viewport,padding))continue;
+    if(protectVisible&&activeGroups.has(key)&&intersects(key,viewport,padding))continue;
     victims.push(key);remainingBytes-=entry.bytes;remainingCount--;
     if(remainingBytes+cost<=maxBytes&&remainingCount<maxEntries)break;
    }
@@ -77,12 +82,43 @@ export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryB
   beginFrame(){budget=1;stats={hits:0,builds:0,misses:0,objectsComposited:0,culled:0,fallback:0};},
   plan(objects,keys,describe){
    const next=[objects,...keys];
-   if(!plan||next.length!==signature.length||next.some((x,i)=>x!==signature[i])){
+   if(!plan||!equal(next,signature)){
     if(plan){invalidations++;invalidatedBytes+=bytes;for(let i=0;i<Math.max(next.length,signature.length);i++)if(next[i]!==signature[i]){const k=keyNames[i]??String(i);changedKeys[k]=(changedKeys[k]??0)+1;}}
-    clear();signature=next;plan=planSculptDecorPortionsV1(objects,describe);planBuilds++;
+    const ready=standby.get(keys[0]);
+    const match=ready&&equal(ready.signature,next)?ready:null;
+    // Only the exact native scene/geometry/scale may be adopted. Old active
+    // surfaces are released; retention of the departing raster is a later step.
+    for(const g of activeGroups)dropGroup(g);
+    if(ready&&!match)dropStandby(keys[0]);
+    if(match){standby.delete(keys[0]);plan=match.groups;neighborAdoptions++;neighborAdoptedEntries+=plan.filter(g=>entries.has(g)).length;}
+    else {plan=planSculptDecorPortionsV1(objects,describe);planBuilds++;}
+    signature=next;activeGroups=new Set(plan);
    }
    return plan;
   },
+  // One raster at most per idle callback, using spare capacity only. Never
+  // displace the active scene. All canvases count against the same hard cap.
+  prepareNeighbor(objects,keys,describe,{scale,viewport,resolveImage}){
+   const next=[objects,...keys],key=keys[0];
+   if(equal(next,signature))return true;
+   if(bytes>=maxBytes||standbyBytes()>=maxBytes/4||entries.size>=maxEntries)return true;
+   let record=standby.get(key);
+   if(record&&!equal(record.signature,next)){dropStandby(key);record=null;}
+   if(!record){
+    if(standby.size>=2)dropStandby(standby.keys().next().value);
+    const groups=planSculptDecorPortionsV1(objects,describe);
+    record={signature:next,groups,queue:groups.filter(g=>g.items.length>=2&&intersects(g,viewport)),cursor:0};
+    standby.set(key,record);
+   }
+   while(record.cursor<record.queue.length){
+    const g=record.queue[record.cursor++];if(entries.has(g))continue;
+    const b=g.bounds,cost=(Math.ceil(b.maxX*scale)-Math.floor(b.minX*scale)+4)*(Math.ceil(b.maxY*scale)-Math.floor(b.minY*scale)+4)*4;
+    if(standbyBytes()+cost>maxBytes/4)continue;
+    if(build(g,scale,resolveImage,false)){neighborBuilds++;return record.cursor>=record.queue.length;}
+   }
+   return true;
+  },
+  pruneNeighbors(terrains){const keep=new Set(terrains);for(const key of standby.keys())if(!keep.has(key))dropStandby(key);},
   draw(ctx,groups,{minY=-Infinity,maxY=Infinity,skipIds=[],viewport,scale,padding=0,native,resolveImage}){
    for(const group of groups){
     if(group.maxY<=minY||group.minY>maxY)continue;
@@ -104,8 +140,8 @@ export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryB
     for(const {object} of group.items)if(object.transform.y>minY&&object.transform.y<=maxY&&!skipIds.includes(object.id)){stats.fallback++;native(object);}
    }
   },
-  stats(){return {...stats,entries:entries.size,bytes,maxBytes,maxEntries,protectVisible,totalProtectedFallbacks,warmup:lastWarmup,planBuilds,totalBuilds,totalEvictions,totalHits,invalidations,invalidatedBytes,changedKeys:{...changedKeys}};},
-  clear(){clear();plan=null;signature=[];lastWarmup=null;}
+  stats(){return {...stats,entries:entries.size,bytes,maxBytes,maxEntries,protectVisible,totalProtectedFallbacks,neighborBuilds,neighborAdoptions,neighborAdoptedEntries,standbyBytes:standbyBytes(),standbyScenes:standby.size,warmup:lastWarmup,planBuilds,totalBuilds,totalEvictions,totalHits,invalidations,invalidatedBytes,changedKeys:{...changedKeys}};},
+  clear(){clear();standby.clear();activeGroups=new Set();plan=null;signature=[];lastWarmup=null;}
  });
 }
 
