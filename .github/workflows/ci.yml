@@ -135,3 +135,37 @@ jobs:
           path: artifacts/npc-*-real-preview.png
           if-no-files-found: warn
           retention-days: 14
+
+  performance-matched-ab:
+    if: ${{ github.head_ref == 'work/exploration-road-water-frame-pacing-audit-20261128' || github.ref_name == 'work/exploration-road-water-frame-pacing-audit-20261128' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        gpu: [software, normal]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch exact pre-performance baseline
+        run: git fetch --depth=1 --no-tags origin 25c60712d338d00d72779be1194f21162be984c6
+      - name: Checkout canonical Capture visual authority
+        uses: actions/checkout@v4
+        with:
+          repository: slyen4425-cloud/GenSrpg_labo_combat_dynamique
+          ref: global-assets
+          path: capture-assets
+      - name: Native Tester same-run baseline and candidate
+        env:
+          SCULPT_AUDIT_GPU: ${{ matrix.gpu }}
+        run: node scripts/smoke-sculpt-performance-ab.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: motion-ab-${{ matrix.gpu }}-${{ github.run_id }}
+          path: artifacts/motion-ab-*.json
+          if-no-files-found: warn

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import {checkSculptWaterPassage} from './check-sculpt-water-passage.mjs';
+import {checkSculptMotionPerf} from './check-sculpt-motion-perf.mjs';
 
 import {buildLivingWaterAtlases} from './build-living-water-atlases.mjs';
 const root = process.cwd();
@@ -311,11 +312,11 @@ try{
     const routes=[{materialId:'road.dirt',points:[{x:650,y:130},{x:900,y:130}],width:20}];
     const paintImages=new Map([['test.snow',snow],['road.dirt',road]]);
     const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21;return c;};
-    const native=make(),filtered=make(),reference=make(),maskA=make(),maskB=make(),before=JSON.stringify(terrain);
+    const native=make(),filtered=make(),reference=make(),maskA=make(),maskB=make(),maskRef=make(),before=JSON.stringify(terrain);
     const args={terrain,texture:ground,cliffHD:cliff,rockPalette:'granite',paintSurface:{zones,routes},paintImages,drawOuterSouthRim:false,overlays:{water:{visible:true}}};
     drawSculptTerrain(native.getContext('2d'),{...args,waterMask:maskA.getContext('2d')});
     const result=drawSculptTerrain(filtered.getContext('2d'),{...args,waterMask:maskB.getContext('2d'),organicReliefPreview:{}});
-    drawSculptTerrain(reference.getContext('2d'),{...args,paintSurface:{zones,routes:[]},organicReliefPreview:{}});
+    drawSculptTerrain(reference.getContext('2d'),{...args,paintSurface:{zones,routes:[]},organicReliefPreview:{},waterMask:maskRef.getContext('2d')});
     const a=reference.getContext('2d'),b=filtered.getContext('2d');
     const cap=b.getImageData(200,128,1,1).data,roadPixel=b.getImageData(740,130,1,1).data;
     const region=(g,x,y,w,h)=>Array.from(g.getImageData(x,y,w,h).data).join(',');
@@ -324,7 +325,7 @@ try{
       roadVisible:roadPixel[0]>roadPixel[1]+30&&roadPixel[0]>roadPixel[2]+40,
       remoteExact:region(a,80,75,250,200)===region(b,80,75,250,200),
       waterExact:region(a,620,260,200,150)===region(b,620,260,200,150),
-      maskExact:maskA.toDataURL()===maskB.toDataURL(),unchanged:before===JSON.stringify(terrain)};
+      maskExact:maskA.toDataURL()===maskB.toDataURL()&&maskRef.toDataURL()===maskB.toDataURL(),unchanged:before===JSON.stringify(terrain)};
   })()`);
   if(!organicPaintGate.active||organicPaintGate.mode!=='full'||!organicPaintGate.painted||!organicPaintGate.changed||
      !organicPaintGate.roadVisible||!organicPaintGate.remoteExact||!organicPaintGate.waterExact||!organicPaintGate.maskExact||!organicPaintGate.unchanged)
@@ -349,19 +350,19 @@ try{
     const images=new Map([['road.dirt',solid('#cf7928')],['road-border.bordure_naturelle',[borderImage]]]);
     const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21;return c;};
     const args={terrain,texture:solid('#267b28'),cliffHD:cliff,rockPalette:'granite',paintImages:images,drawOuterSouthRim:false,overlays:{water:{visible:true}}};
-    const native=make(),filtered=make(),noBorder=make(),notReady=make(),nativeNotReady=make(),reference=make(),maskA=make(),maskB=make(),before=JSON.stringify(terrain);
+    const native=make(),filtered=make(),noBorder=make(),notReady=make(),nativeNotReady=make(),reference=make(),maskA=make(),maskB=make(),maskRef=make(),before=JSON.stringify(terrain);
     drawSculptTerrain(native.getContext('2d'),{...args,paintSurface:{routes:[route]},waterMask:maskA.getContext('2d')});
     const result=drawSculptTerrain(filtered.getContext('2d'),{...args,paintSurface:{routes:[route]},waterMask:maskB.getContext('2d'),organicReliefPreview:{}});
     drawSculptTerrain(noBorder.getContext('2d'),{...args,paintSurface:{routes:[{...route,border:{enabled:false}}]},organicReliefPreview:{}});
     drawSculptTerrain(nativeNotReady.getContext('2d'),{...args,paintSurface:{routes:[route]},paintImages:new Map([['road.dirt',images.get('road.dirt')]])});
     const missing=drawSculptTerrain(notReady.getContext('2d'),{...args,paintSurface:{routes:[route]},paintImages:new Map([['road.dirt',images.get('road.dirt')]]),organicReliefPreview:{}});
-    drawSculptTerrain(reference.getContext('2d'),{...args,paintSurface:{routes:[]},organicReliefPreview:{}});
+    drawSculptTerrain(reference.getContext('2d'),{...args,paintSurface:{routes:[]},organicReliefPreview:{},waterMask:maskRef.getContext('2d')});
     const g=filtered.getContext('2d'),cap=g.getImageData(200,128,1,1).data;
     const region=(c,x,y,w,h)=>Array.from(c.getContext('2d').getImageData(x,y,w,h).data).join(',');
     return {active:result.organicReliefActive,mode:result.organicReliefMode,road:cap[0]>cap[1]+35&&cap[0]>cap[2]+65,
       border:region(filtered,160,109,95,40)!==region(noBorder,160,109,95,40),
       changed:native.toDataURL()!==filtered.toDataURL(),waterExact:region(reference,620,260,200,150)===region(filtered,620,260,200,150),
-      maskExact:maskA.toDataURL()===maskB.toDataURL(),missingProtected:region(nativeNotReady,160,109,95,40)===region(notReady,160,109,95,40),unchanged:before===JSON.stringify(terrain)};
+      maskExact:maskA.toDataURL()===maskB.toDataURL()&&maskRef.toDataURL()===maskB.toDataURL(),missingProtected:region(nativeNotReady,160,109,95,40)===region(notReady,160,109,95,40),unchanged:before===JSON.stringify(terrain)};
   })()`);
   if(!organicRoadGate.active||organicRoadGate.mode!=='full'||!organicRoadGate.road||!organicRoadGate.border||!organicRoadGate.changed||
      !organicRoadGate.waterExact||!organicRoadGate.maskExact||!organicRoadGate.missingProtected||!organicRoadGate.unchanged)
@@ -5029,6 +5030,16 @@ try{
       placedWorldPortal.sculpt.traverseVisible)
     throw Error('Automatic host Portal must not show an Enter action: '+
       JSON.stringify({stagedWorldPortal,placedWorldPortal}));
+  const decorTrial=await run(`(()=>{
+    const checkbox=document.querySelector('#navigation-decor-portions');
+    const probe=()=>window.__sculptObjectsProbe().decorPortionsEnabled;
+    const enabled=probe(),checked=checkbox.checked;
+    checkbox.click();const disabled=probe();
+    checkbox.click();return {enabled,checked,disabled,restored:probe()};
+  })()`);
+  if(!decorTrial.enabled||!decorTrial.checked||decorTrial.disabled||!decorTrial.restored)
+    throw Error('Canonical World Builder Tester decor trial switch failed: '+JSON.stringify(decorTrial));
+  console.log('GREEN real WorldArea Tester decor cache default and toggle',JSON.stringify(decorTrial));
   console.log('IndexedDB portal gate: Tester enabled, traversing host');
   const enteredDungeon=await walkThroughPortal('grotte-du-nord','Host to dungeon',stagedWorldPortal.portal.id);
   const savedHostGate=await run(`(async()=>{const access=await (await import('./src/storage/world-document-release-access-v1.js')).openWorldDocumentReleaseAccessV1();return {durable:access.durable,trigger:(await access.readDraft()).portals.find(p=>p.id===${JSON.stringify(stagedWorldPortal.portal.id)})?.trigger};})()`);
@@ -5146,7 +5157,9 @@ try{
   let reloadedMap=null;
   for(let i=0;i<90;i++){
     await sleep(110);
-    try{reloadedMap=await run("window.__sculptWorldProbe?.()??null");}catch{}
+    // The editor probe is installed before the real boot mask is released.
+    // A reload is not yet interactive while that intentional mask is up.
+    try{reloadedMap=await run("document.documentElement.classList.contains('sculpt-world-editor-booting')?null:(window.__sculptWorldProbe?.()??null)");}catch{}
     if(reloadWarning)break;
     if(reloadedMap?.areaId)break;
   }
@@ -5160,7 +5173,7 @@ try{
     const button=document.querySelector('#world-workspace-return-float');
     const r=button.getBoundingClientRect();
     const element=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
-    return {display:getComputedStyle(button).display,fullscreen:
+    return {hit:element?.id??element?.tagName,bootMask:document.documentElement.classList.contains('sculpt-world-editor-booting'),display:getComputedStyle(button).display,fullscreen:
       document.body.classList.contains('sculpt-immersive'),
       x:r.x+r.width/2,y:r.y+r.height/2,
       width:r.width,height:r.height,
@@ -5469,6 +5482,7 @@ try{
     throw Error('Prefab room not durably saved before standalone water test: '+JSON.stringify(prefabReturned));
   console.log('IndexedDB prefab gate: saved and returned before disposable water passage test',JSON.stringify(prefabReturned));
   await checkSculptWaterPassage({send,run,sleep,url});
+  await checkSculptMotionPerf({send,run,sleep,url});
   console.log('GREEN: sculpt lab Chromium',JSON.stringify({
     initialFaces:boot.faceCount,initialLevels:boot.levelSpread,canvas:pixelInfo,
     flatFaces:flat.faceCount,afterRealMouseStroke:raised.faceCount,

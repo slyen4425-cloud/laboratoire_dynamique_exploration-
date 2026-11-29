@@ -2,6 +2,10 @@
 // No new image cache, material registry, world state, timer or loading UI.
 export function waitForSculptVisualImageV1(image,{optional=false}={}){
  if(!image)return Promise.resolve();
+ // Legacy bridge preparation returns a finished canvas, not a loading
+ // HTMLImageElement. Such a raster never emits an image load event.
+ if(typeof image.getContext==='function'&&image.width>0&&image.height>0)
+   return Promise.resolve();
  const finish=()=>{
    if(!optional && image.naturalWidth===0)
      throw new Error('Une image de la carte ne peut pas être décodée : '+(image.src??''));

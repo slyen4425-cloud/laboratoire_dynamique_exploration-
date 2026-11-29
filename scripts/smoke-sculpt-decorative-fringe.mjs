@@ -24,13 +24,14 @@ await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0
 const url='http://127.0.0.1:'+server.address().port;
 const profile=await mkdtemp(resolve(tmpdir(),'sculpt-fringe-smoke-'));
 const sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
-let chrome,socket,sequence=0;
+let chrome,socket,sequence=0,chromeClosed;
 const pending=new Map();
 try{
   chrome=spawn(chromeBin,['--headless=new','--no-sandbox','--disable-gpu',
     '--disable-dev-shm-usage','--no-first-run','--disable-extensions',
     '--remote-debugging-port=0','--window-size=1400,900',
-    '--user-data-dir='+profile,url+'/sculpt-lab.html'],{stdio:['ignore','ignore','pipe']});
+    '--user-data-dir='+profile,url+'/sculpt-lab.html'],{stdio:['ignore','ignore','pipe'],detached:process.platform!=='win32'});
+  chromeClosed=new Promise(resolve=>chrome.once('close',resolve));
   const port=await new Promise((ok,fail)=>{
     let log='';const timer=setTimeout(()=>fail(Error('Chrome startup: '+log.slice(-250))),45000);
     chrome.stderr.on('data',chunk=>{
@@ -133,8 +134,25 @@ try{
     throw Error('Archived fringe not preserved on actual editor save');
   console.log('GREEN Chromium retired decorative edge: hidden disabled UI, exact core camera and saved historical fringe preserved');
 }finally{
+  // Close Chromium gracefully: killing only its parent leaves renderer and
+  // storage subprocesses writing Default/ while the profile is removed.
+  // The detached process group belongs solely to this disposable test.
+  if(chrome){
+    if(chrome.exitCode===null&&chrome.signalCode===null){
+      if(socket?.readyState===WebSocket.OPEN){
+        socket.send(JSON.stringify({id:++sequence,method:'Browser.close'}));
+      }else if(process.platform!=='win32'){
+        try{process.kill(-chrome.pid,'SIGTERM')}catch(error){if(error.code!=='ESRCH')throw error}
+      }else chrome.kill('SIGTERM');
+    }
+    const watchdog=setTimeout(()=>{
+      if(process.platform!=='win32'){
+        try{process.kill(-chrome.pid,'SIGKILL')}catch(error){if(error.code!=='ESRCH')console.error(error)}
+      }else chrome.kill('SIGKILL');
+    },5000);
+    try{await chromeClosed;}finally{clearTimeout(watchdog);}
+  }
   try{socket?.close()}catch{}
-  try{chrome?.kill('SIGKILL')}catch{}
   await rm(profile,{recursive:true,force:true});
   await new Promise(ok=>server.close(ok));
 }
