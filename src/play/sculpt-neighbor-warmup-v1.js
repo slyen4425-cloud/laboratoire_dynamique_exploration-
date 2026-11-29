@@ -54,7 +54,7 @@ export function createSculptNeighborWarmupV1({schedule,isCurrent,prepare,load,pr
    if(prior){stats.reused++;enqueue(prior.assets);if(prepareVisual)visuals.push(area);}
    else targets.push(area);
   }
-  pruneVisual?.(areas.map(area=>scenes.get(area)?.scene).filter(Boolean));
+  pruneVisual?.([...keep].map(area=>scenes.get(area)?.scene).filter(Boolean));
  }
  function pump(next){
   if(!next?.world||!next.sourceId||!isCurrent(next))return;
