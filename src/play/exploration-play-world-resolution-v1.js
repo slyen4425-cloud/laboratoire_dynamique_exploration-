@@ -1,7 +1,7 @@
 // Exploration owns resolution of the immutable WorldDocument for scoped play.
 // Does not activate, write, or consult the author draft on an existing binding.
 import {explorationPlayNavigationKey,EXPLORATION_PLAY_NAV_SCHEMA,
- readExplorationPlay,playWorldFingerprint} from './exploration-play-session.js';
+ readExplorationPlay,playWorldFingerprint,adoptLegacyUniversePlayCheckpointV1} from './exploration-play-session.js';
 import {createPlayWorldRevisionArchiveV1} from '../storage/play-world-revision-archive-v1.js';
 
 function readReference(storage,sessionId){
@@ -20,7 +20,7 @@ function readReference(storage,sessionId){
 // A caller must supply the current archived document for a new game; no
 // implicit author draft fallback. Existing sessions ignore newer candidates.
 export async function resolveScopedPlayWorldV1({
- storage,universeId=null,sessionId,worldId=null,mode='resume',
+ storage,legacyStorage=null,universeId=null,sessionId,worldId=null,mode='resume',
  archive=createPlayWorldRevisionArchiveV1(),loadCandidates
 }={}){
  explorationPlayNavigationKey(sessionId);
@@ -28,7 +28,11 @@ export async function resolveScopedPlayWorldV1({
     !['new','resume'].includes(mode))
   throw TypeError('Résolution de monde de partie invalide');
  const scope={universeId,sessionId},options={sessionId};
- const ref=readReference(storage,sessionId);
+ const scopedRef=readReference(storage,sessionId);
+ const legacyRef=!scopedRef&&universeId!==null&&legacyStorage&&legacyStorage!==storage
+  ?readReference(legacyStorage,sessionId):null;
+ const ref=scopedRef??legacyRef;
+ const checkpointStorage=legacyRef?legacyStorage:storage;
  if(mode==='resume'&&!ref)throw Error('Checkpoint de partie introuvable : conservation');
  if(ref&&worldId!==null&&ref.worldId!==worldId)
   throw Error('Monde de partie incompatible : conservation');
@@ -38,7 +42,15 @@ export async function resolveScopedPlayWorldV1({
      record.worldId!==record.document.id||
      record.fingerprint!==playWorldFingerprint(record.document))
    throw Error('Révision de partie incompatible : conservation');
-  if(ref)readExplorationPlay(storage,record.document,options);
+  if(ref){
+   const saved=readExplorationPlay(checkpointStorage,record.document,options);
+   if(!saved)throw Error('Checkpoint disparu pendant la résolution : conservation');
+   if(legacyRef){
+    adoptLegacyUniversePlayCheckpointV1(storage,legacyStorage,record.document,sessionId);
+    if(!readExplorationPlay(storage,record.document,options))
+     throw Error('Checkpoint historique non confirmé : conservation');
+   }
+  }
   return record.document;
  };
  const bound=await archive.read(scope);
@@ -53,7 +65,8 @@ export async function resolveScopedPlayWorldV1({
    playWorldFingerprint(doc)===ref.worldFingerprint);
   if(!candidate)throw Error('Version historique du monde introuvable : partie conservée');
   // Validate the actual saved position before making an irreversible binding.
-  readExplorationPlay(storage,candidate,options);
+  if(!readExplorationPlay(checkpointStorage,candidate,options))
+   throw Error('Checkpoint disparu pendant la résolution : conservation');
  }else{
   candidate=candidates[0];
   if(!candidate||expectedId!==candidate.id)
