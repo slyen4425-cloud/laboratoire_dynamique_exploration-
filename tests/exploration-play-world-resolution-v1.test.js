@@ -57,3 +57,17 @@ test('wrong world, missing checkpoint and bad session are rejected before bindin
  await assert.rejects(resolveScopedPlayWorldV1(base),/incompatible/);
  assert.equal(await a.read({universeId:null,...options}),null);
 });
+
+test('legacy unscoped navigation is adopted only after exact revision validation',async()=>{
+ const a=archive(),s=storage(),legacy=storage(),v1=world(),v2=edit(v1),options={sessionId:'legacy-universe'};
+ createNewExplorationPlay(legacy,v1,options);
+ saveExplorationPlayPosition(legacy,v1,{currentAreaId:v1.initialAreaId,x:200,y:180},options);
+ const key=explorationPlayNavigationKey(options.sessionId),before=legacy.getItem(key);
+ const base={storage:s,legacyStorage:legacy,archive:a,universeId:'unv_test1234',...options};
+ await assert.rejects(resolveScopedPlayWorldV1({...base,loadCandidates:async()=>[v2]}),/historique/);
+ assert.equal(s.getItem(key),null);
+ const recovered=await resolveScopedPlayWorldV1({...base,loadCandidates:async()=>[v2,v1]});
+ assert.equal(readExplorationPlay(s,recovered,options).x,200);
+ assert.equal(legacy.getItem(key),before);
+ assert.equal(s.getItem(key),before);
+});
