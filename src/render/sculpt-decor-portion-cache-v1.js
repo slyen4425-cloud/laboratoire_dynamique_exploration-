@@ -18,7 +18,45 @@ export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryB
  let plan=null,signature=[],bytes=0,budget=0,stats={};const entries=new Map();
  const clear=()=>{entries.clear();bytes=0;};
  const evict=()=>{const key=entries.keys().next().value;bytes-=entries.get(key).bytes;entries.delete(key);};
+ let lastWarmup=null;
+ function build(group,scale,resolveImage,allowEviction){
+  if(!group.bounds||group.items.length<2)return null;
+  const b=group.bounds;
+  const left=Math.floor(b.minX*scale)-2,top=Math.floor(b.minY*scale)-2;
+  const w=Math.ceil(b.maxX*scale)+2-left,h=Math.ceil(b.maxY*scale)+2-top,cost=w*h*4;
+  if(!Number.isSafeInteger(cost)||cost<=0||cost>maxEntryBytes||cost>maxBytes||maxEntries<=0)return null;
+  if(!allowEviction&&(bytes+cost>maxBytes||entries.size>=maxEntries))return null;
+  const arts=group.items.map(i=>resolveImage(i));
+  if(!arts.every(Boolean))return null;
+  try{
+   const canvas=createCanvas();canvas.width=w;canvas.height=h;
+   const c=canvas.getContext('2d',{alpha:true});if(!c)throw Error('canvas unavailable');
+   c.setTransform(scale,0,0,scale,-left,-top);
+   for(let i=0;i<group.items.length;i++){const item=group.items[i];c.save();c.translate(item.point.x,item.point.y);paint(c,{...item.args,image:arts[i]});c.restore();}
+   while(entries.size&&(bytes+cost>maxBytes||entries.size>=maxEntries))evict();
+   const entry={canvas,x:left/scale,y:top/scale,width:w/scale,height:h/scale,bytes:cost};
+   entries.set(group,entry);bytes+=cost;return entry;
+  }catch{return null;}
+ }
  return Object.freeze({
+  // Same derived raster entries as draw(), under the same memory budget.
+  // Prioritize the arrival viewport, then prepare the rest of the map.
+  // Do not evict already prepared surfaces during the loading cover.
+  async prewarm(groups,{scale,viewport,resolveImage,yieldFrame=async()=>{},isCurrent=()=>true,batchSize=3}){
+   const visible=g=>g.bounds&&(!viewport||!(g.bounds.maxX<viewport.minX||g.bounds.minX>viewport.maxX||g.bounds.maxY<viewport.minY||g.bounds.minY>viewport.maxY));
+   const eligible=groups.filter(g=>g.bounds&&g.items.length>=2);
+   const ordered=[...eligible.filter(visible),...eligible.filter(g=>!visible(g))];
+   let built=0,reused=0,skipped=0,visited=0;
+   for(const group of ordered){
+    if(plan!==groups||!isCurrent())break;
+    if(entries.has(group))reused++;
+    else if(build(group,scale,resolveImage,false))built++;
+    else skipped++;
+    if(++visited%Math.max(1,batchSize)===0)await yieldFrame();
+   }
+   lastWarmup={built,reused,skipped,eligible:eligible.length,visited,complete:visited===eligible.length&&skipped===0,bytes};
+   return {...lastWarmup};
+  },
   beginFrame(){budget=1;stats={hits:0,builds:0,misses:0,objectsComposited:0,culled:0,fallback:0};},
   plan(objects,keys,describe){
    const next=[objects,...keys];
@@ -38,21 +76,9 @@ export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryB
      if(entry){entries.delete(group);entries.set(group,entry);stats.hits++;}
      else{
       stats.misses++;
-      const left=Math.floor(b.minX*scale)-2,top=Math.floor(b.minY*scale)-2;
-      const w=Math.ceil(b.maxX*scale)+2-left,h=Math.ceil(b.maxY*scale)+2-top,cost=w*h*4;
-      if(budget>0&&Number.isSafeInteger(cost)&&cost>0&&cost<=maxEntryBytes&&cost<=maxBytes&&maxEntries>0){
-       const arts=group.items.map(i=>resolveImage(i));
-       if(arts.every(Boolean)){
-        budget--;
-        try{
-         const canvas=createCanvas();canvas.width=w;canvas.height=h;
-         const c=canvas.getContext('2d',{alpha:true});if(!c)throw Error('canvas unavailable');
-         c.setTransform(scale,0,0,scale,-left,-top);
-         for(let i=0;i<group.items.length;i++){const item=group.items[i];c.save();c.translate(item.point.x,item.point.y);paint(c,{...item.args,image:arts[i]});c.restore();}
-         while(entries.size&&(bytes+cost>maxBytes||entries.size>=maxEntries))evict();
-         entry={canvas,x:left/scale,y:top/scale,width:w/scale,height:h/scale,bytes:cost};entries.set(group,entry);bytes+=cost;stats.builds++;
-        }catch{/* Native fallback: allocation or source failure. */}
-       }
+      if(budget>0){
+       entry=build(group,scale,resolveImage,true);
+       if(entry){budget--;stats.builds++;}
       }
      }
      if(entry){ctx.drawImage(entry.canvas,entry.x,entry.y,entry.width,entry.height);stats.objectsComposited+=group.items.length;continue;}
@@ -60,8 +86,8 @@ export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryB
     for(const {object} of group.items)if(object.transform.y>minY&&object.transform.y<=maxY&&!skipIds.includes(object.id)){stats.fallback++;native(object);}
    }
   },
-  stats(){return {...stats,entries:entries.size,bytes};},
-  clear(){clear();plan=null;signature=[];}
+  stats(){return {...stats,entries:entries.size,bytes,warmup:lastWarmup};},
+  clear(){clear();plan=null;signature=[];lastWarmup=null;}
  });
 }
 
