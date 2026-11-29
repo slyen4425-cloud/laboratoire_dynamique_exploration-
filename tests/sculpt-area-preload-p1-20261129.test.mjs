@@ -130,3 +130,43 @@ test('neighbor cannot consume active budget or adopt stale projection',async()=>
  assert.equal(full.cache.stats().bytes,before.bytes);
  assert.equal(full.cache.stats().totalEvictions,before.totalEvictions);
 });
+
+test('reversible portal retains exact departed raster and consumes it on return without repaint',async()=>{
+ const {cache,paints}=fixture(10000);
+ const a=objects.slice(0,2),b=objects.slice(2,4),ta={},tb={},catalog={},profiles=[];
+ const key=t=>[t,catalog,null,profiles,.8,.1,1];
+ const ga=cache.plan(a,key(ta),describe);
+ await cache.prewarm(ga,{scale:1,resolveImage:art});
+ cache.retainActiveForReturn(tb);
+ const gb=cache.plan(b,key(tb),describe);
+ assert.equal(cache.stats().retainedDepartures,1);
+ assert.equal(cache.stats().retainedEntries,1);
+ assert.ok(cache.stats().standbyBytes>0&&cache.stats().standbyBytes<=2500);
+ await cache.prewarm(gb,{scale:1,resolveImage:art});
+ const before=paints();
+ cache.retainActiveForReturn(ta);
+ assert.equal(cache.plan(a,key(ta),describe),ga);
+ assert.equal(cache.stats().returnAdoptedEntries,1);
+ cache.beginFrame();let composites=0;
+ cache.draw({drawImage(){composites++;}},ga,{scale:1,resolveImage:art,native(){}});
+ assert.equal(composites,1);assert.equal(paints(),before);
+ assert.ok(cache.stats().bytes<=10000);
+});
+test('retention uses spare capacity, never blocks active loading, and rejects changed geometry',async()=>{
+ const {cache}=fixture(4000);
+ const a=objects.slice(0,2),b=objects.slice(2,4),ta={},tb={},catalog={},profiles=[];
+ const key=(t,s=1)=>[t,catalog,null,profiles,.8,.1,s];
+ const ga=cache.plan(a,key(ta),describe);
+ await cache.prewarm(ga,{scale:1,resolveImage:art});
+ cache.retainActiveForReturn(tb);
+ const gb=cache.plan(b,key(tb),describe);
+ assert.ok(cache.stats().standbyBytes<=1000);
+ await cache.prewarm(gb,{scale:1,resolveImage:art});
+ assert.equal(cache.stats().retainedDepartures,1);
+ cache.retainActiveForReturn(ta);
+ const stale=cache.plan(a,key(ta,2),describe);
+ assert.notEqual(stale,ga);
+ assert.equal(cache.stats().returnAdoptedEntries,0);
+ assert.equal(cache.stats().standbyBytes,0);
+ assert.ok(cache.stats().bytes<=4000);
+});
