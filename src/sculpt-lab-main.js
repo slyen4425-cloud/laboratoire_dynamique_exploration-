@@ -1478,7 +1478,16 @@ const sculptStaticSpriteCache=createSculptStaticSpriteCacheV1();
 // Diagnostic A/B switch only; never stored in a WorldDocument.
 const sculptStaticSpriteCacheEnabled=new URL(document.URL).searchParams.get('auditStaticSpriteCache')==='on';
 let sculptDecorPortionsOverride=new URL(document.URL).searchParams.get('auditDecorPortions');
-const sculptDecorPortions=createSculptDecorPortionCacheV1();
+// Audit-only fixed budgets; production stays at the conservative 48 MiB.
+// No automatic allocation of desktop-sized caches on mobile.
+const sculptDecorAuditParams=new URL(document.URL).searchParams;
+const sculptDecorAuditMiB=Number(sculptDecorAuditParams.get('auditDecorBudget'));
+const sculptDecorBudgetMiB=[48,96,128,256].includes(sculptDecorAuditMiB)?sculptDecorAuditMiB:48;
+const sculptDecorPortions=createSculptDecorPortionCacheV1({
+ maxBytes:sculptDecorBudgetMiB*1024*1024,
+ maxEntries:Math.floor(96*sculptDecorBudgetMiB/48),
+ protectVisible:sculptDecorAuditParams.get('auditDecorEviction')!=='legacy'
+});
 function sculptDecorPortionsEnabled(){
  return sculptDecorPortionsActiveV1({navigation:navigationTesting,worldMounted:sculptWorldAreaMounted,
   playing:sculptPlayActive,interior:!!activeInteriorId||!!sculptWorldCurrentInterior(),
