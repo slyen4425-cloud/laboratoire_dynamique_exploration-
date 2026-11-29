@@ -140,6 +140,10 @@ try{
   try{return await sample();}finally{await send('Input.dispatchKeyEvent',{...key,type:'keyUp'});}
  }
  const initialFrames=preloadAudit?await sampleMotion():null;
+ // Non-benchmark native smoke: prove speculative neighbor scenes are
+ // actually consumed by the canonical portal, then rotate on arrival.
+ if(!preloadAudit)await waitFor("(()=>{const n=window.__sculptObjectsProbe().neighborWarmup;return n.sourceId==="+JSON.stringify(fixture.from)+"&&n.sceneIds.includes("+JSON.stringify(fixture.to)+")})()", 'prepared directly linked destination');
+
  const arrived=areaId=>"(()=>{const p=window.__sculptPlayProbe?.();const saved=JSON.parse(localStorage.getItem('gensrpg.exploration.play.navigation.v1:'+"
   +JSON.stringify(sessionId)+")||'null');return p?.areaId==="+JSON.stringify(areaId)+"&&saved?.currentAreaId===p.areaId?{probe:p,saved}:null})()";
  async function walkTo(areaId){
@@ -156,6 +160,8 @@ try{
  const crossed=await walkTo(fixture.to);
  await waitFor(coverReady(),'native return Portal scene ready');
  const portalMs=Date.now()-portalStart;
+ if(!preloadAudit)await waitFor("(()=>{const n=window.__sculptObjectsProbe().neighborWarmup;return n.sourceId==="+JSON.stringify(fixture.to)+"&&n.sceneHits>=1&&n.sceneIds.includes("+JSON.stringify(fixture.from)+")})()", 'neighbor scene consumed and reverse destination prepared');
+
  const portalWarmup=await evaluate('window.__sculptPlayProbe().areaPreload');
  if(preloadAudit&&mode==='on'&&portalWarmup?.areaId!==fixture.to)throw Error('P1 portal did not prewarm arrival');
  const portalFrames=preloadAudit?await sampleMotion():null;
