@@ -17,8 +17,10 @@ export function planSculptDecorPortionsV1(objects,describe,{maxObjects=12,maxSpa
 export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryBytes=8*1024*1024,maxEntries=96,createCanvas=()=>document.createElement('canvas'),paint=paintSculptStaticObjectV1}={}){
  let plan=null,signature=[],bytes=0,budget=0,stats={};const entries=new Map();
  const clear=()=>{entries.clear();bytes=0;};
- const evict=()=>{const key=entries.keys().next().value;bytes-=entries.get(key).bytes;entries.delete(key);};
- let lastWarmup=null;
+ const evict=()=>{const key=entries.keys().next().value;bytes-=entries.get(key).bytes;entries.delete(key);totalEvictions++;};
+ let lastWarmup=null,planBuilds=0,totalBuilds=0,totalEvictions=0,totalHits=0,invalidations=0,invalidatedBytes=0;
+ const changedKeys={};
+ const keyNames=['objects','terrain','catalog','lighting','shadowProfiles','pitch','shear','scale'];
  function build(group,scale,resolveImage,allowEviction){
   if(!group.bounds||group.items.length<2)return null;
   const b=group.bounds;
@@ -35,7 +37,7 @@ export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryB
    for(let i=0;i<group.items.length;i++){const item=group.items[i];c.save();c.translate(item.point.x,item.point.y);paint(c,{...item.args,image:arts[i]});c.restore();}
    while(entries.size&&(bytes+cost>maxBytes||entries.size>=maxEntries))evict();
    const entry={canvas,x:left/scale,y:top/scale,width:w/scale,height:h/scale,bytes:cost};
-   entries.set(group,entry);bytes+=cost;return entry;
+   entries.set(group,entry);bytes+=cost;totalBuilds++;return entry;
   }catch{return null;}
  }
  return Object.freeze({
@@ -61,7 +63,8 @@ export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryB
   plan(objects,keys,describe){
    const next=[objects,...keys];
    if(!plan||next.length!==signature.length||next.some((x,i)=>x!==signature[i])){
-    clear();signature=next;plan=planSculptDecorPortionsV1(objects,describe);
+    if(plan){invalidations++;invalidatedBytes+=bytes;for(let i=0;i<Math.max(next.length,signature.length);i++)if(next[i]!==signature[i]){const k=keyNames[i]??String(i);changedKeys[k]=(changedKeys[k]??0)+1;}}
+    clear();signature=next;plan=planSculptDecorPortionsV1(objects,describe);planBuilds++;
    }
    return plan;
   },
@@ -73,7 +76,7 @@ export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryB
      const b=group.bounds;
      if(viewport&&(b.maxX+padding<viewport.minX||b.minX-padding>viewport.maxX||b.maxY+padding<viewport.minY||b.minY-padding>viewport.maxY)){stats.culled+=group.items.length;continue;}
      let entry=entries.get(group);
-     if(entry){entries.delete(group);entries.set(group,entry);stats.hits++;}
+     if(entry){entries.delete(group);entries.set(group,entry);stats.hits++;totalHits++;}
      else{
       stats.misses++;
       if(budget>0){
@@ -86,7 +89,7 @@ export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryB
     for(const {object} of group.items)if(object.transform.y>minY&&object.transform.y<=maxY&&!skipIds.includes(object.id)){stats.fallback++;native(object);}
    }
   },
-  stats(){return {...stats,entries:entries.size,bytes,warmup:lastWarmup};},
+  stats(){return {...stats,entries:entries.size,bytes,warmup:lastWarmup,planBuilds,totalBuilds,totalEvictions,totalHits,invalidations,invalidatedBytes,changedKeys:{...changedKeys}};},
   clear(){clear();plan=null;signature=[];lastWarmup=null;}
  });
 }
