@@ -7637,12 +7637,14 @@ async function installSculptPlayMode(access=sculptWorldAccess){
   try{
     const world=playOptions?await resolveScopedPlayWorldV1({
       storage:worldStorage,universeId:sculptUniverseId,sessionId:playOptions.sessionId,
+      legacyStorage:window.localStorage,
       loadCandidates:async id=>{
         const draft=await access.readDraft();
         if(draft?.id===id){
           // Direct lab play can start from an unarchived exact draft.
           const fingerprint=playWorldFingerprint(draft);
-          const saved=JSON.parse(worldStorage.getItem(explorationPlayNavigationKey(playOptions.sessionId)));
+          const key=explorationPlayNavigationKey(playOptions.sessionId);
+          const saved=JSON.parse(worldStorage.getItem(key)??(sculptUniverseId!==null?window.localStorage.getItem(key):null));
           if(fingerprint===saved?.worldFingerprint)return [draft];
         }
         return access.readPlayCandidates(id);
