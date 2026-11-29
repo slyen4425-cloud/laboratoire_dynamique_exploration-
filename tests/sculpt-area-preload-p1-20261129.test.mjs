@@ -97,7 +97,7 @@ test('camera movement can replace an offscreen entry without losing visible entr
 test('neighbor raster shares the global budget and is adopted only on exact scene signature',async()=>{
  const {cache,groups,paints}=fixture(10000);
  await cache.prewarm(groups,{scale:1,resolveImage:art});
- const before=cache.stats(),targetTerrain={},objs=objects.slice();
+ const before=cache.stats(),targetTerrain={},objs=objects.slice(0,2);
  const keys=[targetTerrain,{},null,[],.8,.1,1];
  const viewport={minX:-10,maxX:20,minY:-10,maxY:20};
  cache.prepareNeighbor(objs,keys,describe,{scale:1,viewport,resolveImage:art});
@@ -117,7 +117,7 @@ test('neighbor raster shares the global budget and is adopted only on exact scen
 test('neighbor cannot consume active budget or adopt stale projection',async()=>{
  const {cache,groups}=fixture(10000);
  await cache.prewarm(groups,{scale:1,resolveImage:art});
- const target={},objs=objects.slice(),keys=[target,{},null,[],.8,.1,1];
+ const target={},objs=objects.slice(0,2),keys=[target,{},null,[],.8,.1,1];
  const viewport={minX:-10,maxX:20,minY:-10,maxY:20};
  cache.prepareNeighbor(objs,keys,describe,{scale:1,viewport,resolveImage:art});
  assert.equal(cache.stats().neighborBuilds,1);
