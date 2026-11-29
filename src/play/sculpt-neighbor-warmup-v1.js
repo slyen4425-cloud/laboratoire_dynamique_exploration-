@@ -39,7 +39,14 @@ export function createSculptNeighborWarmupV1({schedule,isCurrent,prepare,load,pr
   // Keep only the active area's prepared scene plus directly linked neighbors.
   // Derived scene retention is bounded to maxAreas+1, not the entire world.
   const areas=[...ids].map(id=>next.world.areas.find(area=>area.id===id));
-  const keep=new Set([next.world.areas.find(a=>a.id===next.sourceId),...areas]);
+  const activeArea=next.world.areas.find(a=>a.id===next.sourceId);
+  // The mounted native scene is the same immutable projection that the
+  // Portal must receive on return. Never synthesize a second identity.
+  if(activeArea&&next.activeScene&&Object.isFrozen(next.world)&&Object.isFrozen(activeArea)&&Object.isFrozen(next.activeScene)){
+   const prior=scenes.get(activeArea);
+   if(prior?.scene!==next.activeScene)scenes.set(activeArea,{scene:next.activeScene,assets:[]});
+  }
+  const keep=new Set([activeArea,...areas]);
   for(const area of scenes.keys())if(!keep.has(area))scenes.delete(area);
   targets=[];
   for(const area of areas){
@@ -83,6 +90,9 @@ export function createSculptNeighborWarmupV1({schedule,isCurrent,prepare,load,pr
   });}catch{pending=false;}
  }
  return Object.freeze({pump,
+  rememberActive(next){
+   if(next?.world&&next.sourceId&&!same(context,next))reset(next);
+  },
   get(area,next){
    if(!same(context,next)||!area)return null;
    const hit=scenes.get(area);
