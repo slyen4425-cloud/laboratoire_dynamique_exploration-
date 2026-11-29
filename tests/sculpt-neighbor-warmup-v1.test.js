@@ -63,3 +63,20 @@ test('canonical play mount freezes a validated JSON world in place without copyi
  assert.ok(Object.isFrozen(area.objects[0].transform));
  assert.throws(()=>{area.objects[0].transform.x=99;},TypeError);
 });
+
+test('initial mounted scene is retained and returned by canonical reverse portal',async()=>{
+ const [a,b]=['a','b'].map(id=>Object.freeze({id}));
+ const world=Object.freeze({areas:[a,b],portals:[{enabled:true,sourceAreaId:'a',targetAreaId:'b'},{enabled:true,sourceAreaId:'b',targetAreaId:'a'}]});
+ const active=Object.freeze({id:'a',terrain:{}});
+ let current={world,sourceId:'a',activeScene:active,catalog:{},materialRegistry:{}};
+ const queue=[],pruned=[];
+ const w=createSculptNeighborWarmupV1({schedule:f=>queue.push(f),isCurrent:c=>c.sourceId===current.sourceId,prepare(area){return {scene:Object.freeze({id:area.id}),assets:[]};},load(){},pruneVisual(scenes){pruned.push(scenes);}});
+ w.rememberActive(current);
+ w.pump(current);await queue.shift()({timeRemaining:()=>10});
+ const bScene=w.get(b,current);assert.ok(bScene);
+ current={...current,sourceId:'b',activeScene:bScene};
+ w.rememberActive(current);
+ assert.equal(w.get(a,current),active);
+ assert.ok(pruned.at(-1).includes(bScene));assert.ok(pruned.at(-1).includes(active));
+ assert.deepEqual(w.stats().sceneIds.sort(),['a','b']);
+});
