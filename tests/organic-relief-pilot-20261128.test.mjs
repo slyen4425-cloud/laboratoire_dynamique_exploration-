@@ -304,3 +304,14 @@ test('C9 real playable map borders can use organic contours without fringe',()=>
  assert.ok(p.edges.some(e=>e.a[0]!==e.b[0]&&e.a[1]!==e.b[1]));
  assert.equal(JSON.stringify(m),before);
 });
+
+test('C10 loaded routes and invisible navigation corridors do not disable organic relief',()=>{
+ const m=t([[0,0,0],[0,4,0],[0,0,0]]);
+ const options={texture:{width:32},rock:{},allowInvisibleCorridors:true,paintRoutesReady:true,paintSurface:{routes:[{}]}};
+ const corridor={navigationOnly:true};
+ assert.equal(organicReliefPreviewBlockReason({...m,ramps:[corridor]},options),'');
+ assert.match(organicReliefPreviewBlockReason({...m,ramps:[{}]},options),/Pentes/);
+ assert.match(organicReliefPreviewBlockReason({...m,ramps:[{...corridor,support:'footbridge'}]},options),/Pentes/);
+ assert.match(organicReliefPreviewBlockReason(m,{...options,paintRoutesReady:false}),/routes/);
+ assert.match(organicReliefPreviewBlockReason({...m,spheres:[{}]},options),/Pentes/);
+});
