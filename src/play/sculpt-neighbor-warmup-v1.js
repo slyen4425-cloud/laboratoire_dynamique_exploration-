@@ -13,8 +13,8 @@ export function freezeSculptPlayWorldV1(world){
  }
  freeze(world);return world;
 }
-export function createSculptNeighborWarmupV1({schedule,isCurrent,prepare,load,maxAreas=2,maxAssets=24}){
- let context=null,targets=[],tasks=[],pending=false,scenes=new Map(),attempted=new Set(),loadedKeys=new Set();
+export function createSculptNeighborWarmupV1({schedule,isCurrent,prepare,load,prepareVisual=null,pruneVisual=null,maxAreas=2,maxAssets=24}){
+ let context=null,targets=[],tasks=[],visuals=[],pending=false,scenes=new Map(),attempted=new Set(),loadedKeys=new Set();
  let stats={prepared:0,loaded:0,failed:0,reused:0,transitions:0,sceneHits:0};
  const sameRevision=(a,b)=>a&&b&&a.world===b.world&&a.catalog===b.catalog&&a.materialRegistry===b.materialRegistry;
  const same=(a,b)=>sameRevision(a,b)&&a.sourceId===b.sourceId;
@@ -28,7 +28,7 @@ export function createSculptNeighborWarmupV1({schedule,isCurrent,prepare,load,ma
   else stats.transitions++;
   // Work budget is per neighborhood, not per entire adventure. Old tasks
   // cannot starve the next neighborhood after a Portal crossing.
-  context=next;attempted=new Set();tasks=[];
+  context=next;attempted=new Set();tasks=[];visuals=[];
   const ids=new Set();
   for(const portal of next.world.portals??[]){
    if(portal.enabled!==true||portal.sourceAreaId!==next.sourceId||portal.targetAreaId===next.sourceId)continue;
@@ -44,14 +44,15 @@ export function createSculptNeighborWarmupV1({schedule,isCurrent,prepare,load,ma
   targets=[];
   for(const area of areas){
    const prior=scenes.get(area);
-   if(prior){stats.reused++;enqueue(prior.assets);}
+   if(prior){stats.reused++;enqueue(prior.assets);if(prepareVisual)visuals.push(area);}
    else targets.push(area);
   }
+  pruneVisual?.(areas.map(area=>scenes.get(area)?.scene).filter(Boolean));
  }
  function pump(next){
   if(!next?.world||!next.sourceId||!isCurrent(next))return;
   if(!same(context,next))reset(next);
-  if(pending||(!targets.length&&!tasks.length))return;
+  if(pending||(!targets.length&&!tasks.length&&!visuals.length))return;
   const captured=context;pending=true;
   try{schedule(async deadline=>{
    try{
@@ -63,10 +64,17 @@ export function createSculptNeighborWarmupV1({schedule,isCurrent,prepare,load,ma
       if(Object.isFrozen(captured.world)&&Object.isFrozen(area)&&Object.isFrozen(result.scene))
        scenes.set(area,{scene:result.scene,assets:result.assets??[]});
       stats.prepared++;enqueue(result.assets);
+      if(prepareVisual&&scenes.has(area))visuals.push(area);
      }catch{stats.failed++;}
      return;
     }
-    if(attempted.size>=maxAssets){tasks=[];return;}
+    if(attempted.size>=maxAssets)tasks=[];
+    if(!tasks.length&&visuals.length){
+     const area=visuals[0],record=scenes.get(area);
+     try{if(!record||prepareVisual(area,record.scene,captured))visuals.shift();}
+     catch{visuals.shift();stats.failed++;}
+     return;
+    }
     const task=tasks.shift();if(!task||attempted.has(task.key)||loadedKeys.has(task.key))return;
     attempted.add(task.key);
     try{await load(task,captured);if(sameRevision(context,captured)){loadedKeys.add(task.key);stats.loaded++;}}
@@ -81,6 +89,6 @@ export function createSculptNeighborWarmupV1({schedule,isCurrent,prepare,load,ma
    if(hit)stats.sceneHits++;
    return hit?.scene??null;
   },
-  stats(){return {...stats,scenes:scenes.size,attempted:attempted.size,loadedKeys:loadedKeys.size,sourceId:context?.sourceId??null,sceneIds:[...scenes.keys()].map(a=>a.id),pending};}
+  stats(){return {...stats,scenes:scenes.size,attempted:attempted.size,loadedKeys:loadedKeys.size,sourceId:context?.sourceId??null,sceneIds:[...scenes.keys()].map(a=>a.id),visualPending:visuals.length,pending};}
  });
 }
