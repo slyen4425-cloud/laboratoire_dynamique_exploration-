@@ -7201,8 +7201,9 @@ function sculptPortalMarkerTexture(materialId){
 // Only the Portal HUD preview is cached. The actual traversal still validates
 // the destination independently, so no stale readiness can permit entry.
 const sculptPortalPreviewReadiness=createSculptPlaySceneReadinessCacheV1(sculptWorldAreaScene);
+let sculptMountedWorldScene=null;
 function sculptNeighborContext(){
- return {world:sculptWorldDraft,sourceId:sculptWorldAreaId,
+ return {world:sculptWorldDraft,sourceId:sculptWorldAreaId,activeScene:sculptMountedWorldScene,
   catalog:activeSculptObjectCatalog(),materialRegistry:activeSculptMaterialRegistry()};
 }
 const sculptNeighborWarmup=createSculptNeighborWarmupV1({
@@ -7412,6 +7413,7 @@ function mountWorldSculptArea(areaId,validatedScene=null){
   // Use the already validated destination scene after a real Portal. Rebuilding
   // it two or three times on the same transition blocks Android's render thread.
   const scene=validatedScene??sculptWorldAreaScene(area,sculptGraphicContext());
+  sculptMountedWorldScene=scene;
   sculptWorldAreaId=areaId;
   activeInteriorId=null;sculptInteriors=Object.freeze([]);
   outsideAreaSnapshot=null;
@@ -7562,8 +7564,13 @@ async function traverseSculptWorldPortal(){
       :sculptWorldAreaScene(document.areas.find(a=>a.id===transition.currentAreaId),sculptGraphicContext());
     if(!destinationScene)throw Error('Scene de destination invalide');
     const mountDestination=()=>{
+      const canReturn=sculptPlayActive&&target.kind==='exterior'&&sculptWorldArea()?.kind==='exterior'&&
+        document.portals.some(p=>p.enabled===true&&p.sourceAreaId===target.id&&p.targetAreaId===sculptWorldAreaId);
+      if(canReturn&&sculptDecorAuditParams.get('auditAreaPreload')!=='off'&&sculptDecorAuditParams.get('auditReturnRaster')!=='off')
+        sculptDecorPortions.retainActiveForReturn(destinationScene.terrain);
       if(navigationTesting)setNavigationTesting(false);
       mountWorldSculptArea(transition.currentAreaId,destinationScene);
+      if(sculptPlayActive)sculptNeighborWarmup.rememberActive(sculptNeighborContext());
       setNavigationTesting(true);
     };
     // Tester is an authoring transition: acknowledge the current WorldDocument
@@ -7764,6 +7771,7 @@ async function installSculptPlayMode(access=sculptWorldAccess){
     }
     playPositionWriter=createExplorationPlayProgressWriter(worldStorage,world,playOptions);
     sculptPlayActive=true;
+    sculptNeighborWarmup.rememberActive(sculptNeighborContext());
     setImmersive(true);
     setNavigationTesting(true);
     if(!navigationTesting||!navActor)
