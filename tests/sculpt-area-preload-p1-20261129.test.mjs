@@ -71,8 +71,8 @@ test('saturated viewport never evicts visible surfaces across depth passes',asyn
   cache.beginFrame();
   const opts={scale:1,viewport,resolveImage:art,native(){native++;}};
   const ctx={drawImage(){composites++;}};
-  cache.draw(ctx,groups,{...opts,maxY:2.5});
-  cache.draw(ctx,groups,{...opts,minY:2.5});
+  cache.draw(ctx,groups,{...opts,maxY:3.5});
+  cache.draw(ctx,groups,{...opts,minY:3.5});
  }
  const after=cache.stats();
  assert.equal(after.totalEvictions,before.totalEvictions);
