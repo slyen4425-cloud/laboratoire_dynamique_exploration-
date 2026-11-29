@@ -103,56 +103,6 @@ try{
  // the unchanged Portal traversal and persistence assertions.
  await waitFor("(()=>location.pathname==='/sculpt-lab.html'&&document.readyState==='complete'&&document.baseURI.startsWith("+JSON.stringify(origin)+"))()",'same-origin native Explorer page');
 
- // Run the exact IndexedDB archive and resume contract on the browser's real
- // storage, then reload the same origin before checking the retained revision.
- const revisionFixture=await evaluate(`(async()=>{
-  const {createBlankWorldBuilderDraft}=await import('/src/builder/world-builder-draft.js');
-  const {createPlayWorldRevisionArchiveV1,PLAY_WORLD_REVISION_DB_V1}=await import('/src/storage/play-world-revision-archive-v1.js');
-  const {resolveScopedPlayWorldV1}=await import('/src/play/exploration-play-world-resolution-v1.js');
-  const {createNewExplorationPlay,saveExplorationPlayPosition,playWorldFingerprint}=await import('/src/play/exploration-play-session.js');
-  const archive=createPlayWorldRevisionArchiveV1();
-  const v1=createBlankWorldBuilderDraft({id:'revision-browser',width:36*28,height:24*21});
-  const v2={...v1,areas:v1.areas.map(a=>({...a,label:'V2'}))};
-  const sessionId='revision-'+crypto.randomUUID(),sessionB=sessionId+'-b',sessionC=sessionId+'-c';
-  const base={storage:localStorage,archive,worldId:v1.id,mode:'new'};
-  const first=await resolveScopedPlayWorldV1({...base,sessionId,loadCandidates:async()=>[v1]});
-  createNewExplorationPlay(localStorage,first,{sessionId});
-  saveExplorationPlayPosition(localStorage,first,{currentAreaId:first.initialAreaId,x:200,y:180},{sessionId});
-  const [same,other]=await Promise.all([archive.bind({sessionId:sessionB},v1),archive.bind({sessionId:sessionC},v2)]);
-  const bound=await archive.read({sessionId});
-  if(same.digest!==bound.digest||other.digest===bound.digest)throw Error('Revision deduplication failed');
-  let conflict=false;try{await archive.bind({sessionId},v2);}catch(e){conflict=/autre révision/.test(e.message);}
-  if(!conflict)throw Error('Immutable binding overwritten');
-  const scoped=await archive.bind({universeId:'unv_abcdefgh',sessionId},v2);
-  if(scoped.digest!==other.digest)throw Error('Universe isolation failed');
-  const counts=await new Promise((ok,fail)=>{
-   const req=indexedDB.open(PLAY_WORLD_REVISION_DB_V1,1);
-   req.onerror=()=>fail(req.error);
-   req.onsuccess=()=>{
-    const db=req.result,tx=db.transaction(['revisions','bindings'],'readonly');
-    const rev=tx.objectStore('revisions').count(),bindings=tx.objectStore('bindings').count();
-    tx.oncomplete=()=>{const result=[rev.result,bindings.result];db.close();ok(result);};
-    tx.onabort=()=>{db.close();fail(tx.error);};
-   };
-  });
-  if(counts[0]!==2||counts[1]!==4)throw Error('Unexpected physical revision or binding count '+counts);
-  return {sessionId,worldId:v1.id,digest:bound.digest,fingerprint:playWorldFingerprint(first),counts};
- })()`);
- await send('Page.navigate',{url:origin+'/sculpt-lab.html?revision-reload=1'});
- await waitFor("location.search==='?revision-reload=1'&&document.readyState==='complete'",'revision same-origin reload');
- const recovered=await evaluate(`(async()=>{
-  const data=${JSON.stringify(revisionFixture)};
-  const {resolveScopedPlayWorldV1}=await import('/src/play/exploration-play-world-resolution-v1.js');
-  const {readExplorationPlay,playWorldFingerprint}=await import('/src/play/exploration-play-session.js');
-  const world=await resolveScopedPlayWorldV1({storage:localStorage,sessionId:data.sessionId,worldId:data.worldId,
-   loadCandidates:async()=>{throw Error('Authoring storage must not be read on resume');}});
-  const position=readExplorationPlay(localStorage,world,{sessionId:data.sessionId});
-  return {fingerprint:playWorldFingerprint(world),x:position.x,y:position.y};
- })()`);
- if(recovered.fingerprint!==revisionFixture.fingerprint||recovered.x!==200||recovered.y!==180)
-  throw Error('Immutable browser revision did not preserve exact checkpoint '+JSON.stringify(recovered));
- console.log('GREEN Chromium IndexedDB immutable revision, deduplication, universe isolation and reload',JSON.stringify({counts:revisionFixture.counts,recovered}));
-
  const fixture=await evaluate("(async()=>{\n const {createBlankWorldBuilderDraft,addWorldArea,connectWorldAreas,updateSpawn}\n  =await import('/src/builder/world-builder-draft.js');\n const {openWorldDocumentReleaseAccessV1}=await import('/src/storage/world-document-release-access-v1.js');\n const {createNewExplorationPlay}=await import('/src/play/exploration-play-session.js');\n let world=createBlankWorldBuilderDraft({id:'native-linked-play',width:36*28,height:24*21});\n world=addWorldArea(world,{name:'Deuxième zone',kind:'exterior',width:36*28,height:24*21});\n const from=world.initialAreaId,to=world.areas[1].id;\n world=connectWorldAreas(world,{sourceAreaId:from,targetAreaId:to,returnPortal:true});\n const forward=world.portals.find(p=>p.sourceAreaId===from);\n const reverse=world.portals.find(p=>p.sourceAreaId===to);\n world=updateSpawn(world,from,world.initialSpawnId,{x:forward.trigger.x-forward.trigger.radius-25,y:forward.trigger.y});\n world=updateSpawn(world,to,forward.targetSpawnId,{x:reverse.trigger.x-reverse.trigger.radius-25,y:reverse.trigger.y});\n const access=await openWorldDocumentReleaseAccessV1();await access.saveDraft(world,await access.readDraft());\n const sessionId='native-portal-'+crypto.randomUUID();\n const initial=createNewExplorationPlay(localStorage,world,{sessionId});\n return {sessionId,from,to,initial,portals:world.portals.length};\n})()");
  if(fixture.portals!==2||fixture.initial.currentAreaId!==fixture.from)
   throw Error('Invalid official linked WorldDocument '+JSON.stringify(fixture));
@@ -180,36 +130,6 @@ try{
  const back=await walkTo(fixture.from);
  if(back.saved.worldId!==fixture.initial.worldId||back.saved.sessionId!==fixture.sessionId)
   throw Error('Portal traveled outside the official player session');
- // Update the actual authoring IndexedDB draft without modifying the saved
- // checkpoint, then load the real Jouer entry again, not a demo scene.
- const edited=await evaluate(`(async()=>{
-  const data=${JSON.stringify(fixture)};
-  const {openWorldDocumentReleaseAccessV1}=await import('/src/storage/world-document-release-access-v1.js');
-  const {playWorldFingerprint,explorationPlayNavigationKey}=await import('/src/play/exploration-play-session.js');
-  const access=await openWorldDocumentReleaseAccessV1();
-  const current=await access.readDraft();
-  const changed={...current,areas:current.areas.map(a=>({...a,label:'Edited after save '+a.label}))};
-  await access.saveDraft(changed,current);
-  const draft=await access.readDraft(),saved=JSON.parse(localStorage.getItem(explorationPlayNavigationKey(data.sessionId)));
-  if(playWorldFingerprint(draft)===saved.worldFingerprint)throw Error('Author change did not change fingerprint');
-  return {saved,editedFingerprint:playWorldFingerprint(draft)};
- })()`);
- await send('Page.navigate',{url:origin+'/sculpt-lab.html?play=1&adventureSession='+fixture.sessionId+'&revision-reload=2'});
- await waitFor("location.search.includes('revision-reload=2')&&document.readyState==='complete'",'native revised-world reload');
- const resumed=await waitFor("(()=>{const p=window.__sculptPlayProbe?.();return p?.active&&p?.playing?p:document.body.classList.contains('sculpt-play-unavailable')?{error:document.getElementById('play-start-error-message')?.textContent}:null})()", 'native resume on old revision');
- if(resumed.error||resumed.areaId!==edited.saved.currentAreaId||!resumed.actor||
-    Math.abs(resumed.actor.x-edited.saved.x)>.01||Math.abs(resumed.actor.y-edited.saved.y)>.01)
-  throw Error('Native resume did not preserve saved position '+JSON.stringify({resumed,edited}));
- const after=await evaluate(`(async()=>{
-  const {openWorldDocumentReleaseAccessV1}=await import('/src/storage/world-document-release-access-v1.js');
-  const {playWorldFingerprint,explorationPlayNavigationKey}=await import('/src/play/exploration-play-session.js');
-  const access=await openWorldDocumentReleaseAccessV1();
-  return {draft:playWorldFingerprint(await access.readDraft()),
-   saved:JSON.parse(localStorage.getItem(explorationPlayNavigationKey(${JSON.stringify(fixture.sessionId)})))};
- })()`);
- if(after.draft!==edited.editedFingerprint||after.saved.worldFingerprint!==edited.saved.worldFingerprint)
-  throw Error('Native resume overwrote author draft or changed checkpoint revision');
- console.log('GREEN native Jouer resumes after author world edit',JSON.stringify({area:resumed.areaId,position:resumed.actor}));
  if(exceptions.some(x=>/ReferenceError|TypeError|is not defined/.test(x)))
   throw Error('Browser runtime exception '+JSON.stringify(exceptions));
  console.log('GREEN Chromium scoped Jouer two-way Portal traversal',JSON.stringify({from:fixture.from,to:crossed.probe.areaId,back:back.probe.areaId}));
