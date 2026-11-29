@@ -4186,6 +4186,7 @@ const sculptPlayObjectDrawCache=createSculptPlayObjectDrawCacheV1(
   placements=>resolveWorldObjectPlacements(placements,activeSculptObjectCatalog()));
 // Shared native plan: gameplay and loading cover must use identical keys,
  // geometry, depth grouping and raster scale.
+function sculptDecorRasterScale(){return Math.min(2,window.devicePixelRatio||1)*zoom;}
 function planSculptDecorForView(objects,projection,scale){
  const lighting=currentSculptLighting(),profiles=currentWorldShadowProfiles();
  return sculptDecorPortions.plan(objects,[terrain,activeSculptObjectCatalog(),lighting,profiles,projection.pitch,projection.shear,scale],object=>{
@@ -4208,14 +4209,14 @@ function resolveSculptDecorArt(item){
 let sculptAreaPreloadStatus=null;
 async function prewarmSculptActiveArea(){
  if(new URL(document.URL).searchParams.get('auditAreaPreload')==='off'||!sculptDecorPortionsEnabled()||!Object.isFrozen(terrain))return;
- const area=sculptWorldAreaId,initialTerrain=terrain,projection=cameraView(),scale=Math.min(2,window.devicePixelRatio||1)*zoom;
+ const area=sculptWorldAreaId,initialTerrain=terrain,projection=cameraView(),scale=sculptDecorRasterScale();
  const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:true});
  const groups=planSculptDecorForView(objects,projection,scale);
  const {width,height}=dimensions();
  const viewport={minX:-pan.x/zoom,maxX:(width-pan.x)/zoom,minY:-pan.y/zoom,maxY:(height-pan.y)/zoom};
  const started=performance.now();
  const result=await sculptDecorPortions.prewarm(groups,{scale,viewport,resolveImage:resolveSculptDecorArt,
-  isCurrent:()=>sculptWorldAreaId===area&&terrain===initialTerrain&&Math.min(2,window.devicePixelRatio||1)*zoom===scale&&cameraView().pitch===projection.pitch&&cameraView().shear===projection.shear,
+  isCurrent:()=>sculptWorldAreaId===area&&terrain===initialTerrain&&sculptDecorRasterScale()===scale&&cameraView().pitch===projection.pitch&&cameraView().shear===projection.shear,
   yieldFrame:()=>new Promise(resolve=>requestAnimationFrame(resolve))});
  sculptAreaPreloadStatus={areaId:area,ms:performance.now()-started,...result};
 }
@@ -4223,10 +4224,14 @@ function drawPreviewObjects(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipS
   const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:navigationTesting});
   const projection=cameraView();
   if(sculptDecorPortionsEnabled()){
-    const matrix=ctx.getTransform();
-    if(matrix.a===matrix.d&&matrix.a>0&&matrix.b===0&&matrix.c===0&&Object.isFrozen(terrain)){
-      const groups=planSculptDecorForView(objects,projection,matrix.a);
-      sculptDecorPortions.draw(ctx,groups,{minY,maxY,skipIds:[skipBridgeId,skipStairId],viewport:previewObjectViewport,scale:matrix.a,padding:4/Math.max(.32,zoom),
+    const matrix=ctx.getTransform(),scale=sculptDecorRasterScale();
+    // The Canvas implementation may round transform coefficients internally.
+    // Use the same native DPR*zoom key for both depth passes and warmup;
+    // refuse any truly different transform rather than changing quality.
+    const close=v=>Math.abs(v-scale)<=Math.max(1,scale)*1e-6;
+    if(close(matrix.a)&&close(matrix.d)&&scale>0&&matrix.b===0&&matrix.c===0&&Object.isFrozen(terrain)){
+      const groups=planSculptDecorForView(objects,projection,scale);
+      sculptDecorPortions.draw(ctx,groups,{minY,maxY,skipIds:[skipBridgeId,skipStairId],viewport:previewObjectViewport,scale,padding:4/Math.max(.32,zoom),
         native:object=>drawPreviewObject(object,{projection}),resolveImage:resolveSculptDecorArt});
       return;
     }
@@ -4325,8 +4330,9 @@ if($('world-light-enabled')){
  $('world-light-reset').addEventListener('click',()=>commitSculptLighting(null));
  syncSculptLightingControls();
 }
+const emptyWorldShadowProfiles=Object.freeze([]);
 function currentWorldShadowProfiles(){
- return sculptWorldDraft?(sculptWorldDraft.objectShadowProfiles??[]):sculptStandaloneShadowProfiles;
+ return sculptWorldDraft?(sculptWorldDraft.objectShadowProfiles??emptyWorldShadowProfiles):sculptStandaloneShadowProfiles;
 }
 function selectedShadowVisualAssetId(){
  const selected=placedObjects.find(item=>item.id===objectSelectedId);
