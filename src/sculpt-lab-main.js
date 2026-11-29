@@ -138,7 +138,7 @@ import {describeWorldAreaSpawnsForEditorV1,describeWorldAreaIncomingPortalsForEd
 import {openWorldDocumentReleaseAccessV1} from './storage/world-document-release-access-v1.js';
 import {installWorldExternalBackupPanelV1} from './storage/world-document-external-backup-panel-v1.js';
 import {createSculptWorldPersistenceV1,installSculptWorldAutosaveV1} from './storage/sculpt-world-persistence-v1.js';
-import {readExplorationPlay,createExplorationPlayProgressWriter} from './play/exploration-play-session.js';
+import {readExplorationPlay,createExplorationPlayProgressWriter,playWorldFingerprint,explorationPlayNavigationKey} from './play/exploration-play-session.js';
 import {resolveScopedPlayWorldV1} from './play/exploration-play-world-resolution-v1.js';
 import {emitExplorationPlayNavigationCommittedV1
 } from './play/exploration-play-events-v1.js';
@@ -7637,7 +7637,16 @@ async function installSculptPlayMode(access=sculptWorldAccess){
   try{
     const world=playOptions?await resolveScopedPlayWorldV1({
       storage:worldStorage,universeId:sculptUniverseId,sessionId:playOptions.sessionId,
-      loadCandidates:async()=>[await access.readDraft()]
+      loadCandidates:async id=>{
+        const draft=await access.readDraft();
+        if(draft?.id===id){
+          // Direct lab play can start from an unarchived exact draft.
+          const fingerprint=playWorldFingerprint(draft);
+          const saved=JSON.parse(worldStorage.getItem(explorationPlayNavigationKey(playOptions.sessionId)));
+          if(fingerprint===saved?.worldFingerprint)return [draft];
+        }
+        return access.readPlayCandidates(id);
+      }
     }):await access.readDraft();
     if(!world)throw Error('Aucun monde enregistré : crée-le dans World Builder avant de jouer.');
     assertSculptWorldGraphicsAvailableV1(world,sculptGraphics);
