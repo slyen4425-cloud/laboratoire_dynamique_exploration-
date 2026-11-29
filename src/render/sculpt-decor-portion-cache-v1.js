@@ -16,7 +16,7 @@ export function planSculptDecorPortionsV1(objects,describe,{maxObjects=12,maxSpa
 }
 export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryBytes=8*1024*1024,maxEntries=96,protectVisible=true,createCanvas=()=>document.createElement('canvas'),paint=paintSculptStaticObjectV1}={}){
  let plan=null,signature=[],bytes=0,budget=0,stats={};const entries=new Map();
- const standby=new Map();let activeGroups=new Set(),neighborBuilds=0,neighborAdoptions=0,neighborAdoptedEntries=0;
+ const standby=new Map();let activeGroups=new Set(),neighborBuilds=0,neighborAdoptions=0,neighborAdoptedEntries=0,returnAdoptions=0,returnAdoptedEntries=0,retainedDepartures=0,retainedEntries=0,retentionTarget=null;
  const equal=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
  const dropGroup=g=>{const entry=entries.get(g);if(entry){bytes-=entry.bytes;entries.delete(g);}};
  const dropStandby=key=>{const record=standby.get(key);if(record){for(const g of record.groups)dropGroup(g);standby.delete(key);}};
@@ -27,7 +27,7 @@ export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryB
  const intersects=(g,v,p=0)=>g.bounds&&(!v||!(g.bounds.maxX+p<v.minX||g.bounds.minX-p>v.maxX||g.bounds.maxY+p<v.minY||g.bounds.minY-p>v.maxY));
  const changedKeys={};
  const keyNames=['objects','terrain','catalog','lighting','shadowProfiles','pitch','shear','scale'];
- function build(group,scale,resolveImage,allowEviction,viewport,padding=0){
+ function build(group,scale,resolveImage,allowEviction,viewport,padding=0,allowStandbyEviction=false){
   if(!group.bounds||group.items.length<2)return null;
   const b=group.bounds;
   const left=Math.floor(b.minX*scale)-2,top=Math.floor(b.minY*scale)-2;
@@ -37,9 +37,12 @@ export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryB
   // passes share the full viewport, so neither may evict the other's art.
   const victims=[];let remainingBytes=bytes,remainingCount=entries.size;
   if(remainingBytes+cost>maxBytes||remainingCount>=maxEntries){
-   if(!allowEviction)return null;
-   for(const [key,entry] of entries){
-    if(protectVisible&&activeGroups.has(key)&&intersects(key,viewport,padding))continue;
+   if(!allowEviction&&!allowStandbyEviction)return null;
+   // Active preparation/draw gets first claim on capacity. Standby never
+   // forces visible active surfaces out, and is reclaimed before active LRU.
+   const candidates=[...entries].sort(([a],[b])=>Number(activeGroups.has(a))-Number(activeGroups.has(b)));
+   for(const [key,entry] of candidates){
+    if(activeGroups.has(key)&&(!allowEviction||(protectVisible&&intersects(key,viewport,padding))))continue;
     victims.push(key);remainingBytes-=entry.bytes;remainingCount--;
     if(remainingBytes+cost<=maxBytes&&remainingCount<maxEntries)break;
    }
@@ -69,7 +72,7 @@ export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryB
    for(const group of ordered){
     if(plan!==groups||!isCurrent())break;
     if(entries.has(group))reused++;
-    else if(build(group,scale,resolveImage,false)){built++;sinceYield++;}
+    else if(build(group,scale,resolveImage,false,viewport,0,true)){built++;sinceYield++;}
     else skipped++;
     visited++;
     // A rejected allocation is cheap: do not wait a full frame for every
@@ -83,19 +86,45 @@ export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryB
   plan(objects,keys,describe){
    const next=[objects,...keys];
    if(!plan||!equal(next,signature)){
-    if(plan){invalidations++;invalidatedBytes+=bytes-standbyBytes();for(let i=0;i<Math.max(next.length,signature.length);i++)if(next[i]!==signature[i]){const k=keyNames[i]??String(i);changedKeys[k]=(changedKeys[k]??0)+1;}}
+    const previousPlan=plan,previousSignature=signature,previousGroups=activeGroups;
+    const previousBytes=bytes-standbyBytes();
+    if(plan){invalidations++;for(let i=0;i<Math.max(next.length,signature.length);i++)if(next[i]!==signature[i]){const k=keyNames[i]??String(i);changedKeys[k]=(changedKeys[k]??0)+1;}}
     const ready=standby.get(keys[0]);
     const match=ready&&equal(ready.signature,next)?ready:null;
-    // Only the exact native scene/geometry/scale may be adopted. Old active
-    // surfaces are released; retention of the departing raster is a later step.
-    for(const g of activeGroups)dropGroup(g);
+    // Retain only on an explicitly authorized native exterior return link,
+    // and only if catalog, lighting, projection and raster scale still match.
+    const retain=previousPlan&&retentionTarget===keys[0]&&previousSignature[1]!==keys[0]&&equal(previousSignature.slice(2),next.slice(2));
+    retentionTarget=null;
     if(ready&&!match)dropStandby(keys[0]);
-    if(match){standby.delete(keys[0]);plan=match.groups;neighborAdoptions++;neighborAdoptedEntries+=plan.filter(g=>entries.has(g)).length;}
-    else {plan=planSculptDecorPortionsV1(objects,describe);planBuilds++;}
+    if(match){
+     standby.delete(keys[0]);plan=match.groups;
+     const adopted=plan.filter(g=>entries.has(g)).length;
+     neighborAdoptions++;neighborAdoptedEntries+=adopted;
+     if(match.departed){returnAdoptions++;returnAdoptedEntries+=adopted;}
+    }else {plan=planSculptDecorPortionsV1(objects,describe);planBuilds++;}
     signature=next;activeGroups=new Set(plan);
+    let retained=0;
+    if(retain){
+     const key=previousSignature[1];
+     dropStandby(key);
+     if(standby.size>=2)dropStandby(standby.keys().next().value);
+     // Most-recently used surfaces are the likely return viewport. Retain
+     // at most the unused portion of the shared 25% standby allowance.
+     let available=maxBytes/4;
+     for(const [g,e] of entries)if(!activeGroups.has(g)&&!previousGroups.has(g))available-=e.bytes;
+     const keep=new Set();
+     for(const [g,e] of [...entries].reverse())if(previousGroups.has(g)&&e.bytes<=available){keep.add(g);available-=e.bytes;retained+=e.bytes;}
+     for(const g of previousGroups)if(!keep.has(g))dropGroup(g);
+     if(keep.size){
+      standby.set(key,{signature:previousSignature,groups:previousPlan,queue:[],cursor:0,departed:true});
+      retainedDepartures++;retainedEntries+=keep.size;
+     }
+    }else for(const g of previousGroups)dropGroup(g);
+    if(previousPlan)invalidatedBytes+=previousBytes-retained;
    }
    return plan;
   },
+  retainActiveForReturn(targetTerrain){retentionTarget=targetTerrain??null;},
   // One raster at most per idle callback, using spare capacity only. Never
   // displace the active scene. All canvases count against the same hard cap.
   prepareNeighbor(objects,keys,describe,{scale,viewport,resolveImage}){
@@ -140,8 +169,8 @@ export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryB
     for(const {object} of group.items)if(object.transform.y>minY&&object.transform.y<=maxY&&!skipIds.includes(object.id)){stats.fallback++;native(object);}
    }
   },
-  stats(){return {...stats,entries:entries.size,bytes,maxBytes,maxEntries,protectVisible,totalProtectedFallbacks,neighborBuilds,neighborAdoptions,neighborAdoptedEntries,standbyBytes:standbyBytes(),standbyScenes:standby.size,warmup:lastWarmup,planBuilds,totalBuilds,totalEvictions,totalHits,invalidations,invalidatedBytes,changedKeys:{...changedKeys}};},
-  clear(){clear();standby.clear();activeGroups=new Set();plan=null;signature=[];lastWarmup=null;}
+  stats(){return {...stats,entries:entries.size,bytes,maxBytes,maxEntries,protectVisible,totalProtectedFallbacks,neighborBuilds,neighborAdoptions,neighborAdoptedEntries,returnAdoptions,returnAdoptedEntries,retainedDepartures,retainedEntries,standbyBytes:standbyBytes(),standbyScenes:standby.size,warmup:lastWarmup,planBuilds,totalBuilds,totalEvictions,totalHits,invalidations,invalidatedBytes,changedKeys:{...changedKeys}};},
+  clear(){clear();standby.clear();activeGroups=new Set();retentionTarget=null;plan=null;signature=[];lastWarmup=null;}
  });
 }
 
