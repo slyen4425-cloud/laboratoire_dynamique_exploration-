@@ -272,6 +272,48 @@ try{
  console.log('GREEN native 2.5D immutable checked-out source compositor and World Builder entry '+
    JSON.stringify({sha,...pixels,screenshotProof,errorCount:issues.length}));
 
+ // Actual Canvas pixels from the SAME renderer and visibility mask used in
+ // editor and Jouer, with both flat/native and full organic relief paths.
+ const organicWaterProof=await read(`(async()=>{
+   const {createSculptTerrain}=await import('/src/world/sculpt-height-model.js');
+   const {drawSculptTerrain,drawSculptLivingWaterLayer,SCULPT_TILE}=await import('/src/render/sculpt-height-renderer.js');
+   const {loadAnimatedSurfaceAtlas}=await import('/src/render/animated-surface-sprites-v1.js');
+   const {resolveSculptCliffHDUrl}=await import('/src/render/sculpt-cliff-hd.js');
+   await loadAnimatedSurfaceAtlas('water.clear_blue',()=>new Image());
+   const rock=new Image();rock.src=resolveSculptCliffHDUrl();await rock.decode();
+   const W=16,H=16,waterLevels=Array(W*H).fill(-1);
+   for(const [x,y] of [[3,4],[4,4],[3,5]])waterLevels[y*W+x]=3;
+   const settings={amount:.5,organic:0};
+   const canvas=()=>{const c=document.createElement('canvas');c.width=512;c.height=512;return c;};
+   const pixel=(c,x,y)=>Array.from(c.getContext('2d').getImageData(x,y,1,1).data);
+   const make=(hill,organic)=>{
+     const levels=Array(W*H).fill(2);
+     if(hill)for(let y=11;y<14;y++)for(let x=11;x<14;x++)levels[y*W+x]=5;
+     const terrain=createSculptTerrain({width:W,height:H,levels,waterLevels});
+     const base=canvas(),mask=canvas();
+     const result=drawSculptTerrain(base.getContext('2d'),{
+       terrain,material:{assets:{base:null},render:{baseColor:'#557733'}},cliffHD:rock,
+       overlays:{water:{visible:true,living:true,material:{id:'water.clear_blue',render:{waterColor:'#2288bb'}}}},
+       waterMask:mask.getContext('2d'),drawOuterSouthRim:false,organicReliefPreview:organic?settings:null});
+     const animate=foamPct=>{const c=canvas(),ctx=c.getContext('2d');drawSculptLivingWaterLayer(ctx,{terrain,foamPct,timeSeconds:0,organicReliefPreview:organic?settings:null});
+       ctx.globalCompositeOperation='destination-in';ctx.drawImage(mask,0,0);return c;};
+     return {result,base,mask,animate};
+   };
+   const x=4*28+3,y=5*21-3*18+2,fx=4*28+6,fy=5*21-3*18+5;
+   const old=make(false,false),native=make(false,true),full=make(true,true);
+   const check=o=>({mode:o.result.organicReliefMode,organic:o.result.organicWaterShore,
+     corner:pixel(o.mask,x,y),convex:pixel(o.mask,3*28+3,4*21-3*18+2),
+     dry:pixel(o.mask,4*28+24,5*21-3*18+17),
+     static:pixel(o.base,x,y),animated:pixel(o.animate(0),x,y),
+     noFoam:pixel(o.animate(0),fx,fy),foam:pixel(o.animate(100),fx,fy)});
+   return {old:pixel(old.mask,x,y),native:check(native),full:check(full)};
+ })()`);
+ if(organicWaterProof.old[3]!==0||organicWaterProof.full.mode!=='full'||
+    [organicWaterProof.native,organicWaterProof.full].some(p=>!p.organic||p.corner[3]<220||p.convex[3]>30||p.dry[3]>30||
+      p.animated[3]<220||p.static[2]<=p.static[0]||p.foam[0]+p.foam[1]+p.foam[2]<=p.noFoam[0]+p.noFoam[1]+p.noFoam[2]))
+   throw Error('Organic shoreline native pixel mismatch: '+JSON.stringify(organicWaterProof));
+ console.log('GREEN organic water concave/convex mask + static/animated surface + diagonal foam, native and full',JSON.stringify(organicWaterProof));
+
  // Real native graphical import: file input, preview, storage, paint and reopen.
  await send('Page.navigate',{url:new URL('/sculpt-lab.html?rev=graphic-import-smoke',url).href});
  let graphicsReady=false;
