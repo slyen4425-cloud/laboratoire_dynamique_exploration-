@@ -424,7 +424,7 @@ function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.hei
       patterns.set(entry,pattern);
     }
     const pattern=patterns.get(entry);
-    ctx.save();clipOrganicWaterShore(ctx,plane);clipOrganicWaterRects(ctx,rects);
+    ctx.save();if(cell.boundary)clipOrganicWaterShore(ctx,plane);clipOrganicWaterRects(ctx,rects);
     const bounds=plane.materials.get(id).bounds;
     const fill=()=>ctx.fillRect(bounds.minX,bounds.minY,bounds.maxX-bounds.minX,bounds.maxY-bounds.minY);
     ctx.globalAlpha=.94;ctx.fillStyle=style.waterColor??'#39aee5';fill();
@@ -432,9 +432,9 @@ function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.hei
     if(overlay.living){ctx.globalAlpha=Math.min(.42,.08+cell.depth*.055);ctx.fillStyle=lava?'#52140d':'#102a51';fill();}
     // Static authoring preview (while the ground raster is being rebuilt)
     // uses exactly the same shore paths as the cached animation pass.
-    if(!waterMask)drawOrganicWaterShore(ctx,plane.materials.get(id),{foamPct:overlay.living?(terrain.waterFoamPct??60):60,rim:style.highlightColor??'#d7f8ff'});
+    if(!waterMask&&cell.boundary)drawOrganicWaterShore(ctx,plane.materials.get(id),{foamPct:overlay.living?(terrain.waterFoamPct??60):60,rim:style.highlightColor??'#d7f8ff',isLava:lava});
     ctx.restore();
-    if(waterMask){waterMask.save();clipOrganicWaterShore(waterMask,plane);waterMask.fillStyle='#fff';waterMask.globalAlpha=1;fillOrganicWaterRegion(waterMask,{rects});waterMask.restore();}
+    if(waterMask){waterMask.save();if(cell.boundary)clipOrganicWaterShore(waterMask,plane);waterMask.fillStyle='#fff';waterMask.globalAlpha=1;fillOrganicWaterRegion(waterMask,{rects});waterMask.restore();}
   };
   for(let row=rowStart;row<rowEnd;row++)for(let col=0;col<terrain.width;col++){
     if(includeCells&&!includeCells.has(row*terrain.width+col))continue;
