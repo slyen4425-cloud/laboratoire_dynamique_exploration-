@@ -63,6 +63,6 @@ test('green terrain never bypasses the actual Collision World obstacles or map b
  const context={sculptNavigation:{terrain:green,cellWidth:CW,cellHeight:CH,projectionRise:18,maxStepUp:0,maxStepDown:0}};
  const world={width:W*CW,height:H*CH,objects:[],obstacles:[]};
  assert.equal(isBlocked(world,actor,to.x,to.y,undefined,context),false);
- assert.equal(isBlocked({...world,obstacles:[{x:to.x-8,y:to.y-8,width:16,height:16}]},actor,to.x,to.y,undefined,context),true);
+ assert.equal(isBlocked({...world,obstacles:[{x:to.x-8,y:to.y-8,w:16,h:16}]},actor,to.x,to.y,undefined,context),true);
  assert.equal(isBlocked(world,actor,-2,to.y,undefined,context),true);
 });
