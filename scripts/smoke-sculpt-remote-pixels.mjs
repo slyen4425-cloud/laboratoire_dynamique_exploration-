@@ -7,7 +7,7 @@ import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {createBlankWorldBuilderDraft,serializeWorldBuilderDraft} from '../src/builder/world-builder-draft.js';
 import {WORLD_ASSEMBLER_DRAFT_KEY} from '../src/builder/world-assembler-handoff.js';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,rm,mkdir,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import pngjs from 'pngjs';
@@ -317,6 +317,44 @@ try{
       p.animated[3]<220||p.static[2]<=p.static[0]||p.foam[0]+p.foam[1]+p.foam[2]<=p.noFoam[0]+p.noFoam[1]+p.noFoam[2]))
    throw Error('Organic shoreline native pixel mismatch: '+JSON.stringify(organicWaterProof));
  console.log('GREEN organic water concave/convex mask + static/animated surface + diagonal foam, native and full',JSON.stringify(organicWaterProof));
+
+ // Review artifact from the real compositor on an irregular lake and a
+ // raised shore. No replacement art, no changes to the runtime or save data.
+ const shorePreview=await read(`(async()=>{
+   const {createSculptTerrain}=await import('/src/world/sculpt-height-model.js');
+   const {drawSculptTerrain,drawSculptLivingWaterLayer}=await import('/src/render/sculpt-height-renderer.js');
+   const {loadAnimatedSurfaceAtlas}=await import('/src/render/animated-surface-sprites-v1.js');
+   const {resolveSculptCliffHDUrl}=await import('/src/render/sculpt-cliff-hd.js');
+   if(!await loadAnimatedSurfaceAtlas('water.clear_blue'))throw Error('Water preview atlas missing');
+   const load=async url=>{const img=new Image();img.src=url;await img.decode();return img;};
+   const [rock,grass]=await Promise.all([load(resolveSculptCliffHDUrl()),load('/assets/exploration/materials/forest/surfaces/grass_forest_base_01.webp')]);
+   const W=24,H=22,w=W*28,h=H*21+108,levels=Array(W*H).fill(2),waterLevels=Array(W*H).fill(-1);
+   const spans=[[9,13],[7,14],[5,16],[5,17],[4,17],[4,18],[4,19],[5,19],[6,18],[6,16],[8,15],[9,13]];
+   spans.forEach(([a,b],i)=>{for(let x=a;x<=b;x++)waterLevels[(i+5)*W+x]=3;});
+   for(let y=2;y<=7;y++)for(let x=17;x<=21;x++)levels[y*W+x]=5;
+   const terrain=createSculptTerrain({width:W,height:H,levels,waterLevels});
+   const canvas=(cw=w,ch=h)=>{const c=document.createElement('canvas');c.width=cw;c.height=ch;return c;};
+   const render=settings=>{
+     const base=canvas(),mask=canvas(),animation=canvas();
+     for(const c of [base,mask,animation])c.getContext('2d').translate(0,108);
+     const args={terrain,texture:grass,material:{assets:{base:null},render:{baseColor:'#557733'}},cliffHD:rock,rockPalette:'granite',
+       overlays:{water:{visible:true,living:true,material:{id:'water.clear_blue',render:{waterColor:'#2288bb'}}}},
+       waterMask:mask.getContext('2d'),drawOuterSouthRim:false,organicReliefPreview:settings};
+     drawSculptTerrain(base.getContext('2d'),args);
+     const g=animation.getContext('2d');drawSculptLivingWaterLayer(g,{terrain,foamPct:60,timeSeconds:1.25,organicReliefPreview:settings});
+     g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='destination-in';g.drawImage(mask,0,0);
+     const b=base.getContext('2d');b.setTransform(1,0,0,1,0,0);b.drawImage(animation,0,0);
+     return base;
+   };
+   const old=render(null),organic=render({amount:.5,organic:.7});
+   const out=canvas(w*2+36,h+60),g=out.getContext('2d');g.fillStyle='#19231d';g.fillRect(0,0,out.width,out.height);
+   g.fillStyle='#ffffff';g.font='bold 20px sans-serif';g.fillText('AVANT — berges historiques',12,31);g.fillText('APRES — berges organiques',w+24,31);
+   g.drawImage(old,12,48);g.drawImage(organic,w+24,48);
+   return out.toDataURL('image/png');
+ })()`);
+ if(!shorePreview?.startsWith('data:image/png;base64,'))throw Error('Missing organic water preview PNG');
+ await mkdir('artifacts',{recursive:true});
+ await writeFile('artifacts/organic-water-shore-real-preview.png',Buffer.from(shorePreview.split(',')[1],'base64'));
 
  // Real native graphical import: file input, preview, storage, paint and reopen.
  await send('Page.navigate',{url:new URL('/sculpt-lab.html?rev=graphic-import-smoke',url).href});
