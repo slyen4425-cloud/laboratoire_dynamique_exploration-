@@ -107,7 +107,7 @@ try{
      p95:Math.round(sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*.95)-1)]*100)/100,max:Math.round(sorted.at(-1)*100)/100};
  };
  const results=[];
- for(const [width,height] of [[36,24],[80,64]]){
+ for(const [width,height,scenario] of [[36,24,'grass'],[80,64,'grass'],[80,64,'snow-base'],[80,64,'snow-painted']]){
    for(const version of (width===36?[bases[0],bases[1],sha]:[sha,bases[1],bases[0]])){
      const target=version===sha?url:new URL('/_baseline/'+version+'/sculpt-lab.html',url).href;
      await send('Page.navigate',{url:target});
@@ -129,7 +129,33 @@ try{
        return __sculptLabProbe();
      })()`);
      if(fixture.width!==width||fixture.height!==height||fixture.objects||fixture.authoredWaterCells||fixture.levelSpread!==1||fixture.undoCount)throw Error('Invalid blank fixture '+JSON.stringify(fixture));
+     if(scenario==='snow-base'){
+       await read(`(()=>{const select=document.querySelector('#material');select.value='ground.snow';select.dispatchEvent(new Event('change',{bubbles:true}));return select.value;})()`);
+     }else if(scenario==='snow-painted'){
+       await read(`(async()=>{
+         const {appendSculptSurfaceStroke}=await import(new URL('./src/world/sculpt-surface-paint.js',location.href));
+         const q=id=>document.getElementById(id);
+         q('scene-export').click();const scene=JSON.parse(q('json').value);
+         for(let row=0;row<8;row++){
+           const points=[];
+           for(let col=0;col<=56;col++){
+             points.push({x:col*40,y:84+row*168+Math.sin(col*.17)*45});
+           }
+           scene.surface=appendSculptSurfaceStroke(scene.surface,{materialId:'ground.snow',terrainFamilyId:'snow',points,width:230,brushShape:row%2?'round':'square'});
+         }
+         q('json').value=JSON.stringify(scene);q('import').click();
+         return __sculptSurfaceProbe().zones;
+       })()`);
+     }
+     let materialsReady=false;
+     for(let i=0;i<80;i++){
+       await sleep(150);
+       materialsReady=await read(`(()=>{const p=__sculptLabProbe(),s=__sculptSurfaceProbe();return ${JSON.stringify(scenario)}==='snow-painted'?s.zones===8&&s.texturesLoaded.includes('ground.snow'):${JSON.stringify(scenario)}==='snow-base'?p.materialId==='ground.snow'&&performance.getEntriesByType('resource').some(r=>r.name.includes('snow_ground_stylized_01.webp')):true;})()`);
+       if(materialsReady)break;
+     }
+     if(!materialsReady)throw Error('Snow fixture did not load '+scenario);
      await sleep(500);
+     const beforeBrush=await read('window.__sculptLabProbe()');
      const points=await read(`(()=>{
        const c=document.querySelector('#sculpt-canvas'),r=c.getBoundingClientRect();
        const byRow=new Map(),seen=new Set();
@@ -156,8 +182,8 @@ try{
      await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:points.at(-1).x,y:points.at(-1).y,button:'left',buttons:0,clickCount:1});
      await sleep(150);
      const final=await read(`(()=>{const p=__sculptLabProbe();document.querySelector('#scene-export').click();const levels=JSON.parse(document.querySelector('#json').value).terrain.levels;return {highest:p.highestLevel,undo:p.undoCount,wet:p.wetCells,organic:document.querySelector('#organic-relief-enabled').checked,levels};})()`);
-     if(!draws.length||final.highest<=fixture.highestLevel||final.undo!==1||final.wet||final.organic)throw Error('Real brush failed '+JSON.stringify({version,width,height,draws,final:{...final,levels:undefined}}));
-     const result={version,width,height,latency:summary(latencies),draw:summary(draws),changed:final.levels.filter(v=>v!==fixture.highestLevel).length,highest:final.highest};
+     if(!draws.length||final.highest<=fixture.highestLevel||final.undo!==beforeBrush.undoCount+1||final.wet||final.organic)throw Error('Real brush failed '+JSON.stringify({version,width,height,scenario,draws,final:{...final,levels:undefined}}));
+     const result={version,width,height,scenario,latency:summary(latencies),draw:summary(draws),changed:final.levels.filter(v=>v!==fixture.highestLevel).length,highest:final.highest};
      results.push(result);console.log('SCULPT_BRUSH_AB '+JSON.stringify(result));
    }
  }
