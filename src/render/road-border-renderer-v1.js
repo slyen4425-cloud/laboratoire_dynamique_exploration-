@@ -10,7 +10,8 @@ const profiles=Object.freeze({
   bois:[56,32,40,73,85],neige:[65,0,0,74,87]
 });
 export function roadBorderSourceProfile(id){
-  const [anchor,topStart,topEnd,bottomStart,bottomEnd]=profiles[id?.replace('road-border.bordure_','')]??[64,0,0,128,128];
+  const asset=ROAD_BORDER_ASSETS.find(a=>a.id===id);
+  const [anchor,topStart,topEnd,bottomStart,bottomEnd]=asset?.sourcePreparation?.profile??profiles[id?.replace('road-border.bordure_','')]??[64,0,0,128,128];
   return {anchor:anchor/128,topStart:topStart/128,topEnd:topEnd/128,bottomStart:bottomStart/128,bottomEnd:bottomEnd/128};
 }
 export function roadBorderSourceAlpha(profile,v){
@@ -18,6 +19,39 @@ export function roadBorderSourceAlpha(profile,v){
   const top=profile.topEnd>profile.topStart?clamp((v-profile.topStart)/(profile.topEnd-profile.topStart)):1;
   const bottom=profile.bottomEnd>profile.bottomStart?clamp((profile.bottomEnd-v)/(profile.bottomEnd-profile.bottomStart)):1;
   return top*bottom;
+}
+// Repair only narrow FULL-HEIGHT alpha cuts in a declared opaque band core.
+// Wrap horizontally, interpolate premultiplied pixels across a missing column,
+// preserve the actual outer antialiasing and do not alter other images.
+export function prepareRoadBorderBand(texture,preparation){
+  if(!preparation?.repairGapMax||!preparation.coreRows)return texture;
+  const {w,h,data}=texture;
+  if(w<3||h<3)return texture;
+  const [top,bottom]=preparation.coreRows.map(v=>Math.min(h-1,Math.max(0,Math.round(v*h/128))));
+  const bad=Array.from({length:w},(_,x)=>{
+    let count=0;for(let y=top;y<=bottom;y++)if(data[(y*w+x)*4+3]<224)count++;
+    return count/(bottom-top+1)>.55;
+  });
+  const first=bad.findIndex(v=>!v);if(first<0)return texture;
+  const out=new Uint8ClampedArray(data);
+  const maxGap=Math.max(1,Math.round(preparation.repairGapMax*w/512));
+  for(let i=1;i<w;){
+    const x=(first+i)%w;if(!bad[x]){i++;continue;}
+    const start=i;
+    while(i<w&&bad[(first+i)%w])i++;
+    const span=i-start;if(span>maxGap)continue;
+    const l=(first+start-1)%w,r=(first+i)%w;
+    for(let j=0;j<span;j++){
+      const dest=(first+start+j)%w,t=(j+1)/(span+1);
+      for(let y=0;y<h;y++){
+        const a=(y*w+l)*4,b=(y*w+r)*4,k=(y*w+dest)*4;
+        const la=data[a+3]*(1-t),ra=data[b+3]*t,alpha=la+ra;
+        out[k+3]=alpha;
+        for(let c=0;c<3;c++)out[k+c]=alpha?(data[a+c]*la+data[b+c]*ra)/alpha:0;
+      }
+    }
+  }
+  return {w,h,data:out};
 }
 const fields=new WeakMap(),rasterCaches=new WeakMap(),decoded=new WeakMap();
 function fieldFor(routes){
@@ -66,7 +100,7 @@ function cacheFor(field,tile,images){
   for(const [id,imgs] of refs){
     const asset=ROAD_BORDER_ASSETS.find(a=>a.id===id);
     if(asset?.kind==='band'&&imgs?.[0]){
-      const texture=readImage(imgs[0]);if(texture)c.textures.set(id,texture);
+      const texture=readImage(imgs[0]);if(texture)c.textures.set(id,prepareRoadBorderBand(texture,asset.sourcePreparation));
     }
   }
   for(const s of roadBorderSpriteSamples(field)){
