@@ -35,13 +35,13 @@ export function contourAt(terrain,level){
 // Chamfer in CELL units, not projected pixels. Half a cell on a one-cell
 // staircase joins successive diagonals exactly, including concave turns.
 // This keeps each move inside the adjacent half-cell and never warps a texture.
-export function chamferLoop(loop,{width=28,height=21,amount=.5,pinNorth=false}={}){
+export function chamferLoop(loop,{width=28,height=21,amount=.5,pinNorth=false,pinVertex=null}={}){
   const a=Math.max(0,Math.min(.5,Number(amount)||0));
   const p=loop.map(([x,y])=>[x*width,y*height]);
   if(!a)return p;
   const out=p.flatMap((v,i)=>{
     // Keep exact attachment at the north seam; interior corners stay organic.
-    if(pinNorth&&v[1]===0)return [v];
+    if((pinNorth&&v[1]===0)||pinVertex?.(v))return [v];
     const prev=p[(i+p.length-1)%p.length],next=p[(i+1)%p.length];
     const cut=q=>{const dx=q[0]-v[0],dy=q[1]-v[1];
       const len=Math.hypot(dx/width,dy/height),n=Math.min(len*.5,a);
@@ -67,7 +67,7 @@ export function reliefPlan(terrain,{width=28,height=21,rise=18,amount=.5,pinNort
 // Split collinear contours at shared WORLD coordinates, so a long edge at a
 // lower threshold matches shorter pieces on a higher threshold. No ghost
 // terrace bands caused by unrelated elevations elsewhere in the map.
-function splitEdge(a,b){
+export function splitEdge(a,b){
   const axis=Math.abs(b[0]-a[0])>1e-8?0:1;
   const lo=Math.min(a[axis],b[axis]),hi=Math.max(a[axis],b[axis]),step=7;
   const ts=[0,1];
