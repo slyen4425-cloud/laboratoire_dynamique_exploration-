@@ -127,8 +127,8 @@ function createPlane(terrain,level,indices,ids,{width:w,height:h,rise},settings)
   }
   for(const c of cells.values()){
     c.rects=Object.freeze(c.rects);
-    c.nativeRects=Object.freeze(c.rects.filter(r=>r.row<=c.row||
-      terrain.levels[r.row*cols+Math.floor(r.x/w)]>level));
+    c.nativeRects=Object.freeze(c.rects.filter(r=>r.row<=c.row&&
+      terrain.levels[r.row*cols+Math.floor(r.x/w)]<=level));
     // Higher dry land is clipped by the native painter, not a later repaint.
     if(!materials.has(c.material))materials.set(c.material,{id:c.material,cells:[],depths:new Map(),rects:[],runs:[]});
     const m=materials.get(c.material);m.cells.push(c);m.rects.push(...c.rects);
