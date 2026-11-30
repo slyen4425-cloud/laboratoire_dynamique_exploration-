@@ -2390,19 +2390,31 @@ try{
   })()`);
   if(navSaved.ids.length<1||navSaved.format!==1||navSaved.zones!==2)
     throw Error('Real navigation mask touch did not persist in canonical terrain: '+JSON.stringify(navSaved));
-  await run("document.querySelector('#undo').click()");
+  await run("document.querySelector('#nav-zone-undo').click()");
   const navUndo=await run(`(()=>{document.querySelector('#scene-export').click();
     return JSON.parse(document.querySelector('#json').value).terrain.navigationBlockedCells?.length??0})()`);
   if(navUndo!==0)throw Error('Navigation zone Undo did not restore source terrain');
-  await run("document.querySelector('#redo').click()");
+  await run("document.querySelector('#nav-zone-redo').click()");
   const navRedo=await run(`(()=>{document.querySelector('#scene-export').click();
     return JSON.parse(document.querySelector('#json').value).terrain.navigationBlockedCells?.length??0})()`);
   if(navRedo!==navSaved.ids.length)throw Error('Navigation zone Redo failed');
+  await run("document.querySelector('#nav-zone-allow').click()");
+  await paintSurface(v27Ready.zone,v27Ready.zone);
+  const navMasks=()=>run(`(()=>{document.querySelector('#scene-export').click();const t=JSON.parse(document.querySelector('#json').value).terrain;return {red:t.navigationBlockedCells??[],green:t.navigationAllowedCells??[]}})()`);
+  const green=await navMasks();
+  if(green.red.length||JSON.stringify(green.green)!==JSON.stringify(navSaved.ids))throw Error('Default green paint does not replace the same red cells: '+JSON.stringify(green));
+  await run("document.querySelector('#nav-zone-undo').click()");
+  const redAgain=await navMasks();
+  if(redAgain.green.length||JSON.stringify(redAgain.red)!==JSON.stringify(navSaved.ids))throw Error('Local Undo must restore red from green');
+  await run("document.querySelector('#nav-zone-redo').click()");
+  const greenAgain=await navMasks();
+  if(greenAgain.red.length||JSON.stringify(greenAgain.green)!==JSON.stringify(green.green))throw Error('Local Redo must restore green');
   await run("document.querySelector('#nav-zone-normal').click()");
   await paintSurface(v27Ready.zone,v27Ready.zone);
   const navClear=await run(`(()=>{document.querySelector('#scene-export').click();
     return JSON.parse(document.querySelector('#json').value).terrain.navigationBlockedCells?.length??0})()`);
-  if(navClear!==0)throw Error('Normal action failed to restore original navigation');
+  if(navClear!==0||(await navMasks()).green.length)throw Error('Normal action failed to restore original navigation');
+  console.log('GREEN navigation brush red/green same footprint, local undo/redo and eraser');
   await run("document.querySelector('#nav-zone-stop').click()");
   console.log('Navigation no-go native canvas paint/Undo/Redo/clear:',JSON.stringify(navSaved));
   const v27Clean=await run(`(()=>{
@@ -3977,6 +3989,7 @@ try{
   // not just a button redirect to terrain-ramp. The identical two-bank
   // renderer and Collision World terrain corridor are persisted by this gesture.
   const allowSetup=await run(`(()=>{
+    const kind=document.querySelector('#nav-zone-support');kind.value='slope';kind.dispatchEvent(new Event('change',{bubbles:true}));
     document.querySelector('#nav-zone-allow').click();
     return {selected:document.querySelector('#nav-zone-allow').classList.contains('active'),
       label:document.querySelector('#active-tool-label').textContent,
