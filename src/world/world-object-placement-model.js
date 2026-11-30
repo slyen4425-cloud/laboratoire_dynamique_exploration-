@@ -1,3 +1,4 @@
+import {normalizeWorldObjectInteractionV1} from './world-object-interaction-v1.js';
 import {
   objectDefinitionCatalogV1
 } from '../objects/object-definition-catalog.js?rev=collision-boundary-worldobject-obstacles-v1&bridge-axis-v55-deck-v70-rails-v71-waterfalls-v3-ramp-v77';
@@ -115,6 +116,7 @@ function normalizeOverrides(raw,kind) {
       : {};
 
   const combatArenaId = normalizeCombatArenaIdV1(source.combatArenaId);
+  const interaction=normalizeWorldObjectInteractionV1(source.interaction);
   return Object.freeze({
     traversalSurfaceFeatureIds:
       normalizeIds(
@@ -125,6 +127,7 @@ function normalizeOverrides(raw,kind) {
         source.visualVariantId
       ),
     ...(combatArenaId ? {combatArenaId} : {}),
+    ...(interaction ? {interaction} : {}),
     // Absent by default: older WorldDocuments keep their exact save shape.
     ...(normalizeWorldObjectShadowSettingsV1(source.shadow)
       ? {shadow:normalizeWorldObjectShadowSettingsV1(source.shadow)} : {}),
@@ -284,6 +287,7 @@ export function resolveWorldObjectPlacement(
       definition.collision ?? null,
     // Display-only override travels with the one authoritative placement.
     ...(placement.overrides?.shadow ? {shadow:placement.overrides.shadow} : {}),
+    ...(placement.overrides?.interaction ? {interaction:placement.overrides.interaction} : {}),
     // The physical stair corridor belongs to this SAME object placement.
     ...(definition.kind==='stairs'&&placement.overrides?.stairTraversal
       ?{stairTraversal:placement.overrides.stairTraversal}:{})

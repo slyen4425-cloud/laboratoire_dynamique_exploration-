@@ -1,3 +1,5 @@
+import {createSculptObjectInteractionControlsV1} from './ui/sculpt-object-interaction-controls-v1.js';
+import {nearestSculptObjectInteractionV1,objectInteractionPreviewV1,objectInteractionKeyV1,createObjectInteractionStateQueryV1,EXPLORATION_OBJECT_INTERACTION_COMMITTED_V1} from './play/sculpt-object-interaction-runtime-v1.js';
 import {mountNpcWildBehaviorControlsV1} from './actors/npc-wild-behavior-controls-v1.js';
 import {projectDefeatedPlacedWildV1} from './actors/npc-wild-defeat-projection-v1.js';
 // Self-contained optional heightfield experiment. Never changes the live 2D Builder.
@@ -3704,12 +3706,108 @@ window.addEventListener('resize',()=>{
  if(npcDialogueOpen)placeActiveNpcDialog();
  else if(navigationTesting)updateNpcInteraction();
 });
+// Derived interactive subset only; normal walking does not scan thousands of
+// inactive scenery placements. Tester consumption never enters a save.
+let interactionSource=null,interactivePlacements=[],interactionNoticeTimer=null;
+const testerObjectInteractions=new Set(),savedObjectInteractions=new Set();
+let pendingObjectInteraction=null,objectInteractionStateReady=false;
+const objectInteractionStateQuery=createObjectInteractionStateQueryV1({
+ createId:()=>crypto.randomUUID(),
+ send:({sessionId,requestId})=>window.parent.postMessage({schema:'gensrpg.exploration.object-interaction.state.request.v1',sessionId,requestId},window.location.origin),
+ schedule:(fn,ms)=>setTimeout(fn,ms),cancel:id=>clearTimeout(id),
+ onUnavailable:()=>{
+  if(sculptPlayActive&&navigationTesting&&placedObjects.some(o=>o.overrides?.interaction?.enabled))
+   showSculptObjectInteractionNotice('Interactions indisponibles : état de la partie non confirmé.');
+ }
+});
+window.addEventListener('pagehide',()=>objectInteractionStateQuery.stop());
+function requestObjectInteractionState(){
+ if(!sculptPlayActive||!playOptions?.sessionId||window.parent===window)return;
+ // Fail closed during reconciliation, including after an ambiguous action.
+ objectInteractionStateReady=false;
+ objectInteractionStateQuery.start(playOptions.sessionId);
+}
+window.addEventListener('message',event=>{
+ const data=event.data;
+ if(event.origin!==window.location.origin||event.source!==window.parent||window.parent===window||
+    data?.schema!=='gensrpg.capture.v2.object-interaction.response.v1'||data.sessionId!==playOptions?.sessionId||typeof data.requestId!=='string')return;
+ const isState=objectInteractionStateQuery.accept(data.requestId),action=pendingObjectInteraction;
+ if(!isState&&data.requestId!==action?.requestId)return;
+ if(!isState)pendingObjectInteraction=null;
+ if(data.ok&&Array.isArray(data.consumed)){
+  savedObjectInteractions.clear();
+  for(const entry of data.consumed)if(typeof entry?.areaId==='string'&&typeof entry?.objectId==='string')
+   savedObjectInteractions.add(objectInteractionKeyV1(entry.areaId,entry.objectId));
+  objectInteractionStateReady=true;
+ }
+ if(isState&&!objectInteractionStateReady&&placedObjects.some(o=>o.overrides?.interaction?.enabled))
+  showSculptObjectInteractionNotice('Interactions indisponibles : état de la partie non confirmé.');
+ if(!isState){
+  if(!data.ok)showSculptObjectInteractionNotice('Action refusée : '+String(data.error??'sauvegarde indisponible'));
+  else{
+   const reward=data.reward;
+   showSculptObjectInteractionNotice(String(data.message??'Action enregistrée')+(reward?.currency?' · +'+reward.currency+' '+(data.currencyLabel??'pièces'):'')+(reward?.items?.length?' · +'+reward.items.reduce((n,x)=>n+x.quantity,0)+' objet(s)':''));
+   if(data.committed===true&&data.applied===true&&data.receipt?.areaId===action.areaId&&data.receipt?.objectId===action.objectId)
+    window.dispatchEvent(new CustomEvent(EXPLORATION_OBJECT_INTERACTION_COMMITTED_V1,{detail:Object.freeze({sessionId:playOptions.sessionId,areaId:action.areaId,objectId:action.objectId})}));
+  }
+ }
+ updateSculptObjectInteraction();
+});
+function nearbySculptObjectInteraction(){
+ if(!navigationTesting||!navActor||npcDialogueOpen||sculptPendingEncounter||sculptPortalLoading)return null;
+ // On resume, do not offer already-consumed objects until the authoritative
+ // session history has arrived. Unsupported play owners remain inactive.
+ if(sculptPlayRequested&&!objectInteractionStateReady)return null;
+ if(interactionSource!==placedObjects){interactionSource=placedObjects;interactivePlacements=placedObjects.filter(o=>o.overrides?.interaction?.enabled);}
+ return nearestSculptObjectInteractionV1(interactivePlacements,navActor,{
+  areaId:activeInteriorId??sculptWorldAreaId??'standalone',
+  consumed:sculptPlayRequested?savedObjectInteractions:testerObjectInteractions,
+  sampleLevel:(x,y)=>sculptNavigationSample(terrain,x,y,{cellWidth:SCULPT_TILE.width,cellHeight:SCULPT_TILE.height})?.level
+ });
+}
+function showSculptObjectInteractionNotice(text){
+ const notice=$('object-interact-notice');if(!notice)return;
+ clearTimeout(interactionNoticeTimer);notice.textContent=text;notice.hidden=false;
+ interactionNoticeTimer=setTimeout(()=>{notice.hidden=true;},4000);
+}
+function updateSculptObjectInteraction(){
+ const button=$('object-interact');if(!button)return;
+ const object=nearbySculptObjectInteraction();
+ // Existing portal and NPC controls retain precedence if they occupy the
+ // same screen area; never hijack a door or a combat action.
+ button.hidden=!object||!!pendingObjectInteraction||!$('npc-talk')?.hidden||!$('world-portal-traverse')?.disabled&&!$('world-portal-traverse')?.hidden;
+ if(button.hidden)return;
+ button.textContent='✋ '+object.overrides.interaction.label;
+ button.setAttribute('aria-label',object.overrides.interaction.label);
+ placeNpcScreenUi(object.transform,button);
+}
+$('object-interact')?.addEventListener('click',()=>{
+ const object=nearbySculptObjectInteraction();if(!object)return;
+ const i=object.overrides.interaction;
+ if(sculptPlayRequested){
+  if(!playOptions?.sessionId||window.parent===window){showSculptObjectInteractionNotice('Ouvre cette partie depuis Monster Capture.');return;}
+  if(pendingObjectInteraction)return;
+  if(!persistPlayNavigationCheckpoint()){showSculptObjectInteractionNotice('Position non enregistrée : action annulée.');return;}
+  const requestId=crypto.randomUUID(),areaId=sculptWorldAreaId,objectId=object.id;
+  pendingObjectInteraction={requestId,areaId,objectId};
+  window.parent.postMessage({schema:'gensrpg.exploration.object-interaction.request.v1',sessionId:playOptions.sessionId,requestId,areaId,objectId},window.location.origin);
+  // A lost response cannot permanently block the UI. Requery the owner;
+  // retries are safe because the same canonical placement is consumed once.
+  setTimeout(()=>{if(pendingObjectInteraction?.requestId===requestId){pendingObjectInteraction=null;requestObjectInteractionState();showSculptObjectInteractionNotice('Réponse non reçue : vérification de la sauvegarde.');updateSculptObjectInteraction();}},5000);
+ }else{
+  const result=objectInteractionPreviewV1(object,{areaId:activeInteriorId??sculptWorldAreaId??'standalone',consumed:testerObjectInteractions});if(!result)return;
+  const reward=i.action==='reward'?' · Simulation : '+result.currency+' pièces, '+result.items.reduce((n,x)=>n+x.quantity,0)+' objet(s)':'';
+  showSculptObjectInteractionNotice(result.message+reward);
+ }
+ updateSculptObjectInteraction();
+});
 function updateNavigationInfo(forced=false){
   if(!navigationTesting||!navActor)return;
   updateNpcInteraction();
   updatePeerInteraction();
   updateSculptDoorAction();
   updateSculptWorldPortalAction();
+  updateSculptObjectInteraction();
   const info=sculptNavigationSample(terrain,navActor.x,navActor.y,
     {cellWidth:SCULPT_TILE.width,cellHeight:SCULPT_TILE.height});
   const deck=activeSculptBridge();
@@ -3978,6 +4076,9 @@ function setNavigationTesting(on){
     npcWanderAggressiveNearId=null;
     closeNpcDialogue();
     if($('npc-talk'))$('npc-talk').hidden=true;
+    if($('object-interact'))$('object-interact').hidden=true;
+    if($('object-interact-notice'))$('object-interact-notice').hidden=true;
+    clearTimeout(interactionNoticeTimer);
     explorationSoundtrack.stop();
     cancelAnimationFrame(navFrame);navFrame=0;navPreviousTime=null;
     navStick?.dispose();navStick=null;navKeys.clear();
@@ -4065,6 +4166,7 @@ $('navigation-speed').addEventListener('input',()=>{
   updateNavigationInfo(true);
 });
 $('navigation-toggle').addEventListener('click',()=>{
+  if(!navigationTesting&&!sculptPlayRequested)testerObjectInteractions.clear();
   // This click is the trusted user activation. Start playback BEFORE any
   // optional legacy-encounter confirm() can consume it on Android.
   if(!navigationTesting)explorationSoundtrack.start();
@@ -4528,6 +4630,7 @@ function refreshSelectedObjectShadowControlsV1(selected){
 }
 function syncObjectSelectedControls(){
   const selected=placedObjects.find(o=>o.id===objectSelectedId);
+  objectInteractionControls?.sync(selected);
   refreshSelectedObjectShadowControlsV1(selected);
   const stairSelected=!!selected&&
     activeSculptObjectCatalog().get(selected.objectDefinitionId)?.kind==='stairs';
@@ -5028,6 +5131,12 @@ window.addEventListener('message',event=>{
   $('npc-merchant-status').textContent='Articles et tarifs enregistrés. Enregistre la carte comme d’habitude.';
   status('Marchand configuré dans sa fiche, sans association de boutique séparée.');
 });
+const objectInteractionControls=createSculptObjectInteractionControlsV1({
+ get:$,selected:()=>placedObjects.find(o=>o.id===objectSelectedId),scope:()=>activeInteriorId??sculptWorldAreaId??'standalone',
+ commit:interaction=>editSelectedObject({interaction}),
+ choices:()=>npcRewardChoices,
+ requestCatalog:()=>{if(window.parent===window)objectInteractionControls?.catalogStatus('Ouvre le World Builder depuis Monster Capture pour charger les objets officiels.');else requestNpcRewardCatalog();}
+});
 function npcRewardCatalogRefresh(){
  const picker=$('npc-reward-item');
  if(!picker)return;
@@ -5092,6 +5201,8 @@ window.addEventListener('message',event=>{
       ?'Objets indisponibles : '+String(event.data.error).slice(0,150)
       :npcRewardChoices.length+' objet(s) disponibles · monnaie : '+currency+'.';
     npcRewardCatalogRefresh();
+    objectInteractionControls?.refreshItems();
+    objectInteractionControls?.catalogStatus(event.data.error?'Catalogue indisponible.':npcRewardChoices.length+' objet(s) officiels disponibles · monnaie : '+currency+'.');
   }
   if(event.data?.schema==='gensrpg.capture.v2.npc.merchant.open-ack.v1'&&
      event.data.sessionId===adventureSessionId){
@@ -5843,6 +5954,7 @@ if($('object-library-tree')){
 }
 window.__sculptObjectsProbe=()=>Object.freeze({
   active:objectEditing,count:placedObjects.length,selectedId:objectSelectedId,
+  interactionState:{ready:objectInteractionStateReady,consumed:savedObjectInteractions.size,pending:!!pendingObjectInteraction},
   terrainRasterBuilds,cachedGround:!!navTerrainCache,
   paintCounts:{...sculptObjectPaintCounts},staticSpriteCache:sculptStaticSpriteCache.stats(),decorPortions:sculptDecorPortions.stats(),decorPortionsEnabled:sculptDecorPortionsEnabled(),neighborWarmup:sculptNeighborWarmup.stats(),neighborGround:{...sculptNeighborGround.stats(),diagnostic:sculptNeighborGroundDiagnostic,activeMaterialId:displayedBaseMaterialId(),activeTexture:!!navTerrainCache?.texture,activePrepared:!!navTerrainCache?.preloaded},
   shadowModelCount:currentWorldShadowProfiles().length,
@@ -7932,7 +8044,7 @@ async function installSculptPlayMode(access=sculptWorldAccess){
       window.__sculptPeerReceiverReadyV1=null;
      },{once:true});
     }
-    updateNpcInteraction();
+    requestObjectInteractionState();updateNpcInteraction();updateSculptObjectInteraction();
     $('play-menu-button').hidden=false;
     // Capture already presents the selected world outside the playfield.
     // Keep the location read-only for standalone Explorer, not as a second HUD.
