@@ -1985,6 +1985,31 @@ try{
     throw Error('V64 real wet bridge drag did not edit WorldObject center or lost scale: '+
       JSON.stringify({v64BridgeDrag,v64Moved}));
   console.log('V64 Chromium real 250% water bridge selected and dragged:',JSON.stringify(v64Moved));
+  // Any placement, even a bridge, owns its own interaction. Exercise the
+  // actual inspector and export, then undo to preserve this regression fixture.
+  const interaction=await run(`(()=>{
+    const get=k=>document.querySelector('#object-interaction-'+k);
+    const selected=window.__sculptObjectsProbe().selectedId;
+    if(!selected||get('details').hidden)throw Error('No selected-object interaction inspector');
+    get('details').open=true;get('enabled').checked=true;
+    get('enabled').dispatchEvent(new Event('change',{bubbles:true}));
+    get('action').value='reward';get('action').dispatchEvent(new Event('change',{bubbles:true}));
+    get('label').value='Fouiller';get('message').value='Une récompense cachée.';
+    get('currency').value='15';get('radius').value='75';get('save').click();
+    document.querySelector('#scene-export').click();
+    const objects=JSON.parse(document.querySelector('#json').value).objects;
+    const saved=objects.find(o=>o.id===selected)?.overrides?.interaction;
+    const others=objects.filter(o=>o.id!==selected&&o.overrides?.interaction).length;
+    document.querySelector('#object-undo').click();
+    document.querySelector('#scene-export').click();
+    const undone=!JSON.parse(document.querySelector('#json').value).objects.find(o=>o.id===selected)?.overrides?.interaction;
+    get('details').open=false;
+    return {saved,others,undone};
+  })()`);
+  if(interaction.saved?.currency!==15||interaction.saved?.action!=='reward'||interaction.saved?.once!==true||interaction.others||!interaction.undone)
+    throw Error('Selected placement interaction authoring/export/undo invalid: '+JSON.stringify(interaction));
+  console.log('GREEN native selected object interaction inspector, export and undo',JSON.stringify(interaction));
+
   // V72 browser gate: use the REAL selected bridge after drag, operate each
   // visible slider and change the visual orientation before scene export.
   const v72Dimensions=await run(`(async()=>{
