@@ -949,38 +949,66 @@
     {
       "archive": "textures",
       "source": "WebP_labo/routes/asphalte_standard.webp",
-      "dest": "assets/exploration/materials/city/routes/asphalte_standard.webp",
+      "dest": "assets/exploration/materials/city/routes/asphalte_standard.repeat-v1.png",
       "w": 128,
       "h": 128,
       "assetId": "texture.road.city.asphalte_standard.01",
-      "kind": "texture"
+      "kind": "texture",
+      "preparation": {
+        "source": "PNG_sources/routes/asphalte_standard.png",
+        "profile": "opaque-periodic-v1",
+        "radius": 20,
+        "lightingStrength": 0.9,
+        "margin": 8
+      }
     },
     {
       "archive": "textures",
       "source": "WebP_labo/routes/asphalte_fissure.webp",
-      "dest": "assets/exploration/materials/city/routes/asphalte_fissure.webp",
+      "dest": "assets/exploration/materials/city/routes/asphalte_fissure.repeat-v1.png",
       "w": 128,
       "h": 128,
       "assetId": "texture.road.city.asphalte_fissure.01",
-      "kind": "texture"
+      "kind": "texture",
+      "preparation": {
+        "source": "PNG_sources/routes/asphalte_fissure.png",
+        "profile": "opaque-periodic-v1",
+        "radius": 20,
+        "lightingStrength": 0.9,
+        "margin": 8
+      }
     },
     {
       "archive": "textures",
       "source": "WebP_labo/routes/beton_urbain.webp",
-      "dest": "assets/exploration/materials/city/routes/beton_urbain.webp",
+      "dest": "assets/exploration/materials/city/routes/beton_urbain.repeat-v1.png",
       "w": 128,
       "h": 128,
       "assetId": "texture.road.city.beton_urbain.01",
-      "kind": "texture"
+      "kind": "texture",
+      "preparation": {
+        "source": "PNG_sources/routes/beton_urbain.png",
+        "profile": "opaque-periodic-v1",
+        "radius": 20,
+        "lightingStrength": 0.9,
+        "margin": 8
+      }
     },
     {
       "archive": "textures",
       "source": "WebP_labo/routes/paves_routiers.webp",
-      "dest": "assets/exploration/materials/city/routes/paves_routiers.webp",
+      "dest": "assets/exploration/materials/city/routes/paves_routiers.repeat-v1.png",
       "w": 128,
       "h": 128,
       "assetId": "texture.road.city.paves_routiers.01",
-      "kind": "texture"
+      "kind": "texture",
+      "preparation": {
+        "source": "PNG_sources/routes/paves_routiers.png",
+        "profile": "opaque-periodic-v1",
+        "radius": 20,
+        "lightingStrength": 0.9,
+        "margin": 8
+      }
     },
     {
       "archive": "textures",
@@ -1021,20 +1049,34 @@
     {
       "archive": "textures",
       "source": "WebP_labo/sols/trottoir_grandes_dalles.webp",
-      "dest": "assets/exploration/materials/city/sols/trottoir_grandes_dalles.webp",
+      "dest": "assets/exploration/materials/city/sols/trottoir_grandes_dalles.repeat-v1.png",
       "w": 128,
       "h": 128,
       "assetId": "texture.ground.city.trottoir_grandes_dalles.01",
-      "kind": "texture"
+      "kind": "texture",
+      "preparation": {
+        "source": "PNG_sources/sols/trottoir_grandes_dalles.png",
+        "profile": "opaque-periodic-v1",
+        "radius": 20,
+        "lightingStrength": 0.9,
+        "margin": 8
+      }
     },
     {
       "archive": "textures",
       "source": "WebP_labo/sols/trottoir_petites_dalles.webp",
-      "dest": "assets/exploration/materials/city/sols/trottoir_petites_dalles.webp",
+      "dest": "assets/exploration/materials/city/sols/trottoir_petites_dalles.repeat-v1.png",
       "w": 128,
       "h": 128,
       "assetId": "texture.ground.city.trottoir_petites_dalles.01",
-      "kind": "texture"
+      "kind": "texture",
+      "preparation": {
+        "source": "PNG_sources/sols/trottoir_petites_dalles.png",
+        "profile": "opaque-periodic-v1",
+        "radius": 20,
+        "lightingStrength": 0.9,
+        "margin": 8
+      }
     },
     {
       "archive": "textures",

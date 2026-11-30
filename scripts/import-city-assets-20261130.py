@@ -1,9 +1,10 @@
-"""Materialize the exact author-approved city archives, without re-encoding."""
+"""Materialize verified city sources. Only explicit repeat profiles create derived tiles."""
 import hashlib
 import json
 import struct
 import zipfile
 from pathlib import Path
+from prepare_repeat_tile_v1 import make_tile
 
 ROOT = Path(__file__).resolve().parents[1]
 manifest = json.loads((ROOT / "scripts/city-assets-20261130.json").read_text())
@@ -24,6 +25,11 @@ for entry in manifest["files"]:
         raise ValueError(f"Destination incorrecte: {dest}")
     seen.add(dest)
     data = archives[entry["archive"]].read(entry["source"])
+    if prep := entry.get("preparation"):
+        if prep["profile"] != "opaque-periodic-v1" or entry["w"] != entry["h"]:
+            raise ValueError(f"Unsupported repeat profile: {dest}")
+        data = make_tile(archives[entry["archive"]].read(prep["source"]), size=entry["w"],
+                         radius=prep["radius"], lighting_strength=prep["lightingStrength"], margin=prep["margin"])
     if dest.suffix == ".png":
         if data[:8] != b"\x89PNG\r\n\x1a\n" or data[25] != 6:
             raise ValueError(f"PNG RGBA attendu: {dest}")
@@ -40,4 +46,4 @@ for dest, data in prepared:
         dest.write_bytes(data)
 for archive in archives.values():
     archive.close()
-print(f"Ville : {len(prepared)} assets exacts matérialisés ({sum(len(d) for _, d in prepared)} octets)")
+print(f"Ville : {len(prepared)} assets matérialisés, dont {sum(bool(e.get('preparation')) for e in manifest['files'])} tuiles dérivées ({sum(len(d) for _, d in prepared)} octets)")

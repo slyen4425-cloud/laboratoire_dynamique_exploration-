@@ -53,3 +53,27 @@ test('each city material and object visual resolves to its exact manifest path',
   if(f.dest.endsWith('.png')){assert.equal(b.readUInt32BE(16),f.w);assert.equal(b.readUInt32BE(20),f.h);assert.equal(b[25],6);}
  }
 });
+
+test('prepared opaque tiles are real periodic images with unchanged material identities', async()=>{
+ const {inflateSync}=await import('node:zlib');
+ const entries=manifest.files.filter(e=>e.preparation);
+ assert.equal(entries.length,6);
+ for(const e of entries){
+   assert.equal(e.preparation.profile,'opaque-periodic-v1');
+   const b=readFileSync(new URL('../'+e.dest,import.meta.url));
+   const w=b.readUInt32BE(16),h=b.readUInt32BE(20);
+   assert.equal(w,128);assert.equal(h,128);assert.equal(b[25],6);
+   let pos=8;const chunks=[];
+   while(pos<b.length){const n=b.readUInt32BE(pos);if(b.toString('ascii',pos+4,pos+8)==='IDAT')chunks.push(b.subarray(pos+8,pos+8+n));pos+=n+12;}
+   const raw=inflateSync(Buffer.concat(chunks)),stride=w*4+1;
+   assert.equal(raw.length,stride*h);
+   for(let y=0;y<h;y++){
+     assert.equal(raw[y*stride],0);
+     assert.deepEqual(raw.subarray(y*stride+1,y*stride+5),raw.subarray(y*stride+1+(w-1)*4,y*stride+1+w*4),e.dest+' x seam');
+     for(let x=0;x<w;x++)assert.equal(raw[y*stride+4+x*4],255);
+   }
+   assert.deepEqual(raw.subarray(1,stride),raw.subarray((h-1)*stride+1,h*stride),e.dest+' y seam');
+   assert.ok(new Set(raw).size>32,'no flat replacement');
+   assert.equal(resolveMaterialAsset(e.assetId).path,'./'+e.dest);
+ }
+});
