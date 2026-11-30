@@ -2062,7 +2062,7 @@ function pickNavigationCell(event){
   if(area&&!pointInWorldAreaBoundary(area,x,y))return null;
   // A painted tile is drawn above the terrain. In erase mode pick the last
   // visible painted tile first, not a different elevated cell underneath it.
-  if(navigationMaskEditing==='normal')for(const ids of [terrain.navigationBlockedCells??[],terrain.navigationAllowedCells??[]]){
+  if(!navigationTraceActive())for(const ids of [terrain.navigationBlockedCells??[],terrain.navigationAllowedCells??[]]){
     for(let i=ids.length-1;i>=0;i--){const id=ids[i],row=Math.floor(id/terrain.width);
       if(id%terrain.width!==col)continue;
       const top=navigationCellTop(col,row);
@@ -2438,7 +2438,7 @@ function begin(event){
   if(navigationMaskEditing){
     const cell=pickNavigationCell(event);if(!cell)return;
     event.preventDefault();canvas.setPointerCapture(event.pointerId);
-    navMaskGesture={pointerId:event.pointerId,before:terrain,last:cell,
+    navMaskGesture={pointerId:event.pointerId,before:terrain,last:cell,screen:{x:event.clientX,y:event.clientY},
       origin:navigationTraceActive()?(navAllowStart??cell):cell};
     hoverCell=cell;
     if(!navigationTraceActive())terrain=applyNavigationZoneStroke(terrain,
@@ -2617,8 +2617,10 @@ function stroke(event){
   }
   if(navMaskGesture){
     if(event.pointerId!==navMaskGesture.pointerId)return;
+    if(event.clientX===navMaskGesture.screen.x&&event.clientY===navMaskGesture.screen.y)return;
     const cell=pickNavigationCell(event);
     if(!cell)return;
+    navMaskGesture.screen={x:event.clientX,y:event.clientY};
     const prev=navMaskGesture.last;
     if(navigationTraceActive()){
       navMaskGesture.last=cell;hoverCell=cell;scheduleDraw();return;
@@ -2918,7 +2920,7 @@ function stop(event){
     if(event.type==='pointercancel'||event.type==='lostpointercapture')
       terrain=gesture.before;
     else{
-      const end=pickNavigationCell(event),prev=gesture.last;
+      const end=event.clientX===gesture.screen.x&&event.clientY===gesture.screen.y?null:pickNavigationCell(event),prev=gesture.last;
       if(end){const count=Math.max(Math.abs(end.x-prev.x),Math.abs(end.y-prev.y));
         if(count)terrain=applyNavigationZoneStroke(terrain,Array.from({length:count},(_,i)=>({x:Math.round(prev.x+(end.x-prev.x)*(i+1)/count)+.5,y:Math.round(prev.y+(end.y-prev.y)*(i+1)/count)+.5})));}
       commitUndo(gesture.before);
