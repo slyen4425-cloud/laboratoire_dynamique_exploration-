@@ -53,7 +53,7 @@ async function waitFor(expression,title,attempts=115){
  }
  let observed;
  try{
-  observed=await evaluate("(()=>({href:location.href,ready:document.readyState,bodyClass:document.body.className,play:window.__sculptPlayProbe?.(),world:window.__sculptWorldProbe?.(),feedback:document.getElementById('world-portal-feedback')?.textContent,worldStatus:document.getElementById('world-area-portal-status')?.textContent,playError:document.getElementById('play-start-error-message')?.textContent,playSave:document.getElementById('play-save-status')?.textContent}))()");
+  observed=await evaluate("(()=>({href:location.href,ready:document.readyState,bodyClass:document.body.className,play:window.__sculptPlayProbe?.(),relief:(()=>{const p=window.__sculptLabProbe?.();return p?{active:p.organicReliefActive,mode:p.organicReliefMode,blocked:p.organicReliefBlocked,reason:p.organicReliefFallbackReason}:null})(),world:window.__sculptWorldProbe?.(),feedback:document.getElementById('world-portal-feedback')?.textContent,worldStatus:document.getElementById('world-area-portal-status')?.textContent,playError:document.getElementById('play-start-error-message')?.textContent,playSave:document.getElementById('play-save-status')?.textContent}))()");
  }catch(error){observed={probeError:error.message};}
  throw Error('No '+title+' (last '+JSON.stringify(value)+', page '+JSON.stringify(observed)+', exceptions '+JSON.stringify(exceptions.slice(-3))+')');
 }

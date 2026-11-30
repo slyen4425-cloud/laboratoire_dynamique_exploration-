@@ -70,6 +70,7 @@ import {createUserHeroAssetResolverV1} from './actors/user-hero-definition-v1.js
 import {readScopedAdventureHeroSelectionV1,readScopedAdventureHeroDisplayNameV1} from './actors/scoped-adventure-hero-v1.js';
 import {resolveWorldObjectAsset} from './assets/world-object-asset-adapter.js?rev=waterfalls-v3';
 import {drawWorldObjectSprite} from './render/world-object-frame-selector.js?rev=waterfalls-v3';
+import {createSculptNeighborGroundCacheV1} from './render/sculpt-neighbor-ground-cache-v1.js';
 import {createSculptMaterialFrameCacheV1} from './render/sculpt-material-frame-cache-v1.js';
 import {drawWorldObjectContactShadowV1} from './render/world-object-renderer.js';
 import {createSculptStaticVisualBoundsCacheV1,sculptStaticVisualOutsideV1} from './render/sculpt-static-visual-bounds-v1.js';
@@ -913,6 +914,9 @@ let navMetricFrames=0,navPaintFrames=0,navMetricDistance=0;
 // Does not influence movement, encounter cadence, collisions or camera.
 let navInputElapsedMs=0;
 let navTerrainCache=null,navSkyCache=null,terrainRasterBuilds=0;
+const sculptNeighborGround=createSculptNeighborGroundCacheV1();
+const sculptNeighborGroundAssets=new WeakMap();
+let sculptNeighborGroundDiagnostic=null;
 let cliffAtlasImage=null,cliffAtlasReady=false,cliffAtlasError=false;
 const cliffAtlasLoader=new Image();
 cliffAtlasLoader.onload=()=>{
@@ -1056,24 +1060,42 @@ function mountOrganicReliefControls(){
   });
   syncOrganicReliefControls();
 }
-function navigationBackground(){
-  const rockPalette=$('rock').value,materialId=displayedBaseMaterialId();
-  const organicReliefPreview=currentOrganicReliefPreview();
+function sculptGroundInputs(visualTerrain,visualSurface,texture,materialId,organicReliefPreview,fringePresent){
+  const rockPalette=$('rock').value;
   const signature=[JSON.stringify(organicReliefPreview),rockPalette,materialId,currentSculptLighting()?.ambientOcclusionPct??'legacy',
     cliffAtlasReady,cliffHDLoaded,!!$('rock-moss')?.checked,
      sphereTexturesLoaded,
     ribbonTextures.water?.visible,ribbonTextures.road?.visible,
     ribbonTextures.water?.material?.id,ribbonTextures.road?.material?.id].join('|');
+  const scale=Math.min(1.5,Math.max(1,window.devicePixelRatio||1));
+  return {visualTerrain,visualSurface,texture,materialId,organicReliefPreview,fringePresent,rockPalette,signature,scale};
+}
+function sculptGroundExactKey(input){
+  const paintRefs=sculptGroundPaintIds(input.visualSurface).map(id=>surfacePaintImages.get(id));
+  const keys=[input.visualTerrain,input.visualSurface,input.texture,input.signature,input.scale,input.fringePresent,activeSculptMaterialRegistry(),cliffAtlasImage,cliffHDImage,
+    ribbonTextures.water?.texture,ribbonTextures.road?.texture,sphereWallImages.grass,sphereWallImages.earth,...paintRefs];
+  return {keys,paintRefs};
+}
+function navigationBackground(){
+  const inputs=sculptGroundInputs(terrain,surface,currentTexture,displayedBaseMaterialId(),currentOrganicReliefPreview(),Boolean(decorativeFringe));
+  const {signature,scale}=inputs;
   const same=navTerrainCache&&navTerrainCache.terrain===terrain&&
     navTerrainCache.texture===currentTexture&&navTerrainCache.signature===signature&&
     navTerrainCache.waterTexture===ribbonTextures.water?.texture&&
     navTerrainCache.roadTexture===ribbonTextures.road?.texture&&
     navTerrainCache.paintSurface===surface&&
-    navTerrainCache.fringePresent===Boolean(decorativeFringe);
+    navTerrainCache.fringePresent===Boolean(decorativeFringe)&&navTerrainCache.scale===scale;
   if(same)return navTerrainCache;
+  const prepared=sculptPlayActive?sculptNeighborGround.take(sculptGroundExactKey(inputs).keys):null;
+  if(prepared){navTerrainCache={...prepared,preloaded:true};return navTerrainCache;}
+  terrainRasterBuilds++;
+  navTerrainCache=buildSculptGroundRaster(inputs);
+  return navTerrainCache;
+}
+function buildSculptGroundRaster(inputs){
+  const {visualTerrain:terrain,visualSurface:surface,texture:currentTexture,materialId,organicReliefPreview,fringePresent,rockPalette,signature,scale}=inputs;
   const paddingX=18,paddingY=SCULPT_TERRAIN_MAX_LEVEL*SCULPT_TILE.rise+18;
   const raster=document.createElement('canvas');
-  const scale=Math.min(1.5,Math.max(1,window.devicePixelRatio||1));
   raster.width=Math.ceil((terrain.width*SCULPT_TILE.width+paddingX*2)*scale);
   raster.height=Math.ceil((terrain.height*SCULPT_TILE.height+paddingY+20)*scale);
   const imageContext=raster.getContext('2d',{alpha:true});
@@ -1094,11 +1116,9 @@ function navigationBackground(){
     waterMask:waterMaskContext,drawOuterSouthRim:false,organicReliefPreview});
   // Pre-#468 paint order: cache one native terrain raster, then draw
   // objects/actors normally. Never build an extra cliff alpha overlay.
-  terrainRasterBuilds++;
-  navTerrainCache={terrain,texture:currentTexture,signature,
+  return {terrain,texture:currentTexture,signature,
     waterTexture:ribbonTextures.water?.texture,roadTexture:ribbonTextures.road?.texture,
-    paintSurface:surface,fringePresent:Boolean(decorativeFringe),image:raster,scale,paddingX,paddingY,result,waterMask};
-  return navTerrainCache;
+    paintSurface:surface,fringePresent,image:raster,scale,paddingX,paddingY,result,waterMask};
 }
 // Reuse one CSS-pixel viewport canvas; never rebuild terrain to animate water.
 let waterLayerCanvas=null,waterLayerKey='',waterLayerSnapshot=null;
@@ -1318,8 +1338,13 @@ function toggleRibbon(kind){
 }
 async function setTheme(){
   const id=displayedBaseMaterialId();
-  if(!((activeInteriorId||sculptWorldCurrentInterior())
-    ?interiorFloorMaterials:themes).includes(id))return;
+  // Jouer must resolve the authored material even when it deliberately has
+  // no base bitmap (ground.dirt). The editor's list of textured themes is
+  // not a whitelist of valid WorldSurface materials. Otherwise currentTexture
+  // can retain an unrelated map's bitmap and reject the exact prepared ground.
+  const listed=((activeInteriorId||sculptWorldCurrentInterior())
+    ?interiorFloorMaterials:themes).includes(id);
+  if(!listed&&!(sculptPlayRequested&&activeSculptMaterialRegistry().resolve(id)?.kind==='surface'))return;
   const revision=++groundMaterialRevision;
   const texture=await imageFor(id);
   if(revision!==groundMaterialRevision)return;
@@ -4600,8 +4625,15 @@ function objectCommit(next){
   objectRedo=[];placedObjects=next;updateObjectCount();return true;
 }
 // Surface authoring reuses WorldSurface v3; only this UI owns undo/redo.
-function loadSurfacePaintAssets(){
-  const usedBorders=new Set(surface.routes.flatMap(r=>r.border?.enabled?[r.border.left?.assetId,r.border.right?.assetId]:[]));
+function sculptGroundPaintIds(targetSurface){
+  const ids=new Set([...targetSurface.routes,...targetSurface.zones].map(f=>f.materialId));
+  for(const r of targetSurface.routes)if(r.border?.enabled)for(const id of [r.border.left?.assetId,r.border.right?.assetId])if(id)ids.add(id);
+  const edge={snow:'ground.snow',sand:'ground.sand',mountain:'ground.mountain_rock',forest:'grass.forest',plain:'grass.forest'};
+  if(edge[targetSurface.baseTerrainFamilyId])ids.add(edge[targetSurface.baseTerrainFamilyId]);
+  return [...ids];
+}
+function loadSurfacePaintAssets(targetSurface=surface){
+  const usedBorders=new Set(targetSurface.routes.flatMap(r=>r.border?.enabled?[r.border.left?.assetId,r.border.right?.assetId]:[]));
   const borderPending=[];
   for(const asset of ROAD_BORDER_ASSETS){
     if(!usedBorders.has(asset.id)||surfacePaintImages.has(asset.id))continue;
@@ -4610,24 +4642,24 @@ function loadSurfacePaintAssets(){
       roadBorderImagePromises.set(asset.id,Promise.all(urls.map(url=>new Promise(resolve=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src=url;}))));
     }
     borderPending.push(roadBorderImagePromises.get(asset.id).then(imgs=>{
-      if(imgs.every(Boolean)){surfacePaintImages.set(asset.id,imgs);navTerrainCache=null;fringeRasterCache.clear();scheduleDraw();}
+      if(imgs.every(Boolean)){surfacePaintImages.set(asset.id,imgs);if(sculptGroundPaintIds(surface).includes(asset.id)){navTerrainCache=null;fringeRasterCache.clear();scheduleDraw();}}
       else {roadBorderImagePromises.delete(asset.id);status('Bordure non chargée : '+asset.label);}
     }));
   }
-  const used=new Set([...surface.routes,...surface.zones].map(f=>f.materialId));
+  const used=new Set([...targetSurface.routes,...targetSurface.zones].map(f=>f.materialId));
   // The outside rendering is visual only, but snow (or another semantic base)
   // needs the SAME existing texture even on legacy grass-backed WorldAreas.
   const edgeMaterials={snow:'ground.snow',sand:'ground.sand',
     mountain:'ground.mountain_rock',forest:'grass.forest',plain:'grass.forest'};
-  if(edgeMaterials[surface.baseTerrainFamilyId])
-    used.add(edgeMaterials[surface.baseTerrainFamilyId]);
+  if(edgeMaterials[targetSurface.baseTerrainFamilyId])
+    used.add(edgeMaterials[targetSurface.baseTerrainFamilyId]);
   const pending=[];
   for(const meta of [...SCULPT_SURFACE_MATERIALS,...personalSurfaceChoices()]){
     if(!used.has(meta.id)||surfacePaintImages.has(meta.id))continue;
     pending.push(imageFor(meta.id,meta.assetKind).then(texture=>{
       if(!texture)return;
-      surfacePaintImages.set(meta.id,texture);navTerrainCache=null;
-      fringeRasterCache.clear();scheduleDraw();
+      surfacePaintImages.set(meta.id,texture);if(sculptGroundPaintIds(surface).includes(meta.id)){navTerrainCache=null;
+      fringeRasterCache.clear();scheduleDraw();}
     }));
   }
   // The map launch may await the exact existing surface image promises;
@@ -5779,7 +5811,7 @@ function refreshLocalSculptGraphics(){
     availableObjects.splice(0,availableObjects.length,...listSculptPlaceableDefinitions(activeSculptObjectCatalog()).filter(o=>
       !o.id.startsWith('user.objectdef.')||localGraphicPlacementEnabled()));
     for(const id of objectImages.keys())if(id.startsWith('user.object.asset.'))objectImages.delete(id);
-    sculptPlayObjectDrawCache.invalidate();navBridgePlacements=null;navStairProjection=null;
+    sculptPlayObjectDrawCache.invalidate();sculptNeighborGround.clear();navBridgePlacements=null;navStairProjection=null;
     for(const id of images.keys())if(id.startsWith('user.texture.'))images.delete(id);
     for(const id of surfacePaintImages.keys())if(id.startsWith('user.material.'))surfacePaintImages.delete(id);
     previous?.dispose();refreshObjectOptions();objectLibraryPicker?.render();refreshPersonalTextureOptions();
@@ -5811,7 +5843,7 @@ if($('object-library-tree')){
 window.__sculptObjectsProbe=()=>Object.freeze({
   active:objectEditing,count:placedObjects.length,selectedId:objectSelectedId,
   terrainRasterBuilds,cachedGround:!!navTerrainCache,
-  paintCounts:{...sculptObjectPaintCounts},staticSpriteCache:sculptStaticSpriteCache.stats(),decorPortions:sculptDecorPortions.stats(),decorPortionsEnabled:sculptDecorPortionsEnabled(),neighborWarmup:sculptNeighborWarmup.stats(),
+  paintCounts:{...sculptObjectPaintCounts},staticSpriteCache:sculptStaticSpriteCache.stats(),decorPortions:sculptDecorPortions.stats(),decorPortionsEnabled:sculptDecorPortionsEnabled(),neighborWarmup:sculptNeighborWarmup.stats(),neighborGround:{...sculptNeighborGround.stats(),diagnostic:sculptNeighborGroundDiagnostic,activeMaterialId:displayedBaseMaterialId(),activeTexture:!!navTerrainCache?.texture,activePrepared:!!navTerrainCache?.preloaded},
   shadowModelCount:currentWorldShadowProfiles().length,
   shadowModelHistoryCount:shadowProfileHistory.length,
   undoCount:objectHistory.length,redoCount:objectRedo.length,
@@ -7285,6 +7317,8 @@ const sculptNeighborWarmup=createSculptNeighborWarmupV1({
    if(seen.has(key))return;
    seen.add(key);assets.push({key,type,id,kind});
   };
+  if(area.kind==='exterior'&&!terrainHasWater(scene.terrain)&&sculptDecorAuditParams.get('auditNeighborGround')!=='off'&&sculptDecorAuditParams.get('auditAreaPreload')!=='off')
+   assets.push({key:'ground:'+area.id,type:'ground',scene});
   add('material',scene.surface.baseMaterialId,'surface');
   const surfaces=[scene.surface]; // C9: archived fringe is never prewarmed.
   for(const surface of surfaces)for(const feature of [...surface.routes,...surface.zones]){
@@ -7300,6 +7334,29 @@ const sculptNeighborWarmup=createSculptNeighborWarmupV1({
  },
  prepareVisual(area,scene,context){
   if(area.kind!=='exterior'||sculptWorldCurrentInterior()||!sculptDecorPortionsEnabled()||sculptDecorAuditParams.get('auditAreaPreload')==='off'||sculptDecorAuditParams.get('auditNeighborRaster')==='off')return true;
+  // P4a: only static dry ground, small enough for a single idle native paint.
+  // Animated/wet/oversized destinations retain the established loading path.
+  const groundAssets=sculptNeighborGroundAssets.get(scene.surface);
+  const enabled=sculptDecorAuditParams.get('auditNeighborGround')!=='off',dry=!terrainHasWater(scene.terrain),roadVisible=!!ribbonTextures.road?.visible;
+  const ready=!!groundAssets&&groundAssets.registry===context.materialRegistry;
+  sculptNeighborGroundDiagnostic={areaId:area.id,enabled,dry,roadVisible,ready,texture:!!groundAssets?.texture};
+  // A successfully resolved null texture is the native solid-colour fallback,
+  // not a missing promise. Its exact null key cannot match a textured raster.
+  if(enabled&&ready&&dry&&!roadVisible){
+   const organic=scene.organicRelief?.enabled?scene.organicRelief.settings:null;
+   const input=sculptGroundInputs(scene.terrain,scene.surface,groundAssets.texture,scene.surface.baseMaterialId,organic,Boolean(scene.decorativeFringe));
+   const {keys,paintRefs}=sculptGroundExactKey(input);
+   const missing=sculptGroundPaintIds(scene.surface).filter((id,i)=>!paintRefs[i]);
+   const animated=materialFrames.maxFps([input.texture,...paintRefs]);
+   sculptNeighborGroundDiagnostic={...sculptNeighborGroundDiagnostic,missing,animated};
+   if(!missing.length&&!animated){
+    const w=Math.ceil((scene.terrain.width*SCULPT_TILE.width+36)*input.scale);
+    const h=Math.ceil((scene.terrain.height*SCULPT_TILE.height+SCULPT_TERRAIN_MAX_LEVEL*SCULPT_TILE.rise+38)*input.scale);
+    const cells=scene.terrain.width*scene.terrain.height,bytes=w*h*4;
+    sculptNeighborGroundDiagnostic={...sculptNeighborGroundDiagnostic,bytes,cells};
+    if(sculptNeighborGround.prepare(keys,{bytes,cells,build:()=>buildSculptGroundRaster(input)}))return false;
+   }
+  }
   const portal=context.world.portals.find(p=>p.enabled===true&&p.sourceAreaId===context.sourceId&&p.targetAreaId===area.id);
   const spawn=area.spawns.find(s=>s.id===portal?.targetSpawnId);if(!spawn)return true;
   const projection=cameraView(),scale=sculptDecorRasterScale();
@@ -7313,10 +7370,13 @@ const sculptNeighborWarmup=createSculptNeighborWarmupV1({
   const {keys,describe}=sculptDecorPlanInputs(scene.terrain,projection,scale);
   return sculptDecorPortions.prepareNeighbor(objects,keys,describe,{scale,viewport,resolveImage:resolveSculptDecorArt});
  },
- pruneVisual(scenes){sculptDecorPortions.pruneNeighbors(scenes.map(scene=>scene.terrain));},
- async load(task){
+ pruneVisual(scenes){const terrains=scenes.map(scene=>scene.terrain);sculptDecorPortions.pruneNeighbors(terrains);sculptNeighborGround.prune(terrains);},
+ async load(task,context){
   // Use only the renderer's existing memoized sources; no duplicate bytes.
-  if(task.type==='object')await waitForSculptVisualImageV1(objectImage(task.id),{optional:true});
+  if(task.type==='ground'){
+   const [texture]=await Promise.all([imageFor(task.scene.surface.baseMaterialId),loadSurfacePaintAssets(task.scene.surface)]);
+   if(context.materialRegistry===activeSculptMaterialRegistry())sculptNeighborGroundAssets.set(task.scene.surface,{texture,registry:context.materialRegistry});
+  }else if(task.type==='object')await waitForSculptVisualImageV1(objectImage(task.id),{optional:true});
   else if(task.type==='water')await loadAnimatedSurfaceAtlas(task.id);
   else await imageFor(task.id,task.kind);
  }
@@ -7522,7 +7582,7 @@ async function awaitSculptPlayArtReady(){
     waitForSculptVisualImageV1(cliffAtlasLoader,{optional:true}),
     waitForSculptVisualImageV1(cliffHDLoader,{optional:true})
   ]);
-  navTerrainCache=null;
+  if(!navTerrainCache?.preloaded)navTerrainCache=null;
   // The native ground raster and decor preparation share the existing
   // loading owner. No authored map mutation or second renderer.
   navigationBackground();
