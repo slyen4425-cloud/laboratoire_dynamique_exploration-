@@ -1,0 +1,57 @@
+import {normalizeWorldObjectInteractionV1} from '../world/world-object-interaction-v1.js';
+// Form state belongs to the selected placement only. Saving uses the existing
+// objectCommit/undo path; opening a form never changes the WorldDocument.
+export function createSculptObjectInteractionControlsV1({get,selected,commit,choices,requestCatalog}){
+ const details=get('object-interaction-details');if(!details)return null;
+ const el=k=>get('object-interaction-'+k);
+ let owner=null,items=[];
+ const status=text=>{el('status').textContent=text;};
+ function refreshItems(){
+  const catalog=choices(),picker=el('item'),old=picker.value;
+  picker.replaceChildren(new Option('Choisir un objet publié…',''),...catalog.map(x=>new Option(x.name,x.id)));
+  if(catalog.some(x=>x.id===old))picker.value=old;
+  el('add').disabled=!catalog.length;
+  el('items').replaceChildren();
+  for(const item of items){
+   const row=document.createElement('div'),label=document.createElement('span'),remove=document.createElement('button');
+   label.textContent=(catalog.find(x=>x.id===item.itemId)?.name??'Objet indisponible — référence conservée')+' × '+item.quantity;
+   remove.type='button';remove.textContent='✕';remove.setAttribute('aria-label','Retirer cet objet');
+   remove.onclick=()=>{items=items.filter(x=>x.itemId!==item.itemId);refreshItems();};row.append(label,remove);el('items').append(row);
+  }
+ }
+ function visibility(){
+  el('fields').hidden=!el('enabled').checked;
+  const reward=el('action').value==='reward';el('rewards').hidden=!reward;
+  el('once').disabled=reward;if(reward)el('once').checked=true;
+ }
+ function sync(object){
+  details.hidden=!object;
+  if(!object){owner=null;details.open=false;return;}
+  const next=object.overrides?.interaction??null;
+  if(owner?.id===object.id&&owner.interaction===next)return;
+  owner={id:object.id,interaction:next};
+  el('enabled').checked=!!next;el('action').value=next?.action??'message';
+  el('label').value=next?.label??'Fouiller';el('message').value=next?.message??'Tu as fouillé cet objet.';
+  el('radius').value=String(next?.radius??70);el('once').checked=next?.once??true;
+  el('currency').value=String(next?.currency??0);items=(next?.items??[]).map(x=>({...x}));
+  el('summary').textContent=next?next.label:'Inactive';status('');visibility();refreshItems();
+ }
+ el('enabled').addEventListener('change',visibility);
+ el('action').addEventListener('change',()=>{visibility();if(el('action').value==='reward')requestCatalog();});
+ el('catalog').addEventListener('click',requestCatalog);
+ el('add').addEventListener('click',()=>{
+  const id=el('item').value,n=Number(el('quantity').value);
+  if(!choices().some(x=>x.id===id)||!Number.isSafeInteger(n)||n<1||n>999)return status('Choisis un objet officiel et une quantité valide.');
+  const prior=items.find(x=>x.itemId===id),quantity=(prior?.quantity??0)+n;
+  if(quantity>999||(!prior&&items.length>=16))return status('Limite de récompense atteinte.');
+  items=[...items.filter(x=>x.itemId!==id),{itemId:id,quantity}];refreshItems();
+ });
+ el('save').addEventListener('click',()=>{
+  if(!owner||selected()?.id!==owner.id)return status('Sélection modifiée : recommence le réglage.');
+  try{
+   const interaction=normalizeWorldObjectInteractionV1(el('enabled').checked?{enabled:true,action:el('action').value,label:el('label').value,message:el('message').value,radius:Number(el('radius').value),once:el('once').checked,currency:Number(el('currency').value),items}:null);
+   commit(interaction);status('Interaction enregistrée sur cet objet. Annuler disponible.');
+  }catch(error){status(error.message);}
+ });
+ return Object.freeze({sync,refreshItems,catalogStatus:status});
+}
