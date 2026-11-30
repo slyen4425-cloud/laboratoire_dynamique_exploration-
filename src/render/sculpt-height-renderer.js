@@ -917,11 +917,65 @@ export function drawSculptWaterSupport(ctx,bridge,rise,outline=false){
   ctx.restore();
 }
 
+// Native dry terrain: row paint bounds include the lower neighbouring level
+// of a south wall. A full-width band preserves merged cliff runs and their
+// deterministic texture seeds, including runs that split or join.
+export function sculptNativeDryRowBounds(terrain,row,tile=SCULPT_TILE){
+  const {height:h,rise}=tile,w=terrain.width,start=row*w;
+  let lo=16,hi=0;
+  for(let i=start;i<start+w;i++){lo=Math.min(lo,terrain.levels[i]);hi=Math.max(hi,terrain.levels[i]);}
+  if(row+1<terrain.height)for(let i=start+w;i<start+2*w;i++)lo=Math.min(lo,terrain.levels[i]);
+  return {minY:row*h-hi*rise,maxY:(row+1)*h-lo*rise};
+}
+export function sculptNativeDryDirtyBand(before,after,tile=SCULPT_TILE){
+  if(!before||!after||before.width!==after.width||before.height!==after.height)return null;
+  const rows=new Set(),w=after.width;
+  for(let i=0;i<after.levels.length;i++)if(before.levels[i]!==after.levels[i]){
+    const row=Math.floor(i/w);
+    for(let y=Math.max(0,row-1);y<=Math.min(after.height-1,row+1);y++)rows.add(y);
+  }
+  if(!rows.size)return null;
+  let minY=Infinity,maxY=-Infinity;
+  for(const row of rows)for(const terrain of [before,after]){
+    const b=sculptNativeDryRowBounds(terrain,row,tile);
+    minY=Math.min(minY,b.minY);maxY=Math.max(maxY,b.maxY);
+  }
+  return {minY:minY-2,maxY:maxY+2};
+}
+export function sculptCanPatchNativeDryTerrain(terrain,{organicReliefPreview=null,paintSurface=null,overlays={}}={}){
+  return !!terrain&&!organicReliefPreview&&!overlays.road?.visible&&
+    !paintSurface?.zones?.length&&!paintSurface?.routes?.length&&
+    !terrain.spheres?.length&&!terrain.ramps?.length&&
+    terrain.waterLevels?.every(v=>v<0);
+}
+// Existing raster and renderer are the only visual authority. The clip is in
+// exact device pixels; all intersecting rows replay in their original order.
+export function patchSculptNativeDryRaster(ctx,before,options){
+  const after=options.terrain;
+  if(!sculptCanPatchNativeDryTerrain(before,options)||!sculptCanPatchNativeDryTerrain(after,options)||
+     options.waterMask||options.drawOuterSouthRim!==false)return null;
+  const band=sculptNativeDryDirtyBand(before,after,options.tile??SCULPT_TILE);
+  if(!band)return null;
+  const m=ctx.getTransform();
+  if(m.b||m.c||m.d<=0)return null;
+  const top=Math.max(0,Math.floor(band.minY*m.d+m.f));
+  const bottom=Math.min(ctx.canvas.height,Math.ceil(band.maxY*m.d+m.f));
+  if(bottom<=top)return null;
+  ctx.save();
+  try{
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.clearRect(0,top,ctx.canvas.width,bottom-top);
+    ctx.beginPath();ctx.rect(0,top,ctx.canvas.width,bottom-top);ctx.clip();
+    ctx.setTransform(m.a,m.b,m.c,m.d,m.e,m.f);
+    return drawSculptTerrain(ctx,{...options,nativeDryBand:{minY:(top-m.f)/m.d,maxY:(bottom-m.f)/m.d}});
+  }finally{ctx.restore();}
+}
+
 export function drawSculptTerrain(ctx,{terrain,material,texture=null,
   rockPalette='warm',cliffAtlas=null,cliffHD=null,cliffMoss=false,
   sphereWallImages=null,
   overlays={},paintSurface=null,paintImages=null,tile=SCULPT_TILE,
-  drawOuterSouthRim=true,ambientOcclusionPct=null,waterMask=null,organicReliefPreview=null}={}){
+  drawOuterSouthRim=true,ambientOcclusionPct=null,waterMask=null,organicReliefPreview=null,nativeDryBand=null}={}){
   if(!terrain||!ctx)return {faceCount:0};
   const {width:w,height:h,rise}=tile;
   const colors=SCULPT_ROCK_PALETTES[rockPalette]??SCULPT_ROCK_PALETTES.warm;
@@ -1089,9 +1143,11 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
   // device matrix once rather than allocating one DOMMatrix per tile.
   const topTransform=typeof ctx.getTransform==='function'?ctx.getTransform():null;
   for(let row=0;row<terrain.height;row++){
+    const rowBounds=nativeDryBand?sculptNativeDryRowBounds(terrain,row,tile):null;
+    const paintRow=!rowBounds||rowBounds.maxY>=nativeDryBand.minY&&rowBounds.minY<=nativeDryBand.maxY;
     // Draw all top surfaces of a row first, then contiguous wall runs.
     // A 6-cell cliff has one curved foot, not six square block bottoms.
-    for(let col=0;col<terrain.width;col++){
+    if(paintRow)for(let col=0;col<terrain.width;col++){
       const idx=row*terrain.width+col,level=terrain.levels[idx];
       const x=col*w,y=row*h-level*rise;
       // Exactly the same device-pixel boundary as the authored paint. A
@@ -1147,6 +1203,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
         if(!adjacent||adjacent.upper!==first.upper||adjacent.lower!==first.lower)break;
         end++;
       }
+      if(!paintRow){faceRuns++;col=end;continue;}
       const x=col*w,y=row*h-first.upper*rise+h;
       const width=(end-col)*w,height=(first.upper-first.lower)*rise;
       waterMask?.clearRect(x-2,y,width+4,height+3);
@@ -1167,7 +1224,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
     }
     // Painter order: water belongs to its own absolute-height layer. Paint it
     // before the next (foreground) land row, never over every finished cliff.
-    waterCells+=drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,
+    if(paintRow&&!nativeDryBand)waterCells+=drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,
       rowStart:row,rowEnd:row+1,waterMask,waterPatterns,organicWater,nativeRowOrder:true});
   }
 
