@@ -896,6 +896,9 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
   const {width:w,height:h,rise}=tile;
   const colors=SCULPT_ROCK_PALETTES[rockPalette]??SCULPT_ROCK_PALETTES.warm;
   const baseColor=material?.render?.baseColor??'#677955';
+  // Only a material explicitly authored without a base asset can use colour
+  // in the organic pass. Missing/unloaded bitmaps must still wait/fallback.
+  const organicSurfaceColor=material?.assets?.base===null&&!texture?baseColor:null;
   const pattern=texture&&typeof ctx.createPattern==='function'
     ?ctx.createPattern(texture,'repeat'):null;
   if(pattern?.setTransform&&typeof DOMMatrix!=='undefined')
@@ -928,7 +931,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
     const multiPlane=!!waterPlanes&&waterPlanes.size>1;
     // Supported water uses the same pinned north seam as dry rendering.
     const pinNorth=!!(separatedWater||foregroundWater||depthGroups)||waterPlane!==null||multiPlane||!terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]);
-    organicReliefBlocked=organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady,paintRoutesReady,allowInvisibleCorridors:true,cliffMoss,drawOuterSouthRim,tile,separatedWater,foregroundWater,depthOrderedWater:!!depthGroups,planeWater:waterPlane!==null||multiPlane,pinNorth,allowMapEdges:true});
+    organicReliefBlocked=organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,surfaceColor:organicSurfaceColor,rock,paintZonesReady,paintRoutesReady,allowInvisibleCorridors:true,cliffMoss,drawOuterSouthRim,tile,separatedWater,foregroundWater,depthOrderedWater:!!depthGroups,planeWater:waterPlane!==null||multiPlane,pinNorth,allowMapEdges:true});
     // The full R5 land raster can coexist with water on a separated low
     // plane; no second land pass or rectangular composite. Do not
     // generate any artificial plateau on an entirely level map.
@@ -949,7 +952,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
       waterMask?.clearRect(0,-16*rise,totalWidth,totalHeight+16*rise);
       let behindCount=0;
       const paintBaseWater=depthGroups?()=>{behindCount=drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,includeCells:depthGroups.behind});}:null;
-      const organicPlan=drawOrganicPilot(ctx,terrain,{...organicReliefPreview,surface:texture,rock,paintTop:organicPaintTop,pinNorth,
+      const organicPlan=drawOrganicPilot(ctx,terrain,{...organicReliefPreview,surface:texture,surfaceColor:organicSurfaceColor,rock,paintTop:organicPaintTop,pinNorth,
         paintBaseWater,occlusionMask:depthGroups?waterMask:null});
       // Same native water owner, before and after the single organic land pass.
       let planeCount=0;
