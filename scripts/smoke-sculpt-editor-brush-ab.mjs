@@ -106,6 +106,37 @@ try{
    return {n:sorted.length,median:Math.round(sorted[Math.floor(sorted.length/2)]*100)/100,
      p95:Math.round(sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*.95)-1)]*100)/100,max:Math.round(sorted.at(-1)*100)/100};
  };
+
+ // The same native painter must replace opaque snow, not blend through
+ // to different hidden base colors or repeatedly stamp prior snow strokes.
+ const replacementProof=await read(`(async()=>{
+   const {createSculptTerrain}=await import('/src/world/sculpt-height-model.js');
+   const {appendSculptSurfaceStroke}=await import('/src/world/sculpt-surface-paint.js');
+   const {drawSculptTerrain}=await import('/src/render/sculpt-height-renderer.js');
+   const snow=new Image();snow.src='/assets/exploration/materials/forest/surfaces/snow_ground_stylized_01.webp';await snow.decode();
+   const terrain=createSculptTerrain({width:20,height:14,levels:Array(280).fill(0)});
+   const zone={materialId:'ground.snow',terrainFamilyId:'snow',points:[{x:100,y:100},{x:500,y:100}],width:140};
+   const one=appendSculptSurfaceStroke({},zone),two=appendSculptSurfaceStroke(one,zone);
+   const render=(baseColor,surface,scale)=>{
+     const canvas=document.createElement('canvas');canvas.width=560*scale;canvas.height=294*scale;
+     const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.scale(scale,scale);
+     drawSculptTerrain(ctx,{terrain,material:{render:{baseColor}},paintSurface:surface,
+       paintImages:new Map([['ground.snow',snow]]),drawOuterSouthRim:false});
+     return ctx;
+   };
+   const results=[];
+   for(const scale of [1,1.5]){
+     const a=render('#102010',one,scale),b=render('#ab551f',two,scale);
+     const x=Math.round(170*scale),y=Math.round(65*scale),w=Math.round(250*scale),h=Math.round(65*scale);
+     const aa=a.getImageData(x,y,w,h).data,bb=b.getImageData(x,y,w,h).data;
+     let max=0,pixels=0;for(let i=0;i<aa.length;i+=4){let d=0;for(let k=0;k<4;k++)d=Math.max(d,Math.abs(aa[i+k]-bb[i+k]));if(d){pixels++;max=Math.max(max,d);}}
+     const outsideA=[...a.getImageData(10,10,1,1).data],outsideB=[...b.getImageData(10,10,1,1).data];
+     if(pixels||JSON.stringify(outsideA)===JSON.stringify(outsideB))throw Error('Opaque core must hide different lower layers, but not untouched ground '+JSON.stringify({scale,pixels,max,outsideA,outsideB}));
+     results.push({scale,pixels,max,coreSamples:w*h,outsideA,outsideB});
+   }
+   return results;
+ })()`);
+ console.log('SCULPT_OPAQUE_SNOW_REPLACEMENT '+JSON.stringify(replacementProof));
  const results=[];
  for(const [width,height,scenario] of [[36,24,'grass'],[80,64,'grass'],[80,64,'snow-base'],[80,64,'snow-painted']]){
    for(const version of (width===36?[bases[0],bases[1],sha]:[sha,bases[1],bases[0]])){
@@ -130,7 +161,12 @@ try{
      })()`);
      if(fixture.width!==width||fixture.height!==height||fixture.objects||fixture.authoredWaterCells||fixture.levelSpread!==1||fixture.undoCount)throw Error('Invalid blank fixture '+JSON.stringify(fixture));
      if(scenario==='snow-base'){
+       if(version===sha){
+         const shortcut=await read(`(()=>{const q=id=>document.getElementById(id);q('base-ground-shortcut').click();return {visible:!q('surface-palette').hidden,open:q('surface-base-settings').open,material:q('material').value};})()`);
+         if(!shortcut.visible||!shortcut.open||!shortcut.material)throw Error('Base ground shortcut not accessible');
+       }
        await read(`(()=>{const select=document.querySelector('#material');select.value='ground.snow';select.dispatchEvent(new Event('change',{bubbles:true}));return select.value;})()`);
+       if(version===sha)await read("document.querySelector('#mode-surface').click()");
      }else if(scenario==='snow-painted'){
        await read(`(async()=>{
          const {appendSculptSurfaceStroke}=await import(new URL('./src/world/sculpt-surface-paint.js',location.href));
