@@ -1,15 +1,19 @@
 // Real Chromium gate for the isolated sculptable heightfield lab, without a separate engine.
 import { createServer } from 'node:http';
-import { readFile, mkdtemp, rm } from 'node:fs/promises';
+import { readFile, mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import {checkSculptWaterPassage} from './check-sculpt-water-passage.mjs';
+import {checkSculptMotionPerf} from './check-sculpt-motion-perf.mjs';
 
 import {buildLivingWaterAtlases} from './build-living-water-atlases.mjs';
 const root = process.cwd();
 buildLivingWaterAtlases(root);
+const roadAssets=spawnSync('python3',['scripts/import-road-borders-v1.py','--install'],{cwd:root,encoding:'utf8'});
+if(roadAssets.status!==0)throw Error('Road border build: '+roadAssets.stderr);
+console.log(roadAssets.stdout.trim());
 const mime = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json',
   '.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png'};
 const server=createServer(async(req,res)=>{
@@ -191,6 +195,497 @@ try{
   if(imported.faceCount!==raised.faceCount)
     throw Error('Imported experimental heightmap did not preserve cliff geometry');
 
+  // Real editor: enable the optional filter on the dry imported test map.
+  // Same saved data and same native output after disabling.
+  const organicGate=await run(`(async()=>{
+    const tick=()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));
+    const enabled=document.querySelector('#organic-relief-enabled'),canvas=document.querySelector('#sculpt-canvas');
+    const road=document.querySelector('#show-road');road.checked=false;road.dispatchEvent(new Event('change',{bubbles:true}));
+    await tick();document.querySelector('#export').click();const before=document.querySelector('#json').value;
+    const original=canvas.toDataURL();enabled.checked=true;enabled.dispatchEvent(new Event('change',{bubbles:true}));await tick();
+    const p=window.__sculptLabProbe(),different=original!==canvas.toDataURL();
+    document.querySelector('#export').click();const during=document.querySelector('#json').value;
+    const width=document.querySelector('#organic-relief-frontWidth');
+    width.value='6';width.dispatchEvent(new Event('input',{bubbles:true}));await tick();
+    document.querySelector('#scene-export').click();const saved=JSON.parse(document.querySelector('#json').value);
+    const exported=saved.organicRelief?.enabled===true&&saved.organicRelief?.settings?.frontWidth===6;
+    enabled.checked=false;enabled.dispatchEvent(new Event('change',{bubbles:true}));await tick();
+    document.querySelector('#import').click();await tick();
+    const restored=enabled.checked&&width.value==='6';
+    enabled.checked=false;enabled.dispatchEvent(new Event('change',{bubbles:true}));await tick();
+    document.querySelector('#export').click();return {active:p.organicReliefActive,blocked:p.organicReliefBlocked,
+      different,exported,restored,unchanged:before===during&&during===document.querySelector('#json').value,disabled:!window.__sculptLabProbe().organicReliefActive};
+  })()`);
+  if(!organicGate.active||!organicGate.different||!organicGate.exported||!organicGate.restored||!organicGate.unchanged||!organicGate.disabled)
+    throw Error('Organic relief editor preview: '+JSON.stringify(organicGate));
+  console.log('Organic relief editor preview GREEN:',JSON.stringify(organicGate));
+
+  // A dry north-edge plateau must not square a previously organic hill.
+  const northEdgeGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain}=await import('./src/world/sculpt-height-model.js');
+    const cliff=new Image();cliff.src='./assets/sculpt/cliff-base-hd-v49.webp';await cliff.decode();
+    const ground=document.createElement('canvas');ground.width=ground.height=32;
+    const g=ground.getContext('2d');g.fillStyle='#267b28';g.fillRect(0,0,32,32);
+    const w=36,h=24,levels=Array(w*h).fill(2);
+    for(let y=12;y<=15;y++)for(let x=18;x<=21;x++)levels[y*w+x]=6;
+    const initial=createSculptTerrain({width:w,height:h,levels});
+    const next=levels.slice();for(let y=0;y<=4;y++)for(let x=4;x<=8+Math.floor(y/2);x++)next[y*w+x]=6;
+    const terrain=createSculptTerrain({width:w,height:h,levels:next}),before=JSON.stringify(terrain);
+    const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21+288;const g=c.getContext('2d');g.translate(0,288);return {c,g};};
+    const a=make(),b=make(),native=make();
+    const args={texture:ground,cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false};
+    const first=drawSculptTerrain(a.g,{...args,terrain:initial,organicReliefPreview:{}});
+    const second=drawSculptTerrain(b.g,{...args,terrain,organicReliefPreview:{}});
+    drawSculptTerrain(native.g,{...args,terrain});
+    const region=(v,x,y,w,h)=>Array.from(v.g.getImageData(x,y+288,w,h).data).join(',');
+    const aPixels=a.g.getImageData(470,378,180,265).data,bPixels=b.g.getImageData(470,378,180,265).data;
+    let changed=0,maxDelta=0,sum=0,minX=180,minY=265,maxX=-1,maxY=-1;const examples=[];
+    for(let i=0;i<aPixels.length;i+=4){
+      const d=Math.max(...[0,1,2,3].map(k=>Math.abs(aPixels[i+k]-bPixels[i+k])));
+      if(!d)continue;
+      const x=(i/4)%180,y=Math.floor(i/4/180);
+      changed++;sum+=d;maxDelta=Math.max(maxDelta,d);
+      minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+      if(examples.length<8)examples.push({x:x+470,y:y+90,a:Array.from(aPixels.slice(i,i+4)),b:Array.from(bPixels.slice(i,i+4))});
+    }
+    return {beforeMode:first.organicReliefMode,afterMode:second.organicReliefMode,reason:second.organicReliefFallbackReason,
+      remoteExact:changed===0,remoteDiff:{changed,maxDelta,sum,bounds:[minX+470,minY+90,maxX+470,maxY+90],examples},
+      northDifferent:region(b,90,-105,240,190)!==region(native,90,-105,240,190),unchanged:before===JSON.stringify(terrain)};
+  })()`);
+  // Canvas antialiasing can differ by one 8-bit channel unit at a few pixels
+  // when an independent subpath is added to the same fill. Measured on the
+  // unchanged remote hill: 23 / 47700 pixels, max delta 1. Reject any larger
+  // channel change or changes in >0.1% of pixels; never accept a geometry shift.
+  const remoteRasterStable=northEdgeGate.remoteExact||
+    (northEdgeGate.remoteDiff.maxDelta<=1&&northEdgeGate.remoteDiff.changed<=Math.floor(180*265*.001));
+  if(northEdgeGate.beforeMode!=='full'||northEdgeGate.afterMode!=='full'||!remoteRasterStable||!northEdgeGate.northDifferent||!northEdgeGate.unchanged)
+    throw Error('Organic north edge parity: '+JSON.stringify(northEdgeGate));
+  console.log('Organic north edge parity GREEN:',JSON.stringify(northEdgeGate));
+
+  // C9: a raised attachment on each true map edge must not disable R5.
+  const allEdgesGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain}=await import('./src/world/sculpt-height-model.js');
+    const cliff=new Image();cliff.src='./assets/sculpt/cliff-base-hd-v49.webp';await cliff.decode();
+    const ground=document.createElement('canvas');ground.width=ground.height=32;
+    const gg=ground.getContext('2d');gg.fillStyle='#267b28';gg.fillRect(0,0,32,32);
+    const w=36,h=24,make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21+288;const g=c.getContext('2d');g.translate(0,288);return g;};
+    const args={texture:ground,cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false,organicReliefPreview:{}};
+    const results=[];
+    for(const side of ['west','east','south','north']){
+      const levels=Array(w*h).fill(2),waterLevels=Array(w*h).fill(-1);
+      for(let y=10;y<=13;y++)for(let x=16;x<=19;x++)levels[y*w+x]=6;
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        if(side==='west'&&x<=3&&y>=4&&y<=8||side==='east'&&x>=w-4&&y>=4&&y<=8||
+           side==='south'&&y>=h-4&&x>=5&&x<=9||side==='north'&&y<=3&&x>=5&&x<=9)levels[y*w+x]=6;
+      }
+      for(let y=18;y<=20;y++)for(let x=25;x<=28;x++)waterLevels[y*w+x]=4;
+      const terrain=createSculptTerrain({width:w,height:h,levels,waterLevels}),before=JSON.stringify(terrain);
+      const filtered=make(),native=make(),mask=make();
+      const overlays={water:{visible:true,material:{id:'water.clear_blue',render:{waterColor:'#39aee5'}}}};
+      const rr=drawSculptTerrain(filtered,{...args,terrain,overlays,waterMask:mask});
+      drawSculptTerrain(native,{...args,terrain,overlays,organicReliefPreview:null});
+      const pixels=c=>c.getImageData(430,350,180,200).data;
+      const a=pixels(filtered),b=pixels(native);
+      results.push({side,mode:rr.organicReliefMode,water:rr.waterCells,
+        organic:a.some((v,i)=>v!==b[i]),unchanged:before===JSON.stringify(terrain)});
+    }return results;
+  })()`);
+  if(allEdgesGate.some(x=>x.mode!=='full'||x.water!==12||!x.organic||!x.unchanged))
+    throw Error('Organic true map edges: '+JSON.stringify(allEdgesGate));
+  console.log('Organic true map edges GREEN:',JSON.stringify(allEdgesGate));
+
+  // Actual Canvas proof: a painted cap survives filtering, and native
+  // road/water/geometry remain byte-identical outside an eligible component.
+  const organicPaintGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain}=await import('./src/world/sculpt-height-model.js');
+    const cliff=new Image();cliff.src='./assets/sculpt/cliff-base-hd-v49.webp';await cliff.decode();
+    const solid=color=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');g.fillStyle=color;g.fillRect(0,0,32,32);return c;};
+    const ground=solid('#267b28'),snow=solid('#eeeeff'),road=solid('#a56520');
+    const w=36,h=24,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+    for(let y=8;y<=11;y++)for(let x=5;x<=9;x++)levels[y*w+x]=4;
+    for(let y=16;y<=18;y++)for(let x=24;x<=27;x++)waterLevels[y*w+x]=2;
+    const terrain=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    const zones=[{materialId:'test.snow',points:[{x:150,y:200},{x:265,y:200}],width:110}];
+    const routes=[{materialId:'road.dirt',points:[{x:650,y:130},{x:900,y:130}],width:20}];
+    const paintImages=new Map([['test.snow',snow],['road.dirt',road]]);
+    const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21;return c;};
+    const native=make(),filtered=make(),reference=make(),maskA=make(),maskB=make(),maskRef=make(),before=JSON.stringify(terrain);
+    const args={terrain,texture:ground,cliffHD:cliff,rockPalette:'granite',paintSurface:{zones,routes},paintImages,drawOuterSouthRim:false,overlays:{water:{visible:true}}};
+    drawSculptTerrain(native.getContext('2d'),{...args,waterMask:maskA.getContext('2d')});
+    const result=drawSculptTerrain(filtered.getContext('2d'),{...args,waterMask:maskB.getContext('2d'),organicReliefPreview:{}});
+    drawSculptTerrain(reference.getContext('2d'),{...args,paintSurface:{zones,routes:[]},organicReliefPreview:{},waterMask:maskRef.getContext('2d')});
+    const a=reference.getContext('2d'),b=filtered.getContext('2d');
+    const cap=b.getImageData(200,128,1,1).data,roadPixel=b.getImageData(740,130,1,1).data;
+    const region=(g,x,y,w,h)=>Array.from(g.getImageData(x,y,w,h).data).join(',');
+    return {active:result.organicReliefActive,mode:result.organicReliefMode,
+      painted:cap[0]>170&&cap[1]>170&&cap[2]>170,changed:native.toDataURL()!==filtered.toDataURL(),
+      roadVisible:roadPixel[0]>roadPixel[1]+30&&roadPixel[0]>roadPixel[2]+40,
+      remoteExact:region(a,80,75,250,200)===region(b,80,75,250,200),
+      waterExact:region(a,620,260,200,150)===region(b,620,260,200,150),
+      maskExact:maskA.toDataURL()===maskB.toDataURL()&&maskRef.toDataURL()===maskB.toDataURL(),unchanged:before===JSON.stringify(terrain)};
+  })()`);
+  if(!organicPaintGate.active||organicPaintGate.mode!=='full'||!organicPaintGate.painted||!organicPaintGate.changed||
+     !organicPaintGate.roadVisible||!organicPaintGate.remoteExact||!organicPaintGate.waterExact||!organicPaintGate.maskExact||!organicPaintGate.unchanged)
+    throw Error('Organic painted mixed map: '+JSON.stringify(organicPaintGate));
+  console.log('Organic painted mixed map GREEN:',JSON.stringify(organicPaintGate));
+
+  // Real Chromium: a route crossing a raised plateau keeps its native
+  // material and native contour border, with no duplicate at base height.
+  const organicRoadGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain}=await import('./src/world/sculpt-height-model.js');
+    const load=async src=>{const i=new Image();i.src=src;await i.decode();return i;};
+    const cliff=await load('./assets/sculpt/cliff-base-hd-v49.webp');
+    const borderImage=await load('./assets/exploration/materials/road-borders/bandes/bordure_naturelle.webp');
+    const solid=color=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');g.fillStyle=color;g.fillRect(0,0,32,32);return c;};
+    const w=36,h=24,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+    for(let y=8;y<=13;y++)for(let x=5;x<=9;x++)levels[y*w+x]=4;
+    for(let y=16;y<=18;y++)for(let x=24;x<=27;x++)waterLevels[y*w+x]=2;
+    const terrain=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    const style={assetId:'road-border.bordure_naturelle',width:12,scale:1,offset:0,spacing:0,opacity:1};
+    const route={materialId:'road.dirt',points:[{x:120,y:200},{x:300,y:200}],width:24,border:{enabled:true,left:style,right:style}};
+    const images=new Map([['road.dirt',solid('#cf7928')],['road-border.bordure_naturelle',[borderImage]]]);
+    const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21;return c;};
+    const args={terrain,texture:solid('#267b28'),cliffHD:cliff,rockPalette:'granite',paintImages:images,drawOuterSouthRim:false,overlays:{water:{visible:true}}};
+    const native=make(),filtered=make(),noBorder=make(),notReady=make(),nativeNotReady=make(),reference=make(),maskA=make(),maskB=make(),maskRef=make(),before=JSON.stringify(terrain);
+    drawSculptTerrain(native.getContext('2d'),{...args,paintSurface:{routes:[route]},waterMask:maskA.getContext('2d')});
+    const result=drawSculptTerrain(filtered.getContext('2d'),{...args,paintSurface:{routes:[route]},waterMask:maskB.getContext('2d'),organicReliefPreview:{}});
+    drawSculptTerrain(noBorder.getContext('2d'),{...args,paintSurface:{routes:[{...route,border:{enabled:false}}]},organicReliefPreview:{}});
+    drawSculptTerrain(nativeNotReady.getContext('2d'),{...args,paintSurface:{routes:[route]},paintImages:new Map([['road.dirt',images.get('road.dirt')]])});
+    const missing=drawSculptTerrain(notReady.getContext('2d'),{...args,paintSurface:{routes:[route]},paintImages:new Map([['road.dirt',images.get('road.dirt')]]),organicReliefPreview:{}});
+    drawSculptTerrain(reference.getContext('2d'),{...args,paintSurface:{routes:[]},organicReliefPreview:{},waterMask:maskRef.getContext('2d')});
+    const g=filtered.getContext('2d'),cap=g.getImageData(200,128,1,1).data;
+    const region=(c,x,y,w,h)=>Array.from(c.getContext('2d').getImageData(x,y,w,h).data).join(',');
+    return {active:result.organicReliefActive,mode:result.organicReliefMode,road:cap[0]>cap[1]+35&&cap[0]>cap[2]+65,
+      border:region(filtered,160,109,95,40)!==region(noBorder,160,109,95,40),
+      changed:native.toDataURL()!==filtered.toDataURL(),waterExact:region(reference,620,260,200,150)===region(filtered,620,260,200,150),
+      maskExact:maskA.toDataURL()===maskB.toDataURL()&&maskRef.toDataURL()===maskB.toDataURL(),missingProtected:region(nativeNotReady,160,109,95,40)===region(notReady,160,109,95,40),unchanged:before===JSON.stringify(terrain)};
+  })()`);
+  if(!organicRoadGate.active||organicRoadGate.mode!=='full'||!organicRoadGate.road||!organicRoadGate.border||!organicRoadGate.changed||
+     !organicRoadGate.waterExact||!organicRoadGate.maskExact||!organicRoadGate.missingProtected||!organicRoadGate.unchanged)
+    throw Error('Organic road mixed map: '+JSON.stringify(organicRoadGate));
+  console.log('Organic road mixed map GREEN:',JSON.stringify(organicRoadGate));
+
+  // C10 representative authored map: road crosses altitude change, a
+  // navigation-only corridor remains in the real terrain, lake is visible.
+  const organicCorridorGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain,appendSculptNavigationAllowedCorridor}=await import('./src/world/sculpt-height-model.js');
+    const cliff=new Image();cliff.src='./assets/sculpt/cliff-base-hd-v49.webp';await cliff.decode();
+    const solid=color=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');g.fillStyle=color;g.fillRect(0,0,32,32);return c;};
+    const w=80,h=60,levels=Array(w*h).fill(2),waterLevels=Array(w*h).fill(-1);
+    for(let y=8;y<=15;y++)for(let x=10;x<=17;x++)levels[y*w+x]=6;
+    for(let y=25;y<=29;y++)for(let x=25;x<=30;x++)waterLevels[y*w+x]=4;
+    const plain=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    // A four-level rise requires at least 4 × 28 world units in the native ramp builder.
+    const terrain=appendSculptNavigationAllowedCorridor(plain,{x:350,y:400,endX:350,endY:270,width:28});
+    const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21+288;const g=c.getContext('2d');g.translate(0,288);return {c,g};};
+    const a=make(),b=make(),ma=make(),mb=make(),before=JSON.stringify(terrain);
+    const args={texture:solid('#267b28'),cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false,organicReliefPreview:{},
+      paintSurface:{routes:[{materialId:'road.dirt',width:24,points:[{x:200,y:240},{x:580,y:240}]}]},
+      paintImages:new Map([['road.dirt',solid('#cf7928')]]),overlays:{water:{visible:true}}};
+    drawSculptTerrain(a.g,{...args,terrain:plain,waterMask:ma.g});
+    const result=drawSculptTerrain(b.g,{...args,terrain,waterMask:mb.g});
+    const road=(x,y)=>{const p=b.g.getImageData(x,y+288,1,1).data;return p[0]>p[1]+30&&p[0]>p[2]+50;};
+    return {mode:result.organicReliefMode,corridors:terrain.ramps.length,invisible:terrain.ramps.every(r=>r.navigationOnly===true),roadHigh:road(350,132),roadLow:road(220,204),water:result.waterCells,visualExact:a.c.toDataURL()===b.c.toDataURL(),maskExact:ma.c.toDataURL()===mb.c.toDataURL(),unchanged:before===JSON.stringify(terrain)};
+  })()`);
+  if(organicCorridorGate.mode!=='full'||organicCorridorGate.corridors!==1||!organicCorridorGate.invisible||!organicCorridorGate.roadHigh||!organicCorridorGate.roadLow||organicCorridorGate.water!==30||!organicCorridorGate.visualExact||!organicCorridorGate.maskExact||!organicCorridorGate.unchanged)
+    throw Error('Organic C10 routes and invisible corridor: '+JSON.stringify(organicCorridorGate));
+  console.log('Organic C10 routes and invisible corridor GREEN:',JSON.stringify(organicCorridorGate));
+
+  // A remote lake must NOT turn the same mountain back into square
+  // relief. Compare the identical R5 hill region before/after adding water.
+  const organicIsolatedWaterGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain}=await import('./src/world/sculpt-height-model.js');
+    const cliff=new Image();cliff.src='./assets/sculpt/cliff-base-hd-v49.webp';await cliff.decode();
+    const ground=document.createElement('canvas');ground.width=ground.height=32;
+    const g=ground.getContext('2d');g.fillStyle='#267b28';g.fillRect(0,0,32,32);
+    const w=36,h=24,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+    for(let row=8;row<=11;row++)for(let col=5;col<=9;col++)levels[row*w+col]=4;
+    const dry=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    for(let row=16;row<=18;row++)for(let col=24;col<=27;col++)waterLevels[row*w+col]=2;
+    const wet=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21;return c;};
+    const a=make(),b=make(),native=make(),maskA=make(),maskB=make(),before=JSON.stringify(wet);
+    const args={texture:ground,cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false,
+      overlays:{water:{visible:true,material:{id:'water.clear_blue',render:{waterColor:'#39aee5'}}}}};
+    const first=drawSculptTerrain(a.getContext('2d'),{...args,terrain:dry,organicReliefPreview:{}});
+    const second=drawSculptTerrain(b.getContext('2d'),{...args,terrain:wet,organicReliefPreview:{},waterMask:maskA.getContext('2d')});
+    drawSculptTerrain(native.getContext('2d'),{...args,terrain:wet,waterMask:maskB.getContext('2d')});
+    const region=(c,x,y,w,h)=>Array.from(c.getContext('2d').getImageData(x,y,w,h).data).join(',');
+    return {dryMode:first.organicReliefMode,wetMode:second.organicReliefMode,separated:second.organicReliefSeparatedWater,
+      hillExact:region(a,100,60,240,230)===region(b,100,60,240,230),
+      waterVisible:second.waterCells===12&&region(a,672,300,112,70)!==region(b,672,300,112,70),
+      maskExact:maskA.toDataURL()===maskB.toDataURL(),unchanged:before===JSON.stringify(wet)};
+  })()`);
+  if(organicIsolatedWaterGate.dryMode!=='full'||organicIsolatedWaterGate.wetMode!=='full'||!organicIsolatedWaterGate.separated||
+     !organicIsolatedWaterGate.hillExact||!organicIsolatedWaterGate.waterVisible||!organicIsolatedWaterGate.maskExact||!organicIsolatedWaterGate.unchanged)
+    throw Error('Organic isolated water: '+JSON.stringify(organicIsolatedWaterGate));
+  console.log('Organic isolated water GREEN:',JSON.stringify(organicIsolatedWaterGate));
+
+  // Native water-contact finish on a mixed map: no mask modification, no geometry edits,
+  // and the same actual water pixels below the exposed cliff.
+  const organicWetGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain}=await import('./src/world/sculpt-height-model.js');
+    const cliff=new Image();cliff.src='./assets/sculpt/cliff-base-hd-v49.webp';await cliff.decode();
+    const solid=color=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');g.fillStyle=color;g.fillRect(0,0,32,32);return c;};
+    const w=36,h=24,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+    for(let y=8;y<=11;y++)for(let x=5;x<=9;x++)levels[y*w+x]=4;
+    for(let y=12;y<=15;y++)for(let x=5;x<=9;x++)waterLevels[y*w+x]=2;
+    const terrain=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21;return c;};
+    const ground=solid('#267b28'),before=JSON.stringify(terrain),results=[];
+    for(const id of ['water.clear_blue','water.lava']){
+      const native=make(),filtered=make(),square=make(),maskA=make(),maskB=make(),maskC=make();
+      const args={terrain,texture:ground,cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false,
+        paintSurface:{routes:[{materialId:'road.dirt',points:[{x:700,y:400},{x:900,y:400}],width:10}]},
+        overlays:{water:{visible:true,material:{id,render:{waterColor:id==='water.lava'?'#ed5219':'#39aee5'}}}}};
+      drawSculptTerrain(native.getContext('2d'),{...args,waterMask:maskA.getContext('2d')});
+      const result=drawSculptTerrain(filtered.getContext('2d'),{...args,waterMask:maskB.getContext('2d'),
+        organicReliefPreview:{frontWidth:6,frontOpacity:.9,contrast:1,ambient:1}});
+      const squareResult=drawSculptTerrain(square.getContext('2d'),{...args,waterMask:maskC.getContext('2d'),organicReliefPreview:{amount:0,frontWidth:6,frontOpacity:.9,contrast:1,ambient:1}});
+      const region=(c,x,y,w,h)=>Array.from(c.getContext('2d').getImageData(x,y,w,h).data).join(',');
+      results.push({id,active:result.organicReliefActive,contacts:result.organicReliefWetContactCount,
+        patches:result.organicReliefPatchCount,corners:result.organicReliefWetCornerCount,squareCorners:squareResult.organicReliefWetCornerCount,
+        bevel:region(square,140,171,14,9)!==region(filtered,140,171,14,9),
+        crest:region(native,170,174,45,6)!==region(filtered,170,174,45,6),
+        wall:region(native,170,185,45,20)!==region(filtered,170,185,45,20),
+        waterExact:region(native,170,225,45,55)===region(filtered,170,225,45,55),
+        maskExact:maskA.toDataURL()===maskB.toDataURL()&&maskB.toDataURL()===maskC.toDataURL(),unchanged:before===JSON.stringify(terrain)});
+    }
+    return results;
+  })()`);
+  if(organicWetGate.some(r=>!r.active||r.contacts!==5||r.patches!==0||r.corners!==2||r.squareCorners!==0||!r.bevel||!r.crest||!r.wall||!r.waterExact||!r.maskExact||!r.unchanged))
+    throw Error('Organic wet contact: '+JSON.stringify(organicWetGate));
+  console.log('Organic wet contact GREEN:',JSON.stringify(organicWetGate));
+
+  // C6: actual rear and front water on one map; animated mask must stop
+  // at the same organic grass/rock silhouette, not the old rectangular tiles.
+  const depthWaterGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain}=await import('./src/world/sculpt-height-model.js');
+    const cliff=new Image();cliff.src='./assets/sculpt/cliff-base-hd-v49.webp';await cliff.decode();
+    const ground=document.createElement('canvas');ground.width=ground.height=32;
+    const gg=ground.getContext('2d');gg.fillStyle='#267b28';gg.fillRect(0,0,32,32);
+    const w=36,h=24,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+    for(let y=8;y<=11;y++)for(let x=5;x<=9;x++)levels[y*w+x]=4;
+    for(let y=8;y<=11;y++)for(let x=23;x<=27;x++)levels[y*w+x]=4;
+    const dry=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    for(let y=4;y<=7;y++)for(let x=5;x<=9;x++)waterLevels[y*w+x]=2;
+    for(let y=12;y<=15;y++)for(let x=5;x<=9;x++)waterLevels[y*w+x]=2;
+    const wet=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21;return c.getContext('2d');};
+    const reference=make(),before=JSON.stringify(wet),results=[];
+    const args={texture:ground,cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false,organicReliefPreview:{}};
+    drawSculptTerrain(reference,{...args,terrain:dry});
+    const pixel=(g,x,y)=>Array.from(g.getImageData(x,y,1,1).data);
+    const region=(g,x,y,w,h)=>Array.from(g.getImageData(x,y,w,h).data).join(',');
+    for(const id of ['water.clear_blue','water.lava']){
+      const filtered=make(),mask=make();
+      const result=drawSculptTerrain(filtered,{...args,terrain:wet,waterMask:mask,overlays:{water:{visible:true,material:{id,render:{waterColor:id==='water.lava'?'#ed5219':'#39aee5'}}}}});
+      results.push({id,mode:result.organicReliefMode,depth:result.organicReliefDepthOrderedWater,count:result.waterCells,
+        rearVisible:pixel(mask,200,65)[3]===255&&pixel(filtered,200,65).join()!==pixel(reference,200,65).join(),
+        capHidden:pixel(mask,200,110)[3]===0&&pixel(filtered,200,110).join()===pixel(reference,200,110).join(),
+        frontVisible:pixel(mask,200,260)[3]===255&&pixel(filtered,200,260).join()!==pixel(reference,200,260).join(),
+        remoteExact:region(filtered,620,75,200,190)===region(reference,620,75,200,190),unchanged:before===JSON.stringify(wet)});
+    }return results;
+  })()`);
+  if(depthWaterGate.some(x=>x.mode!=='full'||!x.depth||x.count!==40||!x.rearVisible||!x.capHidden||!x.frontVisible||!x.remoteExact||!x.unchanged))
+    throw Error('Organic depth water: '+JSON.stringify(depthWaterGate));
+  console.log('Organic depth water GREEN:',JSON.stringify(depthWaterGate));
+
+  // C7: the same organic projection must occlude water above the low
+  // plane, including a raised lake behind a higher crest and a side shore.
+  const planeWaterGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain}=await import('./src/world/sculpt-height-model.js');
+    const cliff=new Image();cliff.src='./assets/sculpt/cliff-base-hd-v49.webp';await cliff.decode();
+    const ground=document.createElement('canvas');ground.width=ground.height=32;
+    const gg=ground.getContext('2d');gg.fillStyle='#267b28';gg.fillRect(0,0,32,32);
+    const w=36,h=24,make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21;return c.getContext('2d');};
+    const pixel=(g,x,y)=>Array.from(g.getImageData(x,y,1,1).data);
+    const region=(g,x,y,w,h)=>Array.from(g.getImageData(x,y,w,h).data).join(',');
+    const args={texture:ground,cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false,organicReliefPreview:{}};
+    const results=[];
+    for(const raised of [false,true]){
+      const levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+      for(let y=8;y<=11;y++)for(let x=23;x<=27;x++)levels[y*w+x]=4;
+      if(raised){
+        for(let y=8;y<=15;y++)for(let x=5;x<=13;x++)levels[y*w+x]=4;
+        for(let y=10;y<=13;y++)for(let x=7;x<=11;x++)levels[y*w+x]=6;
+        for(let y=8;y<=9;y++)for(let x=7;x<=11;x++)waterLevels[y*w+x]=5;
+      }else{
+        for(let y=8;y<=11;y++)for(let x=5;x<=9;x++)levels[y*w+x]=4;
+        for(let y=4;y<=7;y++)for(let x=5;x<=9;x++)waterLevels[y*w+x]=2;
+        for(let y=8;y<=11;y++)waterLevels[y*w+4]=2;
+        for(let y=12;y<=15;y++)for(let x=5;x<=9;x++)waterLevels[y*w+x]=2;
+      }
+      const dry=createSculptTerrain({width:w,height:h,levels}),wet=createSculptTerrain({width:w,height:h,levels,waterLevels});
+      const reference=make(),before=JSON.stringify(wet);
+      drawSculptTerrain(reference,{...args,terrain:dry});
+      for(const id of ['water.clear_blue','water.lava']){
+        const filtered=make(),mask=make();
+        const result=drawSculptTerrain(filtered,{...args,terrain:wet,waterMask:mask,overlays:{water:{visible:true,material:{id,render:{waterColor:id==='water.lava'?'#ed5219':'#39aee5'}}}}});
+        const visible=raised?[250,87]:[126,142],hidden=raised?[250,112]:[200,110];
+        results.push({id,raised,mode:result.organicReliefMode,plane:result.organicReliefPlaneWater,count:result.waterCells,
+          visible:pixel(mask,...visible)[3]===255&&pixel(filtered,...visible).join()!==pixel(reference,...visible).join(),
+          hidden:pixel(mask,...hidden)[3]===0&&pixel(filtered,...hidden).join()===pixel(reference,...hidden).join(),
+          remoteExact:region(filtered,620,75,200,190)===region(reference,620,75,200,190),unchanged:before===JSON.stringify(wet)});
+      }
+    }return results;
+  })()`);
+  if(planeWaterGate.some(x=>x.mode!=='full'||!x.plane||x.count!==(x.raised?10:44)||!x.visible||!x.hidden||!x.remoteExact||!x.unchanged))
+    throw Error('Organic plane water: '+JSON.stringify(planeWaterGate));
+  console.log('Organic plane water GREEN:',JSON.stringify(planeWaterGate));
+
+  // C8: two raised/low surfaces with a real south drop. Compare water
+  // and lava at the upper/lower surfaces and an exposed cascade segment.
+  const multiWaterGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain}=await import('./src/world/sculpt-height-model.js');
+    const cliff=new Image();cliff.src='./assets/sculpt/cliff-base-hd-v49.webp';await cliff.decode();
+    const ground=document.createElement('canvas');ground.width=ground.height=32;
+    const gg=ground.getContext('2d');gg.fillStyle='#267b28';gg.fillRect(0,0,32,32);
+    const w=36,h=24,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+    for(let y=8;y<=11;y++)for(let x=5;x<=9;x++)levels[y*w+x]=4;
+    for(let y=8;y<=11;y++)for(let x=23;x<=27;x++)levels[y*w+x]=4;
+    for(let y=10;y<=11;y++)for(let x=6;x<=8;x++)waterLevels[y*w+x]=5;
+    for(let y=12;y<=15;y++)for(let x=6;x<=8;x++)waterLevels[y*w+x]=2;
+    const dry=createSculptTerrain({width:w,height:h,levels}),wet=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21;return c.getContext('2d');};
+    const pixel=(g,x,y)=>Array.from(g.getImageData(x,y,1,1).data);
+    const region=(g,x,y,w,h)=>Array.from(g.getImageData(x,y,w,h).data).join(',');
+    const args={texture:ground,cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false,organicReliefPreview:{}};
+    const reference=make(),before=JSON.stringify(wet),results=[];
+    drawSculptTerrain(reference,{...args,terrain:dry});
+    for(const id of ['water.clear_blue','water.lava']){
+      const filtered=make(),mask=make();
+      const result=drawSculptTerrain(filtered,{...args,terrain:wet,waterMask:mask,overlays:{water:{visible:true,material:{id,render:{waterColor:id==='water.lava'?'#ed5219':'#39aee5'}}}}});
+      const upper=[200,145],lower=[200,230],fall=[200,178];
+      results.push({id,mode:result.organicReliefMode,multi:result.organicReliefMultiPlaneWater,count:result.waterCells,
+        upper:pixel(mask,...upper)[3]===255&&pixel(filtered,...upper).join()!==pixel(reference,...upper).join(),
+        lower:pixel(mask,...lower)[3]===255&&pixel(filtered,...lower).join()!==pixel(reference,...lower).join(),
+        fall:pixel(mask,...fall)[3]===0&&pixel(filtered,...fall).join()!==pixel(reference,...fall).join(),
+        remoteExact:region(filtered,620,75,200,190)===region(reference,620,75,200,190),unchanged:before===JSON.stringify(wet)});
+    }return results;
+  })()`);
+  if(multiWaterGate.some(x=>x.mode!=='full'||!x.multi||x.count!==18||!x.upper||!x.lower||!x.fall||!x.remoteExact||!x.unchanged))
+    throw Error('Organic multi water: '+JSON.stringify(multiWaterGate));
+  console.log('Organic multi water GREEN:',JSON.stringify(multiWaterGate));
+
+  // C4 author regression: a lake touching one hill must not globally
+  // replace the organic geometry of other hills, even on a simple map.
+  // Compare the same untouched hill's projected pixels, not status text.
+  const organicWetNeighbourGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain}=await import('./src/world/sculpt-height-model.js');
+    const cliff=new Image();cliff.src='./assets/sculpt/cliff-base-hd-v49.webp';await cliff.decode();
+    const ground=document.createElement('canvas');ground.width=ground.height=32;
+    const g=ground.getContext('2d');g.fillStyle='#267b28';g.fillRect(0,0,32,32);
+    const w=36,h=24,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+    for(let y=8;y<=11;y++)for(let x=5;x<=9;x++)levels[y*w+x]=4;
+    for(let y=8;y<=11;y++)for(let x=23;x<=27;x++)levels[y*w+x]=4;
+    const dry=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    for(let y=12;y<=15;y++)for(let x=5;x<=9;x++)waterLevels[y*w+x]=2;
+    const wet=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21;return c;};
+    const a=make(),before=JSON.stringify(wet),results=[];
+    const args={texture:ground,cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false,organicReliefPreview:{}};
+    const first=drawSculptTerrain(a.getContext('2d'),{...args,terrain:dry});
+    const region=(c,x,y,w,h)=>Array.from(c.getContext('2d').getImageData(x,y,w,h).data).join(',');
+    for(const id of ['water.clear_blue','water.lava']){
+      const b=make(),mask=make(),native=make(),nativeMask=make(),square=make();
+      const wetArgs={...args,terrain:wet,overlays:{water:{visible:true,material:{id,render:{waterColor:id==='water.lava'?'#ed5219':'#39aee5'}}}}};
+      const second=drawSculptTerrain(b.getContext('2d'),{...wetArgs,waterMask:mask.getContext('2d')});
+      drawSculptTerrain(native.getContext('2d'),{...wetArgs,organicReliefPreview:null,waterMask:nativeMask.getContext('2d')});
+      drawSculptTerrain(square.getContext('2d'),{...wetArgs,organicReliefPreview:{amount:0}});
+      results.push({id,dryMode:first.organicReliefMode,wetMode:second.organicReliefMode,foreground:second.organicReliefForegroundWater,
+        untouchedHillExact:region(a,600,60,230,230)===region(b,600,60,230,230),
+        upperContactExact:region(a,125,85,175,110)===region(b,125,85,175,110),
+        diagonalRock:region(b,126,180,32,32)!==region(square,126,180,32,32),
+        waterVisible:second.waterCells===20&&region(a,140,245,140,70)!==region(b,140,245,140,70),
+        maskExact:mask.toDataURL()===nativeMask.toDataURL(),unchanged:before===JSON.stringify(wet)});
+    }
+    return results;
+  })()`);
+  if(organicWetNeighbourGate.some(r=>r.dryMode!=='full'||r.wetMode!=='full'||!r.foreground||!r.untouchedHillExact||!r.upperContactExact||!r.diagonalRock||!r.waterVisible||!r.maskExact||!r.unchanged))
+    throw Error('Organic contacting water must not square remote reliefs: '+JSON.stringify(organicWetNeighbourGate));
+  console.log('Organic wet neighbour GREEN:',JSON.stringify(organicWetNeighbourGate));
+
+  // Native complex map: raised boundary, actual continuous hill and ramp,
+  // same mesh and water mask; only safe dry crests react to the filter.
+  const organicComplexGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain,appendSculptSphere,appendSculptTerrainRamp}=await import('./src/world/sculpt-height-model.js');
+    const cliff=new Image();cliff.src='./assets/sculpt/cliff-base-hd-v49.webp';await cliff.decode();
+    const ground=document.createElement('canvas');ground.width=ground.height=32;
+    const g=ground.getContext('2d');g.fillStyle='#267b28';g.fillRect(0,0,32,32);
+    const w=36,h=24,levels=Array(w*h).fill(0);
+    for(let y=8;y<=10;y++)for(let x=0;x<=3;x++)levels[y*w+x]=4;
+    for(let y=8;y<=11;y++)for(let x=19;x<=23;x++)levels[y*w+x]=3;
+    let terrain=createSculptTerrain({width:w,height:h,levels});
+    terrain=appendSculptSphere(terrain,{x:850,y:355,radius:42,height:3});
+    terrain=appendSculptTerrainRamp(terrain,{x:600,y:335,endX:600,endY:205,width:40});
+    const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21;return c;};
+    const native=make(),filtered=make(),maskA=make(),maskB=make(),before=JSON.stringify(terrain);
+    const args={terrain,texture:ground,cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false};
+    const a=drawSculptTerrain(native.getContext('2d'),{...args,waterMask:maskA.getContext('2d')});
+    const z=drawSculptTerrain(filtered.getContext('2d'),{...args,waterMask:maskB.getContext('2d'),
+      organicReliefPreview:{frontWidth:9,frontOpacity:.95,rearWidth:8,rearOpacity:.9}});
+    const region=(c,x,y,w,h)=>Array.from(c.getContext('2d').getImageData(x,y,w,h).data).join(',');
+    return {active:z.organicReliefActive,nativeEdges:z.organicReliefNativeEdgeCount,patches:z.organicReliefPatchCount,
+      sphere:a.sphereCount===1&&z.sphereCount===1,ramp:a.terrainRampCount===1&&z.terrainRampCount===1,
+      crest:region(native,28,150,55,9)!==region(filtered,28,150,55,9),
+      sphereExact:region(native,790,250,120,145)===region(filtered,790,250,120,145),
+      rampExact:region(native,560,145,80,200)===region(filtered,560,145,80,200),
+      maskExact:maskA.toDataURL()===maskB.toDataURL(),unchanged:before===JSON.stringify(terrain)};
+  })()`);
+  if(!organicComplexGate.active||!organicComplexGate.nativeEdges||!organicComplexGate.sphere||!organicComplexGate.ramp||
+     !organicComplexGate.crest||!organicComplexGate.sphereExact||!organicComplexGate.rampExact||!organicComplexGate.maskExact||!organicComplexGate.unchanged)
+    throw Error('Organic complex map: '+JSON.stringify(organicComplexGate));
+  console.log('Organic complex map GREEN:',JSON.stringify(organicComplexGate));
+
+  // Regression of the author's real-map symptom: a border-connected
+  // stepped mountain with an incline and a road. No isolated components;
+  // the native painter must affect true cliffs without composite seams.
+  const organicSegmentGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain,appendSculptTerrainRamp}=await import('./src/world/sculpt-height-model.js');
+    const cliff=new Image();cliff.src='./assets/sculpt/cliff-base-hd-v49.webp';await cliff.decode();
+    const solid=color=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');g.fillStyle=color;g.fillRect(0,0,32,32);return c;};
+    const w=48,h=32,levels=Array(w*h).fill(0),waterLevels=Array(w*h).fill(-1);
+    for(let row=5;row<=17;row++)for(let col=0;col<=10+Math.floor(row/2);col++)levels[row*w+col]=4;
+    for(let row=25;row<=27;row++)for(let col=13;col<=15;col++)levels[row*w+col]=3;
+    for(let row=23;row<=25;row++)for(let col=35;col<=39;col++)waterLevels[row*w+col]=2;
+    let terrain=createSculptTerrain({width:w,height:h,levels,waterLevels});
+    terrain=appendSculptTerrainRamp(terrain,{x:260,y:490,endX:260,endY:320,width:40});
+    const route={width:20,materialId:'road.dirt',points:[{x:245,y:330},{x:245,y:440}]};
+    const make=()=>{const c=document.createElement('canvas');c.width=w*28;c.height=h*21;return c;};
+    const native=make(),square=make(),organic=make(),maskA=make(),maskB=make(),maskC=make(),before=JSON.stringify(terrain);
+    const args={terrain,texture:solid('#267b28'),cliffHD:cliff,rockPalette:'granite',drawOuterSouthRim:false,
+      paintSurface:{routes:[route]},paintImages:new Map([['road.dirt',solid('#cf7928')]]),overlays:{water:{visible:true}}};
+    const a=drawSculptTerrain(native.getContext('2d'),{...args,waterMask:maskA.getContext('2d')});
+    const s=drawSculptTerrain(square.getContext('2d'),{...args,waterMask:maskB.getContext('2d'),organicReliefPreview:{amount:0,organic:0}});
+    const z=drawSculptTerrain(organic.getContext('2d'),{...args,waterMask:maskC.getContext('2d'),organicReliefPreview:{amount:.5,organic:.7}});
+    const region=(c,x,y,w,h)=>Array.from(c.getContext('2d').getImageData(x,y,w,h).data).join(',');
+    return {active:z.organicReliefActive,corners:z.organicReliefDryCornerCount,edges:z.organicReliefNativeEdgeCount,patches:z.organicReliefPatchCount,segments:z.organicReliefSegmentCount,
+      ramp:a.terrainRampCount===1&&z.terrainRampCount===1,changed:region(square,340,100,240,270)!==region(organic,340,100,240,270),
+      flatExact:region(native,60,110,130,90)===region(organic,60,110,130,90),
+      flatOutsideExact:region(native,700,80,200,200)===region(organic,700,80,200,200),
+      roadExact:region(native,235,260,20,155)===region(organic,235,260,20,155),
+      waterExact:region(native,970,440,160,115)===region(organic,970,440,160,115),
+      maskExact:maskA.toDataURL()===maskB.toDataURL()&&maskB.toDataURL()===maskC.toDataURL(),unchanged:before===JSON.stringify(terrain)};
+  })()`);
+  if(!organicSegmentGate.active||organicSegmentGate.corners<2||organicSegmentGate.edges<20||organicSegmentGate.segments!==0||organicSegmentGate.patches!==0||!organicSegmentGate.ramp||
+     !organicSegmentGate.changed||!organicSegmentGate.flatExact||!organicSegmentGate.flatOutsideExact||!organicSegmentGate.roadExact||!organicSegmentGate.waterExact||!organicSegmentGate.maskExact||!organicSegmentGate.unchanged)
+    throw Error('Organic segment regression: '+JSON.stringify(organicSegmentGate));
+  console.log('Organic segment regression GREEN:',JSON.stringify(organicSegmentGate));
+
   // Real V11 UI: exactly level 3 with a single hard-edged tap, then repeated
   // touches MUST NOT stack another elevation. Test real DOM/control + mouse.
   await run("document.querySelector('#flat').click();document.querySelector('[data-mode=plateau]').click();document.querySelector('#target').value='3';document.querySelector('#target').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#edge').value='0';document.querySelector('#edge').dispatchEvent(new Event('input',{bubbles:true}));");
@@ -212,6 +707,21 @@ try{
   const feather=await run("window.__sculptLabProbe()");
   if(feather.highestLevel!==6||feather.levelSpread<3)
     throw Error('V11 feathered brush not producing level 6 and intermediate heights: '+JSON.stringify(feather));
+
+  // Author report: build with the filter enabled, not only toggle on
+  // after construction. The actual editor must accept the maximum 16.
+  await run("document.querySelector('#flat').click();document.querySelector('[data-mode=plateau]').click();document.querySelector('#organic-relief-enabled').checked=true;document.querySelector('#organic-relief-enabled').dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#edge').value='0';document.querySelector('#edge').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#target').value='3';document.querySelector('#target').dispatchEvent(new Event('input',{bubbles:true}));");
+  await tapMouse();
+  const filteredThree=await run("window.__sculptLabProbe()");
+  await run("document.querySelector('#target').value='16';document.querySelector('#target').dispatchEvent(new Event('input',{bubbles:true}));");
+  await tapMouse();
+  const filteredSixteen=await run("window.__sculptLabProbe()");
+  if(filteredThree.highestLevel!==3||filteredSixteen.highestLevel!==16||filteredSixteen.target!==16||!filteredSixteen.organicReliefActive)
+    throw Error('Organic live construction level 16: '+JSON.stringify({filteredThree,filteredSixteen}));
+  console.log('Organic live construction GREEN:',JSON.stringify({first:filteredThree.highestLevel,max:filteredSixteen.highestLevel,target:filteredSixteen.target,mode:filteredSixteen.organicReliefMode}));
+  // Restore the exact pre-existing V11 scenario for subsequent smoke tests.
+  await run("document.querySelector('#organic-relief-enabled').checked=false;document.querySelector('#organic-relief-enabled').dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#flat').click();document.querySelector('[data-mode=plateau]').click();document.querySelector('#target').value='6';document.querySelector('#target').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#edge').value='80';document.querySelector('#edge').dispatchEvent(new Event('input',{bubbles:true}));");
+  await tapMouse();
 
   // R14 real Chromium gate: legacy rounded height data may still load,
   // but all four grass corners of the square hill render as square grass.
@@ -320,6 +830,102 @@ try{
   if(authorAtlases.length!==5||authorAtlases.some(a=>a.w!==1008||a.h!==756||a.frames!==36||a.motion<100||a.seam>1||a.minAdjacent<100||a.blendChanges<100))
     throw Error('Authored water/lava sprite decode, motion or tile edge regression: '+JSON.stringify(authorAtlases));
   console.log('Real Chromium five approved water/lava atlases:',JSON.stringify(authorAtlases));
+  // Reproduce the transparent checkerboard in the real water compositor.
+  // Use the actual atlas, actual terrain mask and actual animated renderer.
+  // In a homogeneous wet interior the result must match a single continuous
+  // RGB pattern and one depth tint at both integer and fractional zoom.
+  const seamlessWater=await run(`(async()=>{
+    const m=await import('./src/render/animated-surface-sprites-v1.js');
+    const r=await import('./src/render/sculpt-height-renderer.js');
+    const model=await import('./src/world/sculpt-height-model.js');
+    const w=28,h=21,rise=18,size=12,depth=2,timeSeconds=.5;
+    const waterLevels=Array.from({length:size*size},(_,i)=>{
+      const x=i%size,y=Math.floor(i/size);return x>=2&&x<10&&y>=2&&y<10?depth:-1;
+    });
+    const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
+    const results=[];
+    for(const id of ['water.turquoise','water.lava']){
+      const runs=Array.from({length:8},(_,i)=>[(i+2)*size+2,8,id]);
+      const terrain=model.createSculptTerrain({width:size,height:size,levels:Array(size*size).fill(0),waterLevels,waterMaterialRuns:runs});
+      const mask=canvas(size*w,size*h),background=canvas(size*w,size*h);
+      const maskCtx=mask.getContext('2d');
+      r.drawSculptTerrain(background.getContext('2d'),{terrain,overlays:{water:{visible:true,living:true}},waterMask:maskCtx,drawOuterSouthRim:false});
+      const maskPixels=maskCtx.getImageData(0,0,mask.width,mask.height).data;
+      const alphaAt=(x,y)=>maskPixels[(y*mask.width+x)*4+3];
+      let maskMin=255;
+      for(let y=3*h-depth*rise+1;y<9*h-depth*rise-1;y++)for(let x=3*w+1;x<9*w-1;x++)maskMin=Math.min(maskMin,alphaAt(x,y));
+      const dryAlpha=alphaAt(w+4,6*h-depth*rise+4);
+      await m.loadAnimatedSurfaceAtlas(id);
+      for(const zoom of [1,1.75,2.35]){
+        const cw=Math.ceil(size*w*zoom),ch=Math.ceil(size*h*zoom);
+        const actual=canvas(cw,ch),reference=canvas(cw,ch);
+        const g=actual.getContext('2d'),ref=reference.getContext('2d');
+        for(const c of [g,ref])c.setTransform(zoom,0,0,zoom,.25,.4);
+        r.drawSculptLivingWaterLayer(g,{terrain,timeSeconds,fps:8,foamPct:0});
+        g.globalCompositeOperation='destination-in';g.drawImage(mask,0,0);g.globalCompositeOperation='source-over';
+        const sprite=m.animatedSurfaceSprite(id,m.surfaceMaterialFrame(id,timeSeconds,8));
+        ref.fillStyle=ref.createPattern(sprite,'repeat');ref.fillRect(2*w,2*h-depth*rise,8*w,8*h);
+        ref.globalAlpha=.035*depth;ref.fillStyle=id==='water.lava'?'#40110a':'#102a51';ref.fillRect(2*w,2*h-depth*rise,8*w,8*h);ref.globalAlpha=1;
+        const a=g.getImageData(0,0,cw,ch).data,b=ref.getImageData(0,0,cw,ch).data;
+        let maxDelta=0,bad=0,count=0;
+        for(let y=Math.ceil((3*h-depth*rise+2)*zoom);y<Math.floor((9*h-depth*rise-2)*zoom);y++)
+          for(let x=Math.ceil((3*w+2)*zoom);x<Math.floor((9*w-2)*zoom);x++){
+            const i=(y*cw+x)*4,d=Math.max(...[0,1,2,3].map(c=>Math.abs(a[i+c]-b[i+c])));
+            maxDelta=Math.max(maxDelta,d);if(d>2)bad++;count++;
+          }
+        results.push({id,zoom,maskMin,dryAlpha,maxDelta,bad,count});
+      }
+    }
+    return results;
+  })()`);
+  if(seamlessWater.length!==6||seamlessWater.some(x=>x.maskMin!==255||x.dryAlpha!==0||x.bad!==0||x.count<1000))
+    throw Error('Water/lava internal grid regression: '+JSON.stringify(seamlessWater));
+  console.log('Seamless native water/lava pixels at integer and fractional zoom:',JSON.stringify(seamlessWater));
+  // Painted ground: the exact same brush over the same native terrain must
+  // match a continuous reference, including internal grid boundaries.
+  // Real grass/dirt assets, opaque synthetic high-contrast control, fractional
+  // and integer device scaling. The reference is not a second live painter.
+  const paintedGrid=await run(`(async()=>{
+    const r=await import('./src/render/sculpt-height-renderer.js');
+    const model=await import('./src/world/sculpt-height-model.js');
+    const brush=await import('./src/world/surface-brush-geometry.js');
+    const load=async path=>{const img=new Image();img.src=path;await img.decode();return img;};
+    const grass=await load('./assets/exploration/materials/forest/surfaces/grass_forest_base_01.webp');
+    const dirt=await load('./assets/exploration/materials/forest/paths/road_dirt_base_01.webp');
+    const solid=document.createElement('canvas');solid.width=128;solid.height=128;
+    const sc=solid.getContext('2d');sc.fillStyle='#9e4024';sc.fillRect(0,0,128,128);
+    const w=28,h=21,cols=12,rows=12,results=[];
+    const terrain=model.createSculptTerrain({width:cols,height:rows,levels:Array(cols*rows).fill(0),waterLevels:Array(cols*rows).fill(-1)});
+    const make=(zoom)=>{const c=document.createElement('canvas');c.width=Math.ceil(cols*w*zoom)+2;c.height=Math.ceil(rows*h*zoom)+2;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.setTransform(zoom,0,0,zoom,.27,.41);return {c,ctx};};
+    for(const zoom of [1,1.5,2.06])for(const shape of ['round','square'])for(const [id,img] of [['road.dirt',dirt],['ground.sand',solid]]){
+      const feature={id:'grid-test',materialId:id,width:100,points:[{x:36,y:126},{x:300,y:126}],brushShape:shape};
+      const paintSurface={zones:id==='ground.sand'?[feature]:[],routes:id==='road.dirt'?[feature]:[]};
+      const actual=make(zoom),reference=make(zoom),paintImages=new Map([[id,img]]);
+      const options={terrain,texture:grass,drawOuterSouthRim:false};
+      r.drawSculptTerrain(actual.ctx,{...options,paintSurface,paintImages});
+      r.drawSculptTerrain(reference.ctx,options);
+      const ref=reference.ctx,pattern=ref.createPattern(img,'repeat');pattern.setTransform(new DOMMatrix().scale(.55));
+      ref.save();ref.fillStyle=pattern;ref.strokeStyle=pattern;
+      for(const [width,alpha] of [[feature.width+6,.20],[feature.width,.95]]){
+        ref.globalAlpha=alpha;
+        if(shape==='square'){brush.drawSquareSurfaceStrokePath(ref,feature.points,width);ref.fill();}
+        else{ref.beginPath();ref.moveTo(36,126);ref.lineTo(300,126);ref.lineWidth=width;ref.lineCap='round';ref.lineJoin='round';ref.stroke();}
+      }
+      ref.restore();
+      const a=actual.ctx.getImageData(0,0,actual.c.width,actual.c.height).data,b=ref.getImageData(0,0,reference.c.width,reference.c.height).data;
+      let maxDelta=0,bad=0,count=0;
+      // Stay inside the stroke, but include all projected cell boundaries.
+      for(let y=Math.ceil(86*zoom);y<Math.floor(166*zoom);y++)for(let x=Math.ceil(50*zoom);x<Math.floor(286*zoom);x++){
+        const i=(y*actual.c.width+x)*4,d=Math.max(...[0,1,2,3].map(ch=>Math.abs(a[i+ch]-b[i+ch])));
+        maxDelta=Math.max(maxDelta,d);if(d>2)bad++;count++;
+      }
+      results.push({zoom,shape,id,maxDelta,bad,count});
+    }
+    return results;
+  })()`);
+  if(paintedGrid.length!==12||paintedGrid.some(v=>v.bad!==0||v.count<1000))
+    throw Error('Painted texture internal brown grid: '+JSON.stringify(paintedGrid));
+  console.log('Painted ground seam-free real Chromium:',JSON.stringify(paintedGrid));
   // Living water: a real mouse stroke changes only the painted material.
   // Pixel motion is measured at a stationary camera and no pointer movement.
   const livingBefore=await run(`(async()=>{
@@ -1601,6 +2207,135 @@ try{
      v27Reload.baseTerrainFamilyId!=='mountain'||
      v27Reload.features[1].terrainFamilyId!=='snow')
     throw Error('V27 imported WorldSurface routes/zones lost: '+JSON.stringify(v27Reload));
+  // Author route border: existing route, optional sides, real pixels, reload and eraser.
+  const roadConfig=await run(`(()=>{
+    const material=document.querySelector('#surface-material');
+    material.value='road.dirt';material.dispatchEvent(new Event('change',{bubbles:true}));
+    const action=document.querySelector('#surface-action');action.value='edit';action.dispatchEvent(new Event('change',{bubbles:true}));
+    return !document.querySelector('#road-style-controls').hidden;
+  })()`);
+  if(!roadConfig)throw Error('Road border controls not available');
+  const undoVisible=await run(`(()=>{const b=document.querySelector('#surface-undo'),r=b.getBoundingClientRect(),p=document.querySelector('#surface-palette').getBoundingClientRect();return !b.closest('details')&&r.top>=p.top&&r.bottom<=p.bottom;})()`);
+  if(!undoVisible)throw Error('Undo hidden from the surface panel');
+  await paintSurface(v27Ready.start,v27Ready.start);
+  const beforeBorder=await run(`(()=>{const c=document.querySelector('#sculpt-canvas');const ctx=c.getContext('2d');return Array.from(ctx.getImageData(0,0,c.width,c.height).data.filter((_,i)=>i%64===0));})()`);
+  await run(`(()=>{
+    const sides=document.querySelector('#road-border-sides');
+    sides.value='both';sides.dispatchEvent(new Event('change',{bubbles:true}));
+    document.querySelector('#road-border-asset').value='road-border.bordure_bois';
+    document.querySelector('#road-border-width').value='12';
+    const apply=document.querySelector('#road-border-apply');if(apply.disabled)throw Error('No selected road');
+    apply.click();
+  })()`);
+  for(let i=0;i<40;i++){if(await run("window.__sculptSurfaceProbe().texturesLoaded.includes('road-border.bordure_bois')"))break;await sleep(100);}
+  const styled=await run('window.__sculptSurfaceProbe()');
+  if(!styled.features[0].border?.enabled||!styled.texturesLoaded.includes('road-border.bordure_bois')||styled.features[0].border.left.width!==12||styled.features[0].border.right.width!==12||styled.features[0].border.left.assetId!==styled.features[0].border.right.assetId)throw Error('Road border assets/model missing: '+JSON.stringify(styled));
+  await sleep(200);
+  const afterBorder=await run(`(()=>{const c=document.querySelector('#sculpt-canvas');return Array.from(c.getContext('2d').getImageData(0,0,c.width,c.height).data.filter((_,i)=>i%64===0));})()`);
+  if(!afterBorder.some((v,i)=>v!==beforeBorder[i]))throw Error('Road border did not alter actual canvas pixels');
+  await run("document.querySelector('#road-curve-convert').click()");
+  const curved=await run('window.__sculptSurfaceProbe().features[0]');
+  if(!curved.knots||curved.knots<2)throw Error('Road curve knots missing');
+  await run(`(()=>{document.querySelector('#scene-export').click();const j=JSON.parse(document.querySelector('#json').value);
+    if(!j.surface.routes[0].knots||!j.surface.routes[0].border)throw Error('Road curve/style absent on export');
+    window.__roadBorderScene=document.querySelector('#json').value;
+    document.querySelector('#import').click();
+  })()`);
+  const reloadedRoad=await run('window.__sculptSurfaceProbe().features[0]');
+  if(!reloadedRoad.border?.enabled||!reloadedRoad.knots)throw Error('Road style/curve round trip failed');
+  // Actual side toggles and cleaned concrete image, not just model options.
+  await paintSurface(v27Ready.start,v27Ready.start);
+  await run(`(()=>{const sides=document.querySelector('#road-border-sides');sides.value='left';sides.dispatchEvent(new Event('change',{bubbles:true}));
+    document.querySelector('#road-border-asset').value='road-border.bordure_beton';document.querySelector('#road-border-width').value='10';
+    const apply=document.querySelector('#road-border-apply');if(apply.disabled)throw Error('Road selection missing after reload');apply.click();})()`);
+  for(let i=0;i<40;i++){if(await run("window.__sculptSurfaceProbe().texturesLoaded.includes('road-border.bordure_beton')"))break;await sleep(100);}
+  const oneSide=await run('window.__sculptSurfaceProbe()');
+  if(!oneSide.features[0].border?.enabled||oneSide.features[0].border.right||oneSide.features[0].border.left.width!==10||
+    !oneSide.texturesLoaded.includes('road-border.bordure_beton'))throw Error('One-side road border or cleaned asset unavailable');
+  await run(`(()=>{const sides=document.querySelector('#road-border-sides');sides.value='none';sides.dispatchEvent(new Event('change',{bubbles:true}));
+    document.querySelector('#road-border-apply').click();})()`);
+  if((await run('window.__sculptSurfaceProbe().features[0].border.enabled'))!==false)throw Error('Disable road borders failed');
+  await run("document.querySelector('#surface-undo').click()");
+  const restoredSide=await run('window.__sculptSurfaceProbe().features[0].border');
+  if(!restoredSide?.enabled||restoredSide.right||restoredSide.left.width!==10)throw Error('Visible undo did not restore previous border style');
+  // V3 reproduces the author's 206% view, wide wood and short irregular bends.
+  // Read actual decoded WebP pixels through the same renderer, not a mock.
+  const curveV3=await run(`(async()=>{
+    const {roadBorderCellPainter,roadBorderField,roadBorderTextureAt,ROAD_BORDER_ASSETS}=await import('./src/render/road-border-renderer-v1.js');
+    const asset=ROAD_BORDER_ASSETS.find(a=>a.id==='road-border.bordure_bois');
+    const image=new Image();image.src=asset.path;await image.decode();
+    const style={assetId:asset.id,width:28,scale:1.5,offset:-5,spacing:10,opacity:1};
+    const route={id:'curve-v3',width:84,materialId:'road.dirt',points:[{x:55,y:115},{x:135,y:103},{x:170,y:105},{x:177,y:111},{x:180,y:119},{x:190,y:126},{x:209,y:140},{x:235,y:168},{x:270,y:220}],border:{enabled:true,left:style,right:style}};
+    const routes=Object.freeze([route]),tile={width:28,height:21,rise:18},terrain={width:13,height:15};
+    const w=terrain.width*tile.width,h=terrain.height*tile.height,scale=2;
+    const layer=document.createElement('canvas');layer.width=w*scale;layer.height=h*scale;
+    const ctx=layer.getContext('2d',{willReadFrequently:true});ctx.scale(scale,scale);
+    const painter=roadBorderCellPainter(ctx,terrain,tile,routes,new Map([[asset.id,[image]]]));
+    if(!painter)throw Error('V3 renderer unavailable');
+    for(let row=0;row<terrain.height;row++)for(let col=0;col<terrain.width;col++){
+      if(!painter.hasCell(col,row))continue;
+      ctx.save();ctx.beginPath();ctx.rect(col*tile.width,row*tile.height,tile.width,tile.height);ctx.clip();painter(col,row,0);ctx.restore();
+    }
+    const rgba=ctx.getImageData(0,0,layer.width,layer.height).data;
+    const d=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy)));return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy);};
+    let visible=0,leak=0,core=0,corePainted=0,nearLeft=0,nearRight=0;
+    const field=roadBorderField(routes);
+    for(let y=0;y<layer.height;y++)for(let x=0;x<layer.width;x++){
+      const p={x:(x+.5)/scale,y:(y+.5)/scale},alpha=rgba[(y*layer.width+x)*4+3];
+      if(alpha>48){visible++;const dist=Math.min(...route.points.slice(1).map((b,i)=>d(p,route.points[i],b)));if(dist>route.width/2+9)leak++;}
+      if(x%4||y%4)continue;
+      const m=roadBorderTextureAt(field,p.x,p.y)[0];
+      if(!m||Math.abs(m.v-m.profile.anchor)>.035)continue;
+      core++;if(alpha>100){corePainted++;if(m.side===-1)nearLeft++;else nearRight++;}
+    }
+    // Compose the actual renderer output over the canonical road geometry;
+    // the background is deliberately plain to expose isolated pixels.
+    const preview=document.createElement('canvas');preview.width=layer.width;preview.height=layer.height;
+    const pc=preview.getContext('2d');pc.scale(scale,scale);pc.fillStyle='#718e49';pc.fillRect(0,0,w,h);
+    pc.strokeStyle='#96704a';pc.lineCap='round';pc.lineJoin='round';pc.lineWidth=route.width;
+    pc.beginPath();route.points.forEach((p,i)=>i?pc.lineTo(p.x,p.y):pc.moveTo(p.x,p.y));pc.stroke();
+    pc.setTransform(1,0,0,1,0,0);pc.drawImage(layer,0,0);
+    return {visible,leak,core,corePainted,nearLeft,nearRight,png:preview.toDataURL('image/png').split(',')[1]};
+  })()`);
+  await mkdir('artifacts',{recursive:true});await writeFile('artifacts/road-border-v3-real-preview.png',Buffer.from(curveV3.png,'base64'));delete curveV3.png;
+  if(curveV3.leak!==0||curveV3.visible<1000||curveV3.core<80||curveV3.corePainted/curveV3.core<.72||curveV3.nearLeft<20||curveV3.nearRight<20)
+    throw Error('V3 real thick curved border pixels: '+JSON.stringify(curveV3));
+  console.log('V3 real curved wood: '+JSON.stringify(curveV3));
+  // Actual horizontal stone asset: verify both sides' screen-space relief
+  // orientation via the production rasterizer and retain a visual preview.
+  const facing=await run(`(async()=>{
+    const {roadBorderCellPainter,ROAD_BORDER_ASSETS}=await import('./src/render/road-border-renderer-v1.js');
+    const asset=ROAD_BORDER_ASSETS.find(a=>a.id==='road-border.bordure_pierre_taillee');
+    const image=new Image();image.src=asset.path;await image.decode();
+    const style={assetId:asset.id,width:16,scale:1,offset:0,spacing:2,opacity:1};
+    const route={width:48,points:[{x:20,y:84},{x:260,y:84}],border:{enabled:true,left:style,right:style}};
+    const tile={width:28,height:21,rise:18},terrain={width:10,height:8};
+    const layer=document.createElement('canvas');layer.width=560;layer.height=336;
+    const ctx=layer.getContext('2d',{willReadFrequently:true});ctx.scale(2,2);
+    const paint=roadBorderCellPainter(ctx,terrain,tile,Object.freeze([route]),new Map([[asset.id,[image]]]));
+    for(let y=0;y<8;y++)for(let x=0;x<10;x++)if(paint.hasCell(x,y))paint(x,y,0);
+    // Both strips now have the same screen-space alpha profile, measured
+    // about their inward-shifted anchors, away from ends and tile edges.
+    const shift=16*.12,north=60+shift,south=108-shift;
+    const mass=(anchor,dy)=>{
+      const p=ctx.getImageData(100,Math.round((anchor+dy)*2),360,1).data;
+      let a=0;for(let i=3;i<p.length;i+=4)a+=p[i];return a;
+    };
+    let error=0,total=0;
+    for(let d=-7;d<=7;d++){const a=mass(north,d),b=mass(south,d);error+=Math.abs(a-b);total+=a+b;}
+    const preview=document.createElement('canvas');preview.width=560;preview.height=336;
+    const pc=preview.getContext('2d');pc.scale(2,2);pc.fillStyle='#718e49';pc.fillRect(0,0,280,168);
+    pc.strokeStyle='#96704a';pc.lineWidth=48;pc.lineCap='round';pc.beginPath();pc.moveTo(20,84);pc.lineTo(260,84);pc.stroke();
+    pc.setTransform(1,0,0,1,0,0);pc.drawImage(layer,0,0);
+    return {error,total,png:preview.toDataURL('image/png').split(',')[1]};
+  })()`);
+  await writeFile('artifacts/road-border-facing-real-preview.png',Buffer.from(facing.png,'base64'));delete facing.png;
+  if(facing.total<100000||facing.error/facing.total>.18)throw Error('Horizontal road facing mismatch: '+JSON.stringify(facing));
+  console.log('Horizontal stone facing: '+JSON.stringify(facing));
+  // Restore the precise original fixture for downstream historical tests.
+  await run(`(()=>{document.querySelector('#json').value=window.__v27Scene;document.querySelector('#import').click();
+    const action=document.querySelector('#surface-action');action.value='paint';action.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  console.log('Road borders: actual WebP decoding, canvas pixels, optional style and curve round trip');
   // #526 REAL Chromium: use the actual TEXTURE select and mouse pointer.
   // One square tap creates exactly one normal WorldSurface zone; never a copy
   // of the terrain painter, never a second encounter or collision authority.
@@ -1655,19 +2390,31 @@ try{
   })()`);
   if(navSaved.ids.length<1||navSaved.format!==1||navSaved.zones!==2)
     throw Error('Real navigation mask touch did not persist in canonical terrain: '+JSON.stringify(navSaved));
-  await run("document.querySelector('#undo').click()");
+  await run("document.querySelector('#nav-zone-undo').click()");
   const navUndo=await run(`(()=>{document.querySelector('#scene-export').click();
     return JSON.parse(document.querySelector('#json').value).terrain.navigationBlockedCells?.length??0})()`);
   if(navUndo!==0)throw Error('Navigation zone Undo did not restore source terrain');
-  await run("document.querySelector('#redo').click()");
+  await run("document.querySelector('#nav-zone-redo').click()");
   const navRedo=await run(`(()=>{document.querySelector('#scene-export').click();
     return JSON.parse(document.querySelector('#json').value).terrain.navigationBlockedCells?.length??0})()`);
   if(navRedo!==navSaved.ids.length)throw Error('Navigation zone Redo failed');
+  await run("document.querySelector('#nav-zone-allow').click()");
+  await paintSurface(v27Ready.zone,v27Ready.zone);
+  const navMasks=()=>run(`(()=>{document.querySelector('#scene-export').click();const t=JSON.parse(document.querySelector('#json').value).terrain;return {red:t.navigationBlockedCells??[],green:t.navigationAllowedCells??[]}})()`);
+  const green=await navMasks();
+  if(green.red.length||JSON.stringify(green.green)!==JSON.stringify(navSaved.ids))throw Error('Default green paint does not replace the same red cells: '+JSON.stringify(green));
+  await run("document.querySelector('#nav-zone-undo').click()");
+  const redAgain=await navMasks();
+  if(redAgain.green.length||JSON.stringify(redAgain.red)!==JSON.stringify(navSaved.ids))throw Error('Local Undo must restore red from green');
+  await run("document.querySelector('#nav-zone-redo').click()");
+  const greenAgain=await navMasks();
+  if(greenAgain.red.length||JSON.stringify(greenAgain.green)!==JSON.stringify(green.green))throw Error('Local Redo must restore green');
   await run("document.querySelector('#nav-zone-normal').click()");
   await paintSurface(v27Ready.zone,v27Ready.zone);
   const navClear=await run(`(()=>{document.querySelector('#scene-export').click();
     return JSON.parse(document.querySelector('#json').value).terrain.navigationBlockedCells?.length??0})()`);
-  if(navClear!==0)throw Error('Normal action failed to restore original navigation');
+  if(navClear!==0||(await navMasks()).green.length)throw Error('Normal action failed to restore original navigation');
+  console.log('GREEN navigation brush red/green same footprint, local undo/redo and eraser');
   await run("document.querySelector('#nav-zone-stop').click()");
   console.log('Navigation no-go native canvas paint/Undo/Redo/clear:',JSON.stringify(navSaved));
   const v27Clean=await run(`(()=>{
@@ -3242,6 +3989,7 @@ try{
   // not just a button redirect to terrain-ramp. The identical two-bank
   // renderer and Collision World terrain corridor are persisted by this gesture.
   const allowSetup=await run(`(()=>{
+    const kind=document.querySelector('#nav-zone-support');kind.value='slope';kind.dispatchEvent(new Event('change',{bubbles:true}));
     document.querySelector('#nav-zone-allow').click();
     return {selected:document.querySelector('#nav-zone-allow').classList.contains('active'),
       label:document.querySelector('#active-tool-label').textContent,
@@ -3988,6 +4736,52 @@ try{
      worldSculpt.portalCount!==4||worldSculpt.terrainWidth!==36)
     throw Error('Sculpt editor did not load canonical host Area: '+JSON.stringify(worldSculpt));
 
+  // Author parity: actual World Builder -> WorldArea, not a standalone fixture.
+  // Keep the existing world graph and restore the test stroke via native Undo.
+  const scopedSetup=await run(`(()=>{
+    const el=id=>document.getElementById(id);
+    const p=window.__sculptLabProbe();
+    const precision=el('precision-mode'),previousPrecision=precision.checked;precision.checked=false;
+    precision.dispatchEvent(new Event('change',{bubbles:true}));
+    document.querySelector('[data-mode=plateau]').click();
+    el('organic-relief-enabled').checked=true;
+    el('organic-relief-enabled').dispatchEvent(new Event('change',{bubbles:true}));
+    el('organic-relief-preset').value='natural';
+    el('organic-relief-preset').dispatchEvent(new Event('change',{bubbles:true}));
+    el('edge').value='0';el('edge').dispatchEvent(new Event('input',{bubbles:true}));
+    el('target').value='6';el('target').dispatchEvent(new Event('input',{bubbles:true}));
+    const rect=el('sculpt-canvas').getBoundingClientRect();
+    const world=window.__sculptWorldProbe();
+    // Choose an actual central logical cell via the real inverse camera.
+    let point=null,best=Infinity;
+    for(let y=rect.top+10;y<rect.bottom-10;y+=10)
+      for(let x=rect.left+10;x<rect.right-10;x+=10){
+        const cell=window.__sculptLabProbe({x,y}).probedCell;
+        if(!cell)continue;
+        const score=Math.abs(cell.x-world.terrainWidth/2)+Math.abs(cell.y-world.terrainHeight/2);
+        if(score<best){best=score;point={x:Math.round(x),y:Math.round(y)};}
+      }
+    return {point,before:p.highestLevel,best,previousPrecision,kind:world.areaKind};
+  })()`);
+  if(scopedSetup.kind!=='exterior'||!scopedSetup.point||scopedSetup.best>4)throw Error('Organic WorldArea center unavailable '+JSON.stringify(scopedSetup));
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',...scopedSetup.point});
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',...scopedSetup.point,button:'left',clickCount:1});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',...scopedSetup.point,button:'left',clickCount:1});
+  await sleep(180);
+  const scopedRelief=await run(`(()=>{
+    const p=window.__sculptLabProbe();return {world:window.__sculptWorldProbe().editable,
+      mode:p.organicReliefMode,active:p.organicReliefActive,
+      reason:p.organicReliefFallbackReason,status:document.querySelector('#organic-relief-status').textContent,
+      highest:p.highestLevel,lowest:p.lowestLevel,spheres:p.sphereCount,ramps:p.terrainRampCount,
+      road:p.roadVisible,camera:p.cameraView};
+  })()`);
+  if(!scopedRelief.world||scopedRelief.highest!==6||scopedRelief.mode!=='full'||!scopedRelief.active)
+    throw Error('Organic WorldArea author parity: '+JSON.stringify(scopedRelief));
+  console.log('Organic WorldArea author parity GREEN:',JSON.stringify(scopedRelief));
+  await run("document.querySelector('#undo').click();document.querySelector('#organic-relief-enabled').checked=false;document.querySelector('#organic-relief-enabled').dispatchEvent(new Event('change',{bubbles:true}));");
+  await run(`(()=>{const el=document.querySelector("#precision-mode");el.checked=${scopedSetup.previousPrecision};el.dispatchEvent(new Event("change",{bubbles:true}));})()`);
+  await sleep(100);
+
   // Real mobile viewport, not merely a CSS/text assertion: the collapsed
   // Portal palette must leave the playfield visible and fullscreen reachable.
   await send('Emulation.setDeviceMetricsOverride',{
@@ -4250,6 +5044,16 @@ try{
       placedWorldPortal.sculpt.traverseVisible)
     throw Error('Automatic host Portal must not show an Enter action: '+
       JSON.stringify({stagedWorldPortal,placedWorldPortal}));
+  const decorTrial=await run(`(()=>{
+    const checkbox=document.querySelector('#navigation-decor-portions');
+    const probe=()=>window.__sculptObjectsProbe().decorPortionsEnabled;
+    const enabled=probe(),checked=checkbox.checked;
+    checkbox.click();const disabled=probe();
+    checkbox.click();return {enabled,checked,disabled,restored:probe()};
+  })()`);
+  if(!decorTrial.enabled||!decorTrial.checked||decorTrial.disabled||!decorTrial.restored)
+    throw Error('Canonical World Builder Tester decor trial switch failed: '+JSON.stringify(decorTrial));
+  console.log('GREEN real WorldArea Tester decor cache default and toggle',JSON.stringify(decorTrial));
   console.log('IndexedDB portal gate: Tester enabled, traversing host');
   const enteredDungeon=await walkThroughPortal('grotte-du-nord','Host to dungeon',stagedWorldPortal.portal.id);
   const savedHostGate=await run(`(async()=>{const access=await (await import('./src/storage/world-document-release-access-v1.js')).openWorldDocumentReleaseAccessV1();return {durable:access.durable,trigger:(await access.readDraft()).portals.find(p=>p.id===${JSON.stringify(stagedWorldPortal.portal.id)})?.trigger};})()`);
@@ -4367,7 +5171,9 @@ try{
   let reloadedMap=null;
   for(let i=0;i<90;i++){
     await sleep(110);
-    try{reloadedMap=await run("window.__sculptWorldProbe?.()??null");}catch{}
+    // The editor probe is installed before the real boot mask is released.
+    // A reload is not yet interactive while that intentional mask is up.
+    try{reloadedMap=await run("document.documentElement.classList.contains('sculpt-world-editor-booting')?null:(window.__sculptWorldProbe?.()??null)");}catch{}
     if(reloadWarning)break;
     if(reloadedMap?.areaId)break;
   }
@@ -4381,7 +5187,7 @@ try{
     const button=document.querySelector('#world-workspace-return-float');
     const r=button.getBoundingClientRect();
     const element=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
-    return {display:getComputedStyle(button).display,fullscreen:
+    return {hit:element?.id??element?.tagName,bootMask:document.documentElement.classList.contains('sculpt-world-editor-booting'),display:getComputedStyle(button).display,fullscreen:
       document.body.classList.contains('sculpt-immersive'),
       x:r.x+r.width/2,y:r.y+r.height/2,
       width:r.width,height:r.height,
@@ -4690,6 +5496,7 @@ try{
     throw Error('Prefab room not durably saved before standalone water test: '+JSON.stringify(prefabReturned));
   console.log('IndexedDB prefab gate: saved and returned before disposable water passage test',JSON.stringify(prefabReturned));
   await checkSculptWaterPassage({send,run,sleep,url});
+  await checkSculptMotionPerf({send,run,sleep,url});
   console.log('GREEN: sculpt lab Chromium',JSON.stringify({
     initialFaces:boot.faceCount,initialLevels:boot.levelSpread,canvas:pixelInfo,
     flatFaces:flat.faceCount,afterRealMouseStroke:raised.faceCount,

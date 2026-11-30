@@ -1,10 +1,9 @@
+import {normalizeWorldObjectInteractionV1} from './world-object-interaction-v1.js';
 import {
   objectDefinitionCatalogV1
 } from '../objects/object-definition-catalog.js?rev=collision-boundary-worldobject-obstacles-v1&bridge-axis-v55-deck-v70-rails-v71-waterfalls-v3-ramp-v77';
 import {normalizeCombatArenaIdV1} from './world-combat-arena-v1.js';
 import {normalizeWorldObjectShadowSettingsV1} from './world-object-shadow-settings-v1.js';
-
-import {normalizeWorldObjectInteractionV1} from './world-object-interaction-v1.js';
 
 export const WORLD_OBJECT_PLACEMENT_SCHEMA_VERSION = 1;
 

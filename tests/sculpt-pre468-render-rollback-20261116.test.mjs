@@ -10,7 +10,7 @@ const source=readFileSync(new URL('../src/sculpt-lab-main.js',import.meta.url),'
 
 test('pre-#468 painter: terrain once, then ordered objects and one hero',()=>{
   const begin=source.indexOf('  if(navigationTesting){\n    // V57:');
-  const end=source.indexOf('  drawEditorPlayableLimit();',begin);
+  const end=source.indexOf('  const lighting=currentSculptLighting();',begin);
   assert.ok(begin>0&&end>begin,'real editor/Tester draw path must exist');
   const painter=source.slice(begin,end);
   assert.match(painter,/drawPreviewObjects\(navActor\?\.y\?\?Infinity/);

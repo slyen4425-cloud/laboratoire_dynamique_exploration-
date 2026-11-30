@@ -39,6 +39,55 @@ export {
   pointInOrientedRect
 };
 
+// Derived collision geometry for immutable Sculpt placements. The caller owns
+// the cache lifetime and supplies the exact placement array + catalog identity.
+// Mutable/legacy callers retain the original resolver path. Never persist this.
+export function createWorldObjectCollisionCacheV1(){
+  let source=null,catalog=null,rects=[],cells=new Map(),large=[];
+  const size=128;
+  function prepare(placements,definitions){
+    if(source===placements&&catalog===definitions)return;
+    const next=resolveWorldObjectPlacements(placements,definitions)
+      .map(worldObjectObstacleRect).filter(Boolean);
+    const grid=new Map(),overflow=[];
+    for(const rect of next){
+      const c=Math.abs(Math.cos(rect.rotation)),s=Math.abs(Math.sin(rect.rotation));
+      const dx=(c*rect.length+s*rect.width)/2,dy=(s*rect.length+c*rect.width)/2;
+      const x0=Math.floor((rect.x-dx-COLLISION_EPSILON)/size),x1=Math.floor((rect.x+dx+COLLISION_EPSILON)/size);
+      const y0=Math.floor((rect.y-dy-COLLISION_EPSILON)/size),y1=Math.floor((rect.y+dy+COLLISION_EPSILON)/size);
+      if(![x0,x1,y0,y1].every(Number.isSafeInteger)||(x1-x0+1)*(y1-y0+1)>64){overflow.push(rect);continue;}
+      for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+        const key=x+':'+y;let bucket=grid.get(key);
+        if(!bucket){bucket=[];grid.set(key,bucket);}bucket.push(rect);
+      }
+    }
+    source=placements;catalog=definitions;rects=next;cells=grid;large=overflow;
+  }
+  return Object.freeze({
+    intersects(placements,definitions,x,y,radius){
+      // No stale geometry for mutable callers. Official Sculpt placement arrays
+      // and entries are frozen by normalizeWorldObjectPlacements.
+      if(!Array.isArray(placements)||!Object.isFrozen(placements))
+        return resolveWorldObjectPlacements(placements,definitions).some(o=>{
+          const r=worldObjectObstacleRect(o);return r&&circleIntersectsOrientedRect(x,y,radius,r);
+        });
+      prepare(placements,definitions);
+      const hit=r=>circleIntersectsOrientedRect(x,y,radius,r);
+      const radiusAbs=Math.abs(radius);
+      const x0=Math.floor((x-radiusAbs-COLLISION_EPSILON)/size),x1=Math.floor((x+radiusAbs+COLLISION_EPSILON)/size);
+      const y0=Math.floor((y-radiusAbs-COLLISION_EPSILON)/size),y1=Math.floor((y+radiusAbs+COLLISION_EPSILON)/size);
+      if(![x0,x1,y0,y1].every(Number.isSafeInteger)||(x1-x0+1)*(y1-y0+1)>64)return rects.some(hit);
+      if(large.some(hit))return true;
+      for(let cy=y0;cy<=y1;cy++)for(let cx=x0;cx<=x1;cx++){
+        const bucket=cells.get(cx+':'+cy);
+        if(bucket?.some(hit))return true;
+      }
+      return false;
+    },
+    invalidate(){source=null;catalog=null;rects=[];cells=new Map();large=[];}
+  });
+}
+
 export function isBlocked(
   world,
   entity,
@@ -84,26 +133,16 @@ export function isBlocked(
     }
   }
 
-  for (const object of resolveWorldObjectPlacements(
-    world?.objects ?? [],
-    collisionContext?.objectCatalog ??
-      undefined
-  )) {
-    const obstacle =
-      worldObjectObstacleRect(object);
-
-    if (
-      obstacle &&
-      circleIntersectsOrientedRect(
-        x,
-        y,
-        entity.radius,
-        obstacle
-      )
-    ) {
-      return true;
+  const placements=world?.objects??[];
+  const catalog=collisionContext?.objectCatalog??undefined;
+  const cache=collisionContext?.objectCollisionCache;
+  if(cache){
+    if(cache.intersects(placements,catalog,x,y,entity.radius))return true;
+  }else{
+    for(const object of resolveWorldObjectPlacements(placements,catalog)){
+      const obstacle=worldObjectObstacleRect(object);
+      if(obstacle&&circleIntersectsOrientedRect(x,y,entity.radius,obstacle))return true;
     }
-
   }
 
   const traversal = resolveSurfaceTraversal(

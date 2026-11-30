@@ -70,6 +70,8 @@ jobs:
         run: node scripts/smoke-sculpt-npc-v1.mjs
       - name: Real Chromium scoped native Jouer Portal traversal and checkpoint
         run: node scripts/smoke-world-portal-scoped-play.mjs
+        env:
+          SCULPT_NEIGHBOR_GROUND_AUDIT: ${{ github.head_ref == 'work/exploration-neighbor-ground-p4-20261129' && '1' || '0' }}
       - name: Real Chromium Builder invalid-encounter navigation smoke
         run: node scripts/smoke-builder-encounter-validation.mjs
       - name: Real Chromium World Assembler drag, save/reload and real Portals
@@ -82,6 +84,16 @@ jobs:
         run: node scripts/smoke-relief-canyon-pilot.mjs
       - name: Real Chromium sculptable terrain lab brush and material smoke
         run: node scripts/smoke-sculpt-terrain-lab.mjs
+      - name: Upload actual curved road preview for author review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gensrpg-road-curve-v3-${{ github.run_id }}
+          path: |
+            artifacts/road-border-v3-real-preview.png
+            artifacts/road-border-facing-real-preview.png
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Real Chromium WorldArea fringe painting outside gameplay bounds
         run: node scripts/smoke-sculpt-decorative-fringe.mjs
       - name: Native Chromium Explorer music gesture and actual MP3 playback
@@ -125,3 +137,76 @@ jobs:
           path: artifacts/npc-*-real-preview.png
           if-no-files-found: warn
           retention-days: 14
+
+  performance-matched-ab:
+    if: ${{ github.head_ref == 'work/exploration-road-water-frame-pacing-audit-20261128' || github.ref_name == 'work/exploration-road-water-frame-pacing-audit-20261128' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        gpu: [software, normal]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch exact pre-performance baseline
+        run: git fetch --depth=1 --no-tags origin 25c60712d338d00d72779be1194f21162be984c6
+      - name: Checkout canonical Capture visual authority
+        uses: actions/checkout@v4
+        with:
+          repository: slyen4425-cloud/GenSrpg_labo_combat_dynamique
+          ref: global-assets
+          path: capture-assets
+      - name: Native Tester same-run baseline and candidate
+        env:
+          SCULPT_AUDIT_GPU: ${{ matrix.gpu }}
+        run: node scripts/smoke-sculpt-performance-ab.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: motion-ab-${{ matrix.gpu }}-${{ github.run_id }}
+          path: artifacts/motion-ab-*.json
+          if-no-files-found: warn
+
+  area-preload-matched-ab:
+    if: ${{ github.head_ref == 'work/exploration-area-preload-p1-20261129' || github.ref_name == 'work/exploration-area-preload-p1-20261129' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {stress: '0', budget: '48', eviction: protected}
+          - {stress: '1', budget: '48', eviction: legacy}
+          - {stress: '1', budget: '48', eviction: protected}
+          - {stress: '1', budget: '96', eviction: protected}
+          - {stress: '1', budget: '128', eviction: protected}
+          - {stress: '1', budget: '256', eviction: protected}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Checkout canonical Capture visual authority
+        uses: actions/checkout@v4
+        with:
+          repository: slyen4425-cloud/GenSrpg_labo_combat_dynamique
+          ref: global-assets
+          path: capture-assets
+      - name: Generate native animation and road assets
+        run: |
+          npm run build:water
+          npm run build:road-borders
+      - name: Real native Jouer and Portal startup, matched preload off/on
+        env:
+          SCULPT_AREA_PRELOAD_AUDIT: '1'
+          SCULPT_AREA_PRELOAD_STRESS: ${{ matrix.stress }}
+          SCULPT_AREA_PRELOAD_BUDGET: ${{ matrix.budget }}
+          SCULPT_AREA_PRELOAD_EVICTION: ${{ matrix.eviction }}
+        run: node scripts/smoke-world-portal-scoped-play.mjs

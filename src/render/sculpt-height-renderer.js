@@ -1,3 +1,4 @@
+import {roadBorderCellPainter,ROAD_BORDER_ASSETS} from './road-border-renderer-v1.js';
 import {sculptWaterMaterialCells} from '../world/sculpt-water-materials-v1.js';
 import {surfaceMaterialFrame,animatedSurfaceSprite} from './animated-surface-sprites-v1.js';
 // Sculpt lab only. 2.5D projection of a canonical experimental height grid.
@@ -6,6 +7,7 @@ import {sculptHeightAt,sculptFaces,sculptBrushFootprint,applySculptStroke,applyS
 import {drawSquareSurfaceStrokePath} from '../world/surface-brush-geometry.js';
 import {paintSculptRockDetails} from './sculpt-rock-detail.js';
 import {drawSculptCliffAtlas,cliffAtlasTheme} from './sculpt-cliff-atlas.js?rev=cliff-depth-v48';
+import {drawOrganicPilot,organicReliefPreviewBlockReason,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall,organicComplexProtectionBounds,organicProjectedCellProtected,organicDryCornerPlan,organicWaterSeparated,organicWaterForegroundCompatible,organicWaterDepthGroups,organicWaterPlaneLevel,clipOrganicWaterPlane,organicWaterPlanes} from './sculpt-organic-relief-v1.js?rev=editor-r5-existing-maps-c10-20261128';
 import {sculptCliffHDLayers} from './sculpt-cliff-hd.js';
 import {sculptAltitudeVisualState} from './sculpt-altitude-visual.js?rev=hero-depth-v76-r13';
 import {sculptRoundedHillRegions,sculptHillRegionOutline,sculptClipRoundedHill} from './sculpt-hill-region-contour.js?rev=sculpt-whole-hill-v61';
@@ -60,7 +62,7 @@ export function sculptGroundReliefLighting(terrain,col,row){
     contactShadows:Object.freeze(contactShadows),
     exposedEdges:Object.freeze(exposedEdges)});
 }
-function drawSculptGroundReliefLighting(ctx,{terrain,col,row,x,y,w,h,ambientOcclusionPct=null}){
+function drawSculptGroundReliefLighting(ctx,{terrain,col,row,x,y,w,h,ambientOcclusionPct=null,organicNativeSettings=null,organicNativeCorners=[],organicRock=null}){
   const info=sculptGroundReliefLighting(terrain,col,row);
   // The elevation tint is available as read-only metadata, but deliberately
   // NOT re-painted in 28x21 translucent rectangles on the final texture.
@@ -70,15 +72,16 @@ function drawSculptGroundReliefLighting(ctx,{terrain,col,row,x,y,w,h,ambientOccl
   // cliffs, actual ledge lips and contact shadows still communicate relief.
   for(const {side,opacity} of info.contactShadows){
     const horizontal=side==='west'||side==='east';
-    const band=horizontal?w*.30:h*.31;
+    const band=organicNativeSettings?Math.min(horizontal?w:h,organicNativeSettings.shadowWidth*.5):(horizontal?w*.30:h*.31);
+    if(band<=0)continue;
     const start=side==='east'?(x+w-band):x;
     const top=side==='south'?(y+h-band):y;
     const grad=horizontal
       ?ctx.createLinearGradient(start,0,start+band,0)
       :ctx.createLinearGradient(0,top,0,top+band);
-    const dark=ambientOcclusionPct===null?'rgba(16,31,34,'+opacity+')':
+    const dark=organicNativeSettings?'rgba(16,31,34,'+(organicNativeSettings.ambient*opacity)+')':ambientOcclusionPct===null?'rgba(16,31,34,'+opacity+')':
       'rgba(0,0,0,'+(ambientOcclusionPct/100)+')';
-    const clear=ambientOcclusionPct===null?'rgba(16,31,34,0)':'rgba(0,0,0,0)';
+    const clear=organicNativeSettings||ambientOcclusionPct===null?'rgba(16,31,34,0)':'rgba(0,0,0,0)';
     if(side==='north'||side==='west'){
       grad.addColorStop(0,dark);grad.addColorStop(1,clear);
     }else{
@@ -87,6 +90,12 @@ function drawSculptGroundReliefLighting(ctx,{terrain,col,row,x,y,w,h,ambientOccl
     ctx.fillStyle=grad;
     if(horizontal)ctx.fillRect(start,y,band,h);
     else ctx.fillRect(x,top,w,band);
+  }
+  if(organicNativeSettings){
+    // Reuse the same adjustable crest painter as wet contacts, without
+    // replacing any cap pixels with rock or changing the native geometry.
+    drawOrganicWetCrest(ctx,{edges:info.exposedEdges.map(side=>({side})),corners:organicNativeCorners,rock:organicRock,x,y,w,h,settings:organicNativeSettings});
+    return info.exposedEdges.length;
   }
   // Dark top lip only along REAL dry height drops. The V36 front (south/east)
   // already worked, but the rear (north) and left (west) were entirely
@@ -349,15 +358,16 @@ export function sculptRockToeSegments(terrain,row,from,to){
   }
   return Object.freeze(segments);
 }
-function drawSculptShoreFoam(ctx,{terrain,col,row,x,y,w,h,rim,timeSeconds=null,foamPct=60}){
-  const edges=sculptWetShoreEdges(terrain,col,row);
+function drawSculptShoreFoam(ctx,{terrain,col,row,x,y,w,h,rim,timeSeconds=null,foamPct=60,profile=null}){
+  const shore=profile??sculptWetShoreProfile(terrain,col,row,{width:w,height:h});
+  const edges=shore.edges;
   if(!edges.length||foamPct===0)return;
   const gain=foamPct/60;
   const phase=(hash(col,row,83)%100)/100;
   const pulse=timeSeconds===null?0:Math.sin(timeSeconds*2.8+phase*Math.PI*2);
   const jitter=(hash(col,row,84)%5-2)*.18+pulse*.6;
   ctx.save();
-  sculptWetShorePath(ctx,x,y,w,h,sculptWetShoreProfile(terrain,col,row,{width:w,height:h}));
+  sculptWetShorePath(ctx,x,y,w,h,shore);
   ctx.clip();
   ctx.lineCap='round';ctx.lineJoin='round';
   for(const edge of edges){
@@ -397,13 +407,14 @@ function drawSculptShoreFoam(ctx,{terrain,col,row,x,y,w,h,rim,timeSeconds=null,f
 // Render a volume of water per authored surface cell. Actual submerged depth
 // is the difference between water surface elevation and land elevation.
 // One cell can dry out after raising its ground without deleting water data.
-function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.height,waterMask=null,waterPatterns=null}){
+function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.height,waterMask=null,waterPatterns=null,includeCells=null,part='all',wallBand=null}){
   if(!overlay?.visible||!terrain?.waterLevels)return 0;
   const {width:w,height:h,rise}=tile;
   const cells=overlay.living?sculptWaterMaterialCells(terrain):null;
   let count=0;
   const patterns=waterPatterns??new Map();
   for(let row=rowStart;row<rowEnd;row++)for(let col=0;col<terrain.width;col++){
+    if(includeCells&&!includeCells.has(row*terrain.width+col))continue;
     const depth=sculptWaterAt(terrain,col,row);
     if(!depth)continue;
     count++;
@@ -425,6 +436,7 @@ function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.hei
     // A dry neighbor is an ordinary shore with foam, not a blue falling wall.
     const visibleWall=sculptWaterSouthDrop(terrain,col,row)*rise;
     // Water surface, optionally textured from the canonical Material Registry.
+    if(part!=='walls'){
     ctx.save();
     const shore=sculptWetShoreProfile(terrain,col,row,tile);
     if(shore.edges.length){
@@ -453,9 +465,23 @@ function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.hei
     ctx.restore();
     if(!waterMask&&!lava)drawSculptShoreFoam(ctx,{terrain,col,row,x,y,w,h,rim,foamPct:overlay.living?(terrain.waterFoamPct??60):60});
     if(waterMask){
-      waterMask.save();waterMask.clearRect(x,y,w+.65,h+.65);
-      if(shore.edges.length){sculptWetShorePath(waterMask,x,y,w,h,shore);waterMask.clip();}
-      waterMask.fillStyle='#fff';waterMask.fillRect(x,y,w+.65,h+.65);waterMask.restore();
+      waterMask.save();
+      // Only clear the current footprint when the real shoreline cuts it.
+      // Never partially erase an adjacent coplanar wet tile at its seam.
+      if(shore.edges.length){
+        waterMask.clearRect(x,y,w,h);
+        sculptWetShorePath(waterMask,x,y,w,h,shore);waterMask.clip();
+      }
+      waterMask.fillStyle='#fff';waterMask.fillRect(x,y,w,h);waterMask.restore();
+    }
+    }
+    if(part==='surface')continue;
+    // A cascade band shares the original full-height gradient; clip both
+    // static and animated layers, never restart the gradient at each band.
+    if(wallBand){ctx.save();waterMask?.save();
+      const top=row*h+h-wallBand[1]*rise,bottom=row*h+h-wallBand[0]*rise;
+      ctx.beginPath();ctx.rect(x-3,top,w+6,bottom-top);ctx.clip();
+      if(waterMask){waterMask.beginPath();waterMask.rect(x-3,top,w+6,bottom-top);waterMask.clip();}
     }
     if(visibleWall>0){
       const grad=ctx.createLinearGradient(x,y+h,x,y+h+visibleWall);
@@ -474,6 +500,7 @@ function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.hei
       ctx.fillRect(x+w-2,y+h,3,Math.max(2,Math.min(depth*rise,6)));
       waterMask?.clearRect(x+w-2,y+h,3,Math.max(2,Math.min(depth*rise,6)));
     }
+    if(wallBand){waterMask?.restore();ctx.restore();}
   }
   return count;
 }
@@ -569,6 +596,7 @@ function sculptPaintByCell(ctx,terrain,tile,surface,paintImages){
   const {width:w,height:h,rise}=tile;
   const buckets=new Array(terrain.width*terrain.height);
   const patterns=new Map();
+  const drawBorders=roadBorderCellPainter(ctx,terrain,tile,surface.routes??[],paintImages);
   for(const feature of features){
     const img=paintImages.get(feature.materialId);
     if(!(img?.naturalWidth??img?.width))continue;
@@ -592,42 +620,12 @@ function sculptPaintByCell(ctx,terrain,tile,surface,paintImages){
     }
   }
   return (col,row,level,x,y)=>{
-    const items=buckets[row*terrain.width+col];
-    if(!items?.length)return 0;
-    // On fractional mobile DPR/zoom, the independently anti-aliased clips
-    // can expose one physical pixel of the green base below a snow/road zone.
-    // Underpaint ONLY with the same canonical opaque Material Registry pattern;
-    // the existing semi-transparent edge/feather is still clipped EXACTLY once.
-    // This is not the former overlapping translucent +.65px clip regression.
-    ctx.save();
-    // Restrict opaque paint to subpixel JOIN STRIPS, never the full authored
-    // road/zone interior (which must retain its exact original transparency).
-    const seam=.75;
-    ctx.beginPath();
-    ctx.rect(x-seam,y-seam,w+2*seam,2*seam);
-    ctx.rect(x-seam,y+h-seam,w+2*seam,2*seam);
-    ctx.rect(x-seam,y+seam,2*seam,h-2*seam);
-    ctx.rect(x+w-seam,y+seam,2*seam,h-2*seam);
-    ctx.clip();
-    for(const feature of items){
-      const pattern=patterns.get(feature.materialId);
-      if(!pattern||feature.points.length<2)continue;
-      if(feature.brushShape==='square'){
-        // Join strips and the visible material use the same authored shape.
-        if(drawSquareSurfaceStrokePath(ctx,feature.points,feature.width,0,-level*rise)){
-          ctx.globalAlpha=1;ctx.fillStyle=pattern;ctx.fill();
-        }
-        continue;
-      }
-      ctx.beginPath();
-      ctx.moveTo(feature.points[0].x,feature.points[0].y-level*rise);
-      for(let i=1;i<feature.points.length;i++)
-        ctx.lineTo(feature.points[i].x,feature.points[i].y-level*rise);
-      ctx.lineCap='round';ctx.lineJoin='round';
-      ctx.globalAlpha=1;ctx.strokeStyle=pattern;
-      ctx.lineWidth=feature.width;ctx.stroke();
-    }
-    ctx.restore();
+    const items=buckets[row*terrain.width+col]??[];
+    if(!items.length&&!drawBorders?.hasCell(col,row))return 0;
+    // Base and paint share exactly the same device-pixel ownership. The
+    // former opaque underpaint on join strips caused a brown grid: 100%
+    // material at every seam versus 95% in the authored stroke interior.
+    // Draw each translucent feather/core once; no seam-specific opacity.
     ctx.save();sculptPaintCellClipV1(ctx,x,y,w,h);
     for(const feature of items){
       const pattern=patterns.get(feature.materialId);
@@ -650,6 +648,7 @@ function sculptPaintByCell(ctx,terrain,tile,surface,paintImages){
       ctx.lineWidth=feature.width+6;ctx.globalAlpha=.20;ctx.stroke();
       ctx.lineWidth=feature.width;ctx.globalAlpha=.95;ctx.stroke();
     }
+    drawBorders?.(col,row,level);
     ctx.restore();return items.length;
   };
 }
@@ -892,16 +891,125 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
   rockPalette='warm',cliffAtlas=null,cliffHD=null,cliffMoss=false,
   sphereWallImages=null,
   overlays={},paintSurface=null,paintImages=null,tile=SCULPT_TILE,
-  drawOuterSouthRim=true,ambientOcclusionPct=null,waterMask=null}={}){
+  drawOuterSouthRim=true,ambientOcclusionPct=null,waterMask=null,organicReliefPreview=null}={}){
   if(!terrain||!ctx)return {faceCount:0};
   const {width:w,height:h,rise}=tile;
   const colors=SCULPT_ROCK_PALETTES[rockPalette]??SCULPT_ROCK_PALETTES.warm;
   const baseColor=material?.render?.baseColor??'#677955';
+  // Only a material explicitly authored without a base asset can use colour
+  // in the organic pass. Missing/unloaded bitmaps must still wait/fallback.
+  const organicSurfaceColor=material?.assets?.base===null&&!texture?baseColor:null;
   const pattern=texture&&typeof ctx.createPattern==='function'
     ?ctx.createPattern(texture,'repeat'):null;
   if(pattern?.setTransform&&typeof DOMMatrix!=='undefined')
     pattern.setTransform(new DOMMatrix().scale(.55));
   const totalWidth=terrain.width*w,totalHeight=terrain.height*h;
+  let organicReliefBlocked='',organicRock=null,organicPaintTop=null,organicPaintedCells=0;
+  // Reuse the native surface and road-border painter, with every route
+  // projected only on its true authored height. No duplicate border algorithm.
+  const zones=paintSurface?.zones??[];
+  const paintZonesReady=zones.length>0&&zones.every(f=>{const img=paintImages?.get(f.materialId);return !!(img?.naturalWidth??img?.width);});
+  const routes=paintSurface?.routes??[];
+  // Use the original route and border assets. Never silently drop a side.
+  const paintRoutesReady=routes.length>0&&routes.every(f=>{
+    const img=paintImages?.get(f.materialId);
+    if(!(img?.naturalWidth??img?.width))return false;
+    if(!f.border?.enabled)return true;
+    return [f.border.left,f.border.right].every(side=>{
+      if(!side?.assetId||side.enabled===false)return true;
+      const asset=ROAD_BORDER_ASSETS.find(a=>a.id===side.assetId),imgs=paintImages?.get(side.assetId);
+      return !!asset&&Array.isArray(imgs)&&imgs.length===(asset.paths?.length??1)&&imgs.every(im=>!!(im?.naturalWidth??im?.width));
+    });
+  });
+  if(organicReliefPreview){
+    const rock=sculptCliffHDLayers(cliffHD)?.[cliffAtlasTheme(rockPalette)];organicRock=rock;
+    const separatedWater=organicWaterSeparated(terrain,tile);
+    const foregroundWater=!separatedWater&&organicWaterForegroundCompatible(terrain,tile);
+    const depthGroups=!separatedWater&&!foregroundWater?organicWaterDepthGroups(terrain,tile):null;
+    const waterPlane=!separatedWater&&!foregroundWater&&!depthGroups?organicWaterPlaneLevel(terrain):null;
+    const waterPlanes=!separatedWater&&!foregroundWater&&!depthGroups&&waterPlane===null?organicWaterPlanes(terrain):null;
+    const multiPlane=!!waterPlanes&&waterPlanes.size>1;
+    // Supported water uses the same pinned north seam as dry rendering.
+    const pinNorth=!!(separatedWater||foregroundWater||depthGroups)||waterPlane!==null||multiPlane||!terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]);
+    organicReliefBlocked=organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,surfaceColor:organicSurfaceColor,rock,paintZonesReady,paintRoutesReady,allowInvisibleCorridors:true,cliffMoss,drawOuterSouthRim,tile,separatedWater,foregroundWater,depthOrderedWater:!!depthGroups,planeWater:waterPlane!==null||multiPlane,pinNorth,allowMapEdges:true});
+    // The full R5 land raster can coexist with water on a separated low
+    // plane; no second land pass or rectangular composite. Do not
+    // generate any artificial plateau on an entirely level map.
+    const hasHeightDrop=terrain.levels.some(z=>z!==terrain.levels[0]);
+    if(!organicReliefBlocked&&hasHeightDrop){
+      if(paintZonesReady||paintRoutesReady){
+        const zonePaint=paintZonesReady?sculptPaintByCell(ctx,terrain,tile,{...paintSurface,zones,routes:[]},paintImages):null;
+        const routePaint=paintRoutesReady?sculptPaintByCell(ctx,terrain,tile,{...paintSurface,zones:[],routes},paintImages):null;
+        // Zones follow the continuous organic cap. Roads and their borders
+        // remain on their authored cell altitude only, never on a duplicate
+        // lower terrace or underneath a raised plateau.
+        organicPaintTop=(level)=>{for(let row=0;row<terrain.height;row++)for(let col=0;col<terrain.width;col++){
+          const x=col*w,y=row*h-level*rise;
+          if(zonePaint)organicPaintedCells+=zonePaint(col,row,level,x,y);
+          if(routePaint&&terrain.levels[row*terrain.width+col]===level)organicPaintedCells+=routePaint(col,row,level,x,y);
+        }};
+      }
+      waterMask?.clearRect(0,-16*rise,totalWidth,totalHeight+16*rise);
+      let behindCount=0;
+      const paintBaseWater=depthGroups?()=>{behindCount=drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,includeCells:depthGroups.behind});}:null;
+      const organicPlan=drawOrganicPilot(ctx,terrain,{...organicReliefPreview,surface:texture,surfaceColor:organicSurfaceColor,rock,paintTop:organicPaintTop,pinNorth,
+        paintBaseWater,occlusionMask:depthGroups?waterMask:null});
+      // Same native water owner, before and after the single organic land pass.
+      let planeCount=0;
+      if(waterPlane!==null&&overlays.water?.visible){
+        const clipOptions={...organicReliefPreview,pinNorth};
+        ctx.save();waterMask?.save();
+        try{
+          clipOrganicWaterPlane(ctx,terrain,organicPlan,waterPlane,clipOptions);
+          if(waterMask)clipOrganicWaterPlane(waterMask,terrain,organicPlan,waterPlane,clipOptions);
+          planeCount=drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask});
+        }finally{waterMask?.restore();ctx.restore();}
+      }
+      if(multiPlane&&overlays.water?.visible){
+        const clipOptions={...organicReliefPreview,pinNorth};
+        const patterns=new Map(),groups=waterPlanes,wallGroups=new Map();
+        // Index the actual south drops and native east shore lips. The
+        // lowest band of each fall is rendered first, then its upper bands.
+        for(const [level,ids] of groups)for(const i of ids){
+          const col=i%terrain.width,row=Math.floor(i/terrain.width);
+          const drop=sculptWaterSouthDrop(terrain,col,row);
+          const east=col<terrain.width-1&&(level>(sculptWaterAt(terrain,col+1,row)?terrain.waterLevels[i+1]:sculptHeightAt(terrain,col+1,row)));
+          const bands=Math.max(drop,east?1:0);
+          for(let z=level-bands;z<level;z++){
+            if(!wallGroups.has(z))wallGroups.set(z,new Set());
+            wallGroups.get(z).add(i);
+          }
+        }
+        const drawClipped=(level,ids,part,wallBand=null)=>{
+          if(!ids?.size)return 0;
+          let wetBounds=null;
+          if(wallBand){
+            let l=Infinity,t=Infinity,rr=-Infinity,b=-Infinity;
+            for(const i of ids){const x=i%terrain.width*w,y=(Math.floor(i/terrain.width)+1)*h;
+              l=Math.min(l,x-4);rr=Math.max(rr,x+w+4);t=Math.min(t,y-wallBand[1]*rise-2);b=Math.max(b,y-wallBand[0]*rise+2);}
+            wetBounds=[l,t,rr,b];
+          }
+          ctx.save();waterMask?.save();
+          try{
+            const opts={...clipOptions,includeCells:ids,wetBounds};
+            clipOrganicWaterPlane(ctx,terrain,organicPlan,level,opts);
+            if(waterMask)clipOrganicWaterPlane(waterMask,terrain,organicPlan,level,opts);
+            return drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,waterPatterns:patterns,includeCells:ids,part,wallBand});
+          }finally{waterMask?.restore();ctx.restore();}
+        };
+        // For vertical drops use the conservative lower depth of the
+        // 1-level band, preventing water from showing through higher rock.
+        for(let level=0;level<=16;level++){
+          planeCount+=drawClipped(level,groups.get(level),'surface');
+          drawClipped(level,wallGroups.get(level),'walls',[level,level+1]);
+        }
+      }
+      const isolatedWaterCells=planeCount+behindCount+((separatedWater||foregroundWater||depthGroups)?drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,includeCells:depthGroups?.front??null}):0);
+      return {faceCount:sculptFaces(terrain).length,faceRuns:0,outerCliffRuns:0,
+        waterCells:isolatedWaterCells,roadCells:0,paintedCells:organicPaintedCells,sphereCount:0,terrainRampCount:0,
+        worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:true,organicReliefMode:'full',organicReliefSeparatedWater:separatedWater,organicReliefForegroundWater:foregroundWater,organicReliefDepthOrderedWater:!!depthGroups,organicReliefPlaneWater:waterPlane!==null,organicReliefMultiPlaneWater:multiPlane,organicReliefBlocked:''};
+    }
+  }
   // The outer cliff is deliberately disabled in the canonical 2.5D editor
   // and its Tester, including the decorative south fringe. Raised last-row
   // tops end BEFORE the bottom of this backing rectangle; a solid baseColor
@@ -933,19 +1041,34 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
         if(terrain.levels[row*terrain.width+col]>0)
           paintBacking(col,row,0,col*w,row*h);
   }
-  let paintedCells=0;
+  let paintedCells=0,organicWetContacts=0,organicWetCorners=0,organicNativeEdges=0,organicDryCorners=0;
+  const wetReliefSettings=organicReliefPreview?normalizeReliefSettings(organicReliefPreview):null;
+  const wetReliefEnabled=!!(wetReliefSettings&&overlays.water?.visible&&!drawOuterSouthRim);
+  // Mixed maps keep ONE painter. There are no rectangular composite windows
+  // and no second terrain raster, hence no artificial join on a flat top.
+  const nativeComplexEnabled=!!(wetReliefSettings&&!drawOuterSouthRim&&!overlays.road?.visible);
+  const complexBounds=nativeComplexEnabled?organicComplexProtectionBounds(terrain,tile):null;
+  const nativeSafe=(col,row,x,y,ww=w,hh=h)=>nativeComplexEnabled&&
+    !organicProjectedCellProtected(complexBounds,x,y,ww,hh)&&
+    !organicWetCornerRoadProtected(paintSurface,col,row,w,h);
+  const safeDryBevel=(col,row,x,y)=>nativeSafe(col,row,x,y)&&organicRock&&!cliffMoss&&
+    (!zones.length||paintZonesReady)?organicDryCornerPlan(terrain,col,row,wetReliefSettings):[];
   for(let row=0;row<terrain.height;row++){
     // Draw all top surfaces of a row first, then contiguous wall runs.
     // A 6-cell cliff has one curved foot, not six square block bottoms.
     for(let col=0;col<terrain.width;col++){
       const idx=row*terrain.width+col,level=terrain.levels[idx];
       const x=col*w,y=row*h-level*rise;
-      // Fully opaque grass over every corner; no clipped brown underpainting.
-      ctx.fillStyle=pattern??baseColor;ctx.fillRect(x,y,w+.6,h+.6);
+      // Exactly the same device-pixel boundary as the authored paint. A
+      // fractional unsnapped or overscanned grass rectangle can otherwise
+      // repaint a pixel already owned by the adjacent painted top.
+      const topBounds=sculptPaintCellBoundsV1(ctx,x,y,w,h);
+      ctx.fillStyle=pattern??baseColor;
+      ctx.fillRect(topBounds.x,topBounds.y,topBounds.width,topBounds.height);
       waterMask?.clearRect(x,y,w+.6,h+.6);
       ctx.fillStyle=color(['rgba(255,255,255,.035)','rgba(0,0,0,.025)',
         'rgba(0,0,0,.01)'],col,row,2);
-      ctx.fillRect(x,y,w,h);
+      ctx.fillRect(topBounds.x,topBounds.y,topBounds.width,topBounds.height);
       if(level>0){
         const variation=hash(col,row,91)%5;
         ctx.fillStyle=variation===0?'rgba(255,245,216,.15)':'rgba(39,49,38,.08)';
@@ -953,7 +1076,23 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
       }
       if(drawRibbonCell(ctx,{kind:'road',col,row,x,y,w,h,overlay:overlays.road}))roadCells++;
       paintedCells+=drawPaint(col,row,level,x,y);
-      drawSculptGroundReliefLighting(ctx,{terrain,col,row,x,y,w,h,ambientOcclusionPct});
+      const wetEdges=wetReliefEnabled?organicWetContactEdges(terrain,col,row):[];
+      // Keep wet and dry bevels mutually exclusive so no double crest.
+      const nativeSettings=nativeSafe(col,row,x,y)?wetReliefSettings:null;
+      const dryCorners=nativeSettings&&!wetEdges.length?safeDryBevel(col,row,x,y):[];
+      organicDryCorners+=dryCorners.length;
+      organicNativeEdges+=drawSculptGroundReliefLighting(ctx,{terrain,col,row,x,y,w,h,ambientOcclusionPct,
+        organicNativeSettings:nativeSettings,organicNativeCorners:dryCorners,organicRock})??0;
+      if(wetReliefEnabled){
+        const edges=wetEdges;
+        if(edges.length){
+          organicWetContacts+=edges.length;
+          const corners=organicRock&&!cliffMoss&&nativeSafe(col,row,x,y)
+            ?organicWetCornerPlan(terrain,col,row,wetReliefSettings):[];
+          organicWetCorners+=corners.length;
+          drawOrganicWetCrest(ctx,{edges,corners,rock:organicRock,x,y,w,h,settings:wetReliefSettings});
+        }
+      }
       const side=east.get(idx);
       if(side){
         const bounds=sculptEastSeamBounds(tile,col,row,side.upper,side.lower);
@@ -979,6 +1118,16 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
       // One continuous HD rock wall beneath straight grass edges.
       rockFace(ctx,{x,y,width,height,colors,seed:idx,sun:1,smoothness:0,
         rockPalette,cliffAtlas,cliffHD,cliffMoss});
+      if(wetReliefSettings)for(let c=col;c<end;c++){
+        const contact=wetReliefEnabled?organicWetContactEdges(terrain,c,row).find(e=>e.side==='south'):null;
+        if(contact)drawOrganicWetWall(ctx,{x:c*w,y,width:w,height:Math.min(height,contact.exposed*rise),settings:wetReliefSettings});
+        else if(nativeSafe(c,row,c*w,y,w,height)){
+          const i=row*terrain.width+c,j=i+terrain.width;
+          if(row+1<terrain.height&&(terrain.waterLevels?.[i]??-1)<=terrain.levels[i]&&
+             (terrain.waterLevels?.[j]??-1)<=terrain.levels[j])
+            drawOrganicWetWall(ctx,{x:c*w,y,width:w,height,settings:wetReliefSettings});
+        }
+      }
       faceRuns++;col=end;
     }
     // Painter order: water belongs to its own absolute-height layer. Paint it
@@ -1022,23 +1171,91 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
     if(drawSculptRamp(ctx,ramp,terrain,{
       tileWidth:w,tileHeight:h,rise,texture,baseColor}))terrainRampCount++;
   }
-  return {faceCount:faces.length,faceRuns,outerCliffRuns:outerSouthRuns.length,waterCells,roadCells,paintedCells,sphereCount,terrainRampCount,worldWidth:totalWidth,worldHeight:totalHeight};
+  return {faceCount:faces.length,faceRuns,outerCliffRuns:outerSouthRuns.length,waterCells,roadCells,paintedCells,sphereCount,terrainRampCount,worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:organicWetContacts>0||organicNativeEdges>0,organicReliefMode:'native',organicReliefFallbackReason:organicReliefPreview?(organicReliefBlocked||(!terrain.levels.some(z=>z!==terrain.levels[0])?'Terrain sans différence de hauteur':'')):'',organicReliefDryCornerCount:organicDryCorners,organicReliefNativeEdgeCount:organicNativeEdges,organicReliefPatchCount:0,organicReliefSegmentCount:0,organicReliefWetContactCount:organicWetContacts,organicReliefWetCornerCount:organicWetCorners,organicReliefBlocked:organicWetContacts||organicNativeEdges?'':organicReliefBlocked||'Aucun bord de relief à traiter'};
 }
 
 // Only the animated surface and real shore contacts; clipping is performed by
 // the caller with the water visibility mask produced in native painter order.
 const wetCellCache=new WeakMap();
 function visibleWaterCells(terrain,tile){
- if(wetCellCache.has(terrain))return wetCellCache.get(terrain);
+ const signature=[tile.width,tile.height,tile.rise].join(':');
+ const cached=wetCellCache.get(terrain);
+ if(cached?.signature===signature)return cached.groups;
  const ids=sculptWaterMaterialCells(terrain),groups=new Map();
  for(let row=0;row<terrain.height;row++)for(let col=0;col<terrain.width;col++){
   if(!sculptWaterAt(terrain,col,row))continue;
   const i=row*terrain.width+col,id=ids[i];
   if(!groups.has(id))groups.set(id,[]);
+  const profile=sculptWetShoreProfile(terrain,col,row,tile);
   groups.get(id).push({row,col,x:col*tile.width,y:row*tile.height-terrain.waterLevels[i]*tile.rise,
-    depth:sculptWaterAt(terrain,col,row),shore:sculptWetShoreEdges(terrain,col,row).length>0});
+    depth:sculptWaterAt(terrain,col,row),shore:profile.edges.length>0,profile});
  }
- wetCellCache.set(terrain,groups);return groups;
+ wetCellCache.set(terrain,{signature,groups});return groups;
+}
+// One exact, bounded, most-recent visible geometry per material group. A
+// fractional camera shift that does not change cell membership cannot
+// invalidate the plan. Neither time nor authored surface pixels live here.
+const wetRegionPlanCache=new WeakMap();
+function wetRegionPlan(cells,w,h,viewport){
+ const inView=c=>!viewport||(c.x+w>=viewport.minX&&c.x<=viewport.maxX&&c.y+h>=viewport.minY&&c.y<=viewport.maxY);
+ const prior=wetRegionPlanCache.get(cells);
+ // Cell positions and extents are integral with the native tile. Use an
+ // equivalent integer comparison key, never a padded/approximate viewport.
+ const integral=Number.isInteger(w)&&Number.isInteger(h)&&cells.every(c=>Number.isInteger(c.x)&&Number.isInteger(c.y));
+ const key=!viewport?'all':integral?[Math.ceil(viewport.minX-w),Math.floor(viewport.maxX),Math.ceil(viewport.minY-h),Math.floor(viewport.maxY)].join(':'):
+  [viewport.minX,viewport.maxX,viewport.minY,viewport.maxY].join(':');
+ if(prior?.key===key)return prior.plan;
+ const selected=cells.filter(inView);
+ // A camera may move within the same set of visible tiles even if the
+ // integer bounds have changed. Reuse exactly the same compound paths.
+ if(prior&&selected.length===prior.selected.length&&selected.every((c,i)=>c===prior.selected[i])){
+  prior.key=key;return prior.plan;
+ }
+ const depths=new Map(),shores=new Map();
+ for(const cell of selected){
+  const {x,y,depth}=cell;
+  if(!depths.has(depth))depths.set(depth,[]);
+  depths.get(depth).push(cell);
+  if(cell.shore)for(const edge of cell.profile.edges){
+   const horizontal=edge==='north'||edge==='south';
+   const line=horizontal?y+(edge==='south'?h:0):x+(edge==='east'?w:0);
+   const key=edge+':'+line;
+   if(!shores.has(key))shores.set(key,{edge,line,cells:[]});
+   shores.get(key).cells.push(cell);
+  }
+ }
+ const plan={visible:selected.length,region:prepareWetRegion(selected,w,h),
+  depths:[...depths].map(([depth,region])=>({depth,region:prepareWetRegion(region,w,h)})),
+  shores:[...shores.values()].map(({edge,line,cells})=>({edge,line,region:prepareWetRegion(cells,w,h)})),
+  foam:selected.filter(c=>c.shore)};
+ wetRegionPlanCache.set(cells,{key,selected,plan});return plan;
+}
+// Preserve the exact native rectangle union (including overlapping water
+// elevations). Store one compound path, not a second painted surface.
+function prepareWetRegion(cells,w,h){
+ if(!cells.length)return null;
+ let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+ const seen=new Set();
+ for(const {x,y} of cells){
+  minX=Math.min(minX,x);minY=Math.min(minY,y);
+  maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);
+  seen.add(x+':'+y);
+ }
+ const nx=(maxX-minX)/w+1,ny=(maxY-minY)/h+1;
+ if(Number.isInteger(nx)&&Number.isInteger(ny)&&seen.size===nx*ny&&
+    cells.every(({x,y})=>Number.isInteger((x-minX)/w)&&Number.isInteger((y-minY)/h)))
+  return {rect:[minX,minY,nx*w,ny*h]};
+ const path=typeof Path2D==='function'?new Path2D():null;
+ if(path)for(const {x,y} of cells)path.rect(x,y,w,h);
+ return {path,cells,w,h};
+}
+function fillPreparedWetRegion(ctx,region){
+ if(!region)return;
+ if(region.rect){ctx.fillRect(...region.rect);return;}
+ if(region.path){ctx.fill(region.path);return;}
+ ctx.beginPath();
+ for(const {x,y} of region.cells)ctx.rect(x,y,region.w,region.h);
+ ctx.fill();
 }
 export function drawSculptLivingWaterLayer(ctx,{terrain,tile=SCULPT_TILE,timeSeconds=0,fps=8,viewport,foamPct=60}){
  const groups=visibleWaterCells(terrain,tile),{width:w,height:h}=tile;
@@ -1046,32 +1263,32 @@ export function drawSculptLivingWaterLayer(ctx,{terrain,tile=SCULPT_TILE,timeSec
  for(const [id,cells] of groups){
   const sprite=animatedSurfaceSprite(id,surfaceMaterialFrame(id,timeSeconds,fps));
   const pattern=sprite?ctx.createPattern(sprite,'repeat'):null;
-  const inView=c=>!viewport||(c.x+w>=viewport.minX&&c.x<=viewport.maxX&&c.y+h>=viewport.minY&&c.y<=viewport.maxY);
+  const plan=wetRegionPlan(cells,w,h,viewport);
   if(pattern){
-   ctx.save();ctx.fillStyle=pattern;ctx.beginPath();ctx.globalAlpha=.84;
-   for(const cell of cells)if(inView(cell)){ctx.rect(cell.x,cell.y,w+.65,h+.65);visible++;}
-   ctx.fill();ctx.restore();
-   // Preserve depth/rivage on top of authored full-colour sprites; the
-   // existing visibility mask still excludes all dry ground and cliffs.
-   ctx.save();const lava=id==='water.lava';
-   for(const cell of cells)if(inView(cell)){
-    const {x,y,depth}=cell;
-    ctx.globalAlpha=Math.min(.26,.035*depth);ctx.fillStyle=lava?'#40110a':'#102a51';ctx.fillRect(x,y,w+.65,h+.65);
-    if(cell.shore){ctx.globalAlpha=.68;
-     for(const edge of sculptWetShoreEdges(terrain,cell.col,cell.row)){
-      const horizontal=edge==='north'||edge==='south',sign=edge==='north'||edge==='west'?1:-1;
-      const gx=edge==='east'?x+w:x,gy=edge==='south'?y+h:y;
-      const gradient=ctx.createLinearGradient(gx,gy,gx+(horizontal?0:sign*w*.40),gy+(horizontal?sign*h*.45:0));
-      gradient.addColorStop(0,lava?'rgba(255,139,36,.78)':'rgba(79,209,197,.70)');
-      gradient.addColorStop(1,lava?'rgba(255,139,36,0)':'rgba(79,209,197,0)');
-      ctx.fillStyle=gradient;ctx.fillRect(x,y,w+.65,h+.65);
-     }
-    }
+   const lava=id==='water.lava';
+   ctx.save();ctx.fillStyle=pattern;ctx.globalAlpha=1;
+   visible+=plan.visible;
+   fillPreparedWetRegion(ctx,plan.region);
+   ctx.fillStyle=lava?'#40110a':'#102a51';
+   for(const {depth,region} of plan.depths){
+    ctx.globalAlpha=Math.min(.26,.035*depth);
+    fillPreparedWetRegion(ctx,region);
+   }
+   // A continuous gradient per aligned real shore, never per tile seam.
+   // Orthogonal gradients can still meet naturally at an outer corner.
+   ctx.globalAlpha=.68;
+   for(const {edge,line,region} of plan.shores){
+    const horizontal=edge==='north'||edge==='south',sign=edge==='north'||edge==='west'?1:-1;
+    const gx=horizontal?0:line,gy=horizontal?line:0;
+    const gradient=ctx.createLinearGradient(gx,gy,gx+(horizontal?0:sign*w*.40),gy+(horizontal?sign*h*.45:0));
+    gradient.addColorStop(0,lava?'rgba(255,139,36,.78)':'rgba(79,209,197,.70)');
+    gradient.addColorStop(1,lava?'rgba(255,139,36,0)':'rgba(79,209,197,0)');
+    ctx.fillStyle=gradient;fillPreparedWetRegion(ctx,region);
    }
    ctx.restore();
   }
-  if(id!=='water.lava'&&foamPct>0)for(const cell of cells)if(cell.shore&&inView(cell)){
-   drawSculptShoreFoam(ctx,{terrain,col:cell.col,row:cell.row,x:cell.x,y:cell.y,w,h,rim:'#f1fff9',timeSeconds,foamPct});
+  if(id!=='water.lava'&&foamPct>0)for(const cell of plan.foam){
+   drawSculptShoreFoam(ctx,{terrain,col:cell.col,row:cell.row,x:cell.x,y:cell.y,w,h,rim:'#f1fff9',timeSeconds,foamPct,profile:cell.profile});
   }
  }
  return visible;

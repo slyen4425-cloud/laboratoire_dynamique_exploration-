@@ -897,6 +897,9 @@ body.sculpt-play-mode #play-save-status[data-error=true]{color:#ffd1a0}
 #sculpt-play-boot-mask{display:none;position:fixed;inset:0;z-index:3000;
   background:#07151d;color:#e9fff6;place-items:center;text-align:center;pointer-events:auto}
 html.sculpt-play-booting #sculpt-play-boot-mask{display:grid!important}
+#sculpt-world-editor-boot-mask{display:none;position:fixed;inset:0;z-index:3000;background:#07151d;color:#e9fff6;place-items:center;text-align:center;pointer-events:auto}
+html.sculpt-world-editor-booting #sculpt-world-editor-boot-mask{display:grid!important}
+html.sculpt-world-editor-booting #sculpt-canvas,body.world-area-unavailable #sculpt-canvas{visibility:hidden}
 #sculpt-play-boot-mask .play-loading-inner{max-width:90vw}
 .play-loading-brand{font-weight:900;font-size:clamp(27px,7vw,43px);
   letter-spacing:.07em;color:#caffde;text-shadow:0 0 21px #1673589c}
@@ -973,6 +976,10 @@ body.sculpt-play-unavailable #play-start-error{
 .surface-settings-body button{min-height:39px}
 #surface-palette{width:min(300px,calc(100vw - 20px));max-height:min(76dvh,90%);gap:8px;overscroll-behavior:contain}
 #surface-palette button{min-height:40px}
+#surface-palette .surface-history-bar{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:1fr 1fr;gap:5px;background:#16333e;padding:3px 0}
+#road-border-settings{display:grid;gap:6px;min-width:0}
+#road-style-controls{min-width:0;display:grid;gap:7px}
+#road-style-controls input,#road-style-controls select{min-width:0;width:100%;box-sizing:border-box}
 #surface-palette [hidden]{display:none!important}
 #sculpt-encounter-editor{width:min(345px,calc(100vw - 20px))}
 #sculpt-family-create-details{min-width:0}
@@ -1085,6 +1092,8 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
  // editor paint. It is never shown when opening the standalone Sculpt editor.
  if(new URLSearchParams(location.search).get('play')==='1')
    document.documentElement.classList.add('sculpt-play-booting');
+ if(new URLSearchParams(location.search).get('worldAssembler')==='1'&&new URLSearchParams(location.search).get('play')!=='1')
+   document.documentElement.classList.add('sculpt-world-editor-booting');
  // The owning Capture page supplies one versioned art URI on this origin.
  // No cross-site image load, duplicated assets or independent overlay state.
  const artPath=new URLSearchParams(location.search).get('loadingArt');
@@ -1103,6 +1112,10 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
  <div class="play-loading-inner"><span class="play-loading-brand">GenSRPG</span>
  <span class="play-loading-spinner" aria-hidden="true"></span>
  <strong>Préparation de l’aventure…</strong><p>Chargement du monde et des décors.</p></div>
+</div>
+<div id="sculpt-world-editor-boot-mask" role="status" aria-live="polite" aria-busy="true" hidden>
+ <div class="play-loading-inner"><span class="play-loading-brand">GenSRPG</span><span class="play-loading-spinner" aria-hidden="true"></span>
+ <strong>Chargement de la carte…</strong><p>Ouverture du monde enregistré.</p></div>
 </div>
 <header><div><h1>Terrain sculptable · Prototype expérimental</h1>
 <p>Réglages rangés dans l’Atelier · panneaux simples et repliables.</p></div>
@@ -1462,6 +1475,7 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
 </section>
 <section id="surface-palette" aria-label="Peindre des routes et des zones" hidden>
  <strong>🎨 Textures du terrain</strong>
+ <div class="object-actions surface-history-bar"><button id="surface-undo" type="button" disabled aria-label="Annuler la dernière peinture">↶ Annuler</button><button id="surface-redo" type="button" disabled aria-label="Rétablir la dernière peinture">↷ Rétablir</button></div>
  <small>Choisis un visuel et peins sur la carte. La famille contrôle les rencontres, pas l’image.</small>
  <details class="surface-settings-group" open>
   <summary>🖌 Peindre le terrain</summary>
@@ -1501,7 +1515,10 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
    <small>Exemple : utilise l’herbe classique ou la variante 2 et choisis « Haute herbe » pour augmenter les rencontres sans changer le visuel.</small>
    <label>Action <select id="surface-action">
     <option value="paint">Peindre une route / une zone</option>
-    <option value="erase">Effacer au toucher</option>
+    <option value="erase">Gomme locale (glisser)</option>
+    <option value="curve">Tracer une route courbe</option>
+    <option value="edit">Sélectionner / modifier une route</option>
+    <option value="delete">Supprimer un tracé entier</option>
    </select></label>
    <label>Forme du pinceau de texture
     <select id="surface-brush-shape" aria-label="Forme du pinceau des textures">
@@ -1512,6 +1529,25 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
    <label>Largeur <output id="surface-width-value">3 cases</output>
     <input type="range" id="surface-width" min="1" max="12" step="0.5" value="3">
    </label>
+   <fieldset id="road-style-controls" hidden>
+    <legend>Routes · bordures et tracé</legend>
+    <output id="road-selected">Aucune route sélectionnée</output>
+    <label>Bordure <select id="road-border-sides"><option value="none">Sans bordure</option><option value="both">Deux côtés</option><option value="left">Gauche seulement</option><option value="right">Droite seulement</option></select></label>
+    <div id="road-border-settings" hidden>
+    <label>Modèle <select id="road-border-asset"></select></label>
+    <label>Largeur bordure <input id="road-border-width" type="number" min="1" max="128" value="8"></label>
+    <label>Échelle <input id="road-border-scale" type="number" min=".1" max="4" step=".1" value="1"></label>
+    <label>Décalage <input id="road-border-offset" type="number" min="-64" max="64" value="0"></label>
+    <label>Espacement cailloux <input id="road-border-spacing" type="number" min="0" max="128" value="2"></label>
+    <label>Opacité (%) <input id="road-border-opacity" type="number" min="0" max="100" value="100"></label>
+    </div>
+    <small id="road-border-legacy-note" hidden>Cette route possède deux anciens styles différents. Appliquer uniformisera les deux côtés.</small>
+    <button type="button" id="road-border-apply" disabled>Appliquer à la route</button>
+    <button type="button" id="road-curve-convert" disabled>Convertir en courbe éditable</button>
+    <button type="button" id="road-curve-finish" hidden disabled>Valider le tracé par points</button>
+    <button type="button" id="road-curve-cancel" hidden disabled>Annuler le tracé</button>
+    <small>En mode Modifier, touche une route, puis déplace les points ou poignées directement sur la carte.</small>
+   </fieldset>
   </div>
  </details>
  <details class="surface-settings-group">
@@ -1540,15 +1576,7 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
   </div>
  </details>
  <button id="surface-configure-encounters" type="button">🐾 Créer une famille / régler les rencontres</button>
- <details class="surface-settings-group">
-  <summary>↶ Historique et entretien</summary>
-  <div class="surface-settings-body">
-   <div class="object-actions"><button id="surface-undo" type="button" disabled>↶ Texture</button>
-    <button id="surface-redo" type="button" disabled>↷ Texture</button></div>
-   <button id="surface-align-families" type="button">Aligner les rencontres sur les anciennes textures</button>
-   <small>Action facultative et annulable, réservée aux cartes anciennes. Elle peut modifier les familles associées aux zones déjà peintes.</small>
-  </div>
- </details>
+ <button id="surface-align-families" type="button" title="Action facultative et annulable pour les anciennes cartes : modifie les familles associées aux zones peintes.">Aligner les anciennes familles de rencontres</button>
  <output id="surface-count">Aucune zone peinte</output>
 </section>
 <section id="waypoints-palette" aria-label="Passages, départs, entrées et sorties" hidden>
@@ -1844,6 +1872,8 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
   <summary>⚙ Options du test</summary>
   <div class="navigation-options-content">
   <strong>🚶 Test de navigation</strong>
+  <label><input id="navigation-decor-portions" type="checkbox"> Cache optimisé des décors (essai)</label>
+  <small>Comparaison immédiate, sans modifier la carte ni la sauvegarde.</small>
   <label>Locomotion simulée
     <select id="navigation-locomotion" aria-label="Mode de locomotion pour le test">
       <option value="ground">Marche</option>
@@ -2039,19 +2069,23 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
 <details class="sculpt-tool-group" id="navigation-zones-tools">
  <summary>🧭 Navigation · Zones de passage <small>Autoriser / Interdire / Normal</small></summary>
  <div class="sculpt-tool-group-content">
-  <small>Interdire : peindre les zones infranchissables. Autoriser : glisser du pied au sommet (ou toucher deux points) pour tracer un corridor franchissable, largeur réglée par le même pinceau. Normal : rétablir le comportement naturel en effaçant interdictions et passages autorisés, sans toucher au sol ni aux textures.</small>
+  <small>Peins en rouge pour interdire, en vert pour autoriser le passage sur le sol, l’eau ou un dénivelé. La gomme restaure la navigation naturelle. Aucun changement du relief, des textures ou des objets.</small>
+  <label class="control">Taille du pinceau <b id="nav-zone-radius-value">3</b><input id="nav-zone-radius" type="range" min="0.5" max="16" value="3" step="0.5"></label>
+  <label>Forme <select id="nav-zone-shape"><option value="square">▦ Carré plein</option><option value="circle" selected>◯ Rond</option><option value="cross">✚ Croix</option></select></label>
   <button id="nav-zone-block" type="button">⛔ Interdire · peindre une zone</button>
   <label>Type de passage <select id="nav-zone-support">
+    <option value="paint" selected>Peinture libre · cases vertes</option>
     <option value="slope">Pente entre deux niveaux</option>
     <option value="footbridge">Passerelle au-dessus de l’eau</option>
   </select></label>
   <label id="nav-zone-visibility" hidden><input type="checkbox" id="nav-zone-visible"> Afficher le tablier en jeu</label>
-  <button id="nav-zone-allow" type="button">✅ Autoriser · tracer un passage</button>
-  <button id="nav-zone-normal" type="button">↶ Normal · restaurer le passage naturel</button>
+  <button id="nav-zone-allow" type="button">✅ Autoriser · peindre / tracer</button>
+  <button id="nav-zone-normal" type="button">⌫ Gomme — Normal · restaurer le passage naturel</button>
   <button id="nav-zone-allow-ramp" type="button">↗ Réglages avancés · pente native</button>
+  <div class="controls"><button id="nav-zone-undo" type="button" disabled>↶ Annuler</button><button id="nav-zone-redo" type="button" disabled>↷ Rétablir</button></div>
   <button id="nav-zone-stop" type="button" disabled>✓ Terminer l'édition navigation</button>
   <output id="nav-zone-count" role="status" aria-live="polite">Aucune case interdite</output>
-  <small>Le mode Autoriser crée un vrai corridor de pente dans le terrain, avec deux ancrages secs validés et une montée physiquement possible. Il ne traverse ni eau ni mur sans support ; pour une passerelle, choisis deux berges sèches de même altitude.</small>
+  <small>Le pinceau vert autorise le terrain peint, sans désactiver les collisions des objets, murs ou limites. Peins aussi les abords des changements de hauteur. Pour une montée physique progressive ou une passerelle, sélectionne le type de passage technique.</small>
  </div>
 </details>
 <details class="sculpt-tool-group">
@@ -2089,6 +2123,25 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
 </section>
  </div>
 </details>
+<details class="sculpt-tool-group" id="organic-relief-panel">
+ <summary>⛰ Relief naturel <small>Filtre visuel expérimental</small></summary>
+ <div class="sculpt-tool-group-content">
+ <label><input type="checkbox" id="organic-relief-enabled"> Activer le filtre de relief</label>
+ <label>Style <select id="organic-relief-preset"><option value="light">Léger</option><option value="natural" selected>Naturel</option><option value="marked">Marqué</option><option value="custom">Personnalisé</option></select></label>
+ <label class="control">Diagonales <output id="organic-relief-amount-value">50 %</output><input id="organic-relief-amount" type="range" min="0" max="50" step="1" value="50" disabled></label>
+<label class="control">Irrégularité <output id="organic-relief-organic-value">70 %</output><input id="organic-relief-organic" type="range" min="0" max="100" step="1" value="70" disabled></label>
+<label class="control">Rebord avant <output id="organic-relief-lip-value">1 px</output><input id="organic-relief-lip" type="range" min="0" max="4" step="0.5" value="1" disabled></label>
+<label class="control">Ombre au pied <output id="organic-relief-ambient-value">78 %</output><input id="organic-relief-ambient" type="range" min="0" max="100" step="1" value="78" disabled></label>
+<label class="control">Largeur ombre <output id="organic-relief-shadowWidth-value">18 px</output><input id="organic-relief-shadowWidth" type="range" min="0" max="32" step="1" value="18" disabled></label>
+<label class="control">Contraste paroi <output id="organic-relief-contrast-value">75 %</output><input id="organic-relief-contrast" type="range" min="0" max="100" step="1" value="75" disabled></label>
+<label class="control">Épaisseur crête arrière <output id="organic-relief-rearWidth-value">4 px</output><input id="organic-relief-rearWidth" type="range" min="0" max="10" step="0.5" value="4" disabled></label>
+<label class="control">Opacité crête arrière <output id="organic-relief-rearOpacity-value">65 %</output><input id="organic-relief-rearOpacity" type="range" min="0" max="100" step="1" value="65" disabled></label>
+<label class="control">Épaisseur crête avant <output id="organic-relief-frontWidth-value">2 px</output><input id="organic-relief-frontWidth" type="range" min="0" max="10" step="0.5" value="2" disabled></label>
+<label class="control">Opacité crête avant <output id="organic-relief-frontOpacity-value">45 %</output><input id="organic-relief-frontOpacity" type="range" min="0" max="100" step="1" value="45" disabled></label>
+ <output id="organic-relief-status" role="status" aria-live="polite">Filtre désactivé — rendu d’origine</output>
+ <small>Filtre R5 complet sur terrain simple sec ou avec eau/lave éloignée ou devant les reliefs. Sur les cartes complexes : chanfreins visuels, crêtes, contraste et ombres sur les véritables bords d'altitude, directement dans le rendu natif, sans superposition rectangulaire. Pentes, sphères, routes et silhouette d'eau protégées. Les réglages sont sauvegardés par carte comme auparavant. Aucune modification des hauteurs, collisions ou données existantes. Aperçu éditeur et Tester uniquement.</small>
+ </div>
+</details>
 <details class="sculpt-tool-group" id="world-lighting-panel">
  <summary>☀ Éclairage et ambiance <small>Réglages du monde</small></summary>
  <div class="sculpt-tool-group-content">
@@ -2112,10 +2165,10 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
   <small>Enregistré avec le monde par la commande habituelle. Aperçu direct dans l’éditeur et Tester.</small>
  </div>
 </details>
-<details class="sculpt-tool-group">
+<details class="sculpt-tool-group" hidden style="display:none" aria-hidden="true">
  <summary>🌳 Bordures décoratives <small>Zone hors jeu</small></summary>
  <div class="sculpt-tool-group-content"><label id="scenery-fringe-panel" hidden style="gap:.55rem;align-items:center;padding:.42rem .7rem;flex-wrap:wrap">
-  <input type="checkbox" id="scenery-fringe-toggle" aria-label="Sculpter et décorer les huit cases au-delà de la zone jouable">
+  <input type="checkbox" disabled id="scenery-fringe-toggle" aria-label="Sculpter et décorer les huit cases au-delà de la zone jouable">
   <strong>Décor hors zone jouable</strong>
   <small>8 cases de décor visibles et sculptables en haut et en bas de la carte · Terre, Eau, Textures et Objets dans les outils habituels. <strong style="color:#ffe39c">trait jaune : limite jouable</strong> (uniquement pendant ce mode) ; le héros ne peut pas sortir de la carte.</small>
 </label></div>
@@ -2138,6 +2191,6 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
 <footer><span id="notice" role="status">Choisissez un pinceau et peignez sur le terrain.</span><span id="stats"></span></footer>
 
 </main>
-<script type="module" src="./src/sculpt-lab-main.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-grade-v69-deck-v70-rails-v71-directions-v72-vertical-v73-assets-v74-waterfalls-v3-cliff-lock-v75-north-r2-sphere-v76-volume-r2-plateau-textures-r3-smooth-r4-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-stairs-visible-r15-stairs-dynamic-v78-stairs-depth-perspective-r2-natural-ramp-v77-ground-sculpt-v77-r2-touch-ux-r3-interior-v79-r2-interior-r3e-polygon-camera-balance-no-stair-arrow-encounter-editor-v1-world-portal-v1-compact-ux-v1-markers-v2-map-presets-v3-house-interiors-v1-test-hud-edge-gates-v1-legacy-return-v1-playable-routes-v1-preset-travel-encounters-v2-exploration-mobile-real-play-r2-navigation-raf-pacing-v1-author-maps-three-v1-npc-visual-v2-npc-catalog-retry-v1-combat-arena-v1-trainer-encounters-v1-trainer-engagement-v1-trainer-test-paths-v1-relief-16-dense-forest-depth-20261115-shadow-model-profiles-world-interior-tools-20261115-hero-cliff-mixed-depth-c3-20261116-library-ux-20261118-world-lighting-20261125-interior-inspector-20261126-living-water-author-atlas-20261126-object-library-tree-v1-personal-layout-v1-graphic-import-storage-v1-local-object-runtime-v1-local-texture-runtime-v1-surface-fluidity-36-v1"></script>
+<script type="module" src="./src/sculpt-lab-main.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-grade-v69-deck-v70-rails-v71-directions-v72-vertical-v73-assets-v74-waterfalls-v3-cliff-lock-v75-north-r2-sphere-v76-volume-r2-plateau-textures-r3-smooth-r4-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-stairs-visible-r15-stairs-dynamic-v78-stairs-depth-perspective-r2-natural-ramp-v77-ground-sculpt-v77-r2-touch-ux-r3-interior-v79-r2-interior-r3e-polygon-camera-balance-no-stair-arrow-encounter-editor-v1-world-portal-v1-compact-ux-v1-markers-v2-map-presets-v3-house-interiors-v1-test-hud-edge-gates-v1-legacy-return-v1-playable-routes-v1-preset-travel-encounters-v2-exploration-mobile-real-play-r2-navigation-raf-pacing-v1-author-maps-three-v1-npc-visual-v2-npc-catalog-retry-v1-combat-arena-v1-trainer-encounters-v1-trainer-engagement-v1-trainer-test-paths-v1-relief-16-dense-forest-depth-20261115-shadow-model-profiles-world-interior-tools-20261115-hero-cliff-mixed-depth-c3-20261116-library-ux-20261118-world-lighting-20261125-interior-inspector-20261126-living-water-author-atlas-20261126-object-library-tree-v1-personal-layout-v1-graphic-import-storage-v1-local-object-runtime-v1-local-texture-runtime-v1-surface-fluidity-36-v1-seamless-20261128-organic-preview-r5-separated-water-c3c-foreground-water-c4-status-world-editor-boot-v1-north-c5-unavailable-return-v2-depth-c6-plane-c7-multi-c8-core-boundary-c9-decor-cache-real-world-r1-existing-maps-c10-native-play-c11-navigation-brush-20261130"></script>
 </body>
 </html>

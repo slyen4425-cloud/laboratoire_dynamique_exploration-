@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeWorldOrganicReliefV1,RELIEF_PRESETS} from '../src/world/world-organic-relief-v1.js';
+import {createSculptTerrain} from '../src/world/sculpt-height-model.js';
+import {normalizeWorldArea} from '../src/world/world-area-model.js';
+import {createWorldBuilderDraft,createBlankWorldBuilderDraft} from '../src/builder/world-builder-draft.js';
+import {sculptWorldAreaScene,saveSculptWorldArea,snapshotSculptWorldAreaForRecovery} from '../src/builder/sculpt-world-area-link.js';
+import {serializeSculptPreviewScene,importSculptPreviewScene} from '../src/world/sculpt-scene-preview.js';
+import {createSculptMapPreset,importSculptMapPreset} from '../src/builder/sculpt-map-preset-library.js';
+const settings=normalizeWorldOrganicReliefV1({version:1,enabled:true,settings:{...RELIEF_PRESETS.marked,frontWidth:6}});
+const terrain=createSculptTerrain({width:36,height:24});
+test('legacy area has no visual override, optional values clamp and explicit off survives',()=>{
+ const area={id:'map',kind:'exterior',width:1008,height:504,sculptTerrain:terrain};
+ assert.equal(Object.hasOwn(normalizeWorldArea(area),'organicRelief'),false);
+ assert.equal(normalizeWorldOrganicReliefV1({version:2,enabled:true}),null);
+ const off=normalizeWorldOrganicReliefV1({version:1,enabled:false,settings:{frontWidth:99}});
+ assert.equal(off.enabled,false);assert.equal(off.settings.frontWidth,10);
+ assert.deepEqual(normalizeWorldArea({...area,organicRelief:off}).organicRelief,off);
+});
+test('canonical world save and recovery carry a per-area filter without touching terrain or other maps',()=>{
+ const a=normalizeWorldArea({id:'a',kind:'exterior',width:1008,height:504,sculptTerrain:terrain,spawns:[{id:'depart',x:504,y:252}]});
+ const b=normalizeWorldArea({id:'b',kind:'exterior',width:1008,height:504,sculptTerrain:terrain});
+ const base=createWorldBuilderDraft({...createBlankWorldBuilderDraft({id:'organic-test'}),initialAreaId:'a',initialSpawnId:'depart',areas:[a,b],portals:[]});
+ const original=JSON.stringify(base.areas[0].sculptTerrain);
+ const scene=sculptWorldAreaScene(base.areas[0]);
+ const saved=saveSculptWorldArea(base,'a',{...scene,organicRelief:settings});
+ const reopened=createWorldBuilderDraft(JSON.parse(JSON.stringify(saved)));
+ assert.deepEqual(sculptWorldAreaScene(reopened.areas[0]).organicRelief,settings);
+ assert.equal(JSON.stringify(reopened.areas[0].sculptTerrain),original);
+ assert.deepEqual(reopened.areas[1],base.areas[1]);
+ const recovery=snapshotSculptWorldAreaForRecovery(reopened,'a',{...scene,organicRelief:settings});
+ assert.deepEqual(recovery.areas[0].organicRelief,settings);
+ const cleared=saveSculptWorldArea(reopened,'a',{...scene,organicRelief:null});
+ assert.equal(Object.hasOwn(cleared.areas[0],'organicRelief'),false);
+});
+test('complete scene and portable map preset roundtrip optional visual settings',()=>{
+ const raw=serializeSculptPreviewScene(terrain,[],undefined,[],null,[],null,{organicRelief:settings});
+ const scene=importSculptPreviewScene(raw);
+ assert.deepEqual(scene.organicRelief,settings);
+ const preset=createSculptMapPreset(scene,{name:'Relief naturel'});
+ assert.deepEqual(importSculptMapPreset(JSON.stringify(preset)).scene.organicRelief,settings);
+ assert.equal(Object.hasOwn(JSON.parse(serializeSculptPreviewScene(terrain)),'organicRelief'),false);
+});
