@@ -138,6 +138,15 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      - name: Upload real organic water before-after preview
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gensrpg-organic-water-preview-${{ github.run_id }}
+          path: artifacts/organic-water-shore-real-preview.png
+          if-no-files-found: warn
+          retention-days: 14
+
   performance-matched-ab:
     if: ${{ github.head_ref == 'work/exploration-road-water-frame-pacing-audit-20261128' || github.ref_name == 'work/exploration-road-water-frame-pacing-audit-20261128' }}
     runs-on: ubuntu-latest
