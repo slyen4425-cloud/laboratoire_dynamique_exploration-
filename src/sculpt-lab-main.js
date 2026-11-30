@@ -3708,13 +3708,13 @@ window.addEventListener('resize',()=>{
 // Derived interactive subset only; normal walking does not scan thousands of
 // inactive scenery placements. Tester consumption never enters a save.
 let interactionSource=null,interactivePlacements=[],interactionNoticeTimer=null;
-const testerObjectInteractions=new Set();
+const testerObjectInteractions=new Set(),emptyObjectInteractions=new Set();
 function nearbySculptObjectInteraction(){
  if(!navigationTesting||!navActor||npcDialogueOpen||sculptPendingEncounter||sculptPortalLoading)return null;
  if(interactionSource!==placedObjects){interactionSource=placedObjects;interactivePlacements=placedObjects.filter(o=>o.overrides?.interaction?.enabled);}
  return nearestSculptObjectInteractionV1(interactivePlacements,navActor,{
   areaId:activeInteriorId??sculptWorldAreaId??'standalone',
-  consumed:sculptPlayRequested?undefined:testerObjectInteractions,
+  consumed:sculptPlayRequested?emptyObjectInteractions:testerObjectInteractions,
   sampleLevel:(x,y)=>sculptNavigationSample(terrain,x,y,{cellWidth:SCULPT_TILE.width,cellHeight:SCULPT_TILE.height})?.level
  });
 }
@@ -4114,6 +4114,7 @@ $('navigation-speed').addEventListener('input',()=>{
   updateNavigationInfo(true);
 });
 $('navigation-toggle').addEventListener('click',()=>{
+  if(!navigationTesting&&!sculptPlayRequested)testerObjectInteractions.clear();
   // This click is the trusted user activation. Start playback BEFORE any
   // optional legacy-encounter confirm() can consume it on Android.
   if(!navigationTesting)explorationSoundtrack.start();
@@ -7990,7 +7991,7 @@ async function installSculptPlayMode(access=sculptWorldAccess){
       window.__sculptPeerReceiverReadyV1=null;
      },{once:true});
     }
-    updateNpcInteraction();
+    updateNpcInteraction();updateSculptObjectInteraction();
     $('play-menu-button').hidden=false;
     // Capture already presents the selected world outside the playfield.
     // Keep the location read-only for standalone Explorer, not as a second HUD.
