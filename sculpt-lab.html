@@ -2069,19 +2069,23 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
 <details class="sculpt-tool-group" id="navigation-zones-tools">
  <summary>🧭 Navigation · Zones de passage <small>Autoriser / Interdire / Normal</small></summary>
  <div class="sculpt-tool-group-content">
-  <small>Interdire : peindre les zones infranchissables. Autoriser : glisser du pied au sommet (ou toucher deux points) pour tracer un corridor franchissable, largeur réglée par le même pinceau. Normal : rétablir le comportement naturel en effaçant interdictions et passages autorisés, sans toucher au sol ni aux textures.</small>
+  <small>Peins en rouge pour interdire, en vert pour autoriser le passage sur le sol, l’eau ou un dénivelé. La gomme restaure la navigation naturelle. Aucun changement du relief, des textures ou des objets.</small>
+  <label class="control">Taille du pinceau <b id="nav-zone-radius-value">3</b><input id="nav-zone-radius" type="range" min="0.5" max="16" value="3" step="0.5"></label>
+  <label>Forme <select id="nav-zone-shape"><option value="square">▦ Carré plein</option><option value="circle" selected>◯ Rond</option><option value="cross">✚ Croix</option></select></label>
   <button id="nav-zone-block" type="button">⛔ Interdire · peindre une zone</button>
   <label>Type de passage <select id="nav-zone-support">
+    <option value="paint" selected>Peinture libre · cases vertes</option>
     <option value="slope">Pente entre deux niveaux</option>
     <option value="footbridge">Passerelle au-dessus de l’eau</option>
   </select></label>
   <label id="nav-zone-visibility" hidden><input type="checkbox" id="nav-zone-visible"> Afficher le tablier en jeu</label>
-  <button id="nav-zone-allow" type="button">✅ Autoriser · tracer un passage</button>
-  <button id="nav-zone-normal" type="button">↶ Normal · restaurer le passage naturel</button>
+  <button id="nav-zone-allow" type="button">✅ Autoriser · peindre / tracer</button>
+  <button id="nav-zone-normal" type="button">⌫ Gomme — Normal · restaurer le passage naturel</button>
   <button id="nav-zone-allow-ramp" type="button">↗ Réglages avancés · pente native</button>
+  <div class="controls"><button id="nav-zone-undo" type="button" disabled>↶ Annuler</button><button id="nav-zone-redo" type="button" disabled>↷ Rétablir</button></div>
   <button id="nav-zone-stop" type="button" disabled>✓ Terminer l'édition navigation</button>
   <output id="nav-zone-count" role="status" aria-live="polite">Aucune case interdite</output>
-  <small>Le mode Autoriser crée un vrai corridor de pente dans le terrain, avec deux ancrages secs validés et une montée physiquement possible. Il ne traverse ni eau ni mur sans support ; pour une passerelle, choisis deux berges sèches de même altitude.</small>
+  <small>Le pinceau vert autorise le terrain peint, sans désactiver les collisions des objets, murs ou limites. Peins aussi les abords des changements de hauteur. Pour une montée physique progressive ou une passerelle, sélectionne le type de passage technique.</small>
  </div>
 </details>
 <details class="sculpt-tool-group">
@@ -2187,6 +2191,6 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
 <footer><span id="notice" role="status">Choisissez un pinceau et peignez sur le terrain.</span><span id="stats"></span></footer>
 
 </main>
-<script type="module" src="./src/sculpt-lab-main.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-grade-v69-deck-v70-rails-v71-directions-v72-vertical-v73-assets-v74-waterfalls-v3-cliff-lock-v75-north-r2-sphere-v76-volume-r2-plateau-textures-r3-smooth-r4-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-stairs-visible-r15-stairs-dynamic-v78-stairs-depth-perspective-r2-natural-ramp-v77-ground-sculpt-v77-r2-touch-ux-r3-interior-v79-r2-interior-r3e-polygon-camera-balance-no-stair-arrow-encounter-editor-v1-world-portal-v1-compact-ux-v1-markers-v2-map-presets-v3-house-interiors-v1-test-hud-edge-gates-v1-legacy-return-v1-playable-routes-v1-preset-travel-encounters-v2-exploration-mobile-real-play-r2-navigation-raf-pacing-v1-author-maps-three-v1-npc-visual-v2-npc-catalog-retry-v1-combat-arena-v1-trainer-encounters-v1-trainer-engagement-v1-trainer-test-paths-v1-relief-16-dense-forest-depth-20261115-shadow-model-profiles-world-interior-tools-20261115-hero-cliff-mixed-depth-c3-20261116-library-ux-20261118-world-lighting-20261125-interior-inspector-20261126-living-water-author-atlas-20261126-object-library-tree-v1-personal-layout-v1-graphic-import-storage-v1-local-object-runtime-v1-local-texture-runtime-v1-surface-fluidity-36-v1-seamless-20261128-organic-preview-r5-separated-water-c3c-foreground-water-c4-status-world-editor-boot-v1-north-c5-unavailable-return-v2-depth-c6-plane-c7-multi-c8-core-boundary-c9-decor-cache-real-world-r1-existing-maps-c10-native-play-c11"></script>
+<script type="module" src="./src/sculpt-lab-main.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-grade-v69-deck-v70-rails-v71-directions-v72-vertical-v73-assets-v74-waterfalls-v3-cliff-lock-v75-north-r2-sphere-v76-volume-r2-plateau-textures-r3-smooth-r4-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-stairs-visible-r15-stairs-dynamic-v78-stairs-depth-perspective-r2-natural-ramp-v77-ground-sculpt-v77-r2-touch-ux-r3-interior-v79-r2-interior-r3e-polygon-camera-balance-no-stair-arrow-encounter-editor-v1-world-portal-v1-compact-ux-v1-markers-v2-map-presets-v3-house-interiors-v1-test-hud-edge-gates-v1-legacy-return-v1-playable-routes-v1-preset-travel-encounters-v2-exploration-mobile-real-play-r2-navigation-raf-pacing-v1-author-maps-three-v1-npc-visual-v2-npc-catalog-retry-v1-combat-arena-v1-trainer-encounters-v1-trainer-engagement-v1-trainer-test-paths-v1-relief-16-dense-forest-depth-20261115-shadow-model-profiles-world-interior-tools-20261115-hero-cliff-mixed-depth-c3-20261116-library-ux-20261118-world-lighting-20261125-interior-inspector-20261126-living-water-author-atlas-20261126-object-library-tree-v1-personal-layout-v1-graphic-import-storage-v1-local-object-runtime-v1-local-texture-runtime-v1-surface-fluidity-36-v1-seamless-20261128-organic-preview-r5-separated-water-c3c-foreground-water-c4-status-world-editor-boot-v1-north-c5-unavailable-return-v2-depth-c6-plane-c7-multi-c8-core-boundary-c9-decor-cache-real-world-r1-existing-maps-c10-native-play-c11-navigation-brush-20261130"></script>
 </body>
 </html>
