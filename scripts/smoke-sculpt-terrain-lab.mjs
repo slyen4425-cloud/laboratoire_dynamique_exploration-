@@ -2379,6 +2379,58 @@ try{
   if(cityCurveV3.leak!==0||cityCurveV3.visible<1000||cityCurveV3.core<80||cityCurveV3.corePainted/cityCurveV3.core<.90||cityCurveV3.nearLeft<20||cityCurveV3.nearRight<20)
     throw Error('V3 real city curved border pixels: '+JSON.stringify(cityCurveV3));
   console.log('V3 real curved city curb: '+JSON.stringify(cityCurveV3));
+
+  // Render every actual city texture through the real sculpt paint path.
+  // The contact sheet is taken from renderer pixels, not a tiled mockup.
+  const cityMaterialGate=await run(`(async()=>{
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain}=await import('./src/world/sculpt-height-model.js');
+    const {materialPackV1}=await import('./src/materials/material-pack-v1.js');
+    const {resolveMaterialAsset}=await import('./src/assets/material-asset-adapter.js');
+    const {ROAD_BORDER_ASSETS}=await import('./src/render/road-border-renderer-v1.js');
+    const {appendSculptSurfaceStroke,createSculptSurface,normalizeSculptSurface}=await import('./src/world/sculpt-surface-paint.js');
+    const load=async src=>{const i=new Image();i.src=src;await i.decode();return i;};
+    const grass=await load(resolveMaterialAsset('texture.grass.forest.base.01').path);
+    const curb=ROAD_BORDER_ASSETS.find(a=>a.id==='road-border.bordure_trottoir_pierre_beige');
+    const curbImage=await load(curb.path);
+    const materials=materialPackV1.materials.filter(m=>m.editor?.group==='Ville');
+    const w=14,h=10,W=w*28,H=h*21;
+    const terrain=createSculptTerrain({width:w,height:h,levels:Array(w*h).fill(0),waterLevels:Array(w*h).fill(-1)});
+    const make=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c;};
+    const args={terrain,texture:grass,drawOuterSouthRim:false};
+    const baseline=make();drawSculptTerrain(baseline.getContext('2d'),{...args,paintSurface:createSculptSurface(),paintImages:new Map()});
+    const base=baseline.getContext('2d').getImageData(0,0,W,H).data;
+    const sheet=document.createElement('canvas');sheet.width=W*3;sheet.height=(H+27)*Math.ceil(materials.length/3);
+    const sc=sheet.getContext('2d');sc.fillStyle='#182328';sc.fillRect(0,0,sheet.width,sheet.height);sc.font='16px sans-serif';sc.fillStyle='#fff';
+    const results=[];
+    for(const [index,m] of materials.entries()){
+      const asset=resolveMaterialAsset(m.assets.center??m.assets.base),img=await load(asset.path);
+      if(img.naturalWidth!==128||img.naturalHeight!==128)throw Error('City tile dimensions '+m.id);
+      const isRoute=m.kind==='path',style={assetId:curb.id,width:12,scale:1,offset:0,spacing:2,opacity:1};
+      const surface=appendSculptSurfaceStroke(createSculptSurface(),{
+        materialId:m.id,width:76,brushShape:isRoute?'round':'square',
+        points:isRoute?[{x:40,y:142},{x:115,y:98},{x:190,y:105},{x:250,y:70},{x:345,y:100}]:[{x:50,y:100},{x:340,y:100}],
+        ...(isRoute?{border:{enabled:true,left:style,right:style}}:{})
+      });
+      const restored=normalizeSculptSurface(JSON.parse(JSON.stringify(surface)));
+      if(JSON.stringify(surface)!==JSON.stringify(restored))throw Error('City material save roundtrip '+m.id);
+      const images=new Map([[m.id,img],[curb.id,[curbImage]]]);
+      const canvas=make(),ctx=canvas.getContext('2d');
+      drawSculptTerrain(ctx,{...args,paintSurface:restored,paintImages:images});
+      const pix=ctx.getImageData(0,0,W,H).data;
+      let changed=0;for(let i=0;i<pix.length;i+=4)if(Math.abs(pix[i]-base[i])+Math.abs(pix[i+1]-base[i+1])+Math.abs(pix[i+2]-base[i+2])>15)changed++;
+      if(changed<1500)throw Error('City paint not visible '+m.id+' '+changed);
+      const x=index%3*W,y=Math.floor(index/3)*(H+27);
+      sc.fillText(m.label,x+10,y+19);sc.drawImage(canvas,x,y+27);
+      results.push({id:m.id,changed});
+    }
+    return {results,png:sheet.toDataURL('image/png').split(',')[1]};
+  })()`);
+  if(cityMaterialGate.results.length!==13)throw Error('City material coverage');
+  await writeFile('artifacts/city-materials-real-terrain-preview.png',Buffer.from(cityMaterialGate.png,'base64'));
+  delete cityMaterialGate.png;
+  console.log('City material real terrain paint and save:',JSON.stringify(cityMaterialGate.results));
+
   // Actual horizontal stone asset: verify both sides' screen-space relief
   // orientation via the production rasterizer and retain a visual preview.
   const facing=await run(`(async()=>{
