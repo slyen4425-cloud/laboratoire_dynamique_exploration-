@@ -4,7 +4,7 @@ import {projectDefeatedPlacedWildV1} from './actors/npc-wild-defeat-projection-v
 import {createMaterialRegistry} from './materials/material-registry.js';
 import {materialPackV1} from './materials/material-pack-v1.js';
 import {resolveMaterialAsset} from './assets/material-asset-adapter.js';
-import {sculptNavigationWaterSupports,SCULPT_TERRAIN_MAX_LEVEL,createSculptTerrain,sculptDemo,applySculptStroke,applySculptWaterStroke,setSculptWaterAnimation,applySculptNavigationBlockStroke,appendSculptNavigationAllowedCorridor,removeSculptNavigationAllowedCorridorAt,sculptWaterAt,serializeSculptTerrain,importSculptTerrain,sculptHeightAt,sculptFaces,appendSculptSphere,removeSculptSphereAt,sculptSphereAt,sculptSphereDisplacementAt,sculptTerrainRampProjections,appendSculptTerrainRamp,removeSculptTerrainRampAt} from './world/sculpt-height-model.js?rev=terrain-sixteen-author-maps-three-v1-repaired-20261115-living-water-author-atlas-v1';
+import {sculptNavigationWaterSupports,SCULPT_TERRAIN_MAX_LEVEL,createSculptTerrain,sculptDemo,applySculptStroke,applySculptWaterStroke,setSculptWaterAnimation,sculptBrushFootprint,applySculptNavigationBlockStroke,appendSculptNavigationAllowedCorridor,removeSculptNavigationAllowedCorridorAt,sculptWaterAt,serializeSculptTerrain,importSculptTerrain,sculptHeightAt,sculptFaces,appendSculptSphere,removeSculptSphereAt,sculptSphereAt,sculptSphereDisplacementAt,sculptTerrainRampProjections,appendSculptTerrainRamp,removeSculptTerrainRampAt} from './world/sculpt-height-model.js?rev=terrain-sixteen-author-maps-three-v1-repaired-20261115-living-water-author-atlas-v1-nav-brush-20261130';
 import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-foreground-water-c4-status-north-c5-depth-c6-plane-c7-multi-c8-core-boundary-c9-existing-maps-c10';
 import {RELIEF_PRESETS,normalizeReliefSettings,normalizeWorldOrganicReliefV1} from './world/world-organic-relief-v1.js?rev=per-area-v1';
 import {loadAnimatedSurfaceAtlas,SURFACE_RENDER_FPS} from './render/animated-surface-sprites-v1.js';
@@ -33,7 +33,7 @@ import {normalizeSculptBorderPreview,resolveSculptBorderBiome,
   drawSculptBorderExtension,drawSculptDistantBorders
 } from './render/sculpt-border-scenery-v1.js';
 import {stepMovement} from './core/movement.js?rev=bridge-grade-v69-deck-v70-rails-v71-north-r2-sphere-v76-stairs-v78-ramp-v77';
-import {SCULPT_NAVIGATION_PROBE_DEFAULTS,sculptNavigationSample,sculptNavigationBlockDetail,sculptSphereProjectionBlock,sculptBridgeDeckAt,sculptBridgeDeckHeight} from './core/sculpt-navigation-collision.js?rev=sculpt-stairs-dynamic-height-v78-ramp-v77';
+import {SCULPT_NAVIGATION_PROBE_DEFAULTS,sculptNavigationSample,sculptNavigationCellAllowed,sculptNavigationBlockDetail,sculptSphereProjectionBlock,sculptBridgeDeckAt,sculptBridgeDeckHeight} from './core/sculpt-navigation-collision.js?rev=sculpt-stairs-dynamic-height-v78-ramp-v77-nav-brush-20261130';
 import {sculptStairHeightAt,sculptStairCorridor} from './core/sculpt-stair-traversal.js?rev=natural-ramp-v77';
 import {sculptRampVisualMesh} from './render/sculpt-ramp-renderer.js?rev=terrain-native-v77-r2';
 import {normalizeWorldArea} from './world/world-area-model.js?rev=interior-r3c-wall-materials';
@@ -1733,12 +1733,14 @@ function draw(){
     ctx.fillStyle='rgba(232,62,77,.40)';
     ctx.strokeStyle='rgba(255,205,169,.83)';
     ctx.lineWidth=1/Math.max(.32,zoom);
-    for(const index of terrain.navigationBlockedCells??[]){
-      const col=index%terrain.width,row=Math.floor(index/terrain.width);
-      const x=col*SCULPT_TILE.width,y=row*SCULPT_TILE.height-
-        sculptHeightAt(terrain,col,row)*SCULPT_TILE.rise;
-      ctx.fillRect(x+1,y+1,SCULPT_TILE.width-2,SCULPT_TILE.height-2);
-      ctx.strokeRect(x+1,y+1,SCULPT_TILE.width-2,SCULPT_TILE.height-2);
+    for(const [ids,fill,stroke] of [[terrain.navigationAllowedCells??[],'rgba(47,222,131,.40)','rgba(169,255,207,.9)'],[terrain.navigationBlockedCells??[],'rgba(232,62,77,.40)','rgba(255,205,169,.83)']]){
+      ctx.fillStyle=fill;ctx.strokeStyle=stroke;
+      for(const index of ids){
+        const col=index%terrain.width,row=Math.floor(index/terrain.width);
+        const x=col*SCULPT_TILE.width,y=navigationCellTop(col,row);
+        ctx.fillRect(x+1,y+1,SCULPT_TILE.width-2,SCULPT_TILE.height-2);
+        ctx.strokeRect(x+1,y+1,SCULPT_TILE.width-2,SCULPT_TILE.height-2);
+      }
     }
     // Physical-only permission is outlined ONLY in the editor. The normal
     // renderer deliberately omits navigationOnly ramps in play.
@@ -1780,7 +1782,7 @@ function draw(){
   }
   // Both slope authoring entries use the same preview, mesh and Collision World
   // corridor. Navigation "Autoriser" is a REAL gesture, not a UI-only switch.
-  const navAllowPreview=navigationMaskEditing==='allow';
+  const navAllowPreview=navigationTraceActive();
   const navFromCell=navMaskGesture?.origin??navAllowStart;
   const navToCell=navMaskGesture?.last??hoverCell;
   const rampA=navAllowPreview&&navFromCell?rampPointFromCell(navFromCell):
@@ -1849,7 +1851,14 @@ function draw(){
     precisionOn?precisionCell:hoverCell;
   // R4: display the candidate footprint even if the generic cursor is off.
   const hasFootprint=precisionOn||$('preview-cursor').checked||selectedMode.startsWith('sphere-');
-  if(!navigationTesting&&!objectEditing&&!surfaceEditing&&displayCell&&hasFootprint&&
+  if(!navigationTesting&&navigationMaskEditing&&!navigationTraceActive()&&hoverCell){
+    ctx.save();ctx.strokeStyle=navigationMaskEditing==='normal'?'#fff':navigationMaskEditing==='allow'?'#94ffb7':'#ffb3ad';
+    ctx.lineWidth=1.5/Math.max(.32,zoom);
+    const cells=sculptBrushFootprint(terrain,{points:[{x:hoverCell.x+.5,y:hoverCell.y+.5}],radius:Number($('radius').value),shape:$('brush-shape').value,allowUnderwaterTerrainEdit:true});
+    for(const cell of cells)ctx.strokeRect(cell.x*SCULPT_TILE.width+1,navigationCellTop(cell.x,cell.y)+1,SCULPT_TILE.width-2,SCULPT_TILE.height-2);
+    ctx.restore();
+  }
+  if(!navigationTesting&&!navigationMaskEditing&&!objectEditing&&!surfaceEditing&&displayCell&&hasFootprint&&
      (!selectedMode.startsWith('sphere-')||!spherePreviewDismissed)){
     const points=precisionOn?[{x:displayCell.x+.5,y:displayCell.y+.5}]
       :drawing&&strokePoints.length?strokePoints:[{x:displayCell.x+.5,y:displayCell.y+.5}];
@@ -2042,6 +2051,27 @@ function handleDecorativeFringeObject(cell,event){
   if(recordDecorativeFringe(before))
     status('Décor hors carte mis à jour · la zone jouable reste inchangée');
 }
+function navigationCellTop(col,row){
+  const i=row*terrain.width+col;
+  return row*SCULPT_TILE.height-Math.max(sculptHeightAt(terrain,col,row),terrain.waterLevels?.[i]??-1)*SCULPT_TILE.rise;
+}
+function pickNavigationCell(event){
+  const {x,y}=screenToWorldPoint(event),col=Math.floor(x/SCULPT_TILE.width);
+  if(col<0||col>=terrain.width)return null;
+  // A painted tile is drawn above the terrain. In erase mode pick the last
+  // visible painted tile first, not a different elevated cell underneath it.
+  if(navigationMaskEditing==='normal')for(const ids of [terrain.navigationBlockedCells??[],terrain.navigationAllowedCells??[]]){
+    for(let i=ids.length-1;i>=0;i--){const id=ids[i],row=Math.floor(id/terrain.width);
+      if(id%terrain.width!==col)continue;
+      const top=navigationCellTop(col,row);
+      if(y>=top&&y<top+SCULPT_TILE.height)return {x:col,y:row};
+    }
+  }
+  for(let row=terrain.height-1;row>=0;row--){const top=navigationCellTop(col,row);
+    if(y>=top&&y<top+SCULPT_TILE.height)return {x:col,y:row};
+  }
+  return screenToCell(event);
+}
 function screenToCell(event){
   // Exact inverse of the same affine camera used to draw terrain/preview.
   const {x,y}=screenToWorldPoint(event);
@@ -2072,15 +2102,17 @@ const rampPointFromCell=cell=>({x:(cell.x+.5)*SCULPT_TILE.width,
   y:(cell.y+.5)*SCULPT_TILE.height});
 const rampWidth=()=>Number($('radius').value)*SCULPT_TILE.width;
 const navigationSupport=()=>$('nav-zone-support')?.value==='footbridge'?'footbridge':undefined;
+const navigationTraceActive=()=>navigationMaskEditing==='allow'&&['slope','footbridge'].includes($('nav-zone-support')?.value);
 $('nav-zone-support')?.addEventListener('change',()=>{
   $('nav-zone-visibility').hidden=navigationSupport()!=='footbridge';
+  if(navMaskGesture)terrain=navMaskGesture.before;
   navAllowStart=null;navMaskGesture=null;scheduleDraw();
 });
 function updateNavigationZoneCount(){
   const output=$('nav-zone-count');if(!output)return;
   const count=terrain.navigationBlockedCells?.length??0;
   const routes=(terrain.ramps??[]).filter(r=>r.navigationOnly===true).length;
-  output.textContent=count+' cases interdites · '+routes+' passages autorisés';
+  output.textContent=count+' cases interdites · '+(terrain.navigationAllowedCells?.length??0)+' cases autorisées · '+routes+' corridors';
 }
 // One brush engine for No-go / Restore. Normal also removes an authored
 // invisible permission by the existing native ramp hit test, never a
@@ -2089,9 +2121,9 @@ function applyNavigationZoneStroke(base,points){
   const action=navigationMaskEditing;
   let next=applySculptNavigationBlockStroke(base,{
     points,radius:Number($('radius').value),shape:$('brush-shape').value,action});
-  if(action==='normal')for(const point of points)
+  if(action==='normal')for(const cell of sculptBrushFootprint(base,{points,radius:Number($('radius').value),shape:$('brush-shape').value,allowUnderwaterTerrainEdit:true}))
     next=removeSculptNavigationAllowedCorridorAt(next,
-      point.x*SCULPT_TILE.width,point.y*SCULPT_TILE.height);
+      (cell.x+.5)*SCULPT_TILE.width,(cell.y+.5)*SCULPT_TILE.height);
   return next;
 }
 function setNavigationMaskEditing(action=null){
@@ -2105,6 +2137,7 @@ function setNavigationMaskEditing(action=null){
     fringeEditing=false;
     if($('scenery-fringe-toggle'))$('scenery-fringe-toggle').checked=false;
   }
+  if(navMaskGesture)terrain=navMaskGesture.before;
   navigationMaskEditing=next;navMaskGesture=null;navAllowStart=null;
   $('nav-zone-block')?.classList.toggle('active',next==='block');
   $('nav-zone-allow')?.classList.toggle('active',next==='allow');
@@ -2117,15 +2150,26 @@ function setNavigationMaskEditing(action=null){
   if(next){
     if(sculptSettingsPanel)sculptSettingsPanel.open=false;
     status(next==='block'?'Navigation : peins les zones interdites en rouge.':
-      next==='allow'?(navigationSupport()?'Passerelle : trace entre deux berges sèches de même altitude.':'Pente : trace du pied au sommet ou touche les deux extrémités.'):
-      'Navigation : peins en mode Normal pour retirer les interdictions.');
+      next==='allow'?(navigationTraceActive()?(navigationSupport()?'Passerelle : trace entre deux berges sèches de même altitude.':'Pente : trace du pied au sommet ou touche les deux extrémités.'):'Navigation : peins les cases autorisées en vert, même sur l’eau et les dénivelés.'):
+      'Navigation : gomme les cases rouges, vertes et corridors techniques.');
   }
-  updateNavigationZoneCount();updatePrecisionActions();scheduleDraw();
+  updateNavigationZoneCount();syncNavigationBrushControls();updatePrecisionActions();scheduleDraw();
 }
 $('nav-zone-block')?.addEventListener('click',()=>setNavigationMaskEditing('block'));
 $('nav-zone-allow')?.addEventListener('click',()=>setNavigationMaskEditing('allow'));
 $('nav-zone-normal')?.addEventListener('click',()=>setNavigationMaskEditing('normal'));
 $('nav-zone-stop')?.addEventListener('click',()=>setNavigationMaskEditing(null));
+$('nav-zone-undo')?.addEventListener('click',undo);
+$('nav-zone-redo')?.addEventListener('click',redo);
+function syncNavigationBrushControls(){
+  if($('nav-zone-radius'))$('nav-zone-radius').value=$('radius').value;
+  if($('nav-zone-radius-value'))$('nav-zone-radius-value').textContent=$('radius').value;
+  if($('nav-zone-shape'))$('nav-zone-shape').value=$('brush-shape').value;
+}
+$('nav-zone-radius')?.addEventListener('input',()=>{$('radius').value=$('nav-zone-radius').value;$('radius').dispatchEvent(new Event('input',{bubbles:true}));});
+$('nav-zone-shape')?.addEventListener('change',()=>{$('brush-shape').value=$('nav-zone-shape').value;$('brush-shape').dispatchEvent(new Event('change',{bubbles:true}));});
+$('radius').addEventListener('input',syncNavigationBrushControls);
+$('brush-shape').addEventListener('change',syncNavigationBrushControls);
 $('nav-zone-allow-ramp')?.addEventListener('click',()=>{
   setNavigationMaskEditing(null);
   setEditorKind('ground');
@@ -2353,6 +2397,7 @@ function updateHistoryButtons(){
   $('redo').disabled=future.length===0;
   $('undo').textContent='↶ Annuler ('+past.length+')';
   $('redo').textContent='↷ Rétablir ('+future.length+')';
+  for(const [id,count] of [['nav-zone-undo',past.length],['nav-zone-redo',future.length]])if($(id))$(id).disabled=count===0;
 }
 function undo(){
   if(fringeEditing){
@@ -2389,11 +2434,12 @@ function begin(event){
     refreshNpcRouteTools();scheduleDraw();return;
   }
   if(navigationMaskEditing){
-    const cell=screenToCell(event);if(!cell)return;
+    const cell=pickNavigationCell(event);if(!cell)return;
     event.preventDefault();canvas.setPointerCapture(event.pointerId);
     navMaskGesture={pointerId:event.pointerId,before:terrain,last:cell,
-      origin:navigationMaskEditing==='allow'?(navAllowStart??cell):cell};
-    if(navigationMaskEditing!=='allow')terrain=applyNavigationZoneStroke(terrain,
+      origin:navigationTraceActive()?(navAllowStart??cell):cell};
+    hoverCell=cell;
+    if(!navigationTraceActive())terrain=applyNavigationZoneStroke(terrain,
       [{x:cell.x+.5,y:cell.y+.5}]);
     updateNavigationZoneCount();scheduleDraw();return;
   }
@@ -2569,10 +2615,10 @@ function stroke(event){
   }
   if(navMaskGesture){
     if(event.pointerId!==navMaskGesture.pointerId)return;
-    const cell=screenToCell(event);
+    const cell=pickNavigationCell(event);
     if(!cell)return;
     const prev=navMaskGesture.last;
-    if(navigationMaskEditing==='allow'){
+    if(navigationTraceActive()){
       navMaskGesture.last=cell;hoverCell=cell;scheduleDraw();return;
     }
     const count=Math.max(Math.abs(cell.x-prev.x),Math.abs(cell.y-prev.y));
@@ -2838,7 +2884,7 @@ function stop(event){
   if(navMaskGesture){
     if(event.pointerId!==navMaskGesture.pointerId)return;
     const gesture=navMaskGesture;navMaskGesture=null;
-    if(navigationMaskEditing==='allow'){
+    if(navigationTraceActive()){
       if(event.type==='pointercancel'||event.type==='lostpointercapture'){
         status('Tracé de passage annulé.');scheduleDraw();return;
       }
@@ -3116,8 +3162,9 @@ function navHeight(){
     navActor.x,navActor.y,{cellWidth:SCULPT_TILE.width,cellHeight:SCULPT_TILE.height}):null;
   // Read height only from World Model; an actor legitimately standing on a
   // flat spherical summit uses that elevation for rendering and hero size.
-  return deck??((info?.level??0)+(navActor?
-    sculptSphereDisplacementAt(terrain,navActor.x,navActor.y):0));
+  const waterWalk=info?.waterDepth>0&&sculptNavigationCellAllowed(terrain,info.col,info.row);
+  return deck??(waterWalk?info.level+info.waterDepth:((info?.level??0)+(navActor?
+    sculptSphereDisplacementAt(terrain,navActor.x,navActor.y):0)));
 }
 function centerNavigationCamera(){
   if(!navigationTesting||!navActor)return;
