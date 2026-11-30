@@ -707,7 +707,7 @@ function sculptPaintByCell(ctx,terrain,tile,surface,paintImages,{replaceOpaqueZo
   const {width:w,height:h,rise}=tile;
   const buckets=new Array(terrain.width*terrain.height);
   const patterns=new Map(),replacements=new Map();
-  const zoneSet=new Set(surface.zones??[]);
+  const zoneSet=new Set(surface.zones??[]),opaqueZones=new Set();
   const drawBorders=roadBorderCellPainter(ctx,terrain,tile,surface.routes??[],paintImages);
   for(const feature of features){
     const img=paintImages.get(feature.materialId);
@@ -720,10 +720,11 @@ function sculptPaintByCell(ctx,terrain,tile,surface,paintImages,{replaceOpaqueZo
     }
     if(!patterns.get(feature.materialId))continue;
     const {indices,covered}=sculptStrokeCellIndices(feature,terrain,w,h);
-    const opaque=replaceOpaqueZones&&zoneSet.has(feature)&&sculptOpaqueStaticImage(img);
+    const opaque=zoneSet.has(feature)&&sculptOpaqueStaticImage(img);
+    if(opaque)opaqueZones.add(feature);
     for(const i of indices){
       if(!buckets[i])buckets[i]=[];
-      if(opaque&&covered.has(i)){
+      if(replaceOpaqueZones&&opaque&&covered.has(i)){
         // Last fully covering opaque zone owns this cell's ground. Earlier
         // paint is invisible here; keep all later transitions and roads.
         replacements.set(i,{pattern:patterns.get(feature.materialId),skipped:buckets[i].length+1+(replacements.get(i)?.skipped??0)});
@@ -744,15 +745,19 @@ function sculptPaintByCell(ctx,terrain,tile,surface,paintImages,{replaceOpaqueZo
       const pattern=patterns.get(feature.materialId);
       if(!pattern||feature.points.length<2)continue;
       const prepared=sculptPreparedStroke(feature,level,rise);
+      // Opaque ground has an opaque core everywhere, not just cached cells.
+      // Only its feather is translucent: otherwise a tile grid appears at
+      // the border between cached full cells and partially covered cells.
+      const opaqueCore=opaqueZones.has(feature);
       if(prepared){
         if(prepared.feather){
           ctx.fillStyle=pattern;
           ctx.globalAlpha=.20;ctx.fill(prepared.feather);
-          ctx.globalAlpha=.95;ctx.fill(prepared.path);
+          ctx.globalAlpha=.95;if(opaqueCore)ctx.globalAlpha=1;ctx.fill(prepared.path);
         }else{
           ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=pattern;
           ctx.lineWidth=feature.width+6;ctx.globalAlpha=.20;ctx.stroke(prepared.path);
-          ctx.lineWidth=feature.width;ctx.globalAlpha=.95;ctx.stroke(prepared.path);
+          ctx.lineWidth=feature.width;ctx.globalAlpha=.95;if(opaqueCore)ctx.globalAlpha=1;ctx.stroke(prepared.path);
         }
         continue;
       }
@@ -762,7 +767,7 @@ function sculptPaintByCell(ctx,terrain,tile,surface,paintImages,{replaceOpaqueZo
           ctx.globalAlpha=.20;ctx.fill();
         }
         if(drawSquareSurfaceStrokePath(ctx,feature.points,feature.width,0,-level*rise)){
-          ctx.globalAlpha=.95;ctx.fill();
+          ctx.globalAlpha=.95;if(opaqueCore)ctx.globalAlpha=1;ctx.fill();
         }
         continue;
       }
@@ -772,7 +777,7 @@ function sculptPaintByCell(ctx,terrain,tile,surface,paintImages,{replaceOpaqueZo
         ctx.lineTo(feature.points[i].x,feature.points[i].y-level*rise);
       ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=pattern;
       ctx.lineWidth=feature.width+6;ctx.globalAlpha=.20;ctx.stroke();
-      ctx.lineWidth=feature.width;ctx.globalAlpha=.95;ctx.stroke();
+      ctx.lineWidth=feature.width;ctx.globalAlpha=.95;if(opaqueCore)ctx.globalAlpha=1;ctx.stroke();
     }
     drawBorders?.(col,row,level);
     ctx.restore();return items.length+skipped;
@@ -1155,7 +1160,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
   let waterCells=0,roadCells=0,faceRuns=0;
   const waterPatterns=new Map();
   // R14: square height tops do not use legacy roundness visual profiles.
-  const drawPaint=sculptPaintByCell(ctx,terrain,tile,paintSurface,paintImages,{replaceOpaqueZones:true});
+  const drawPaint=sculptPaintByCell(ctx,terrain,tile,paintSurface,paintImages,{replaceOpaqueZones:!overlays.road?.visible});
   // The flat baseColor backing is visible BELOW raised tiles at the south
   // boundary. In a snow-painted WorldSurface that formerly exposed forest
   // green (#536247), even though every playable tile was covered in snow.
@@ -1207,6 +1212,9 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
         ctx.fillRect(topBounds.x,topBounds.y,topBounds.width,topBounds.height);
       }
       waterMask?.clearRect(x,y,w+.6,h+.6);
+      // The replacement occupies the exact same layer as an opaque zone
+      // core. Do not put the hidden base's colour speckles over that core.
+      if(!replacement){
       ctx.fillStyle=color(['rgba(255,255,255,.035)','rgba(0,0,0,.025)',
         'rgba(0,0,0,.01)'],col,row,2);
       ctx.fillRect(topBounds.x,topBounds.y,topBounds.width,topBounds.height);
@@ -1214,6 +1222,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
         const variation=hash(col,row,91)%5;
         ctx.fillStyle=variation===0?'rgba(255,245,216,.15)':'rgba(39,49,38,.08)';
         ctx.fillRect(x+((hash(col,row,7)%15)+1),y+4,Math.max(2,w*.24),1.5);
+      }
       }
       if(drawRibbonCell(ctx,{kind:'road',col,row,x,y,w,h,overlay:overlays.road}))roadCells++;
       paintedCells+=drawPaint(col,row,level,x,y);
