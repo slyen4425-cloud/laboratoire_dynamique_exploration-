@@ -130,8 +130,18 @@ try{
        const full=canvas(),expected=drawSculptTerrain(full,{...options,terrain:after});
        if(!result||result.faceRuns!==expected.faceRuns||result.faceCount!==expected.faceCount)throw Error('Dirty-band stats differ');
        const a=patch.getImageData(0,0,patch.canvas.width,patch.canvas.height).data,b=full.getImageData(0,0,full.canvas.width,full.canvas.height).data;
-       let pixels=0,max=0;for(let i=0;i<a.length;i+=4){let diff=0;for(let k=0;k<4;k++)diff=Math.max(diff,Math.abs(a[i+k]-b[i+k]));if(diff){pixels++;max=Math.max(max,diff);}}
-       results.push({scale,pixels,max,changes});
+       let pixels=0,max=0,alpha=0,minX=Infinity,minY=Infinity,maxX=-1,maxY=-1;
+       const byY={},examples=[];
+       for(let i=0;i<a.length;i+=4){
+         let diff=0;for(let k=0;k<4;k++)diff=Math.max(diff,Math.abs(a[i+k]-b[i+k]));
+         if(diff){const x=(i/4)%patch.canvas.width,y=Math.floor(i/4/patch.canvas.width);
+           pixels++;max=Math.max(max,diff);if(a[i+3]!==b[i+3])alpha++;
+           minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);
+           const band=Math.floor(y/16)*16;byY[band]=(byY[band]??0)+1;
+           if(examples.length<5)examples.push({x,y,actual:Array.from(a.slice(i,i+4)),expected:Array.from(b.slice(i,i+4))});
+         }
+       }
+       results.push({scale,pixels,max,alpha,bounds:pixels?[minX,minY,maxX,maxY]:null,byY,examples,changes});
        if(pixels)throw Error('Dirty-band pixel mismatch '+JSON.stringify(results.at(-1)));
        before=after;
      }
