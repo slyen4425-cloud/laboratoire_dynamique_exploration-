@@ -1,7 +1,7 @@
 import {normalizeWorldObjectInteractionV1} from '../world/world-object-interaction-v1.js';
 // Form state belongs to the selected placement only. Saving uses the existing
 // objectCommit/undo path; opening a form never changes the WorldDocument.
-export function createSculptObjectInteractionControlsV1({get,selected,commit,choices,requestCatalog}){
+export function createSculptObjectInteractionControlsV1({get,selected,commit,choices,requestCatalog,scope=()=>null}){
  const details=get('object-interaction-details');if(!details)return null;
  const el=k=>get('object-interaction-'+k);
  let owner=null,items=[];
@@ -28,8 +28,8 @@ export function createSculptObjectInteractionControlsV1({get,selected,commit,cho
   details.hidden=!object;
   if(!object){owner=null;details.open=false;return;}
   const next=object.overrides?.interaction??null;
-  if(owner?.id===object.id&&owner.interaction===next)return;
-  owner={id:object.id,interaction:next};
+  if(owner?.id===object.id&&owner.scope===scope()&&JSON.stringify(owner.interaction)===JSON.stringify(next))return;
+  owner={id:object.id,scope:scope(),interaction:next};
   el('enabled').checked=!!next;el('action').value=next?.action??'message';
   el('label').value=next?.label??'Fouiller';el('message').value=next?.message??'Tu as fouillé cet objet.';
   el('radius').value=String(next?.radius??70);el('once').checked=next?.once??true;
@@ -47,10 +47,12 @@ export function createSculptObjectInteractionControlsV1({get,selected,commit,cho
   items=[...items.filter(x=>x.itemId!==id),{itemId:id,quantity}];refreshItems();
  });
  el('save').addEventListener('click',()=>{
-  if(!owner||selected()?.id!==owner.id)return status('Sélection modifiée : recommence le réglage.');
+  if(!owner||selected()?.id!==owner.id||owner.scope!==scope())return status('Sélection modifiée : recommence le réglage.');
   try{
    const interaction=normalizeWorldObjectInteractionV1(el('enabled').checked?{enabled:true,action:el('action').value,label:el('label').value,message:el('message').value,radius:Number(el('radius').value),once:el('once').checked,currency:Number(el('currency').value),items}:null);
-   commit(interaction);status('Interaction enregistrée sur cet objet. Annuler disponible.');
+   commit(interaction);
+   if(JSON.stringify(selected()?.overrides?.interaction??null)!==JSON.stringify(interaction))return status('Modification refusée par le moteur.');
+   status('Interaction enregistrée sur cet objet. Annuler disponible.');
   }catch(error){status(error.message);}
  });
  return Object.freeze({sync,refreshItems,catalogStatus:status});
