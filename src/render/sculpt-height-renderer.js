@@ -618,6 +618,53 @@ export function sculptPaintCellClipV1(ctx,x,y,w,h){
   ctx.rect(bounds.x,bounds.y,bounds.width,bounds.height);
   ctx.clip();
 }
+// WorldSurface strokes are immutable authored geometry. Cache only visual
+// paths, never material pixels or gameplay. Bound per-feature altitude cache.
+const sculptStrokePaths=new WeakMap();
+function sculptPreparedStroke(feature,level,rise){
+  if(typeof Path2D!=='function'||!Object.isFrozen(feature)||!Object.isFrozen(feature.points))return null;
+  let entries=sculptStrokePaths.get(feature);
+  if(!entries){entries=new Map();sculptStrokePaths.set(feature,entries);}
+  const key=level+':'+rise;
+  if(entries.has(key))return entries.get(key);
+  const y=-level*rise;
+  const path=new Path2D();
+  let feather=null;
+  if(feature.brushShape==='square'){
+    feather=new Path2D();
+    // Use exactly the same canonical swept-square geometry as the old painter.
+    const writer=p=>({beginPath(){},moveTo:(...a)=>p.moveTo(...a),lineTo:(...a)=>p.lineTo(...a),closePath:()=>p.closePath()});
+    drawSquareSurfaceStrokePath(writer(feather),feature.points,feature.width+6,0,y);
+    drawSquareSurfaceStrokePath(writer(path),feature.points,feature.width,0,y);
+  }else{
+    path.moveTo(feature.points[0].x,feature.points[0].y+y);
+    for(let i=1;i<feature.points.length;i++)path.lineTo(feature.points[i].x,feature.points[i].y+y);
+  }
+  const entry={path,feather};entries.set(key,entry);
+  if(entries.size>6)entries.delete(entries.keys().next().value);
+  return entry;
+}
+// Conservative per-segment bounding boxes instead of the bounding rectangle
+// of the whole stroke. A long winding stroke is no longer sent to unrelated
+// cells. The margin covers both the feather and fractional device snapping.
+const sculptStrokeBuckets=new WeakMap();
+function sculptStrokeCellIndices(feature,terrain,w,h){
+  const immutable=Object.isFrozen(feature)&&Object.isFrozen(feature.points);
+  const key=[terrain.width,terrain.height,w,h].join(':');
+  const cached=immutable?sculptStrokeBuckets.get(feature):null;
+  if(cached?.key===key)return cached.indices;
+  const reach=feature.width/2+6,indices=new Set();
+  for(let i=1;i<feature.points.length;i++){
+    const a=feature.points[i-1],b=feature.points[i];
+    const minx=Math.max(0,Math.floor((Math.min(a.x,b.x)-reach)/w));
+    const maxx=Math.min(terrain.width-1,Math.floor((Math.max(a.x,b.x)+reach)/w));
+    const miny=Math.max(0,Math.floor((Math.min(a.y,b.y)-reach)/h));
+    const maxy=Math.min(terrain.height-1,Math.floor((Math.max(a.y,b.y)+reach)/h));
+    for(let row=miny;row<=maxy;row++)for(let col=minx;col<=maxx;col++)indices.add(row*terrain.width+col);
+  }
+  if(immutable)sculptStrokeBuckets.set(feature,{key,indices});
+  return indices;
+}
 // Canonical WorldSurface strokes are rasterized on top of sculpt terrain.
 function sculptPaintByCell(ctx,terrain,tile,surface,paintImages){
   if(!surface||!paintImages)return ()=>0;
@@ -637,14 +684,7 @@ function sculptPaintByCell(ctx,terrain,tile,surface,paintImages){
       patterns.set(feature.materialId,pattern);
     }
     if(!patterns.get(feature.materialId))continue;
-    const reach=feature.width/2+6;
-    const xs=feature.points.map(p=>p.x),ys=feature.points.map(p=>p.y);
-    const minx=Math.max(0,Math.floor((Math.min(...xs)-reach)/w));
-    const maxx=Math.min(terrain.width-1,Math.floor((Math.max(...xs)+reach)/w));
-    const miny=Math.max(0,Math.floor((Math.min(...ys)-reach)/h));
-    const maxy=Math.min(terrain.height-1,Math.floor((Math.max(...ys)+reach)/h));
-    for(let row=miny;row<=maxy;row++)for(let col=minx;col<=maxx;col++){
-      const i=row*terrain.width+col;
+    for(const i of sculptStrokeCellIndices(feature,terrain,w,h)){
       if(!buckets[i])buckets[i]=[];
       buckets[i].push(feature);
     }
@@ -660,6 +700,19 @@ function sculptPaintByCell(ctx,terrain,tile,surface,paintImages){
     for(const feature of items){
       const pattern=patterns.get(feature.materialId);
       if(!pattern||feature.points.length<2)continue;
+      const prepared=sculptPreparedStroke(feature,level,rise);
+      if(prepared){
+        if(prepared.feather){
+          ctx.fillStyle=pattern;
+          ctx.globalAlpha=.20;ctx.fill(prepared.feather);
+          ctx.globalAlpha=.95;ctx.fill(prepared.path);
+        }else{
+          ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=pattern;
+          ctx.lineWidth=feature.width+6;ctx.globalAlpha=.20;ctx.stroke(prepared.path);
+          ctx.lineWidth=feature.width;ctx.globalAlpha=.95;ctx.stroke(prepared.path);
+        }
+        continue;
+      }
       if(feature.brushShape==='square'){
         ctx.fillStyle=pattern;
         if(drawSquareSurfaceStrokePath(ctx,feature.points,feature.width+6,0,-level*rise)){
