@@ -92,6 +92,8 @@ jobs:
           path: |
             artifacts/road-border-v3-real-preview.png
             artifacts/road-border-facing-real-preview.png
+            artifacts/road-border-city-v3-real-preview.png
+            artifacts/city-materials-real-terrain-preview.png
           if-no-files-found: ignore
           retention-days: 14
       - name: Real Chromium WorldArea fringe painting outside gameplay bounds
