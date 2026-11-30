@@ -916,7 +916,9 @@ let navMetricFrames=0,navPaintFrames=0,navMetricDistance=0;
 // Does not influence movement, encounter cadence, collisions or camera.
 let navInputElapsedMs=0;
 let navTerrainCache=null,navSkyCache=null,terrainRasterBuilds=0;
-const sculptNeighborGround=createSculptNeighborGroundCacheV1();
+// A single speculative raster, sized for the native 80x64 map at DPR 1.5.
+ // Keep a strict byte ceiling; never retain all neighboring maps as rasters.
+const sculptNeighborGround=createSculptNeighborGroundCacheV1({maxBytes:40*1024*1024,maxCells:80*64});
 const sculptNeighborGroundAssets=new WeakMap();
 let sculptNeighborGroundDiagnostic=null;
 let cliffAtlasImage=null,cliffAtlasReady=false,cliffAtlasError=false;
@@ -1079,10 +1081,12 @@ function sculptGroundExactKey(input){
   return {keys,paintRefs};
 }
 function navigationBackground(){
-  const inputs=sculptGroundInputs(terrain,surface,currentTexture,displayedBaseMaterialId(),currentOrganicReliefPreview(),Boolean(decorativeFringe));
+  const materialId=displayedBaseMaterialId();
+  const texture=resolvedGroundMaterialId===materialId?currentTexture:null;
+  const inputs=sculptGroundInputs(terrain,surface,texture,materialId,currentOrganicReliefPreview(),Boolean(decorativeFringe));
   const {signature,scale}=inputs;
   const same=navTerrainCache&&navTerrainCache.terrain===terrain&&
-    navTerrainCache.texture===currentTexture&&navTerrainCache.signature===signature&&
+    navTerrainCache.texture===texture&&navTerrainCache.signature===signature&&
     navTerrainCache.waterTexture===ribbonTextures.water?.texture&&
     navTerrainCache.roadTexture===ribbonTextures.road?.texture&&
     navTerrainCache.paintSurface===surface&&
@@ -7493,7 +7497,7 @@ const sculptNeighborWarmup=createSculptNeighborWarmupV1({
   sculptNeighborGroundDiagnostic={areaId:area.id,enabled,dry,roadVisible,ready,texture:!!groundAssets?.texture};
   // A successfully resolved null texture is the native solid-colour fallback,
   // not a missing promise. Its exact null key cannot match a textured raster.
-  if(enabled&&ready&&dry&&!roadVisible){
+  if(enabled&&ready&&dry&&!roadVisible&&(!context.materialRegistry.require(scene.surface.baseMaterialId,'surface').assets?.base||groundAssets.texture)){
    const organic=scene.organicRelief?.enabled?scene.organicRelief.settings:null;
    const input=sculptGroundInputs(scene.terrain,scene.surface,groundAssets.texture,scene.surface.baseMaterialId,organic,Boolean(scene.decorativeFringe));
    const {keys,paintRefs}=sculptGroundExactKey(input);
@@ -7526,7 +7530,11 @@ const sculptNeighborWarmup=createSculptNeighborWarmupV1({
   // Use only the renderer's existing memoized sources; no duplicate bytes.
   if(task.type==='ground'){
    const [texture]=await Promise.all([imageFor(task.scene.surface.baseMaterialId),loadSurfacePaintAssets(task.scene.surface)]);
-   if(context.materialRegistry===activeSculptMaterialRegistry())sculptNeighborGroundAssets.set(task.scene.surface,{texture,registry:context.materialRegistry});
+   if(context.materialRegistry===activeSculptMaterialRegistry()){
+     const required=context.materialRegistry.require(task.scene.surface.baseMaterialId,'surface').assets?.base;
+     if(required&&!texture)throw Error('Préchargement du sol incomplet : '+task.scene.surface.baseMaterialId);
+     sculptNeighborGroundAssets.set(task.scene.surface,{texture,registry:context.materialRegistry});
+   }
   }else if(task.type==='object')await waitForSculptVisualImageV1(objectImage(task.id),{optional:true});
   else if(task.type==='water')await loadAnimatedSurfaceAtlas(task.id);
   else await imageFor(task.id,task.kind);
