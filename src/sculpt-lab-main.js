@@ -5941,6 +5941,7 @@ if($('object-library-tree')){
 }
 window.__sculptObjectsProbe=()=>Object.freeze({
   active:objectEditing,count:placedObjects.length,selectedId:objectSelectedId,
+  interactionState:{ready:objectInteractionStateReady,consumed:savedObjectInteractions.size,pending:!!pendingObjectInteraction},
   terrainRasterBuilds,cachedGround:!!navTerrainCache,
   paintCounts:{...sculptObjectPaintCounts},staticSpriteCache:sculptStaticSpriteCache.stats(),decorPortions:sculptDecorPortions.stats(),decorPortionsEnabled:sculptDecorPortionsEnabled(),neighborWarmup:sculptNeighborWarmup.stats(),neighborGround:{...sculptNeighborGround.stats(),diagnostic:sculptNeighborGroundDiagnostic,activeMaterialId:displayedBaseMaterialId(),activeTexture:!!navTerrainCache?.texture,activePrepared:!!navTerrainCache?.preloaded},
   shadowModelCount:currentWorldShadowProfiles().length,
