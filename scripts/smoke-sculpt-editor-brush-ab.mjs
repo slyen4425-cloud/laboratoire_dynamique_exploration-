@@ -186,10 +186,10 @@ try{
      let materialsReady=false;
      for(let i=0;i<80;i++){
        await sleep(150);
-       materialsReady=await read(`(()=>{const p=__sculptLabProbe(),s=__sculptSurfaceProbe();return ${JSON.stringify(scenario)}==='snow-painted'?s.zones===8&&s.texturesLoaded.includes('ground.snow'):${JSON.stringify(scenario)}==='snow-base'?p.materialId==='ground.snow'&&performance.getEntriesByType('resource').some(r=>r.name.includes('snow_ground_stylized_01.webp')):true;})()`);
+       materialsReady=await read(`(()=>{const p=__sculptLabProbe(),s=__sculptSurfaceProbe();return ${JSON.stringify(scenario)}==='snow-painted'?s.zones===8&&s.texturesLoaded.includes('ground.snow'):${JSON.stringify(scenario)}==='snow-base'?p.materialId==='ground.snow'&&__sculptObjectsProbe().neighborGround.activeTexture&&p.cachedGround:true;})()`);
        if(materialsReady)break;
      }
-     if(!materialsReady)throw Error('Snow fixture did not load '+scenario);
+     if(!materialsReady)throw Error('Snow fixture did not load '+scenario+' '+JSON.stringify(await read(`({probe:__sculptLabProbe(),surface:__sculptSurfaceProbe(),select:document.querySelector('#material').value,ground:__sculptObjectsProbe().neighborGround,notice:document.querySelector('#notice').textContent})`)));
      await sleep(500);
      const beforeBrush=await read('window.__sculptLabProbe()');
      const points=await read(`(()=>{
