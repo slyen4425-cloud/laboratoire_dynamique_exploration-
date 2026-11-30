@@ -3742,6 +3742,9 @@ window.addEventListener('message',event=>{
 });
 function nearbySculptObjectInteraction(){
  if(!navigationTesting||!navActor||npcDialogueOpen||sculptPendingEncounter||sculptPortalLoading)return null;
+ // On resume, do not offer already-consumed objects until the authoritative
+ // session history has arrived. Unsupported play owners remain inactive.
+ if(sculptPlayRequested&&!objectInteractionStateReady)return null;
  if(interactionSource!==placedObjects){interactionSource=placedObjects;interactivePlacements=placedObjects.filter(o=>o.overrides?.interaction?.enabled);}
  return nearestSculptObjectInteractionV1(interactivePlacements,navActor,{
   areaId:activeInteriorId??sculptWorldAreaId??'standalone',
