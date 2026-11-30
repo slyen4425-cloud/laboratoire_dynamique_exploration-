@@ -411,6 +411,10 @@ body.sculpt-immersive #surface-palette{top:calc(env(safe-area-inset-top,0px) + 5
 #actor-npc-settings input,#actor-npc-settings select,#actor-npc-settings textarea{width:100%;max-width:100%;box-sizing:border-box}
 /* Actor screen positions come from the one canonical Sculpt camera projection.
    The mobile dialog stays beside the speaking actor, not in a HUD corner. */
+#object-interact:not([hidden]){display:block;position:fixed;z-index:24;min-height:42px;max-width:min(260px,calc(100vw - 16px));background:#66502a;color:white;border:1px solid #f0cf83;border-radius:9px;padding:6px 10px}
+#object-interact-notice:not([hidden]){position:fixed;z-index:25;top:calc(env(safe-area-inset-top,0px) + 105px);left:50%;transform:translateX(-50%);max-width:85vw;padding:8px 14px;border-radius:12px;background:#183949f0;color:white;pointer-events:none;text-align:center}
+#object-interaction-details textarea{width:100%;box-sizing:border-box}
+#object-interaction-items button{margin-left:6px}
 #npc-talk:not([hidden]){display:block;position:fixed;z-index:24;min-height:42px;max-width:min(260px,calc(100vw - 16px));background:#174a43;color:white;border:1px solid #87d9bf;border-radius:9px;padding:6px 10px}
 #peer-greet:not([hidden]){display:block;position:fixed;z-index:24;min-height:42px;max-width:min(250px,calc(100vw - 16px));background:#204769;color:white;border:1px solid #a5dbff;border-radius:9px;padding:6px 10px}
 #peer-greet-notice:not([hidden]){position:fixed;z-index:25;top:calc(env(safe-area-inset-top,0px) + 60px);left:50%;transform:translateX(-50%);max-width:85vw;padding:8px 14px;border-radius:20px;background:#183949f0;color:#fff;box-shadow:0 3px 10px #0007;pointer-events:none;text-align:center;font-weight:700}
@@ -1691,6 +1695,30 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
   <button type="button" id="object-stair-reset">↶ Revenir au passage automatique</button>
   <output id="object-stair-path-status" role="status" aria-live="polite"></output>
  </details>
+ <details id="object-interaction-details" hidden>
+  <summary>✋ Interaction <small id="object-interaction-summary">Inactive</small></summary>
+  <small>Réglage de cet objet placé uniquement.</small>
+  <label><input id="object-interaction-enabled" type="checkbox"> Objet activable</label>
+  <div id="object-interaction-fields" hidden>
+   <label>Action <select id="object-interaction-action"><option value="message">Examiner / message</option><option value="reward">Fouiller / récompense</option></select></label>
+   <label>Texte du bouton <input id="object-interaction-label" maxlength="60" value="Fouiller"></label>
+   <label>Notification <textarea id="object-interaction-message" maxlength="500" rows="2">Tu as fouillé cet objet.</textarea></label>
+   <label>Distance (px) <input id="object-interaction-radius" type="number" min="16" max="240" step="1" value="70"></label>
+   <label><input id="object-interaction-once" type="checkbox" checked> Une fois par partie</label>
+   <div id="object-interaction-rewards" hidden>
+    <label>Or / monnaie <input id="object-interaction-currency" type="number" min="0" max="999999" step="1" value="0"></label>
+    <div id="object-interaction-items"></div>
+    <label>Objet officiel <select id="object-interaction-item"><option value="">Catalogue à charger</option></select></label>
+    <label>Quantité <input id="object-interaction-quantity" type="number" min="1" max="999" step="1" value="1"></label>
+    <button type="button" id="object-interaction-add">＋ Ajouter l'objet</button>
+    <button type="button" id="object-interaction-catalog">↻ Actualiser le catalogue</button>
+    <small>Récompenses réelles : raccord à Monster Capture requis. Tester simule sans modifier l'inventaire.</small>
+   </div>
+   <small>Quêtes : futur raccord au journal officiel, aucune quête fictive créée.</small>
+  </div>
+  <button type="button" id="object-interaction-save">Enregistrer l'interaction</button>
+  <output id="object-interaction-status" role="status" aria-live="polite"></output>
+ </details>
  <details id="object-shadow-details" hidden>
   <summary>🌘 Ombre <small id="object-shadow-summary">Auto</small></summary>
   <label>Portée
@@ -1974,6 +2002,8 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
     <small id="sculpt-encounter-wild-hint">Terrain et rareté issus des données Capture. Le déplacement est interrompu jusqu'à votre choix.</small>
   </div>
 </section>
+<button type="button" id="object-interact" hidden aria-label="Interagir avec l'objet proche">✋ Interagir</button>
+<output id="object-interact-notice" hidden role="status" aria-live="polite"></output>
 <button type="button" id="npc-talk" hidden aria-label="Parler au PNJ proche">💬 Parler</button>
 <button type="button" id="peer-greet" hidden aria-label="Saluer un autre joueur proche">👋 Saluer</button>
 <output id="peer-greet-notice" hidden aria-live="polite"></output>
