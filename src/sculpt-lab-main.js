@@ -1237,6 +1237,7 @@ const ribbonTextures={water:null,road:null};
 // The legacy visual road belongs to the example only, not blank scene data.
 let exampleRoadEnabled=true;
 let waterMaterialRevision=0,groundMaterialRevision=0;
+let resolvedGroundMaterialId=null,groundLoadPending=null;
 // V76 R5: source material artwork from the existing Material Registry.
 const sphereWallImages={grass:null,earth:null};
 let sphereTexturesLoaded=0;
@@ -1304,7 +1305,7 @@ function imageFor(materialId,kind='surface'){
   const asset=sculptMaterialAsset(id),path=asset?.path;
   if(!path)return Promise.resolve(null);
   if(images.has(id))return images.get(id);
-  const promise=new Promise(resolve=>{
+  const load=()=>new Promise(resolve=>{
     const img=new Image();img.onload=()=>{
       // Reuse the native atlas descriptor; one mutable frame canvas per
       // loaded material, never tile the entire atlas across the terrain.
@@ -1313,6 +1314,11 @@ function imageFor(materialId,kind='surface'){
       catch(error){console.warn('Texture animée indisponible :',error);resolve(null);}
     };img.onerror=()=>resolve(null);
     img.src=path;
+  });
+  // Share concurrent requests, but never permanently memoize an error.
+  const promise=load().then(image=>image??load()).then(image=>{
+    if(!image&&images.get(id)===promise)images.delete(id);
+    return image;
   });
   images.set(id,promise);return promise;
 }
@@ -1369,11 +1375,21 @@ async function setTheme(){
   const listed=((activeInteriorId||sculptWorldCurrentInterior())
     ?interiorFloorMaterials:themes).includes(id);
   if(!listed&&!(sculptPlayRequested&&activeSculptMaterialRegistry().resolve(id)?.kind==='surface'))return;
+  const materialRegistry=activeSculptMaterialRegistry();
+  const material=materialRegistry.require(id,'surface');
+  if(groundLoadPending?.id===id&&groundLoadPending.registry===materialRegistry)return groundLoadPending.promise;
   const revision=++groundMaterialRevision;
-  const texture=await imageFor(id);
-  if(revision!==groundMaterialRevision)return;
-  currentTexture=texture;
-  scheduleDraw();
+  const promise=(async()=>{
+    const texture=await imageFor(id);
+    if(revision!==groundMaterialRevision||displayedBaseMaterialId()!==id||activeSculptMaterialRegistry()!==materialRegistry)return null;
+    currentTexture=texture;
+    resolvedGroundMaterialId=id;
+    if(material.assets?.base&&!texture)console.warn('Texture de base non chargée :',id,material.assets.base);
+    scheduleDraw();
+    return texture;
+  })();
+  groundLoadPending={id,registry:materialRegistry,promise};
+  try{return await promise;}finally{if(groundLoadPending?.promise===promise)groundLoadPending=null;}
 }
 function dimensions(){
   const bounds=canvas.getBoundingClientRect();
@@ -5978,7 +5994,7 @@ window.__sculptObjectsProbe=()=>Object.freeze({
   active:objectEditing,count:placedObjects.length,selectedId:objectSelectedId,
   interactionState:{ready:objectInteractionStateReady,consumed:savedObjectInteractions.size,pending:!!pendingObjectInteraction},
   terrainRasterBuilds,cachedGround:!!navTerrainCache,
-  paintCounts:{...sculptObjectPaintCounts},staticSpriteCache:sculptStaticSpriteCache.stats(),decorPortions:sculptDecorPortions.stats(),decorPortionsEnabled:sculptDecorPortionsEnabled(),neighborWarmup:sculptNeighborWarmup.stats(),neighborGround:{...sculptNeighborGround.stats(),diagnostic:sculptNeighborGroundDiagnostic,activeMaterialId:displayedBaseMaterialId(),activeTexture:!!navTerrainCache?.texture,activePrepared:!!navTerrainCache?.preloaded},
+  paintCounts:{...sculptObjectPaintCounts},staticSpriteCache:sculptStaticSpriteCache.stats(),decorPortions:sculptDecorPortions.stats(),decorPortionsEnabled:sculptDecorPortionsEnabled(),neighborWarmup:sculptNeighborWarmup.stats(),neighborGround:{...sculptNeighborGround.stats(),diagnostic:sculptNeighborGroundDiagnostic,activeMaterialId:displayedBaseMaterialId(),activeTexture:!!navTerrainCache?.texture,resolvedMaterialId:resolvedGroundMaterialId,readiness:sculptPlayGroundReadiness,activePrepared:!!navTerrainCache?.preloaded},
   shadowModelCount:currentWorldShadowProfiles().length,
   shadowModelHistoryCount:shadowProfileHistory.length,
   undoCount:objectHistory.length,redoCount:objectRedo.length,
@@ -7701,8 +7717,17 @@ function mountWorldSculptArea(areaId,validatedScene=null){
 }
 // One readiness gate for the existing Sculpt art/image promises, never a
 // second map loader. It is called only when the native gameplay cover is shown.
+let sculptPlayGroundReadiness=null;
 async function awaitSculptPlayArtReady(){
+  const readinessStart=performance.now();
   await Promise.all([setTheme(),loadSurfacePaintAssets(),initialRibbonImagesReady,initialSphereImagesReady]);
+  const baseId=displayedBaseMaterialId();
+  const base=activeSculptMaterialRegistry().require(baseId,'surface');
+  if(resolvedGroundMaterialId!==baseId||(base.assets?.base&&!currentTexture))await setTheme();
+  if(resolvedGroundMaterialId!==baseId||(base.assets?.base&&!currentTexture)){
+    throw Error('Sol de base non chargé : '+baseId+' ('+(base.assets?.base??'couleur')+')');
+  }
+  const artReadyMs=performance.now()-readinessStart;
   const objects=resolveWorldObjectPlacements(placedObjects,activeSculptObjectCatalog());
   // Placements contain definition IDs, not visual IDs. Resolve using the
   // canonical catalog before waiting for the native memoized image source.
@@ -7717,11 +7742,15 @@ async function awaitSculptPlayArtReady(){
     waitForSculptVisualImageV1(cliffAtlasLoader,{optional:true}),
     waitForSculptVisualImageV1(cliffHDLoader,{optional:true})
   ]);
-  if(!navTerrainCache?.preloaded)navTerrainCache=null;
+  // navigationBackground already validates the exact terrain, texture,
+  // material settings and scale. Do not discard a valid active raster here.
+  const rasterStart=performance.now();
   // The native ground raster and decor preparation share the existing
   // loading owner. No authored map mutation or second renderer.
   navigationBackground();
+  const rasterMs=performance.now()-rasterStart;
   await prewarmSculptActiveArea();
+  sculptPlayGroundReadiness={areaId:sculptWorldAreaId,materialId:baseId,texture:!!currentTexture,artReadyMs,rasterMs,totalMs:performance.now()-readinessStart};
   scheduleDraw();
   // First final paint is after decoded assets, not before their load callbacks.
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
