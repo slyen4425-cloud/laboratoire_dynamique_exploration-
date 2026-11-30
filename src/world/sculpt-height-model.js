@@ -216,8 +216,12 @@ export function appendSculptNavigationAllowedCorridor(terrain,{
     return {x:(foot.x+(head.x-foot.x)*t)/28,
       y:(foot.y+(head.y-foot.y)*t)/21};
   });
-  return applySculptNavigationBlockStroke(tagged,{
+  const restored=applySculptNavigationBlockStroke(tagged,{
     points,radius:Math.max(.5,width/56),shape:'circle',action:'normal'});
+  // Technical corridors clear only the red cells they cross. Existing green
+  // brush permissions are a separate explicit author choice, retained intact.
+  return tagged.navigationAllowedCells?.length&&restored!==tagged
+    ?Object.freeze({...restored,navigationAllowedCells:tagged.navigationAllowedCells}):restored;
 }
 
 export function removeSculptTerrainRampAt(terrain,x,y){
