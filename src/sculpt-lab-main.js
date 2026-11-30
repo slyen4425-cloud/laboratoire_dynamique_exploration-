@@ -1605,7 +1605,7 @@ function draw(){
   // Tester, project only the background texture, not standing actor sprites.
   if(!navigationTesting)ctx.transform(1,view.shear,0,view.pitch,0,0);
   let result;
-  if(navigationTesting||objectEditing||!drawing){
+  if(navigationTesting||objectEditing||!drawing||navTerrainCache?.terrain===terrain){
     // Reuse the EXISTING terrain-only raster while editing object placements.
     // The ground doesn't change during a drag: mobile pointermove now paints
     // just a cached background plus live objects, never 36x24 tile effects.
@@ -1925,7 +1925,7 @@ function draw(){
     }else previewSummary=drawSculptBrushPreview(ctx,{terrain:base,points,
       radius:Number($('radius').value),strength:Number($('strength').value),
       shape:$('brush-shape').value,edgeSoftness:Number($('edge').value)/100,mode:selectedMode,target,
-      zoom,waterMaterialId:waterBrushMaterial()});
+      zoom,waterMaterialId:waterBrushMaterial(),candidateTerrain:drawing&&strokeUndo&&!precisionOn?terrain:null});
   }
   $('stats').textContent=terrain.width+' × '+terrain.height+' cases · '+result.faceCount+
     ' parois ('+result.faceRuns+' sections) · '+Math.round(zoom*100)+' %';
@@ -3124,7 +3124,10 @@ function stop(event){
     commitUndo(strokeUndo);
     strokeUndo=null;
   }
+  const finishedStroke=drawing;
   drawing=false;lastCell='';strokePoints=[];
+  // Immediately return to the existing static raster after pointer release.
+  if(finishedStroke)scheduleDraw();
   if(selectedMode.startsWith('sphere-')){
     spherePreviewDismissed=false;
     // Retain the last target on touch devices; it is not persisted in the map.
