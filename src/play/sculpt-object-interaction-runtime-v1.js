@@ -25,3 +25,31 @@ export function objectInteractionPreviewV1(object,{areaId,consumed}){
 // Future quest receiver can use the stable existing placement identity,
 // not a new authored ID. Emit only after the actual transaction owner commits.
 export const EXPLORATION_OBJECT_INTERACTION_COMMITTED_V1='gensrpg.exploration.object-interaction.committed.v1';
+
+// Bounded, request-scoped recovery of the owner's consumed-placement snapshot.
+// A missing acknowledgement never makes stale consumption authoritative.
+export function createObjectInteractionStateQueryV1({
+ createId,send,schedule,cancel,onUnavailable=()=>{},timeoutMs=2000,maxAttempts=3
+}){
+ let pending=null,timer=null,sessionId=null,attempts=0;
+ function clear(){
+  if(timer!==null)cancel(timer);
+  timer=null;pending=null;
+ }
+ function dispatch(){
+  const requestId=createId();
+  pending=requestId;attempts++;
+  timer=schedule(()=>{
+   if(pending!==requestId)return;
+   clear();
+   if(attempts<maxAttempts)dispatch();
+   else onUnavailable();
+  },timeoutMs);
+  send({sessionId,requestId});
+ }
+ return Object.freeze({
+  start(id){clear();sessionId=id;attempts=0;if(id)dispatch();},
+  accept(id){if(!id||id!==pending)return false;clear();return true;},
+  stop(){clear();sessionId=null;},
+ });
+}

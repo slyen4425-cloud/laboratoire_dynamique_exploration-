@@ -45,3 +45,33 @@ test('nearest interaction respects radius, actual altitude and separate placemen
  assert.equal(objectInteractionPreviewV1(object('note',60,50,message),opts).message,message.message);
  assert.equal(objectInteractionPreviewV1(object('note',60,50,message),opts).message,message.message);
 });
+
+import {createObjectInteractionStateQueryV1} from '../src/play/sculpt-object-interaction-runtime-v1.js';
+test('state recovery is bounded, rejects late acknowledgements, and stops on confirmed owner reply',()=>{
+ const sends=[],timers=new Map();let counter=0,unavailable=0;
+ const query=createObjectInteractionStateQueryV1({
+  createId:()=>String(++counter),send:data=>sends.push(data),
+  schedule:fn=>{const id=Symbol();timers.set(id,fn);return id;},
+  cancel:id=>timers.delete(id),onUnavailable:()=>unavailable++
+ });
+ const expire=()=>{assert.equal(timers.size,1);[...timers.values()][0]();};
+ query.start('session-a');
+ assert.deepEqual(sends,[{sessionId:'session-a',requestId:'1'}]);
+ expire();
+ assert.equal(query.accept('1'),false);
+ assert.equal(query.accept('2'),true);
+ assert.equal(timers.size,0);
+ assert.equal(unavailable,0);
+ query.start('session-a');expire();expire();expire();
+ assert.equal(sends.length,5);
+ assert.equal(unavailable,1);
+ assert.equal(timers.size,0);
+ assert.equal(query.accept('5'),false);
+ query.start('session-a');
+ query.start('session-b');
+ assert.equal(query.accept('6'),false);
+ assert.deepEqual(sends.at(-1),{sessionId:'session-b',requestId:'7'});
+ query.stop();
+ assert.equal(query.accept('7'),false);
+ assert.equal(timers.size,0);
+});

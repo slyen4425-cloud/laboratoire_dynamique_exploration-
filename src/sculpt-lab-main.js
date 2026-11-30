@@ -1,5 +1,5 @@
 import {createSculptObjectInteractionControlsV1} from './ui/sculpt-object-interaction-controls-v1.js';
-import {nearestSculptObjectInteractionV1,objectInteractionPreviewV1,objectInteractionKeyV1,EXPLORATION_OBJECT_INTERACTION_COMMITTED_V1} from './play/sculpt-object-interaction-runtime-v1.js';
+import {nearestSculptObjectInteractionV1,objectInteractionPreviewV1,objectInteractionKeyV1,createObjectInteractionStateQueryV1,EXPLORATION_OBJECT_INTERACTION_COMMITTED_V1} from './play/sculpt-object-interaction-runtime-v1.js';
 import {mountNpcWildBehaviorControlsV1} from './actors/npc-wild-behavior-controls-v1.js';
 import {projectDefeatedPlacedWildV1} from './actors/npc-wild-defeat-projection-v1.js';
 // Self-contained optional heightfield experiment. Never changes the live 2D Builder.
@@ -3710,25 +3710,38 @@ window.addEventListener('resize',()=>{
 // inactive scenery placements. Tester consumption never enters a save.
 let interactionSource=null,interactivePlacements=[],interactionNoticeTimer=null;
 const testerObjectInteractions=new Set(),savedObjectInteractions=new Set();
-let pendingObjectInteraction=null,objectInteractionStateRequest=null,objectInteractionStateReady=false;
+let pendingObjectInteraction=null,objectInteractionStateReady=false;
+const objectInteractionStateQuery=createObjectInteractionStateQueryV1({
+ createId:()=>crypto.randomUUID(),
+ send:({sessionId,requestId})=>window.parent.postMessage({schema:'gensrpg.exploration.object-interaction.state.request.v1',sessionId,requestId},window.location.origin),
+ schedule:(fn,ms)=>setTimeout(fn,ms),cancel:id=>clearTimeout(id),
+ onUnavailable:()=>{
+  if(sculptPlayActive&&navigationTesting&&placedObjects.some(o=>o.overrides?.interaction?.enabled))
+   showSculptObjectInteractionNotice('Interactions indisponibles : état de la partie non confirmé.');
+ }
+});
+window.addEventListener('pagehide',()=>objectInteractionStateQuery.stop());
 function requestObjectInteractionState(){
  if(!sculptPlayActive||!playOptions?.sessionId||window.parent===window)return;
- objectInteractionStateRequest=crypto.randomUUID();
- window.parent.postMessage({schema:'gensrpg.exploration.object-interaction.state.request.v1',sessionId:playOptions.sessionId,requestId:objectInteractionStateRequest},window.location.origin);
+ // Fail closed during reconciliation, including after an ambiguous action.
+ objectInteractionStateReady=false;
+ objectInteractionStateQuery.start(playOptions.sessionId);
 }
 window.addEventListener('message',event=>{
  const data=event.data;
  if(event.origin!==window.location.origin||event.source!==window.parent||window.parent===window||
     data?.schema!=='gensrpg.capture.v2.object-interaction.response.v1'||data.sessionId!==playOptions?.sessionId||typeof data.requestId!=='string')return;
- const isState=data.requestId===objectInteractionStateRequest,action=pendingObjectInteraction;
+ const isState=objectInteractionStateQuery.accept(data.requestId),action=pendingObjectInteraction;
  if(!isState&&data.requestId!==action?.requestId)return;
- if(isState)objectInteractionStateRequest=null;else pendingObjectInteraction=null;
+ if(!isState)pendingObjectInteraction=null;
  if(data.ok&&Array.isArray(data.consumed)){
   savedObjectInteractions.clear();
   for(const entry of data.consumed)if(typeof entry?.areaId==='string'&&typeof entry?.objectId==='string')
    savedObjectInteractions.add(objectInteractionKeyV1(entry.areaId,entry.objectId));
   objectInteractionStateReady=true;
  }
+ if(isState&&!objectInteractionStateReady&&placedObjects.some(o=>o.overrides?.interaction?.enabled))
+  showSculptObjectInteractionNotice('Interactions indisponibles : état de la partie non confirmé.');
  if(!isState){
   if(!data.ok)showSculptObjectInteractionNotice('Action refusée : '+String(data.error??'sauvegarde indisponible'));
   else{
