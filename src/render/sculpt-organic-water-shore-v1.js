@@ -93,7 +93,10 @@ function createPlane(terrain,level,indices,ids,{width:w,height:h,rise},settings)
   const rect=(col,row,x=0,y=0,rw=w,rh=h)=>Object.freeze({x:col*w+x,y:row*h+y-level*rise,w:rw,h:rh,row});
   for(const i of indices){
     const col=i%cols,row=Math.floor(i/cols);
-    cells.set(i,{i,col,row,material:ids[i],depth:level-terrain.levels[i],rects:[rect(col,row)]});
+    let boundary=false;
+    for(let y=row-1;y<=row+1;y++)for(let x=col-1;x<=col+1;x++)
+      if(x<0||y<0||x>=cols||y>=rows||!wet.has(y*cols+x))boundary=true;
+    cells.set(i,{i,col,row,material:ids[i],depth:level-terrain.levels[i],boundary,rects:[rect(col,row)]});
   }
   // The chamfer fills concave corners as well as cutting convex corners.
   // Give each adjacent dry quarter a deterministic source wet cell; the
@@ -168,10 +171,10 @@ export function fillOrganicWaterRegion(ctx,region){
   if(region.path)ctx.fill(region.path);
   else{ctx.beginPath();writeRects(ctx,region.rects);ctx.fill();}
 }
-export function drawOrganicWaterShore(ctx,material,{timeSeconds=0,foamPct=60,rim='#f1fff9'}={}){
+export function drawOrganicWaterShore(ctx,material,{timeSeconds=0,foamPct=60,rim='#f1fff9',isLava=material?.id==='water.lava'}={}){
   if(!material?.runs.length)return;
   const stroke=()=>{if(material.shorePath)ctx.stroke(material.shorePath);else{ctx.beginPath();writeRuns(ctx,material.runs);ctx.stroke();}};
-  const lava=material.id==='water.lava';
+  const lava=isLava;
   ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
   ctx.strokeStyle=lava?'#ff8b24':'#4fd1c5';
   for(const [width,alpha] of [[18,.13],[12,.22],[6,.35]]){ctx.globalAlpha=alpha;ctx.lineWidth=width;stroke();}
