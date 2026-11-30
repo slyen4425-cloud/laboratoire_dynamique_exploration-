@@ -1338,8 +1338,13 @@ function toggleRibbon(kind){
 }
 async function setTheme(){
   const id=displayedBaseMaterialId();
-  if(!((activeInteriorId||sculptWorldCurrentInterior())
-    ?interiorFloorMaterials:themes).includes(id))return;
+  // Jouer must resolve the authored material even when it deliberately has
+  // no base bitmap (ground.dirt). The editor's list of textured themes is
+  // not a whitelist of valid WorldSurface materials. Otherwise currentTexture
+  // can retain an unrelated map's bitmap and reject the exact prepared ground.
+  const listed=((activeInteriorId||sculptWorldCurrentInterior())
+    ?interiorFloorMaterials:themes).includes(id);
+  if(!listed&&!(sculptPlayRequested&&activeSculptMaterialRegistry().resolve(id)?.kind==='surface'))return;
   const revision=++groundMaterialRevision;
   const texture=await imageFor(id);
   if(revision!==groundMaterialRevision)return;
