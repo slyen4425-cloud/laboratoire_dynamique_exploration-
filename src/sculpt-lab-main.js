@@ -5080,7 +5080,7 @@ window.addEventListener('message',event=>{
   status('Marchand configuré dans sa fiche, sans association de boutique séparée.');
 });
 const objectInteractionControls=createSculptObjectInteractionControlsV1({
- get:$,selected:()=>placedObjects.find(o=>o.id===objectSelectedId),
+ get:$,selected:()=>placedObjects.find(o=>o.id===objectSelectedId),scope:()=>activeInteriorId??sculptWorldAreaId??'standalone',
  commit:interaction=>editSelectedObject({interaction}),
  choices:()=>npcRewardChoices,
  requestCatalog:()=>{if(window.parent===window)objectInteractionControls?.catalogStatus('Ouvre le World Builder depuis Monster Capture pour charger les objets officiels.');else requestNpcRewardCatalog();}
