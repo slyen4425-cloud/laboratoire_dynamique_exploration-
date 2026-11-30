@@ -116,10 +116,12 @@ function pathLoop(ctx,loop,z,strength,pinNorth=false){
 function quad(ctx,a,b,top,bottom){ctx.moveTo(a[0],a[1]-top);ctx.lineTo(b[0],b[1]-top);
   ctx.lineTo(b[0],b[1]-bottom);ctx.lineTo(a[0],a[1]-bottom);ctx.closePath();}
 // Presentation-only settings: no terrain mutation or saved schema changes.
-export function drawOrganicPilot(ctx,terrain,{surface,rock,paintTop=null,pinNorth=false,paintBaseWater=null,occlusionMask=null,...options}={}){
+export function drawOrganicPilot(ctx,terrain,{surface,surfaceColor=null,rock,paintTop=null,pinNorth=false,paintBaseWater=null,occlusionMask=null,...options}={}){
   const {amount,ambient,lip,organic,shadowWidth,contrast,rearWidth,rearOpacity,frontWidth,frontOpacity}=normalizeReliefSettings(options);
   const p=reliefWallPlan(terrain,{amount,pinNorth});const {width:w,height:h,rise}=p;
-  const ground=ctx.createPattern(surface,'repeat'),wall=ctx.createPattern(rock,'repeat');
+  // The canonical material may intentionally have no bitmap. Use its own
+  // baseColor for the exact same organic geometry, never a borrowed texture.
+  const ground=surface?ctx.createPattern(surface,'repeat'):surfaceColor,wall=ctx.createPattern(rock,'repeat');
   if(!ground||!wall)throw Error('Canonical textures unavailable');
   if(ground.setTransform&&typeof DOMMatrix!=='undefined')ground.setTransform(new DOMMatrix().scale(.55));
   const strength=amount>0?organic:0;
@@ -207,7 +209,7 @@ export function drawOrganicPilot(ctx,terrain,{surface,rock,paintTop=null,pinNort
 
 // Restrict first native-editor preview to the geometry validated in C1.
 // Return an explicit reason rather than silently replacing unsupported art.
-export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady=false,paintRoutesReady=false,allowInvisibleCorridors=false,cliffMoss=false,drawOuterSouthRim=false,separatedWater=false,foregroundWater=false,depthOrderedWater=false,planeWater=false,pinNorth=false,allowMapEdges=false,tile={width:28,height:21,rise:18}}={}){
+export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,surfaceColor=null,rock,paintZonesReady=false,paintRoutesReady=false,allowInvisibleCorridors=false,cliffMoss=false,drawOuterSouthRim=false,separatedWater=false,foregroundWater=false,depthOrderedWater=false,planeWater=false,pinNorth=false,allowMapEdges=false,tile={width:28,height:21,rise:18}}={}){
   if(!terrain||!Array.isArray(terrain.levels)||!terrain.levels.length)return 'Terrain indisponible';
   if(drawOuterSouthRim||tile.width!==28||tile.height!==21||tile.rise!==18)return 'Projection non compatible';
   if(!separatedWater&&!foregroundWater&&!depthOrderedWater&&!planeWater&&terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]))return 'Contact eau/lave : rendu natif intégré';
@@ -215,7 +217,7 @@ export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,t
   if((paintSurface?.zones?.length&&!paintZonesReady)||(paintSurface?.routes?.length&&!paintRoutesReady)||paintSurface?.rivers?.length)return 'Textures peintes ou routes : rendu natif conservé';
   if(overlays?.road?.visible)return 'Route exemple : désactive-la pour tester le filtre';
   if(cliffMoss)return 'Mousse de falaise : désactive-la pour tester le filtre';
-  if(!texture||!(texture.naturalWidth??texture.width)||!rock)return 'Textures en cours de chargement';
+  if((!(texture&&(texture.naturalWidth??texture.width))&&!(!texture&&typeof surfaceColor==='string'&&surfaceColor.length>0))||!rock)return 'Textures en cours de chargement';
   const low=Math.min(...terrain.levels),{width:w,height:h}=terrain;
   if(!allowMapEdges)for(let y=0;y<h;y++)for(let x=0;x<w;x++)
     if((x===0||(!pinNorth&&y===0)||x===w-1||y===h-1)&&terrain.levels[y*w+x]!==low)
