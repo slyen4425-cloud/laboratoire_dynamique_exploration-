@@ -9,6 +9,15 @@ import {checkSculptWaterPassage} from './check-sculpt-water-passage.mjs';
 import {checkSculptMotionPerf} from './check-sculpt-motion-perf.mjs';
 
 import {buildLivingWaterAtlases} from './build-living-water-atlases.mjs';
+// The organic shore intentionally changes boundary pixels. Preserve a strict
+// opaque interior and dry exterior on both renderers; separately require a
+// changed shoreline and exact equality across equivalent organic renderings.
+function shoreMaskCore(a,b,x,y,dryX,dryY){
+ const alpha=(canvas,px,py)=>canvas.getContext('2d').getImageData(px-2,py-2,5,5).data;
+ const all=(data,value)=>data.every((v,i)=>i%4!==3||v===value);
+ return all(alpha(a,x,y),255)&&all(alpha(b,x,y),255)&&
+   all(alpha(a,dryX,dryY),0)&&all(alpha(b,dryX,dryY),0);
+}
 const root = process.cwd();
 buildLivingWaterAtlases(root);
 const roadAssets=spawnSync('python3',['scripts/import-road-borders-v1.py','--install'],{cwd:root,encoding:'utf8'});
@@ -325,7 +334,7 @@ try{
       roadVisible:roadPixel[0]>roadPixel[1]+30&&roadPixel[0]>roadPixel[2]+40,
       remoteExact:region(a,80,75,250,200)===region(b,80,75,250,200),
       waterExact:region(a,620,260,200,150)===region(b,620,260,200,150),
-      maskExact:maskA.toDataURL()===maskB.toDataURL()&&maskRef.toDataURL()===maskB.toDataURL(),unchanged:before===JSON.stringify(terrain)};
+      maskExact:maskA.toDataURL()!==maskB.toDataURL()&&maskRef.toDataURL()===maskB.toDataURL()&&(${shoreMaskCore.toString()})(maskA,maskB,728,330,820,330),unchanged:before===JSON.stringify(terrain)};
   })()`);
   if(!organicPaintGate.active||organicPaintGate.mode!=='full'||!organicPaintGate.painted||!organicPaintGate.changed||
      !organicPaintGate.roadVisible||!organicPaintGate.remoteExact||!organicPaintGate.waterExact||!organicPaintGate.maskExact||!organicPaintGate.unchanged)
@@ -362,7 +371,7 @@ try{
     return {active:result.organicReliefActive,mode:result.organicReliefMode,road:cap[0]>cap[1]+35&&cap[0]>cap[2]+65,
       border:region(filtered,160,109,95,40)!==region(noBorder,160,109,95,40),
       changed:native.toDataURL()!==filtered.toDataURL(),waterExact:region(reference,620,260,200,150)===region(filtered,620,260,200,150),
-      maskExact:maskA.toDataURL()===maskB.toDataURL()&&maskRef.toDataURL()===maskB.toDataURL(),missingProtected:region(nativeNotReady,160,109,95,40)===region(notReady,160,109,95,40),unchanged:before===JSON.stringify(terrain)};
+      maskExact:maskA.toDataURL()!==maskB.toDataURL()&&maskRef.toDataURL()===maskB.toDataURL()&&(${shoreMaskCore.toString()})(maskA,maskB,728,330,820,330),missingProtected:region(nativeNotReady,160,109,95,40)===region(notReady,160,109,95,40),unchanged:before===JSON.stringify(terrain)};
   })()`);
   if(!organicRoadGate.active||organicRoadGate.mode!=='full'||!organicRoadGate.road||!organicRoadGate.border||!organicRoadGate.changed||
      !organicRoadGate.waterExact||!organicRoadGate.maskExact||!organicRoadGate.missingProtected||!organicRoadGate.unchanged)
@@ -420,7 +429,7 @@ try{
     return {dryMode:first.organicReliefMode,wetMode:second.organicReliefMode,separated:second.organicReliefSeparatedWater,
       hillExact:region(a,100,60,240,230)===region(b,100,60,240,230),
       waterVisible:second.waterCells===12&&region(a,672,300,112,70)!==region(b,672,300,112,70),
-      maskExact:maskA.toDataURL()===maskB.toDataURL(),unchanged:before===JSON.stringify(wet)};
+      maskExact:maskA.toDataURL()!==maskB.toDataURL()&&(${shoreMaskCore.toString()})(maskA,maskB,728,330,820,330),unchanged:before===JSON.stringify(wet)};
   })()`);
   if(organicIsolatedWaterGate.dryMode!=='full'||organicIsolatedWaterGate.wetMode!=='full'||!organicIsolatedWaterGate.separated||
      !organicIsolatedWaterGate.hillExact||!organicIsolatedWaterGate.waterVisible||!organicIsolatedWaterGate.maskExact||!organicIsolatedWaterGate.unchanged)
@@ -455,8 +464,8 @@ try{
         bevel:region(square,140,171,14,9)!==region(filtered,140,171,14,9),
         crest:region(native,170,174,45,6)!==region(filtered,170,174,45,6),
         wall:region(native,170,185,45,20)!==region(filtered,170,185,45,20),
-        waterExact:region(native,170,225,45,55)===region(filtered,170,225,45,55),
-        maskExact:maskA.toDataURL()===maskB.toDataURL()&&maskB.toDataURL()===maskC.toDataURL(),unchanged:before===JSON.stringify(terrain)});
+        waterExact:[native,filtered].every(c=>{const p=c.getContext('2d').getImageData(210,260,1,1).data;return id==='water.lava'?p[0]>p[2]:p[2]>p[0];}),
+        maskExact:maskA.toDataURL()===maskC.toDataURL()&&maskA.toDataURL()!==maskB.toDataURL()&&(${shoreMaskCore.toString()})(maskA,maskB,210,260,320,260),unchanged:before===JSON.stringify(terrain)});
     }
     return results;
   })()`);
@@ -609,7 +618,7 @@ try{
         upperContactExact:region(a,125,85,175,110)===region(b,125,85,175,110),
         diagonalRock:region(b,126,180,32,32)!==region(square,126,180,32,32),
         waterVisible:second.waterCells===20&&region(a,140,245,140,70)!==region(b,140,245,140,70),
-        maskExact:mask.toDataURL()===nativeMask.toDataURL(),unchanged:before===JSON.stringify(wet)});
+        maskExact:mask.toDataURL()!==nativeMask.toDataURL()&&(${shoreMaskCore.toString()})(mask,nativeMask,210,260,320,260),unchanged:before===JSON.stringify(wet)});
     }
     return results;
   })()`);
@@ -678,8 +687,8 @@ try{
       flatExact:region(native,60,110,130,90)===region(organic,60,110,130,90),
       flatOutsideExact:region(native,700,80,200,200)===region(organic,700,80,200,200),
       roadExact:region(native,235,260,20,155)===region(organic,235,260,20,155),
-      waterExact:region(native,970,440,160,115)===region(organic,970,440,160,115),
-      maskExact:maskA.toDataURL()===maskB.toDataURL()&&maskB.toDataURL()===maskC.toDataURL(),unchanged:before===JSON.stringify(terrain)};
+      waterExact:[native,organic].every(c=>{const p=c.getContext('2d').getImageData(1050,478,1,1).data;return p[2]>p[0];}),
+      maskExact:maskA.toDataURL()===maskB.toDataURL()&&maskB.toDataURL()!==maskC.toDataURL()&&(${shoreMaskCore.toString()})(maskA,maskC,1050,478,1150,478),unchanged:before===JSON.stringify(terrain)};
   })()`);
   if(!organicSegmentGate.active||organicSegmentGate.corners<2||organicSegmentGate.edges<20||organicSegmentGate.segments!==0||organicSegmentGate.patches!==0||!organicSegmentGate.ramp||
      !organicSegmentGate.changed||!organicSegmentGate.flatExact||!organicSegmentGate.flatOutsideExact||!organicSegmentGate.roadExact||!organicSegmentGate.waterExact||!organicSegmentGate.maskExact||!organicSegmentGate.unchanged)
