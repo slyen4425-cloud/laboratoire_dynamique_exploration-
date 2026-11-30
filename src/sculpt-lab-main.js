@@ -7,7 +7,7 @@ import {createMaterialRegistry} from './materials/material-registry.js';
 import {materialPackV1} from './materials/material-pack-v1.js';
 import {resolveMaterialAsset} from './assets/material-asset-adapter.js';
 import {sculptNavigationWaterSupports,SCULPT_TERRAIN_MAX_LEVEL,createSculptTerrain,sculptDemo,applySculptStroke,applySculptWaterStroke,setSculptWaterAnimation,sculptBrushFootprint,applySculptNavigationBlockStroke,appendSculptNavigationAllowedCorridor,removeSculptNavigationAllowedCorridorAt,sculptWaterAt,serializeSculptTerrain,importSculptTerrain,sculptHeightAt,sculptFaces,appendSculptSphere,removeSculptSphereAt,sculptSphereAt,sculptSphereDisplacementAt,sculptTerrainRampProjections,appendSculptTerrainRamp,removeSculptTerrainRampAt} from './world/sculpt-height-model.js?rev=terrain-sixteen-author-maps-three-v1-repaired-20261115-living-water-author-atlas-v1-nav-brush-20261130';
-import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-foreground-water-c4-status-north-c5-depth-c6-plane-c7-multi-c8-core-boundary-c9-existing-maps-c10-organic-water-shore-20261130-editor-brush-perf-20261130';
+import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS,sculptCanPatchNativeDryTerrain,patchSculptNativeDryRaster} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-foreground-water-c4-status-north-c5-depth-c6-plane-c7-multi-c8-core-boundary-c9-existing-maps-c10-organic-water-shore-20261130-editor-brush-perf-20261130-dry-band';
 import {RELIEF_PRESETS,normalizeReliefSettings,normalizeWorldOrganicReliefV1} from './world/world-organic-relief-v1.js?rev=per-area-v1';
 import {loadAnimatedSurfaceAtlas,SURFACE_RENDER_FPS} from './render/animated-surface-sprites-v1.js';
 import {SCULPT_WATER_MATERIAL_IDS,DEFAULT_SCULPT_WATER_MATERIAL,sculptWaterMaterialCells} from './world/sculpt-water-materials-v1.js';
@@ -1078,21 +1078,39 @@ function sculptGroundExactKey(input){
     ribbonTextures.water?.texture,ribbonTextures.road?.texture,sphereWallImages.grass,sphereWallImages.earth,...paintRefs];
   return {keys,paintRefs};
 }
+let nativeDryRasterPatches=0;
+function nativeDryBrushActive(){
+  return drawing&&!navigationTesting&&!objectEditing&&!surfaceEditing&&!activeInteriorId&&
+    !sculptWorldCurrentInterior()&&!sculptPlayActive&&
+    ['raise','dig','flatten','smooth','plateau'].includes(selectedMode)&&
+    sculptCanPatchNativeDryTerrain(terrain,{organicReliefPreview:currentOrganicReliefPreview(),paintSurface:surface,overlays:ribbonTextures});
+}
 function navigationBackground(){
   const inputs=sculptGroundInputs(terrain,surface,currentTexture,displayedBaseMaterialId(),currentOrganicReliefPreview(),Boolean(decorativeFringe));
   const {signature,scale}=inputs;
-  const same=navTerrainCache&&navTerrainCache.terrain===terrain&&
-    navTerrainCache.texture===currentTexture&&navTerrainCache.signature===signature&&
+  const sameGround=navTerrainCache&&navTerrainCache.texture===currentTexture&&navTerrainCache.signature===signature&&
     navTerrainCache.waterTexture===ribbonTextures.water?.texture&&
     navTerrainCache.roadTexture===ribbonTextures.road?.texture&&
     navTerrainCache.paintSurface===surface&&
     navTerrainCache.fringePresent===Boolean(decorativeFringe)&&navTerrainCache.scale===scale;
-  if(same)return navTerrainCache;
+  if(sameGround&&navTerrainCache.terrain===terrain)return navTerrainCache;
+  if(sameGround&&nativeDryBrushActive()&&!navTerrainCache.preloaded&&!navTerrainCache.waterMask){
+    const old=navTerrainCache;
+    const patched=patchSculptNativeDryRaster(old.image.getContext('2d'),old.terrain,sculptGroundRenderOptions(inputs,null));
+    if(patched){nativeDryRasterPatches++;navTerrainCache={...old,terrain,result:patched};return navTerrainCache;}
+  }
   const prepared=sculptPlayActive?sculptNeighborGround.take(sculptGroundExactKey(inputs).keys):null;
   if(prepared){navTerrainCache={...prepared,preloaded:true};return navTerrainCache;}
   terrainRasterBuilds++;
   navTerrainCache=buildSculptGroundRaster(inputs);
   return navTerrainCache;
+}
+function sculptGroundRenderOptions(inputs,waterMask){
+  const {visualTerrain:terrain,visualSurface:surface,texture,materialId,organicReliefPreview,rockPalette}=inputs;
+  return {terrain,material:activeSculptMaterialRegistry().require(materialId,'surface'),texture,
+    rockPalette,cliffAtlas:cliffAtlasImage,cliffHD:cliffHDImage,cliffMoss:$('rock-moss')?.checked,
+    overlays:ribbonTextures,sphereWallImages,paintSurface:surface,paintImages:surfacePaintImages,
+    ambientOcclusionPct:currentSculptLighting()?.ambientOcclusionPct??null,waterMask,drawOuterSouthRim:false,organicReliefPreview};
 }
 function buildSculptGroundRaster(inputs){
   const {visualTerrain:terrain,visualSurface:surface,texture:currentTexture,materialId,organicReliefPreview,fringePresent,rockPalette,signature,scale}=inputs;
@@ -1103,19 +1121,11 @@ function buildSculptGroundRaster(inputs){
   const imageContext=raster.getContext('2d',{alpha:true});
   imageContext.scale(scale,scale);
   imageContext.translate(paddingX,paddingY);
-  const material=activeSculptMaterialRegistry().require(materialId,'surface');
   const waterMask=livingWaterControls&&ribbonTextures.water?.living&&ribbonTextures.water.visible&&terrainHasWater(terrain)?document.createElement('canvas'):null;
   if(waterMask){waterMask.width=Math.ceil(raster.width/scale);waterMask.height=Math.ceil(raster.height/scale);}
   const waterMaskContext=waterMask?.getContext('2d');
   waterMaskContext?.translate(paddingX,paddingY);
-  const result=drawSculptTerrain(imageContext,{terrain,material,texture:currentTexture,
-    rockPalette,cliffAtlas:cliffAtlasImage,cliffHD:cliffHDImage,
-    cliffMoss:$('rock-moss')?.checked,
-    overlays:ribbonTextures,
-     sphereWallImages,
-    paintSurface:surface,paintImages:surfacePaintImages,
-    ambientOcclusionPct:currentSculptLighting()?.ambientOcclusionPct??null,
-    waterMask:waterMaskContext,drawOuterSouthRim:false,organicReliefPreview});
+  const result=drawSculptTerrain(imageContext,sculptGroundRenderOptions(inputs,waterMaskContext));
   // Pre-#468 paint order: cache one native terrain raster, then draw
   // objects/actors normally. Never build an extra cliff alpha overlay.
   return {terrain,texture:currentTexture,signature,
@@ -1605,7 +1615,7 @@ function draw(){
   // Tester, project only the background texture, not standing actor sprites.
   if(!navigationTesting)ctx.transform(1,view.shear,0,view.pitch,0,0);
   let result;
-  if(navigationTesting||objectEditing||!drawing||navTerrainCache?.terrain===terrain){
+  if(navigationTesting||objectEditing||!drawing||navTerrainCache?.terrain===terrain||nativeDryBrushActive()){
     // Reuse the EXISTING terrain-only raster while editing object placements.
     // The ground doesn't change during a drag: mobile pointermove now paints
     // just a cached background plus live objects, never 36x24 tile effects.
@@ -7089,7 +7099,7 @@ window.__sculptLabProbe=(screenPoint=null)=>Object.freeze({
   rampPreviewValid:rampPreviewValidForProbe(),
   sphereMaterialAssets:{rock:cliffHDLoaded,grass:!!sphereWallImages.grass,
     earth:!!sphereWallImages.earth},
-  terrainRasterBuilds,cachedGround:!!navTerrainCache,
+  terrainRasterBuilds,nativeDryRasterPatches,cachedGround:!!navTerrainCache,
   sphereGuideVisible:!spherePreviewDismissed&&selectedMode.startsWith('sphere-')&&
     ($('precision-mode').checked?!!precisionCell:!!hoverCell),
   summitRatio:Number($('sphere-summit-ratio').value)/100,
