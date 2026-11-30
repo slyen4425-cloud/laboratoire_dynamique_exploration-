@@ -537,13 +537,13 @@ function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.hei
 // Preview uses the EXACT same footprint weights as applySculptStroke.
 // Each tinted tile is a cell that a click here would really affect.
 export function drawSculptBrushPreview(ctx,{terrain,points=[],radius=3,edgeSoftness=0,
-  mode='dig',target=3,strength=1,shape='circle',rockRoundness=null,tile=SCULPT_TILE,zoom=1,waterMaterialId=null}={}){
+  mode='dig',target=3,strength=1,shape='circle',rockRoundness=null,tile=SCULPT_TILE,zoom=1,waterMaterialId=null,candidateTerrain=null}={}){
   if(!ctx||!terrain||!points.length)return Object.freeze({cells:0,centerHeight:null});
   const marks=sculptBrushFootprint(terrain,{points,radius,edgeSoftness,mode,shape});
   const waterMode=mode.startsWith('water-');
-  const candidate=waterMode
+  const candidate=candidateTerrain??(waterMode
     ?applySculptWaterStroke(terrain,{points,radius,edgeSoftness,mode,target,strength,shape,waterMaterialId})
-    :applySculptStroke(terrain,{points,radius,edgeSoftness,mode,target,strength,shape,rockRoundness});
+    :applySculptStroke(terrain,{points,radius,edgeSoftness,mode,target,strength,shape,rockRoundness}));
   const w=tile.width,h=tile.height,rise=tile.rise;
   const beforeMaterials=mode==='water-paint'?sculptWaterMaterialCells(terrain):null;
   const afterMaterials=mode==='water-paint'?sculptWaterMaterialCells(candidate):null;
@@ -593,11 +593,11 @@ export function drawSculptBrushPreview(ctx,{terrain,points=[],radius=3,edgeSoftn
 // A single read-only pixel boundary for BOTH authored WorldSurface clipping
 // and translucent raised-ground altitude lighting. It never changes geometry
 // or applies the same opacity twice on neighboring cells.
-export function sculptPaintCellBoundsV1(ctx,x,y,w,h){
+export function sculptPaintCellBoundsV1(ctx,x,y,w,h,knownTransform=undefined){
   // At DPR=1.5, for example, a logical y=21 is between device pixels.
   // Rounding both neighboring edges once closes seams without any overscan.
   // Sheared editor views retain the historic logical-coordinate fallback.
-  const transform=typeof ctx.getTransform==='function'?ctx.getTransform():null;
+  const transform=knownTransform===undefined?(typeof ctx.getTransform==='function'?ctx.getTransform():null):knownTransform;
   if(transform&&Number.isFinite(transform.a)&&Number.isFinite(transform.d)&&
      Number.isFinite(transform.e)&&Number.isFinite(transform.f)&&
      Math.abs(transform.b)<1e-9&&Math.abs(transform.c)<1e-9&&
@@ -1085,6 +1085,9 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
     !organicWetCornerRoadProtected(paintSurface,col,row,w,h);
   const safeDryBevel=(col,row,x,y)=>nativeSafe(col,row,x,y)&&organicRock&&!cliffMoss&&
     (!zones.length||paintZonesReady)?organicDryCornerPlan(terrain,col,row,wetReliefSettings):[];
+  // The native row painter preserves the caller's transform. Read its
+  // device matrix once rather than allocating one DOMMatrix per tile.
+  const topTransform=typeof ctx.getTransform==='function'?ctx.getTransform():null;
   for(let row=0;row<terrain.height;row++){
     // Draw all top surfaces of a row first, then contiguous wall runs.
     // A 6-cell cliff has one curved foot, not six square block bottoms.
@@ -1094,7 +1097,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
       // Exactly the same device-pixel boundary as the authored paint. A
       // fractional unsnapped or overscanned grass rectangle can otherwise
       // repaint a pixel already owned by the adjacent painted top.
-      const topBounds=sculptPaintCellBoundsV1(ctx,x,y,w,h);
+      const topBounds=sculptPaintCellBoundsV1(ctx,x,y,w,h,topTransform);
       ctx.fillStyle=pattern??baseColor;
       ctx.fillRect(topBounds.x,topBounds.y,topBounds.width,topBounds.height);
       waterMask?.clearRect(x,y,w+.6,h+.6);
