@@ -17,6 +17,10 @@ if(!/^[a-f0-9]{40}$/.test(sha||''))throw Error('Missing immutable source SHA');
 const actualSha=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 if(actualSha!==sha)throw Error('Chromium source SHA mismatch: '+actualSha+' != '+sha);
 const root=process.cwd();
+// The checked-out source contains the approved ZIP, not generated atlases.
+// Use the same deterministic build as the canonical terrain browser gate.
+const {buildLivingWaterAtlases}=await import('./build-living-water-atlases.mjs');
+buildLivingWaterAtlases(root);
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript',
   '.css':'text/css','.json':'application/json','.svg':'image/svg+xml',
   '.png':'image/png','.webp':'image/webp','.ico':'image/x-icon'};
@@ -279,7 +283,7 @@ try{
    const {drawSculptTerrain,drawSculptLivingWaterLayer,SCULPT_TILE}=await import('/src/render/sculpt-height-renderer.js');
    const {loadAnimatedSurfaceAtlas}=await import('/src/render/animated-surface-sprites-v1.js');
    const {resolveSculptCliffHDUrl}=await import('/src/render/sculpt-cliff-hd.js');
-   await loadAnimatedSurfaceAtlas('water.clear_blue',()=>new Image());
+   if(!await loadAnimatedSurfaceAtlas('water.clear_blue',()=>new Image()))throw Error('Canonical water atlas failed to load');
    const rock=new Image();rock.src=resolveSculptCliffHDUrl();await rock.decode();
    const W=16,H=16,waterLevels=Array(W*H).fill(-1);
    for(const [x,y] of [[3,4],[4,4],[3,5]])waterLevels[y*W+x]=3;
