@@ -647,32 +647,67 @@ function sculptPreparedStroke(feature,level,rise){
 // Conservative per-segment bounding boxes instead of the bounding rectangle
 // of the whole stroke. A long winding stroke is no longer sent to unrelated
 // cells. The margin covers both the feather and fractional device snapping.
+// Only a decoded, static, entirely opaque image may replace its underlay.
+// Alpha-bearing and animated user textures keep their existing layered path.
+const opaqueSculptImages=new WeakMap();
+function sculptOpaqueStaticImage(img){
+  if(typeof HTMLImageElement==='undefined'||!(img instanceof HTMLImageElement)||!img.complete)return false;
+  if(opaqueSculptImages.has(img))return opaqueSculptImages.get(img);
+  let opaque=false;
+  try{
+    const w=img.naturalWidth,h=img.naturalHeight;
+    if(w&&h&&w*h<=4194304){
+      const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+      const g=canvas.getContext('2d',{willReadFrequently:true});
+      g.drawImage(img,0,0);
+      const data=g.getImageData(0,0,w,h).data;opaque=true;
+      for(let i=3;i<data.length;i+=4)if(data[i]!==255){opaque=false;break;}
+    }
+  }catch{/* CORS or unreadable texture: preserve normal paint. */}
+  opaqueSculptImages.set(img,opaque);return opaque;
+}
+function sculptSegmentCoversCell(a,b,col,row,w,h,radius){
+  // The convex round capsule is contained in both brush shapes. Checking
+  // all four expanded corners proves coverage without guessing at joins.
+  if(radius<=0)return false;
+  const dx=b.x-a.x,dy=b.y-a.y,d=dx*dx+dy*dy;
+  for(const x of [col*w-1,(col+1)*w+1])for(const y of [row*h-1,(row+1)*h+1]){
+    const t=d?Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/d)):0;
+    if((x-a.x-t*dx)**2+(y-a.y-t*dy)**2>radius*radius)return false;
+  }
+  return true;
+}
 const sculptStrokeBuckets=new WeakMap();
 function sculptStrokeCellIndices(feature,terrain,w,h){
   const immutable=Object.isFrozen(feature)&&Object.isFrozen(feature.points);
   const key=[terrain.width,terrain.height,w,h].join(':');
   const cached=immutable?sculptStrokeBuckets.get(feature):null;
-  if(cached?.key===key)return cached.indices;
-  const reach=feature.width/2+6,indices=new Set();
+  if(cached?.key===key)return cached;
+  const reach=feature.width/2+6,indices=new Set(),covered=new Set();
   for(let i=1;i<feature.points.length;i++){
     const a=feature.points[i-1],b=feature.points[i];
     const minx=Math.max(0,Math.floor((Math.min(a.x,b.x)-reach)/w));
     const maxx=Math.min(terrain.width-1,Math.floor((Math.max(a.x,b.x)+reach)/w));
     const miny=Math.max(0,Math.floor((Math.min(a.y,b.y)-reach)/h));
     const maxy=Math.min(terrain.height-1,Math.floor((Math.max(a.y,b.y)+reach)/h));
-    for(let row=miny;row<=maxy;row++)for(let col=minx;col<=maxx;col++)indices.add(row*terrain.width+col);
+    for(let row=miny;row<=maxy;row++)for(let col=minx;col<=maxx;col++){
+      const i=row*terrain.width+col;indices.add(i);
+      if(!covered.has(i)&&sculptSegmentCoversCell(a,b,col,row,w,h,feature.width/2-3))covered.add(i);
+    }
   }
-  if(immutable)sculptStrokeBuckets.set(feature,{key,indices});
-  return indices;
+  const entry={key,indices,covered};
+  if(immutable)sculptStrokeBuckets.set(feature,entry);
+  return entry;
 }
 // Canonical WorldSurface strokes are rasterized on top of sculpt terrain.
-function sculptPaintByCell(ctx,terrain,tile,surface,paintImages){
+function sculptPaintByCell(ctx,terrain,tile,surface,paintImages,{replaceOpaqueZones=false}={}){
   if(!surface||!paintImages)return ()=>0;
   const features=[...(surface.zones??[]),...(surface.routes??[])];
   if(!features.length)return ()=>0;
   const {width:w,height:h,rise}=tile;
   const buckets=new Array(terrain.width*terrain.height);
-  const patterns=new Map();
+  const patterns=new Map(),replacements=new Map();
+  const zoneSet=new Set(surface.zones??[]);
   const drawBorders=roadBorderCellPainter(ctx,terrain,tile,surface.routes??[],paintImages);
   for(const feature of features){
     const img=paintImages.get(feature.materialId);
@@ -684,14 +719,22 @@ function sculptPaintByCell(ctx,terrain,tile,surface,paintImages){
       patterns.set(feature.materialId,pattern);
     }
     if(!patterns.get(feature.materialId))continue;
-    for(const i of sculptStrokeCellIndices(feature,terrain,w,h)){
+    const {indices,covered}=sculptStrokeCellIndices(feature,terrain,w,h);
+    const opaque=replaceOpaqueZones&&zoneSet.has(feature)&&sculptOpaqueStaticImage(img);
+    for(const i of indices){
       if(!buckets[i])buckets[i]=[];
-      buckets[i].push(feature);
+      if(opaque&&covered.has(i)){
+        // Last fully covering opaque zone owns this cell's ground. Earlier
+        // paint is invisible here; keep all later transitions and roads.
+        replacements.set(i,{pattern:patterns.get(feature.materialId),skipped:buckets[i].length+1+(replacements.get(i)?.skipped??0)});
+        buckets[i]=[];
+      }else buckets[i].push(feature);
     }
   }
-  return (col,row,level,x,y)=>{
-    const items=buckets[row*terrain.width+col]??[];
-    if(!items.length&&!drawBorders?.hasCell(col,row))return 0;
+  const paint=(col,row,level,x,y)=>{
+    const index=row*terrain.width+col,items=buckets[index]??[];
+    const skipped=replacements.get(index)?.skipped??0;
+    if(!items.length&&!drawBorders?.hasCell(col,row))return skipped;
     // Base and paint share exactly the same device-pixel ownership. The
     // former opaque underpaint on join strips caused a brown grid: 100%
     // material at every seam versus 95% in the authored stroke interior.
@@ -732,8 +775,10 @@ function sculptPaintByCell(ctx,terrain,tile,surface,paintImages){
       ctx.lineWidth=feature.width;ctx.globalAlpha=.95;ctx.stroke();
     }
     drawBorders?.(col,row,level);
-    ctx.restore();return items.length;
+    ctx.restore();return items.length+skipped;
   };
+  paint.baseAt=(col,row)=>replacements.get(row*terrain.width+col)?.pattern??null;
+  return paint;
 }
 
 // V54: same per-cell authored visual profile now also rounds the GRASS
@@ -1110,7 +1155,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
   let waterCells=0,roadCells=0,faceRuns=0;
   const waterPatterns=new Map();
   // R14: square height tops do not use legacy roundness visual profiles.
-  const drawPaint=sculptPaintByCell(ctx,terrain,tile,paintSurface,paintImages);
+  const drawPaint=sculptPaintByCell(ctx,terrain,tile,paintSurface,paintImages,{replaceOpaqueZones:true});
   // The flat baseColor backing is visible BELOW raised tiles at the south
   // boundary. In a snow-painted WorldSurface that formerly exposed forest
   // green (#536247), even though every playable tile was covered in snow.
@@ -1120,11 +1165,14 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
   // This is the existing paint renderer, not a new surface/texture authority.
   if(paintSurface?.zones?.length&&paintImages){
     const paintBacking=sculptPaintByCell(ctx,terrain,tile,
-      {...paintSurface,zones:paintSurface.zones,routes:[]},paintImages);
+      {...paintSurface,zones:paintSurface.zones,routes:[]},paintImages,{replaceOpaqueZones:true});
     for(let row=0;row<terrain.height;row++)
       for(let col=0;col<terrain.width;col++)
-        if(terrain.levels[row*terrain.width+col]>0)
+        if(terrain.levels[row*terrain.width+col]>0){
+          const replacement=paintBacking.baseAt?.(col,row);
+          if(replacement){const b=sculptPaintCellBoundsV1(ctx,col*w,row*h,w,h);ctx.fillStyle=replacement;ctx.fillRect(b.x,b.y,b.width,b.height);}
           paintBacking(col,row,0,col*w,row*h);
+        }
   }
   let paintedCells=0,organicWetContacts=0,organicWetCorners=0,organicNativeEdges=0,organicDryCorners=0;
   const wetReliefSettings=organicReliefPreview?normalizeReliefSettings(organicReliefPreview):null;
@@ -1151,8 +1199,13 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
       // fractional unsnapped or overscanned grass rectangle can otherwise
       // repaint a pixel already owned by the adjacent painted top.
       const topBounds=sculptPaintCellBoundsV1(ctx,x,y,w,h,topTransform);
-      ctx.fillStyle=pattern??baseColor;
-      ctx.fillRect(topBounds.x,topBounds.y,topBounds.width,topBounds.height);
+      const replacement=drawPaint.baseAt?.(col,row);
+      if(replacement){ctx.fillStyle=replacement;
+        ctx.fillRect(topBounds.x,topBounds.y,topBounds.width,topBounds.height);
+      }else{
+        ctx.fillStyle=pattern??baseColor;
+        ctx.fillRect(topBounds.x,topBounds.y,topBounds.width,topBounds.height);
+      }
       waterMask?.clearRect(x,y,w+.6,h+.6);
       ctx.fillStyle=color(['rgba(255,255,255,.035)','rgba(0,0,0,.025)',
         'rgba(0,0,0,.01)'],col,row,2);
