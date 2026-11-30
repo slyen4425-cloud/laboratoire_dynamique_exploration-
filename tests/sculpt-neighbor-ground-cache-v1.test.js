@@ -26,3 +26,17 @@ test('ground speculation is single-entry, bounded and pruned by current neighbor
  c.prune([a]);assert.equal(c.stats().bytes,0);assert.equal(c.take([b]),null);
  assert.equal(c.stats().rejected,2);
 });
+
+test('null bitmap is a legitimate exact ground key, unrelated source draws cannot consume it',()=>{
+ const cache=createSculptNeighborGroundCacheV1();
+ const destination={},source={},surface={},grass={},raster={image:{}};
+ const keys=[destination,surface,null,'organic',1];
+ cache.prepare(keys,{bytes:1000,cells:20,build:()=>raster,now:()=>0});
+ assert.equal(cache.take([source,surface,grass,'organic',1]),null);
+ assert.equal(cache.stats().lastMismatch,null);
+ assert.equal(cache.take([destination,surface,grass,'organic',1]),null);
+ assert.deepEqual(cache.stats().lastMismatch,['texture']);
+ assert.equal(cache.take(keys),raster);
+ assert.equal(cache.stats().lastMismatch,null);
+ assert.equal(cache.stats().hits,1);
+});
