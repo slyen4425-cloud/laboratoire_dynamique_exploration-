@@ -8,7 +8,7 @@ import {objectDefinitionCatalogV1} from '../src/objects/object-definition-catalo
 const message={enabled:true,action:'message',label:'Fouiller',message:'La caisse est vide.',radius:64,once:false};
 const reward={...message,action:'reward',once:true,currency:10,items:[{itemId:'test-item-reference',quantity:2}]};
 test('legacy unchanged and only selected placement carries authored interaction',()=>{
- const catalog={get:id=>id==='fixture'?{id,kind:'decoration',schemaVersion:1,baseSize:{width:32,height:32}}:null};
+ const catalog={get:id=>id==='fixture'?{id,kind:'decor',schemaVersion:1,baseSize:{width:32,height:32}}:null};
  const a=normalizeWorldObjectPlacement({id:'fixture-a',objectDefinitionId:'fixture',transform:{x:40,y:50}},0,catalog);
  const b=normalizeWorldObjectPlacement({...a,id:'fixture-b'},1,catalog);
  assert.equal(Object.hasOwn(a.overrides,'interaction'),false);
