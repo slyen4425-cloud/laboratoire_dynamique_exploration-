@@ -28,3 +28,20 @@ test('reward contracts reject repeated grant, duplicate IDs, invalid quantity, a
  assert.equal(normalize(null),null);
  assert.deepEqual(normalize(message),message);
 });
+
+import {nearestSculptObjectInteractionV1,objectInteractionPreviewV1,objectInteractionKeyV1} from '../src/play/sculpt-object-interaction-runtime-v1.js';
+test('nearest interaction respects radius, actual altitude and separate placement identities',()=>{
+ const player={x:50,y:50};
+ const object=(id,x,y,interaction=reward)=>({id,transform:{x,y},overrides:{interaction}});
+ const a=object('a',60,50),b=object('b',70,50),above=object('above',51,50),far=object('far',150,50);
+ const consumed=new Set(),opts={areaId:'zone-a',consumed,sampleLevel:x=>x===51?5:2};
+ assert.equal(nearestSculptObjectInteractionV1([far,b,above,a],player,opts),a);
+ const result=objectInteractionPreviewV1(a,opts);
+ assert.deepEqual(result,{message:reward.message,currency:10,items:reward.items});
+ assert.equal(objectInteractionPreviewV1(a,opts),null);
+ assert.equal(nearestSculptObjectInteractionV1([a,b],player,opts),b);
+ assert.equal(nearestSculptObjectInteractionV1([a],player,{...opts,areaId:'zone-b'}),a);
+ assert.notEqual(objectInteractionKeyV1('a:b','c'),objectInteractionKeyV1('a','b:c'));
+ assert.equal(objectInteractionPreviewV1(object('note',60,50,message),opts).message,message.message);
+ assert.equal(objectInteractionPreviewV1(object('note',60,50,message),opts).message,message.message);
+});
