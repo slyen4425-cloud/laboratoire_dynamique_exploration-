@@ -148,6 +148,38 @@ try{
    worldEntry.worldArea!=='none')
    throw Error('Native HTTPS 2.5D screenshot has no drawn terrain: '+
      JSON.stringify({sha,pixels,screenshotProof,worldEntry,document:diagnostic,errors:issues.slice(-18)}));
+ // Real editor gesture on flat dry terrain, organic filter explicitly off.
+ // Report latency separately from the gameplay water/foam pixel checks.
+ await read(`(()=>{const q=id=>document.getElementById(id);
+   q('flat').click();
+   if(q('organic-relief-enabled').checked)q('organic-relief-enabled').click();
+   q('precision-mode').checked=false;q('precision-mode').dispatchEvent(new Event('change',{bubbles:true}));
+   q('quick-tool').value='raise';q('quick-tool').dispatchEvent(new Event('change',{bubbles:true}));
+   q('radius').value='1';q('radius').dispatchEvent(new Event('input',{bubbles:true}));
+   q('fit').click();})()`);
+ await sleep(250);
+ const brushFixture=await read(`(()=>{const c=document.querySelector('#sculpt-canvas'),r=c.getBoundingClientRect(),p=window.__sculptLabProbe();
+   const candidates=[];for(let y=.35;y<=.65;y+=.1)for(let x=.2;x<=.8;x+=.05){
+     const pt={x:r.x+r.width*x,y:r.y+r.height*y};
+     if(window.__sculptLabProbe(pt).probedCell&&document.elementFromPoint(pt.x,pt.y)===c)candidates.push(pt);
+   }
+   return {points:candidates,p:{objects:p.objects,wet:p.wetCells,spread:p.levelSpread,highest:p.highestLevel,undo:p.undoCount,organic:document.querySelector('#organic-relief-enabled').checked}};})()`);
+ if(brushFixture.p.wet||brushFixture.p.organic||brushFixture.p.spread!==1||brushFixture.points.length<5)
+   throw Error('Invalid flat dry brush fixture: '+JSON.stringify(brushFixture));
+ const pts=brushFixture.points.slice(0,8),latencies=[];
+ await send('Input.dispatchMouseEvent',{type:'mousePressed',x:pts[0].x,y:pts[0].y,button:'left',buttons:1,clickCount:1});
+ for(const pt of pts.slice(1)){
+   const t=performance.now();
+   await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:pt.x,y:pt.y,button:'left',buttons:1});
+   await read('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))');
+   latencies.push(Math.round(performance.now()-t));
+ }
+ await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:pts.at(-1).x,y:pts.at(-1).y,button:'left',buttons:0,clickCount:1});
+ await sleep(150);
+ const brushResult=await read('(()=>{const p=window.__sculptLabProbe();return {highest:p.highestLevel,undo:p.undoCount,wet:p.wetCells,cached:p.cachedGround};})()');
+ if(brushResult.highest<=brushFixture.p.highest||brushResult.undo!==brushFixture.p.undo+1||brushResult.wet||!brushResult.cached)
+   throw Error('Flat dry editor brush regression: '+JSON.stringify({brushFixture,brushResult,latencies}));
+ console.log('GREEN flat dry editor actual brush, organic OFF, single undo, cached release',JSON.stringify({brushResult,latencies}));
  // Also prove that Jouer really boots the SAME 2.5D Canvas and native
  // navigation owner, with no Builder controls and a resumable checkpoint.
  const gameWorld=serializeWorldBuilderDraft(
