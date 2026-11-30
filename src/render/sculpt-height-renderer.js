@@ -925,7 +925,7 @@ export function sculptNativeDryRowBounds(terrain,row,tile=SCULPT_TILE){
   let lo=16,hi=0;
   for(let i=start;i<start+w;i++){lo=Math.min(lo,terrain.levels[i]);hi=Math.max(hi,terrain.levels[i]);}
   if(row+1<terrain.height)for(let i=start+w;i<start+2*w;i++)lo=Math.min(lo,terrain.levels[i]);
-  return {minY:row*h-hi*rise,maxY:(row+1)*h-lo*rise};
+  return {minY:row*h-hi*rise-2,maxY:(row+1)*h-lo*rise+2};
 }
 export function sculptNativeDryDirtyBand(before,after,tile=SCULPT_TILE){
   if(!before||!after||before.width!==after.width||before.height!==after.height)return null;
@@ -948,8 +948,11 @@ export function sculptCanPatchNativeDryTerrain(terrain,{organicReliefPreview=nul
     !terrain.spheres?.length&&!terrain.ramps?.length&&
     terrain.waterLevels?.every(v=>v<0);
 }
-// Existing raster and renderer are the only visual authority. The clip is in
-// exact device pixels; all intersecting rows replay in their original order.
+// Existing raster and renderer remain the only visual authority. Do not
+// install a Canvas clip over the cliff paths: Chromium may rasterize a
+// clipped gradient/path differently from the identical unclipped command.
+// Render into a padded scratch band, then copy its integer device pixels.
+const nativeDryScratchByContext=new WeakMap();
 export function patchSculptNativeDryRaster(ctx,before,options){
   const after=options.terrain;
   if(!sculptCanPatchNativeDryTerrain(before,options)||!sculptCanPatchNativeDryTerrain(after,options)||
@@ -957,18 +960,42 @@ export function patchSculptNativeDryRaster(ctx,before,options){
   const band=sculptNativeDryDirtyBand(before,after,options.tile??SCULPT_TILE);
   if(!band)return null;
   const m=ctx.getTransform();
-  if(m.b||m.c||m.d<=0)return null;
+  if(m.b||m.c||m.d<=0||m.a<=0)return null;
   const top=Math.max(0,Math.floor(band.minY*m.d+m.f));
   const bottom=Math.min(ctx.canvas.height,Math.ceil(band.maxY*m.d+m.f));
   if(bottom<=top)return null;
+  const guard=Math.ceil(2*(options.tile??SCULPT_TILE).height*m.d)+4;
+  const renderTop=Math.max(0,top-guard);
+  const renderBottom=Math.min(ctx.canvas.height,bottom+guard);
+  let scratch=nativeDryScratchByContext.get(ctx);
+  if(!scratch){
+    const doc=ctx.canvas.ownerDocument??(typeof document==='undefined'?null:document);
+    if(!doc?.createElement)return null;
+    const canvas=doc.createElement('canvas');
+    const attributes=ctx.getContextAttributes?.();
+    const g=canvas.getContext('2d',{alpha:true,willReadFrequently:attributes?.willReadFrequently===true,colorSpace:attributes?.colorSpace??'srgb'});
+    if(!g)return null;
+    scratch={canvas,g};nativeDryScratchByContext.set(ctx,scratch);
+  }
+  const {canvas,g}=scratch;
+  if(canvas.width!==ctx.canvas.width)canvas.width=ctx.canvas.width;
+  if(canvas.height!==renderBottom-renderTop)canvas.height=renderBottom-renderTop;
+  g.setTransform(1,0,0,1,0,0);
+  g.clearRect(0,0,canvas.width,canvas.height);
+  g.globalAlpha=1;g.globalCompositeOperation='source-over';
+  g.imageSmoothingEnabled=ctx.imageSmoothingEnabled;
+  g.imageSmoothingQuality=ctx.imageSmoothingQuality;
+  g.setTransform(m.a,m.b,m.c,m.d,m.e,m.f-renderTop);
+  const result=drawSculptTerrain(g,{...options,nativeDryBand:{
+    minY:(renderTop-m.f)/m.d,maxY:(renderBottom-m.f)/m.d}});
   ctx.save();
   try{
     ctx.setTransform(1,0,0,1,0,0);
+    ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
     ctx.clearRect(0,top,ctx.canvas.width,bottom-top);
-    ctx.beginPath();ctx.rect(0,top,ctx.canvas.width,bottom-top);ctx.clip();
-    ctx.setTransform(m.a,m.b,m.c,m.d,m.e,m.f);
-    return drawSculptTerrain(ctx,{...options,nativeDryBand:{minY:(top-m.f)/m.d,maxY:(bottom-m.f)/m.d}});
+    ctx.drawImage(canvas,0,top-renderTop,canvas.width,bottom-top,0,top,canvas.width,bottom-top);
   }finally{ctx.restore();}
+  return result;
 }
 
 export function drawSculptTerrain(ctx,{terrain,material,texture=null,
