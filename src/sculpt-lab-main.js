@@ -3718,7 +3718,7 @@ function requestObjectInteractionState(){
 window.addEventListener('message',event=>{
  const data=event.data;
  if(event.origin!==window.location.origin||event.source!==window.parent||window.parent===window||
-    data?.schema!=='gensrpg.capture.v2.object-interaction.response.v1'||data.sessionId!==playOptions?.sessionId)return;
+    data?.schema!=='gensrpg.capture.v2.object-interaction.response.v1'||data.sessionId!==playOptions?.sessionId||typeof data.requestId!=='string')return;
  const isState=data.requestId===objectInteractionStateRequest,action=pendingObjectInteraction;
  if(!isState&&data.requestId!==action?.requestId)return;
  if(isState)objectInteractionStateRequest=null;else pendingObjectInteraction=null;
@@ -3733,7 +3733,7 @@ window.addEventListener('message',event=>{
   else{
    const reward=data.reward;
    showSculptObjectInteractionNotice(String(data.message??'Action enregistrée')+(reward?.currency?' · +'+reward.currency+' '+(data.currencyLabel??'pièces'):'')+(reward?.items?.length?' · +'+reward.items.reduce((n,x)=>n+x.quantity,0)+' objet(s)':''));
-   if(data.applied===true&&data.receipt?.areaId===action.areaId&&data.receipt?.objectId===action.objectId)
+   if(data.committed===true&&data.applied===true&&data.receipt?.areaId===action.areaId&&data.receipt?.objectId===action.objectId)
     window.dispatchEvent(new CustomEvent(EXPLORATION_OBJECT_INTERACTION_COMMITTED_V1,{detail:Object.freeze({sessionId:playOptions.sessionId,areaId:action.areaId,objectId:action.objectId})}));
   }
  }
