@@ -2058,6 +2058,8 @@ function navigationCellTop(col,row){
 function pickNavigationCell(event){
   const {x,y}=screenToWorldPoint(event),col=Math.floor(x/SCULPT_TILE.width);
   if(col<0||col>=terrain.width)return null;
+  const area=sculptInteriors.find(e=>e.area.id===activeInteriorId)?.area;
+  if(area&&!pointInWorldAreaBoundary(area,x,y))return null;
   // A painted tile is drawn above the terrain. In erase mode pick the last
   // visible painted tile first, not a different elevated cell underneath it.
   if(navigationMaskEditing==='normal')for(const ids of [terrain.navigationBlockedCells??[],terrain.navigationAllowedCells??[]]){
@@ -2773,6 +2775,10 @@ function stroke(event){
     if(next){precisionCell=next;hoverCell=next;updatePrecisionActions();}
     return;
   }
+  if(navigationMaskEditing&&!drawing){
+    if(event.pointerType!=='touch'){hoverCell=pickNavigationCell(event);scheduleDraw();}
+    return;
+  }
   // In mobile precision mode, slope preview still follows the fingertip
   // and mouse hover, unlike the other brushes requiring Apply.
   if(rampToolActive()&&!drawing){
@@ -2888,7 +2894,7 @@ function stop(event){
       if(event.type==='pointercancel'||event.type==='lostpointercapture'){
         status('Tracé de passage annulé.');scheduleDraw();return;
       }
-      const endCell=screenToCell(event)??gesture.last;
+      const endCell=pickNavigationCell(event)??gesture.last;
       const startCell=gesture.origin;
       if(startCell.x===endCell.x&&startCell.y===endCell.y){
         navAllowStart=startCell;
@@ -2911,7 +2917,12 @@ function stop(event){
     }
     if(event.type==='pointercancel'||event.type==='lostpointercapture')
       terrain=gesture.before;
-    else commitUndo(gesture.before);
+    else{
+      const end=pickNavigationCell(event),prev=gesture.last;
+      if(end){const count=Math.max(Math.abs(end.x-prev.x),Math.abs(end.y-prev.y));
+        if(count)terrain=applyNavigationZoneStroke(terrain,Array.from({length:count},(_,i)=>({x:Math.round(prev.x+(end.x-prev.x)*(i+1)/count)+.5,y:Math.round(prev.y+(end.y-prev.y)*(i+1)/count)+.5})));}
+      commitUndo(gesture.before);
+    }
     updateNavigationZoneCount();scheduleDraw();
     status(event.type==='pointercancel'?'Peinture navigation annulée.':
       'Zone de navigation modifiée · Annuler/Rétablir disponibles · Tester pour vérifier.');
