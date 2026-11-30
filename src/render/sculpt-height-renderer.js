@@ -8,6 +8,7 @@ import {drawSquareSurfaceStrokePath} from '../world/surface-brush-geometry.js';
 import {paintSculptRockDetails} from './sculpt-rock-detail.js';
 import {drawSculptCliffAtlas,cliffAtlasTheme} from './sculpt-cliff-atlas.js?rev=cliff-depth-v48';
 import {drawOrganicPilot,organicReliefPreviewBlockReason,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall,organicComplexProtectionBounds,organicProjectedCellProtected,organicDryCornerPlan,organicWaterSeparated,organicWaterForegroundCompatible,organicWaterDepthGroups,organicWaterPlaneLevel,clipOrganicWaterPlane,organicWaterPlanes} from './sculpt-organic-relief-v1.js?rev=editor-r5-existing-maps-c10-20261128';
+import {sculptOrganicWaterShorePlan,clipOrganicWaterShore,clipOrganicWaterRects,fillOrganicWaterRegion,drawOrganicWaterShore} from './sculpt-organic-water-shore-v1.js';
 import {sculptCliffHDLayers} from './sculpt-cliff-hd.js';
 import {sculptAltitudeVisualState} from './sculpt-altitude-visual.js?rev=hero-depth-v76-r13';
 import {sculptRoundedHillRegions,sculptHillRegionOutline,sculptClipRoundedHill} from './sculpt-hill-region-contour.js?rev=sculpt-whole-hill-v61';
@@ -407,12 +408,34 @@ function drawSculptShoreFoam(ctx,{terrain,col,row,x,y,w,h,rim,timeSeconds=null,f
 // Render a volume of water per authored surface cell. Actual submerged depth
 // is the difference between water surface elevation and land elevation.
 // One cell can dry out after raising its ground without deleting water data.
-function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.height,waterMask=null,waterPatterns=null,includeCells=null,part='all',wallBand=null}){
+function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.height,waterMask=null,waterPatterns=null,includeCells=null,part='all',wallBand=null,organicWater=null,nativeRowOrder=false}){
   if(!overlay?.visible||!terrain?.waterLevels)return 0;
   const {width:w,height:h,rise}=tile;
   const cells=overlay.living?sculptWaterMaterialCells(terrain):null;
   let count=0;
   const patterns=waterPatterns??new Map();
+  const organicCell=(plane,cell,rects)=>{
+    if(!rects?.length)return;
+    const id=cell.material,entry=overlay.materials?.get(id)??overlay;
+    const style=entry.material?.render??{},lava=id==='water.lava'||entry.material?.id==='water.lava';
+    if(!patterns.has(entry)){
+      const pattern=entry.texture&&ctx.createPattern?.(entry.texture,'repeat');
+      if(pattern?.setTransform&&typeof DOMMatrix!=='undefined')pattern.setTransform(new DOMMatrix().scale(.55));
+      patterns.set(entry,pattern);
+    }
+    const pattern=patterns.get(entry);
+    ctx.save();clipOrganicWaterShore(ctx,plane);clipOrganicWaterRects(ctx,rects);
+    const bounds=plane.materials.get(id).bounds;
+    const fill=()=>ctx.fillRect(bounds.minX,bounds.minY,bounds.maxX-bounds.minX,bounds.maxY-bounds.minY);
+    ctx.globalAlpha=.94;ctx.fillStyle=style.waterColor??'#39aee5';fill();
+    if(pattern){ctx.globalAlpha=.52;ctx.fillStyle=pattern;fill();}
+    if(overlay.living){ctx.globalAlpha=Math.min(.42,.08+cell.depth*.055);ctx.fillStyle=lava?'#52140d':'#102a51';fill();}
+    // Static authoring preview (while the ground raster is being rebuilt)
+    // uses exactly the same shore paths as the cached animation pass.
+    if(!waterMask)drawOrganicWaterShore(ctx,plane.materials.get(id),{foamPct:overlay.living?(terrain.waterFoamPct??60):60,rim:style.highlightColor??'#d7f8ff'});
+    ctx.restore();
+    if(waterMask){waterMask.save();clipOrganicWaterShore(waterMask,plane);waterMask.fillStyle='#fff';waterMask.globalAlpha=1;fillOrganicWaterRegion(waterMask,{rects});waterMask.restore();}
+  };
   for(let row=rowStart;row<rowEnd;row++)for(let col=0;col<terrain.width;col++){
     if(includeCells&&!includeCells.has(row*terrain.width+col))continue;
     const depth=sculptWaterAt(terrain,col,row);
@@ -437,6 +460,9 @@ function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.hei
     const visibleWall=sculptWaterSouthDrop(terrain,col,row)*rise;
     // Water surface, optionally textured from the canonical Material Registry.
     if(part!=='walls'){
+    const organicPlane=organicWater?.planes.get(surface),organic=organicPlane?.cells.get(row*terrain.width+col);
+    if(organic)organicCell(organicPlane,organic,nativeRowOrder?organic.nativeRects:organic.rects);
+    else{
     ctx.save();
     const shore=sculptWetShoreProfile(terrain,col,row,tile);
     if(shore.edges.length){
@@ -475,6 +501,7 @@ function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.hei
       waterMask.fillStyle='#fff';waterMask.fillRect(x,y,w,h);waterMask.restore();
     }
     }
+    }
     if(part==='surface')continue;
     // A cascade band shares the original full-height gradient; clip both
     // static and animated layers, never restart the gradient at each band.
@@ -502,6 +529,9 @@ function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.hei
     }
     if(wallBand){waterMask?.restore();ctx.restore();}
   }
+  if(nativeRowOrder&&organicWater&&part!=='walls')for(const plane of organicWater.planes.values())
+    for(let row=rowStart;row<rowEnd;row++)for(const {cell,rect} of plane.nativeExtras.get(row)??[])
+      if(!includeCells||includeCells.has(cell.i))organicCell(plane,cell,[rect]);
   return count;
 }
 // Preview uses the EXACT same footprint weights as applySculptStroke.
@@ -904,6 +934,8 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
   if(pattern?.setTransform&&typeof DOMMatrix!=='undefined')
     pattern.setTransform(new DOMMatrix().scale(.55));
   const totalWidth=terrain.width*w,totalHeight=terrain.height*h;
+  const organicWater=overlays.water?.visible?sculptOrganicWaterShorePlan(terrain,tile,organicReliefPreview):null;
+  const organicWaterShore=!!organicWater?.planes.size;
   let organicReliefBlocked='',organicRock=null,organicPaintTop=null,organicPaintedCells=0;
   // Reuse the native surface and road-border painter, with every route
   // projected only on its true authored height. No duplicate border algorithm.
@@ -951,7 +983,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
       }
       waterMask?.clearRect(0,-16*rise,totalWidth,totalHeight+16*rise);
       let behindCount=0;
-      const paintBaseWater=depthGroups?()=>{behindCount=drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,includeCells:depthGroups.behind});}:null;
+      const paintBaseWater=depthGroups?()=>{behindCount=drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,organicWater,includeCells:depthGroups.behind});}:null;
       const organicPlan=drawOrganicPilot(ctx,terrain,{...organicReliefPreview,surface:texture,surfaceColor:organicSurfaceColor,rock,paintTop:organicPaintTop,pinNorth,
         paintBaseWater,occlusionMask:depthGroups?waterMask:null});
       // Same native water owner, before and after the single organic land pass.
@@ -962,7 +994,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
         try{
           clipOrganicWaterPlane(ctx,terrain,organicPlan,waterPlane,clipOptions);
           if(waterMask)clipOrganicWaterPlane(waterMask,terrain,organicPlan,waterPlane,clipOptions);
-          planeCount=drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask});
+          planeCount=drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,organicWater});
         }finally{waterMask?.restore();ctx.restore();}
       }
       if(multiPlane&&overlays.water?.visible){
@@ -994,7 +1026,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
             const opts={...clipOptions,includeCells:ids,wetBounds};
             clipOrganicWaterPlane(ctx,terrain,organicPlan,level,opts);
             if(waterMask)clipOrganicWaterPlane(waterMask,terrain,organicPlan,level,opts);
-            return drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,waterPatterns:patterns,includeCells:ids,part,wallBand});
+            return drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,organicWater,waterPatterns:patterns,includeCells:ids,part,wallBand});
           }finally{waterMask?.restore();ctx.restore();}
         };
         // For vertical drops use the conservative lower depth of the
@@ -1004,10 +1036,10 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
           drawClipped(level,wallGroups.get(level),'walls',[level,level+1]);
         }
       }
-      const isolatedWaterCells=planeCount+behindCount+((separatedWater||foregroundWater||depthGroups)?drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,includeCells:depthGroups?.front??null}):0);
+      const isolatedWaterCells=planeCount+behindCount+((separatedWater||foregroundWater||depthGroups)?drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,organicWater,includeCells:depthGroups?.front??null}):0);
       return {faceCount:sculptFaces(terrain).length,faceRuns:0,outerCliffRuns:0,
         waterCells:isolatedWaterCells,roadCells:0,paintedCells:organicPaintedCells,sphereCount:0,terrainRampCount:0,
-        worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:true,organicReliefMode:'full',organicReliefSeparatedWater:separatedWater,organicReliefForegroundWater:foregroundWater,organicReliefDepthOrderedWater:!!depthGroups,organicReliefPlaneWater:waterPlane!==null,organicReliefMultiPlaneWater:multiPlane,organicReliefBlocked:''};
+        worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:true,organicReliefMode:'full',organicReliefSeparatedWater:separatedWater,organicReliefForegroundWater:foregroundWater,organicReliefDepthOrderedWater:!!depthGroups,organicReliefPlaneWater:waterPlane!==null,organicReliefMultiPlaneWater:multiPlane,organicWaterShore,organicReliefBlocked:''};
     }
   }
   // The outer cliff is deliberately disabled in the canonical 2.5D editor
@@ -1133,7 +1165,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
     // Painter order: water belongs to its own absolute-height layer. Paint it
     // before the next (foreground) land row, never over every finished cliff.
     waterCells+=drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,
-      rowStart:row,rowEnd:row+1,waterMask,waterPatterns});
+      rowStart:row,rowEnd:row+1,waterMask,waterPatterns,organicWater,nativeRowOrder:true});
   }
 
   // Outside-world front rim is a V50 HD cliff, not untextured baseColor.
@@ -1171,7 +1203,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
     if(drawSculptRamp(ctx,ramp,terrain,{
       tileWidth:w,tileHeight:h,rise,texture,baseColor}))terrainRampCount++;
   }
-  return {faceCount:faces.length,faceRuns,outerCliffRuns:outerSouthRuns.length,waterCells,roadCells,paintedCells,sphereCount,terrainRampCount,worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:organicWetContacts>0||organicNativeEdges>0,organicReliefMode:'native',organicReliefFallbackReason:organicReliefPreview?(organicReliefBlocked||(!terrain.levels.some(z=>z!==terrain.levels[0])?'Terrain sans différence de hauteur':'')):'',organicReliefDryCornerCount:organicDryCorners,organicReliefNativeEdgeCount:organicNativeEdges,organicReliefPatchCount:0,organicReliefSegmentCount:0,organicReliefWetContactCount:organicWetContacts,organicReliefWetCornerCount:organicWetCorners,organicReliefBlocked:organicWetContacts||organicNativeEdges?'':organicReliefBlocked||'Aucun bord de relief à traiter'};
+  return {faceCount:faces.length,faceRuns,outerCliffRuns:outerSouthRuns.length,waterCells,roadCells,paintedCells,sphereCount,terrainRampCount,worldWidth:totalWidth,worldHeight:totalHeight,organicWaterShore,organicReliefActive:organicWetContacts>0||organicNativeEdges>0,organicReliefMode:'native',organicReliefFallbackReason:organicReliefPreview?(organicReliefBlocked||(!terrain.levels.some(z=>z!==terrain.levels[0])?'Terrain sans différence de hauteur':'')):'',organicReliefDryCornerCount:organicDryCorners,organicReliefNativeEdgeCount:organicNativeEdges,organicReliefPatchCount:0,organicReliefSegmentCount:0,organicReliefWetContactCount:organicWetContacts,organicReliefWetCornerCount:organicWetCorners,organicReliefBlocked:organicWetContacts||organicNativeEdges?'':organicReliefBlocked||'Aucun bord de relief à traiter'};
 }
 
 // Only the animated surface and real shore contacts; clipping is performed by
@@ -1257,7 +1289,30 @@ function fillPreparedWetRegion(ctx,region){
  for(const {x,y} of region.cells)ctx.rect(x,y,region.w,region.h);
  ctx.fill();
 }
-export function drawSculptLivingWaterLayer(ctx,{terrain,tile=SCULPT_TILE,timeSeconds=0,fps=8,viewport,foamPct=60}){
+export function drawSculptLivingWaterLayer(ctx,{terrain,tile=SCULPT_TILE,timeSeconds=0,fps=8,viewport,foamPct=60,organicReliefPreview=null}){
+ const organic=sculptOrganicWaterShorePlan(terrain,tile,organicReliefPreview);
+ if(organic){
+  let visible=0;
+  for(const plane of organic.planes.values()){
+   ctx.save();clipOrganicWaterShore(ctx,plane);
+   for(const material of plane.materials.values()){
+    const b=material.bounds;
+    if(viewport&&(b.maxX<viewport.minX||b.minX>viewport.maxX||b.maxY<viewport.minY||b.minY>viewport.maxY))continue;
+    const sprite=animatedSurfaceSprite(material.id,surfaceMaterialFrame(material.id,timeSeconds,fps));
+    const pattern=sprite?ctx.createPattern(sprite,'repeat'):null;
+    ctx.save();if(material.path)ctx.clip(material.path);else clipOrganicWaterRects(ctx,material.rects);
+    if(pattern){
+     ctx.fillStyle=pattern;ctx.globalAlpha=1;fillOrganicWaterRegion(ctx,material);
+     ctx.fillStyle=material.id==='water.lava'?'#40110a':'#102a51';
+     for(const region of material.depthRegions){ctx.globalAlpha=Math.min(.26,.035*region.depth);fillOrganicWaterRegion(ctx,region);}
+     visible+=material.cells.filter(c=>!viewport||c.rects.some(r=>r.x+r.w>=viewport.minX&&r.x<=viewport.maxX&&r.y+r.h>=viewport.minY&&r.y<=viewport.maxY)).length;
+    }
+    drawOrganicWaterShore(ctx,material,{timeSeconds,foamPct});ctx.restore();
+   }
+   ctx.restore();
+  }
+  return visible;
+ }
  const groups=visibleWaterCells(terrain,tile),{width:w,height:h}=tile;
  let visible=0;
  for(const [id,cells] of groups){
