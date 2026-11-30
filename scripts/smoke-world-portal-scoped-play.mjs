@@ -167,6 +167,8 @@ try{
  await waitFor(coverReady(),'native return Portal scene ready');
  const portalMs=Date.now()-portalStart;
  const groundAfter=await evaluate('window.__sculptObjectsProbe().neighborGround');
+ if(groundAfter.activeMaterialId!=='ground.dirt'||groundAfter.activeTexture)throw Error('Native solid ground inherited source texture '+JSON.stringify(groundAfter));
+ if(!preloadAudit&&(!groundAudit||mode==='on')&&groundAfter.hits>0&&!groundAfter.activePrepared)throw Error('Prepared ground was discarded before arrival cover cleared '+JSON.stringify(groundAfter));
  if(groundAudit){if(mode==='off'&&(groundBefore.builds||groundAfter.hits))throw Error('Ground control unexpectedly preloaded');metrics.push({mode,initialMs,portalMs,groundBefore,groundAfter});}
  if(!preloadAudit)await waitFor("window.__sculptObjectsProbe().decorPortions.neighborAdoptedEntries>0", 'native draw adopted prebuilt neighboring raster');
  if(!preloadAudit&&(!groundAudit||mode==='on')){
