@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {sculptPaintCellClipV1,SCULPT_TILE} from '../src/render/sculpt-height-renderer.js';
+import {sculptPaintCellBoundsV1,sculptPaintCellClipV1,SCULPT_TILE} from '../src/render/sculpt-height-renderer.js';
 
 // Regression: a 0.65 px overlap on each painted cell re-stamps translucent
 // WorldSurface dirt paths at every 28x21 grid boundary (bright/dark trails).
@@ -69,6 +69,19 @@ test('painted texture uses a single alpha pass at seams and shares base pixel ow
  assert.doesNotMatch(painter,/const seam=|ctx\.globalAlpha=1[;\n]/,'opaque seam-only strips reintroduce the brown grid');
  assert.match(painter,/ctx\.globalAlpha=\.95/);
  const terrain=source.slice(source.indexOf('export function drawSculptTerrain'));
- assert.match(terrain,/const topBounds=sculptPaintCellBoundsV1\(ctx,x,y,w,h\)/);
+ assert.match(terrain,/const topBounds=sculptPaintCellBoundsV1\(ctx,x,y,w,h,topTransform\)/);
  assert.match(terrain,/ctx\.fillRect\(topBounds\.x,topBounds\.y,topBounds\.width,topBounds\.height\)/);
+});
+
+test('shared native transform preserves exact pixel ownership and avoids repeated Canvas reads',()=>{
+ for(const matrix of [{a:1.5,b:0,c:0,d:1.5,e:27,f:24},{a:1.5,b:.4,c:0,d:1,e:0,f:0},null]){
+  let reads=0;const ctx={getTransform(){reads++;return matrix;}};
+  const {width:w,height:h}=SCULPT_TILE;
+  for(const [x,y] of [[0,0],[w,0],[0,h],[w,h]]){
+   const expected=sculptPaintCellBoundsV1(ctx,x,y,w,h);
+   const before=reads;
+   assert.deepEqual(sculptPaintCellBoundsV1(ctx,x,y,w,h,matrix),expected);
+   assert.equal(reads,before);
+  }
+ }
 });
