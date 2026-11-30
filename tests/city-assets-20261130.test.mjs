@@ -26,3 +26,11 @@ test('urban paths are actual road materials; city surfaces remain zones',()=>{
  }
  assert.ok(ROAD_BORDER_ASSETS.some(x=>x.id==='road-border.bordure_trottoir_pierre_beige'));
 });
+
+test('personal path uses the same paint contract and default road family',()=>{
+ const id='user.material.path.custom-test';
+ const registry={resolve:key=>key===id?{id,kind:'path',label:'Route personnelle',terrainFamilyId:null}:null};
+ const s=appendSculptSurfaceStroke(createSculptSurface(),{materialId:id,points:[{x:15,y:15},{x:90,y:90}],width:40},registry);
+ assert.equal(s.routes[0].materialId,id);
+ assert.equal(s.routes[0].terrainFamilyId,'road');
+});

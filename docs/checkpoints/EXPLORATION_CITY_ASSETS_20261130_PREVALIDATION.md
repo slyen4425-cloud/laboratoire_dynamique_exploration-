@@ -4,3 +4,6 @@ Base : 1df4045342a8fa538b18a723aa59afd8d0e40a05. Sources auteur déposées sur m
 - 6 matériaux path, 7 surfaces, bande automatique de trottoir beige. Réutilisation des registres et du renderer canoniques. Conservation des choix pour routes courbes.
 - Extraction contrôlée depuis les deux ZIP sources ; aucune duplication d'archives dans Pages. Aucun changement au moteur eau, sauvegarde, cache ou interactions.
 - À vérifier : tests CI, affichage réel et raccords de la bande, collision/échelle souhaitée, import/export monde, budget Pages et raccord PWA distinct. Ne pas déclarer GREEN avant validation.
+
+## Extension demandée par l'auteur : aucun visuel codé en dur dans les règles du moteur
+Les nouveaux choix natifs sont projetés depuis les métadonnées du pack, sans liste HTML dupliquée. Les chemins personnels existants restent issus du registre composé et les courbes acceptent tout matériau de type path. Catalogue de bordures natif séparé du renderer. À terme : importer des bandes personnelles, fournir un résolveur d'assets partagé et préserver leurs références dans les sauvegardes/export monde. Ne pas présenter cet import de bordures comme déjà disponible. Les restrictions existantes des textures personnelles hors carte principale restent à traiter dans un lot dédié.
