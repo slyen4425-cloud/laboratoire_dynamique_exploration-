@@ -933,91 +933,117 @@
       "source": "WebP_labo/routes/asphalte_granule.webp",
       "dest": "assets/exploration/materials/city/routes/asphalte_granule.webp",
       "w": 128,
-      "h": 128
+      "h": 128,
+      "assetId": "texture.road.city.asphalte_granule.01",
+      "kind": "texture"
     },
     {
       "archive": "textures",
       "source": "WebP_labo/routes/paves_arrondis.webp",
       "dest": "assets/exploration/materials/city/routes/paves_arrondis.webp",
       "w": 128,
-      "h": 128
+      "h": 128,
+      "assetId": "texture.road.city.paves_arrondis.01",
+      "kind": "texture"
     },
     {
       "archive": "textures",
       "source": "WebP_labo/routes/asphalte_standard.webp",
       "dest": "assets/exploration/materials/city/routes/asphalte_standard.webp",
       "w": 128,
-      "h": 128
+      "h": 128,
+      "assetId": "texture.road.city.asphalte_standard.01",
+      "kind": "texture"
     },
     {
       "archive": "textures",
       "source": "WebP_labo/routes/asphalte_fissure.webp",
       "dest": "assets/exploration/materials/city/routes/asphalte_fissure.webp",
       "w": 128,
-      "h": 128
+      "h": 128,
+      "assetId": "texture.road.city.asphalte_fissure.01",
+      "kind": "texture"
     },
     {
       "archive": "textures",
       "source": "WebP_labo/routes/beton_urbain.webp",
       "dest": "assets/exploration/materials/city/routes/beton_urbain.webp",
       "w": 128,
-      "h": 128
+      "h": 128,
+      "assetId": "texture.road.city.beton_urbain.01",
+      "kind": "texture"
     },
     {
       "archive": "textures",
       "source": "WebP_labo/routes/paves_routiers.webp",
       "dest": "assets/exploration/materials/city/routes/paves_routiers.webp",
       "w": 128,
-      "h": 128
+      "h": 128,
+      "assetId": "texture.road.city.paves_routiers.01",
+      "kind": "texture"
     },
     {
       "archive": "textures",
       "source": "WebP_labo/sols/dalles_pierre_beige.webp",
       "dest": "assets/exploration/materials/city/sols/dalles_pierre_beige.webp",
       "w": 128,
-      "h": 128
+      "h": 128,
+      "assetId": "texture.ground.city.dalles_pierre_beige.01",
+      "kind": "texture"
     },
     {
       "archive": "textures",
       "source": "WebP_labo/sols/dalles_beton.webp",
       "dest": "assets/exploration/materials/city/sols/dalles_beton.webp",
       "w": 128,
-      "h": 128
+      "h": 128,
+      "assetId": "texture.ground.city.dalles_beton.01",
+      "kind": "texture"
     },
     {
       "archive": "textures",
       "source": "WebP_labo/sols/paves_brique_rouge.webp",
       "dest": "assets/exploration/materials/city/sols/paves_brique_rouge.webp",
       "w": 128,
-      "h": 128
+      "h": 128,
+      "assetId": "texture.ground.city.paves_brique_rouge.01",
+      "kind": "texture"
     },
     {
       "archive": "textures",
       "source": "WebP_labo/sols/gravier_vegetal.webp",
       "dest": "assets/exploration/materials/city/sols/gravier_vegetal.webp",
       "w": 128,
-      "h": 128
+      "h": 128,
+      "assetId": "texture.ground.city.gravier_vegetal.01",
+      "kind": "texture"
     },
     {
       "archive": "textures",
       "source": "WebP_labo/sols/trottoir_grandes_dalles.webp",
       "dest": "assets/exploration/materials/city/sols/trottoir_grandes_dalles.webp",
       "w": 128,
-      "h": 128
+      "h": 128,
+      "assetId": "texture.ground.city.trottoir_grandes_dalles.01",
+      "kind": "texture"
     },
     {
       "archive": "textures",
       "source": "WebP_labo/sols/trottoir_petites_dalles.webp",
       "dest": "assets/exploration/materials/city/sols/trottoir_petites_dalles.webp",
       "w": 128,
-      "h": 128
+      "h": 128,
+      "assetId": "texture.ground.city.trottoir_petites_dalles.01",
+      "kind": "texture"
     },
     {
       "archive": "textures",
       "source": "WebP_labo/sols/sol_rocheux_herbe_verte.webp",
       "dest": "assets/exploration/materials/city/sols/sol_rocheux_herbe_verte.webp",
       "w": 128,
-      "h": 128
+      "h": 128,
+      "assetId": "texture.ground.city.sol_rocheux_herbe_verte.01",
+      "kind": "texture"
     },
     {
       "archive": "textures",

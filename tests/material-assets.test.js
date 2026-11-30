@@ -13,7 +13,10 @@ import {
   createMaterialTextureLoader
 } from '../src/render/material-texture-loader.js';
 
+const cityManifest = JSON.parse(await readFile(new URL('../scripts/city-assets-20261130.json', import.meta.url), 'utf8'));
+const cityTextures = cityManifest.files.filter(item => item.kind === 'texture');
 const EXPECTED = Object.freeze({
+  ...Object.fromEntries(cityTextures.map(item => [item.assetId, './'+item.dest])),
   'texture.grass.forest.base.01':
     './assets/exploration/materials/forest/surfaces/grass_forest_base_01.webp',
   'texture.grass.forest.base.02':
@@ -77,7 +80,8 @@ const EXPECTED = Object.freeze({
 test('Material Asset Adapter exposes the pilot assets plus stylized terrain surfaces', () => {
   const assets = listMaterialAssets();
 
-  assert.equal(assets.length, 29);
+  assert.deepEqual(new Set(assets.map(asset=>asset.id)), new Set(Object.keys(EXPECTED)));
+  assert.equal(assets.length, Object.keys(EXPECTED).length);
 
   for (const [id, path] of Object.entries(EXPECTED)) {
     const asset = resolveMaterialAsset(id);
@@ -105,7 +109,7 @@ test('Material Pack v1 references every generated pilot asset semantically', () 
   const unusedCenter = 'texture.water.canyon.turquoise.01';
   assert.deepEqual(new Set(ids),
     new Set(Object.keys(EXPECTED).filter((id) => id !== retired && id !== unusedCenter)));
-  assert.equal(ids.length, 27);
+  assert.equal(ids.length, Object.keys(EXPECTED).length - 2);
   assert.ok(resolveMaterialAsset(retired), 'historical asset can still be resolved');
   assert.ok(resolveMaterialAsset(unusedCenter), 'previous texture kept for legacy references');
 });
@@ -175,7 +179,7 @@ test('forest manifest and semantic Asset Adapter stay in sync', async () => {
   assert.equal(manifest.ownership, 'exploration-material-pack');
 
   const manifestIds = new Set(manifest.files.map((item) => item.assetId));
-  const adapterIds = new Set(listMaterialAssets().filter((item) => item.path.endsWith('.webp')).map((item) => item.id));
+  const adapterIds = new Set(listMaterialAssets().filter((item) => item.path.startsWith('./assets/exploration/materials/forest/') && item.path.endsWith('.webp')).map((item) => item.id));
 
   assert.deepEqual(manifestIds, new Set([...adapterIds].filter((id) => !id.startsWith('texture.floor.'))));
 });

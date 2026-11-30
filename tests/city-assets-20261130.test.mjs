@@ -34,3 +34,22 @@ test('personal path uses the same paint contract and default road family',()=>{
  assert.equal(s.routes[0].materialId,id);
  assert.equal(s.routes[0].terrainFamilyId,'road');
 });
+
+test('city additions do not replace historical terrain defaults',async()=>{
+ const {preferredSurfaceMaterial}=await import('../src/materials/terrain-family-materials.js');
+ const surfaces=materialPackV1.materials.filter(m=>m.kind==='surface');
+ assert.equal(preferredSurfaceMaterial(surfaces,'plain'),'ground.dirt');
+ assert.equal(preferredSurfaceMaterial(surfaces,'mountain'),'ground.mountain_rock');
+});
+test('each city material and object visual resolves to its exact manifest path',async()=>{
+ const {resolveWorldObjectAsset}=await import('../src/assets/world-object-asset-adapter.js');
+ const assets=manifest.files.filter(f=>f.assetId);
+ assert.equal(new Set(assets.map(f=>f.assetId)).size,assets.length);
+ for(const f of assets){
+  const a=f.kind==='texture'?resolveMaterialAsset(f.assetId):resolveWorldObjectAsset(f.assetId);
+  assert.equal(a?.path,'./'+f.dest,f.assetId);
+  const b=readFileSync(new URL('../'+f.dest,import.meta.url));
+  if(f.dest.endsWith('.webp')){assert.equal(b.toString('ascii',0,4),'RIFF');assert.equal(b.toString('ascii',8,12),'WEBP');assert.equal(b.readUInt32LE(4)+8,b.length);}
+  if(f.dest.endsWith('.png')){assert.equal(b.readUInt32BE(16),f.w);assert.equal(b.readUInt32BE(20),f.h);assert.equal(b[25],6);}
+ }
+});
