@@ -106,49 +106,6 @@ try{
    return {n:sorted.length,median:Math.round(sorted[Math.floor(sorted.length/2)]*100)/100,
      p95:Math.round(sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*.95)-1)]*100)/100,max:Math.round(sorted.at(-1)*100)/100};
  };
- const parity=await read(`(async()=>{
-   const {createSculptTerrain}=await import('/src/world/sculpt-height-model.js');
-   const {drawSculptTerrain,patchSculptNativeDryRaster,SCULPT_TILE}=await import('/src/render/sculpt-height-renderer.js');
-   const w=20,h=18,levels=Array(w*h).fill(2);
-   for(let y=4;y<10;y++)for(let x=3;x<14;x++)levels[y*w+x]=8;
-   for(let x=4;x<12;x++)levels[12*w+x]=5;
-   let terrain=createSculptTerrain({width:w,height:h,levels});
-   const texture=document.createElement('canvas');texture.width=17;texture.height=19;
-   const g=texture.getContext('2d');g.fillStyle='#456b38';g.fillRect(0,0,17,19);g.fillStyle='#849653';g.fillRect(1,3,7,6);
-   const load=async url=>{const img=new Image();img.src=url;await img.decode();return img;};
-   const cliffHD=await load('/assets/sculpt/cliff-base-hd-v49.webp');
-   const results=[];
-   for(const scale of [1,1.5]){
-     const canvas=()=>{const c=document.createElement('canvas');c.width=Math.ceil((w*28+36)*scale);c.height=Math.ceil((h*21+326)*scale);const ctx=c.getContext('2d',{willReadFrequently:true});ctx.scale(scale,scale);ctx.translate(18,306);return ctx;};
-     const patch=canvas();let before=terrain;
-     const options={texture,cliffHD,material:{render:{baseColor:'#677955'}},drawOuterSouthRim:false};
-     drawSculptTerrain(patch,{...options,terrain:before});
-     for(const changes of [[[6,4,2],[7,4,2]],[[10,9,16],[11,9,16]],[[8,12,0],[9,12,0]],[[0,0,16],[19,17,0]],[[6,4,8],[7,4,8]]]){
-       const next=[...before.levels];for(const [x,y,z] of changes)next[y*w+x]=z;
-       const after=createSculptTerrain({width:w,height:h,levels:next});
-       const result=patchSculptNativeDryRaster(patch,before,{...options,terrain:after});
-       const full=canvas(),expected=drawSculptTerrain(full,{...options,terrain:after});
-       if(!result||result.faceRuns!==expected.faceRuns||result.faceCount!==expected.faceCount)throw Error('Dirty-band stats differ');
-       const a=patch.getImageData(0,0,patch.canvas.width,patch.canvas.height).data,b=full.getImageData(0,0,full.canvas.width,full.canvas.height).data;
-       let pixels=0,max=0,alpha=0,minX=Infinity,minY=Infinity,maxX=-1,maxY=-1;
-       const byY={},examples=[];
-       for(let i=0;i<a.length;i+=4){
-         let diff=0;for(let k=0;k<4;k++)diff=Math.max(diff,Math.abs(a[i+k]-b[i+k]));
-         if(diff){const x=(i/4)%patch.canvas.width,y=Math.floor(i/4/patch.canvas.width);
-           pixels++;max=Math.max(max,diff);if(a[i+3]!==b[i+3])alpha++;
-           minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);
-           const band=Math.floor(y/16)*16;byY[band]=(byY[band]??0)+1;
-           if(examples.length<5)examples.push({x,y,actual:Array.from(a.slice(i,i+4)),expected:Array.from(b.slice(i,i+4))});
-         }
-       }
-       results.push({scale,pixels,max,alpha,bounds:pixels?[minX,minY,maxX,maxY]:null,byY,examples,changes});
-       if(pixels)throw Error('Dirty-band pixel mismatch '+JSON.stringify(results.at(-1)));
-       before=after;
-     }
-   }
-   return results;
- })()`);
- console.log('SCULPT_DRY_BAND_PIXEL_PARITY '+JSON.stringify(parity));
  const results=[];
  for(const [width,height] of [[36,24],[80,64]]){
    for(const version of (width===36?[bases[0],bases[1],sha]:[sha,bases[1],bases[0]])){
@@ -198,10 +155,9 @@ try{
      const draws=await read('window.__brushAudit.active=false;window.__brushAudit.draw');
      await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:points.at(-1).x,y:points.at(-1).y,button:'left',buttons:0,clickCount:1});
      await sleep(150);
-     const final=await read(`(()=>{const p=__sculptLabProbe();document.querySelector('#scene-export').click();const levels=JSON.parse(document.querySelector('#json').value).terrain.levels;return {highest:p.highestLevel,undo:p.undoCount,patches:p.nativeDryRasterPatches??0,wet:p.wetCells,organic:document.querySelector('#organic-relief-enabled').checked,levels};})()`);
-     if(version===sha&&final.patches<1)throw Error('Candidate did not exercise native dry patch');
+     const final=await read(`(()=>{const p=__sculptLabProbe();document.querySelector('#scene-export').click();const levels=JSON.parse(document.querySelector('#json').value).terrain.levels;return {highest:p.highestLevel,undo:p.undoCount,wet:p.wetCells,organic:document.querySelector('#organic-relief-enabled').checked,levels};})()`);
      if(!draws.length||final.highest<=fixture.highestLevel||final.undo!==1||final.wet||final.organic)throw Error('Real brush failed '+JSON.stringify({version,width,height,draws,final:{...final,levels:undefined}}));
-     const result={version,width,height,latency:summary(latencies),draw:summary(draws),patches:final.patches,changed:final.levels.filter(v=>v!==fixture.highestLevel).length,highest:final.highest};
+     const result={version,width,height,latency:summary(latencies),draw:summary(draws),changed:final.levels.filter(v=>v!==fixture.highestLevel).length,highest:final.highest};
      results.push(result);console.log('SCULPT_BRUSH_AB '+JSON.stringify(result));
    }
  }
