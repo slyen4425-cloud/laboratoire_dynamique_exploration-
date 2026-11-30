@@ -104,6 +104,6 @@ test('Navigation editor has a real third mode and the same native preview, gestu
  assert.match(code,/navAllowStart/);
  assert.match(code,/commitUndo\(before\)/);
  assert.match(code,/rampToolActive\(\)\|\|navAllowPreview/);
- assert.match(code,/if\(navigationMaskEditing==='allow'\)/);
+ assert.match(code,/if\(navigationTraceActive\(\)\)/);
  assert.match(code,/\$\('nav-zone-allow'\)\?\.addEventListener/);
 });
