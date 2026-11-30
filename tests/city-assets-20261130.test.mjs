@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,existsSync} from 'node:fs';
+import {materialPackV1} from '../src/materials/material-pack-v1.js';
+import {resolveMaterialAsset} from '../src/assets/material-asset-adapter.js';
+import {SCULPT_SURFACE_MATERIALS,appendSculptSurfaceStroke,createSculptSurface} from '../src/world/sculpt-surface-paint.js';
+import {ROAD_BORDER_ASSETS} from '../src/render/road-border-renderer-v1.js';
+const manifest=JSON.parse(readFileSync(new URL('../scripts/city-assets-20261130.json',import.meta.url)));
+test('approved city runtime inventory, no missing files or duplicate destinations',()=>{
+ assert.equal(manifest.files.length,116);
+ assert.equal(new Set(manifest.files.map(x=>x.dest)).size,116);
+ assert.equal(manifest.files.filter(x=>x.archive==='city').length,95);
+ for(const f of manifest.files)assert.ok(existsSync(new URL('../'+f.dest,import.meta.url)),f.dest);
+});
+test('urban paths are actual road materials; city surfaces remain zones',()=>{
+ const city=SCULPT_SURFACE_MATERIALS.filter(x=>x.id.includes('.city.'));
+ assert.equal(city.filter(x=>x.kind==='route').length,6);
+ assert.equal(city.filter(x=>x.kind==='zone').length,7);
+ for(const m of city){
+  const mat=materialPackV1.materials.find(x=>x.id===m.id);
+  assert.equal(mat.kind,m.assetKind);
+  const a=resolveMaterialAsset(mat.assets.center??mat.assets.base);
+  assert.ok(a);
+  const s=appendSculptSurfaceStroke(createSculptSurface(),{materialId:m.id,points:[{x:15,y:15},{x:90,y:90}],width:40});
+  assert.equal(s[m.kind==='route'?'routes':'zones'][0].materialId,m.id);
+ }
+ assert.ok(ROAD_BORDER_ASSETS.some(x=>x.id==='road-border.bordure_trottoir_pierre_beige'));
+});

@@ -5,6 +5,19 @@ import {normalizeWorldSurface} from './surface-model.js';
 import {normalizeSurfaceBrushShape,squareSurfaceStrokeContainsPoint} from './surface-brush-geometry.js';
 
 export const SCULPT_SURFACE_MATERIALS=Object.freeze([
+  Object.freeze({"id":"road.city.asphalte_granule","defaultTerrainFamilyId":"road","kind":"route","label":"Asphalte granuleux","assetKind":"path"}),
+  Object.freeze({"id":"road.city.paves_arrondis","defaultTerrainFamilyId":"road","kind":"route","label":"Pavés arrondis","assetKind":"path"}),
+  Object.freeze({"id":"road.city.asphalte_standard","defaultTerrainFamilyId":"road","kind":"route","label":"Asphalte standard","assetKind":"path"}),
+  Object.freeze({"id":"road.city.asphalte_fissure","defaultTerrainFamilyId":"road","kind":"route","label":"Asphalte fissuré","assetKind":"path"}),
+  Object.freeze({"id":"road.city.beton_urbain","defaultTerrainFamilyId":"road","kind":"route","label":"Béton urbain","assetKind":"path"}),
+  Object.freeze({"id":"road.city.paves_routiers","defaultTerrainFamilyId":"road","kind":"route","label":"Pavés routiers","assetKind":"path"}),
+  Object.freeze({"id":"ground.city.dalles_pierre_beige","defaultTerrainFamilyId":"plain","kind":"zone","label":"Dalles pierre beige","assetKind":"surface"}),
+  Object.freeze({"id":"ground.city.dalles_beton","defaultTerrainFamilyId":"plain","kind":"zone","label":"Dalles béton","assetKind":"surface"}),
+  Object.freeze({"id":"ground.city.paves_brique_rouge","defaultTerrainFamilyId":"plain","kind":"zone","label":"Pavés brique rouge","assetKind":"surface"}),
+  Object.freeze({"id":"ground.city.gravier_vegetal","defaultTerrainFamilyId":"plain","kind":"zone","label":"Gravier végétal","assetKind":"surface"}),
+  Object.freeze({"id":"ground.city.trottoir_grandes_dalles","defaultTerrainFamilyId":"plain","kind":"zone","label":"Trottoir grandes dalles","assetKind":"surface"}),
+  Object.freeze({"id":"ground.city.trottoir_petites_dalles","defaultTerrainFamilyId":"plain","kind":"zone","label":"Trottoir petites dalles","assetKind":"surface"}),
+  Object.freeze({"id":"ground.city.sol_rocheux_herbe_verte","defaultTerrainFamilyId":"mountain","kind":"zone","label":"Sol rocheux herbe verte","assetKind":"surface"}),
   Object.freeze({id:'road.dirt',defaultTerrainFamilyId:'road',kind:'route',label:'Route de terre',assetKind:'path'}),
   Object.freeze({id:'grass.forest',defaultTerrainFamilyId:'forest',kind:'zone',label:'Herbe',assetKind:'surface'}),
   Object.freeze({id:'grass.forest.alt',defaultTerrainFamilyId:'forest',kind:'zone',label:'Herbe variante 2',assetKind:'surface'}),

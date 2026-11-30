@@ -1,0 +1,1030 @@
+{
+  "sources": {
+    "city": {
+      "file": "Genesis_Ville_95_Alpha_Verifie_PNG.zip",
+      "gitBlob": "a23541decf993bb59cd6c10c09f2f6ddd72663cd"
+    },
+    "textures": {
+      "file": "Genesis_Textures_Bordures_Validees.zip",
+      "gitBlob": "6e702d3bc696fd188e8e6695a8df7346864d5b87"
+    }
+  },
+  "files": [
+    {
+      "archive": "city",
+      "source": "batiments_speciaux/boutique_dresseurs.face.png",
+      "dest": "assets/exploration/objects/city/batiments_speciaux/boutique_dresseurs.face.png",
+      "assetId": "object.building.city.boutique_dresseurs.face.01",
+      "kind": "building-visual",
+      "w": 724,
+      "h": 724
+    },
+    {
+      "archive": "city",
+      "source": "batiments_speciaux/boutique_dresseurs.profil.png",
+      "dest": "assets/exploration/objects/city/batiments_speciaux/boutique_dresseurs.profil.png",
+      "assetId": "object.building.city.boutique_dresseurs.profil.01",
+      "kind": "building-visual",
+      "w": 724,
+      "h": 724
+    },
+    {
+      "archive": "city",
+      "source": "batiments_speciaux/boutique_dresseurs.trois_quarts.png",
+      "dest": "assets/exploration/objects/city/batiments_speciaux/boutique_dresseurs.trois_quarts.png",
+      "assetId": "object.building.city.boutique_dresseurs.trois_quarts.01",
+      "kind": "building-visual",
+      "w": 724,
+      "h": 724
+    },
+    {
+      "archive": "city",
+      "source": "batiments_speciaux/clinique_moderne.face.png",
+      "dest": "assets/exploration/objects/city/batiments_speciaux/clinique_moderne.face.png",
+      "assetId": "object.building.city.clinique_moderne.face.01",
+      "kind": "building-visual",
+      "w": 724,
+      "h": 724
+    },
+    {
+      "archive": "city",
+      "source": "batiments_speciaux/clinique_moderne.profil.png",
+      "dest": "assets/exploration/objects/city/batiments_speciaux/clinique_moderne.profil.png",
+      "assetId": "object.building.city.clinique_moderne.profil.01",
+      "kind": "building-visual",
+      "w": 724,
+      "h": 724
+    },
+    {
+      "archive": "city",
+      "source": "batiments_speciaux/clinique_moderne.trois_quarts.png",
+      "dest": "assets/exploration/objects/city/batiments_speciaux/clinique_moderne.trois_quarts.png",
+      "assetId": "object.building.city.clinique_moderne.trois_quarts.01",
+      "kind": "building-visual",
+      "w": 724,
+      "h": 724
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_detail/01_residence_rose.face.png",
+      "dest": "assets/exploration/objects/city/residentiel_detail/01_residence_rose.face.png",
+      "assetId": "object.building.city.01_residence_rose.face.01",
+      "kind": "building-visual",
+      "w": 312,
+      "h": 404
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_detail/01_residence_rose.profil.png",
+      "dest": "assets/exploration/objects/city/residentiel_detail/01_residence_rose.profil.png",
+      "assetId": "object.building.city.01_residence_rose.profil.01",
+      "kind": "building-visual",
+      "w": 296,
+      "h": 409
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_detail/01_residence_rose.trois_quarts.png",
+      "dest": "assets/exploration/objects/city/residentiel_detail/01_residence_rose.trois_quarts.png",
+      "assetId": "object.building.city.01_residence_rose.trois_quarts.01",
+      "kind": "building-visual",
+      "w": 345,
+      "h": 346
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_detail/02_immeuble_gris.face.png",
+      "dest": "assets/exploration/objects/city/residentiel_detail/02_immeuble_gris.face.png",
+      "assetId": "object.building.city.02_immeuble_gris.face.01",
+      "kind": "building-visual",
+      "w": 353,
+      "h": 478
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_detail/02_immeuble_gris.profil.png",
+      "dest": "assets/exploration/objects/city/residentiel_detail/02_immeuble_gris.profil.png",
+      "assetId": "object.building.city.02_immeuble_gris.profil.01",
+      "kind": "building-visual",
+      "w": 282,
+      "h": 472
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_detail/02_immeuble_gris.trois_quarts.png",
+      "dest": "assets/exploration/objects/city/residentiel_detail/02_immeuble_gris.trois_quarts.png",
+      "assetId": "object.building.city.02_immeuble_gris.trois_quarts.01",
+      "kind": "building-visual",
+      "w": 369,
+      "h": 430
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_detail/03_maison_moderne.face.png",
+      "dest": "assets/exploration/objects/city/residentiel_detail/03_maison_moderne.face.png",
+      "assetId": "object.building.city.03_maison_moderne.face.01",
+      "kind": "building-visual",
+      "w": 317,
+      "h": 337
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_detail/03_maison_moderne.profil.png",
+      "dest": "assets/exploration/objects/city/residentiel_detail/03_maison_moderne.profil.png",
+      "assetId": "object.building.city.03_maison_moderne.profil.01",
+      "kind": "building-visual",
+      "w": 297,
+      "h": 329
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_detail/03_maison_moderne.trois_quarts.png",
+      "dest": "assets/exploration/objects/city/residentiel_detail/03_maison_moderne.trois_quarts.png",
+      "assetId": "object.building.city.03_maison_moderne.trois_quarts.01",
+      "kind": "building-visual",
+      "w": 371,
+      "h": 304
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_detail/04_residence_turquoise.face.png",
+      "dest": "assets/exploration/objects/city/residentiel_detail/04_residence_turquoise.face.png",
+      "assetId": "object.building.city.04_residence_turquoise.face.01",
+      "kind": "building-visual",
+      "w": 430,
+      "h": 448
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_detail/04_residence_turquoise.profil.png",
+      "dest": "assets/exploration/objects/city/residentiel_detail/04_residence_turquoise.profil.png",
+      "assetId": "object.building.city.04_residence_turquoise.profil.01",
+      "kind": "building-visual",
+      "w": 318,
+      "h": 454
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_detail/04_residence_turquoise.trois_quarts.png",
+      "dest": "assets/exploration/objects/city/residentiel_detail/04_residence_turquoise.trois_quarts.png",
+      "assetId": "object.building.city.04_residence_turquoise.trois_quarts.01",
+      "kind": "building-visual",
+      "w": 465,
+      "h": 477
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_detail/05_immeuble_brique.face.png",
+      "dest": "assets/exploration/objects/city/residentiel_detail/05_immeuble_brique.face.png",
+      "assetId": "object.building.city.05_immeuble_brique.face.01",
+      "kind": "building-visual",
+      "w": 449,
+      "h": 508
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_detail/05_immeuble_brique.profil.png",
+      "dest": "assets/exploration/objects/city/residentiel_detail/05_immeuble_brique.profil.png",
+      "assetId": "object.building.city.05_immeuble_brique.profil.01",
+      "kind": "building-visual",
+      "w": 333,
+      "h": 502
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_detail/05_immeuble_brique.trois_quarts.png",
+      "dest": "assets/exploration/objects/city/residentiel_detail/05_immeuble_brique.trois_quarts.png",
+      "assetId": "object.building.city.05_immeuble_brique.trois_quarts.01",
+      "kind": "building-visual",
+      "w": 462,
+      "h": 551
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_compact/06_residence_arrondie.face.png",
+      "dest": "assets/exploration/objects/city/residentiel_compact/06_residence_arrondie.face.png",
+      "assetId": "object.building.city.06_residence_arrondie.face.01",
+      "kind": "building-visual",
+      "w": 202,
+      "h": 225
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_compact/06_residence_arrondie.profil.png",
+      "dest": "assets/exploration/objects/city/residentiel_compact/06_residence_arrondie.profil.png",
+      "assetId": "object.building.city.06_residence_arrondie.profil.01",
+      "kind": "building-visual",
+      "w": 128,
+      "h": 213
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_compact/06_residence_arrondie.trois_quarts.png",
+      "dest": "assets/exploration/objects/city/residentiel_compact/06_residence_arrondie.trois_quarts.png",
+      "assetId": "object.building.city.06_residence_arrondie.trois_quarts.01",
+      "kind": "building-visual",
+      "w": 187,
+      "h": 238
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_compact/07_residence_toit_ardoise.face.png",
+      "dest": "assets/exploration/objects/city/residentiel_compact/07_residence_toit_ardoise.face.png",
+      "assetId": "object.building.city.07_residence_toit_ardoise.face.01",
+      "kind": "building-visual",
+      "w": 201,
+      "h": 214
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_compact/07_residence_toit_ardoise.profil.png",
+      "dest": "assets/exploration/objects/city/residentiel_compact/07_residence_toit_ardoise.profil.png",
+      "assetId": "object.building.city.07_residence_toit_ardoise.profil.01",
+      "kind": "building-visual",
+      "w": 142,
+      "h": 219
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_compact/07_residence_toit_ardoise.trois_quarts.png",
+      "dest": "assets/exploration/objects/city/residentiel_compact/07_residence_toit_ardoise.trois_quarts.png",
+      "assetId": "object.building.city.07_residence_toit_ardoise.trois_quarts.01",
+      "kind": "building-visual",
+      "w": 180,
+      "h": 230
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_compact/08_residence_pierre.face.png",
+      "dest": "assets/exploration/objects/city/residentiel_compact/08_residence_pierre.face.png",
+      "assetId": "object.building.city.08_residence_pierre.face.01",
+      "kind": "building-visual",
+      "w": 198,
+      "h": 219
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_compact/08_residence_pierre.profil.png",
+      "dest": "assets/exploration/objects/city/residentiel_compact/08_residence_pierre.profil.png",
+      "assetId": "object.building.city.08_residence_pierre.profil.01",
+      "kind": "building-visual",
+      "w": 118,
+      "h": 210
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_compact/08_residence_pierre.trois_quarts.png",
+      "dest": "assets/exploration/objects/city/residentiel_compact/08_residence_pierre.trois_quarts.png",
+      "assetId": "object.building.city.08_residence_pierre.trois_quarts.01",
+      "kind": "building-visual",
+      "w": 174,
+      "h": 229
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_compact/09_maison_toit_cyan.face.png",
+      "dest": "assets/exploration/objects/city/residentiel_compact/09_maison_toit_cyan.face.png",
+      "assetId": "object.building.city.09_maison_toit_cyan.face.01",
+      "kind": "building-visual",
+      "w": 213,
+      "h": 224
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_compact/09_maison_toit_cyan.profil.png",
+      "dest": "assets/exploration/objects/city/residentiel_compact/09_maison_toit_cyan.profil.png",
+      "assetId": "object.building.city.09_maison_toit_cyan.profil.01",
+      "kind": "building-visual",
+      "w": 127,
+      "h": 214
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_compact/09_maison_toit_cyan.trois_quarts.png",
+      "dest": "assets/exploration/objects/city/residentiel_compact/09_maison_toit_cyan.trois_quarts.png",
+      "assetId": "object.building.city.09_maison_toit_cyan.trois_quarts.01",
+      "kind": "building-visual",
+      "w": 192,
+      "h": 233
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_compact/10_residence_violette.face.png",
+      "dest": "assets/exploration/objects/city/residentiel_compact/10_residence_violette.face.png",
+      "assetId": "object.building.city.10_residence_violette.face.01",
+      "kind": "building-visual",
+      "w": 183,
+      "h": 211
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_compact/10_residence_violette.profil.png",
+      "dest": "assets/exploration/objects/city/residentiel_compact/10_residence_violette.profil.png",
+      "assetId": "object.building.city.10_residence_violette.profil.01",
+      "kind": "building-visual",
+      "w": 127,
+      "h": 209
+    },
+    {
+      "archive": "city",
+      "source": "residentiel_compact/10_residence_violette.trois_quarts.png",
+      "dest": "assets/exploration/objects/city/residentiel_compact/10_residence_violette.trois_quarts.png",
+      "assetId": "object.building.city.10_residence_violette.trois_quarts.01",
+      "kind": "building-visual",
+      "w": 171,
+      "h": 232
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/01_hopital.face.png",
+      "dest": "assets/exploration/objects/city/services_compacts/01_hopital.face.png",
+      "assetId": "object.building.city.01_hopital.face.01",
+      "kind": "building-visual",
+      "w": 175,
+      "h": 190
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/01_hopital.profil.png",
+      "dest": "assets/exploration/objects/city/services_compacts/01_hopital.profil.png",
+      "assetId": "object.building.city.01_hopital.profil.01",
+      "kind": "building-visual",
+      "w": 90,
+      "h": 182
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/01_hopital.trois_quarts.png",
+      "dest": "assets/exploration/objects/city/services_compacts/01_hopital.trois_quarts.png",
+      "assetId": "object.building.city.01_hopital.trois_quarts.01",
+      "kind": "building-visual",
+      "w": 144,
+      "h": 192
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/02_batiment_civique.face.png",
+      "dest": "assets/exploration/objects/city/services_compacts/02_batiment_civique.face.png",
+      "assetId": "object.building.city.02_batiment_civique.face.01",
+      "kind": "building-visual",
+      "w": 171,
+      "h": 180
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/02_batiment_civique.profil.png",
+      "dest": "assets/exploration/objects/city/services_compacts/02_batiment_civique.profil.png",
+      "assetId": "object.building.city.02_batiment_civique.profil.01",
+      "kind": "building-visual",
+      "w": 102,
+      "h": 175
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/02_batiment_civique.trois_quarts.png",
+      "dest": "assets/exploration/objects/city/services_compacts/02_batiment_civique.trois_quarts.png",
+      "assetId": "object.building.city.02_batiment_civique.trois_quarts.01",
+      "kind": "building-visual",
+      "w": 143,
+      "h": 189
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/03_commerce.face.png",
+      "dest": "assets/exploration/objects/city/services_compacts/03_commerce.face.png",
+      "assetId": "object.building.city.03_commerce.face.01",
+      "kind": "building-visual",
+      "w": 173,
+      "h": 180
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/03_commerce.profil.png",
+      "dest": "assets/exploration/objects/city/services_compacts/03_commerce.profil.png",
+      "assetId": "object.building.city.03_commerce.profil.01",
+      "kind": "building-visual",
+      "w": 99,
+      "h": 174
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/03_commerce.trois_quarts.png",
+      "dest": "assets/exploration/objects/city/services_compacts/03_commerce.trois_quarts.png",
+      "assetId": "object.building.city.03_commerce.trois_quarts.01",
+      "kind": "building-visual",
+      "w": 138,
+      "h": 191
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/04_banque.face.png",
+      "dest": "assets/exploration/objects/city/services_compacts/04_banque.face.png",
+      "assetId": "object.building.city.04_banque.face.01",
+      "kind": "building-visual",
+      "w": 172,
+      "h": 176
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/04_banque.profil.png",
+      "dest": "assets/exploration/objects/city/services_compacts/04_banque.profil.png",
+      "assetId": "object.building.city.04_banque.profil.01",
+      "kind": "building-visual",
+      "w": 97,
+      "h": 170
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/04_banque.trois_quarts.png",
+      "dest": "assets/exploration/objects/city/services_compacts/04_banque.trois_quarts.png",
+      "assetId": "object.building.city.04_banque.trois_quarts.01",
+      "kind": "building-visual",
+      "w": 151,
+      "h": 189
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/05_bureau_communications.face.png",
+      "dest": "assets/exploration/objects/city/services_compacts/05_bureau_communications.face.png",
+      "assetId": "object.building.city.05_bureau_communications.face.01",
+      "kind": "building-visual",
+      "w": 166,
+      "h": 204
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/05_bureau_communications.profil.png",
+      "dest": "assets/exploration/objects/city/services_compacts/05_bureau_communications.profil.png",
+      "assetId": "object.building.city.05_bureau_communications.profil.01",
+      "kind": "building-visual",
+      "w": 87,
+      "h": 212
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/05_bureau_communications.trois_quarts.png",
+      "dest": "assets/exploration/objects/city/services_compacts/05_bureau_communications.trois_quarts.png",
+      "assetId": "object.building.city.05_bureau_communications.trois_quarts.01",
+      "kind": "building-visual",
+      "w": 145,
+      "h": 212
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/08_boulangerie.face.png",
+      "dest": "assets/exploration/objects/city/services_compacts/08_boulangerie.face.png",
+      "assetId": "object.building.city.08_boulangerie.face.01",
+      "kind": "building-visual",
+      "w": 134,
+      "h": 115
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/08_boulangerie.profil.png",
+      "dest": "assets/exploration/objects/city/services_compacts/08_boulangerie.profil.png",
+      "assetId": "object.building.city.08_boulangerie.profil.01",
+      "kind": "building-visual",
+      "w": 77,
+      "h": 106
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/08_boulangerie.trois_quarts.png",
+      "dest": "assets/exploration/objects/city/services_compacts/08_boulangerie.trois_quarts.png",
+      "assetId": "object.building.city.08_boulangerie.trois_quarts.01",
+      "kind": "building-visual",
+      "w": 99,
+      "h": 119
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/09_cafe.face.png",
+      "dest": "assets/exploration/objects/city/services_compacts/09_cafe.face.png",
+      "assetId": "object.building.city.09_cafe.face.01",
+      "kind": "building-visual",
+      "w": 140,
+      "h": 120
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/09_cafe.profil.png",
+      "dest": "assets/exploration/objects/city/services_compacts/09_cafe.profil.png",
+      "assetId": "object.building.city.09_cafe.profil.01",
+      "kind": "building-visual",
+      "w": 71,
+      "h": 106
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/09_cafe.trois_quarts.png",
+      "dest": "assets/exploration/objects/city/services_compacts/09_cafe.trois_quarts.png",
+      "assetId": "object.building.city.09_cafe.trois_quarts.01",
+      "kind": "building-visual",
+      "w": 100,
+      "h": 119
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/10_pharmacie.face.png",
+      "dest": "assets/exploration/objects/city/services_compacts/10_pharmacie.face.png",
+      "assetId": "object.building.city.10_pharmacie.face.01",
+      "kind": "building-visual",
+      "w": 130,
+      "h": 113
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/10_pharmacie.profil.png",
+      "dest": "assets/exploration/objects/city/services_compacts/10_pharmacie.profil.png",
+      "assetId": "object.building.city.10_pharmacie.profil.01",
+      "kind": "building-visual",
+      "w": 76,
+      "h": 105
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/10_pharmacie.trois_quarts.png",
+      "dest": "assets/exploration/objects/city/services_compacts/10_pharmacie.trois_quarts.png",
+      "assetId": "object.building.city.10_pharmacie.trois_quarts.01",
+      "kind": "building-visual",
+      "w": 96,
+      "h": 122
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/11_supermarche.face.png",
+      "dest": "assets/exploration/objects/city/services_compacts/11_supermarche.face.png",
+      "assetId": "object.building.city.11_supermarche.face.01",
+      "kind": "building-visual",
+      "w": 156,
+      "h": 118
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/11_supermarche.profil.png",
+      "dest": "assets/exploration/objects/city/services_compacts/11_supermarche.profil.png",
+      "assetId": "object.building.city.11_supermarche.profil.01",
+      "kind": "building-visual",
+      "w": 73,
+      "h": 111
+    },
+    {
+      "archive": "city",
+      "source": "services_compacts/11_supermarche.trois_quarts.png",
+      "dest": "assets/exploration/objects/city/services_compacts/11_supermarche.trois_quarts.png",
+      "assetId": "object.building.city.11_supermarche.trois_quarts.01",
+      "kind": "building-visual",
+      "w": 109,
+      "h": 120
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/abribus.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/abribus.png",
+      "assetId": "object.decor.city.abribus.01",
+      "kind": "decor-visual",
+      "w": 101,
+      "h": 103
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/arbre_etroit.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/arbre_etroit.png",
+      "assetId": "object.decor.city.arbre_etroit.01",
+      "kind": "decor-visual",
+      "w": 71,
+      "h": 109
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/arbre_rose.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/arbre_rose.png",
+      "assetId": "object.decor.city.arbre_rose.01",
+      "kind": "decor-visual",
+      "w": 78,
+      "h": 111
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/arbre_vert.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/arbre_vert.png",
+      "assetId": "object.decor.city.arbre_vert.01",
+      "kind": "decor-visual",
+      "w": 93,
+      "h": 112
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/arceau_velo.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/arceau_velo.png",
+      "assetId": "object.decor.city.arceau_velo.01",
+      "kind": "decor-visual",
+      "w": 41,
+      "h": 58
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/arche_fleurie.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/arche_fleurie.png",
+      "assetId": "object.decor.city.arche_fleurie.01",
+      "kind": "decor-visual",
+      "w": 112,
+      "h": 119
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/banc.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/banc.png",
+      "assetId": "object.decor.city.banc.01",
+      "kind": "decor-visual",
+      "w": 84,
+      "h": 61
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/barriere_metal.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/barriere_metal.png",
+      "assetId": "object.decor.city.barriere_metal.01",
+      "kind": "decor-visual",
+      "w": 103,
+      "h": 54
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/barriere_mobile.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/barriere_mobile.png",
+      "assetId": "object.decor.city.barriere_mobile.01",
+      "kind": "decor-visual",
+      "w": 86,
+      "h": 56
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/boite_lettres.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/boite_lettres.png",
+      "assetId": "object.decor.city.boite_lettres.01",
+      "kind": "decor-visual",
+      "w": 49,
+      "h": 72
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/borne.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/borne.png",
+      "assetId": "object.decor.city.borne.01",
+      "kind": "decor-visual",
+      "w": 29,
+      "h": 58
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/borne_incendie.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/borne_incendie.png",
+      "assetId": "object.decor.city.borne_incendie.01",
+      "kind": "decor-visual",
+      "w": 44,
+      "h": 65
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/buisson_blanc.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/buisson_blanc.png",
+      "assetId": "object.decor.city.buisson_blanc.01",
+      "kind": "decor-visual",
+      "w": 88,
+      "h": 63
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/buisson_blanc_02.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/buisson_blanc_02.png",
+      "assetId": "object.decor.city.buisson_blanc_02.01",
+      "kind": "decor-visual",
+      "w": 89,
+      "h": 60
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/feu_tricolore.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/feu_tricolore.png",
+      "assetId": "object.decor.city.feu_tricolore.01",
+      "kind": "decor-visual",
+      "w": 37,
+      "h": 108
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/fontaine.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/fontaine.png",
+      "assetId": "object.decor.city.fontaine.01",
+      "kind": "decor-visual",
+      "w": 116,
+      "h": 106
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/grille_pierre.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/grille_pierre.png",
+      "assetId": "object.decor.city.grille_pierre.01",
+      "kind": "decor-visual",
+      "w": 126,
+      "h": 66
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/haie.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/haie.png",
+      "assetId": "object.decor.city.haie.01",
+      "kind": "decor-visual",
+      "w": 121,
+      "h": 57
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/jardiniere_fleurs.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/jardiniere_fleurs.png",
+      "assetId": "object.decor.city.jardiniere_fleurs.01",
+      "kind": "decor-visual",
+      "w": 94,
+      "h": 63
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/jardiniere_multicolore.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/jardiniere_multicolore.png",
+      "assetId": "object.decor.city.jardiniere_multicolore.01",
+      "kind": "decor-visual",
+      "w": 119,
+      "h": 62
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/jardiniere_ronde.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/jardiniere_ronde.png",
+      "assetId": "object.decor.city.jardiniere_ronde.01",
+      "kind": "decor-visual",
+      "w": 79,
+      "h": 65
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/jardiniere_rose.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/jardiniere_rose.png",
+      "assetId": "object.decor.city.jardiniere_rose.01",
+      "kind": "decor-visual",
+      "w": 68,
+      "h": 58
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/jardiniere_verte.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/jardiniere_verte.png",
+      "assetId": "object.decor.city.jardiniere_verte.01",
+      "kind": "decor-visual",
+      "w": 90,
+      "h": 56
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/lampadaire_courbe.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/lampadaire_courbe.png",
+      "assetId": "object.decor.city.lampadaire_courbe.01",
+      "kind": "decor-visual",
+      "w": 56,
+      "h": 109
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/lampadaire_cyan.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/lampadaire_cyan.png",
+      "assetId": "object.decor.city.lampadaire_cyan.01",
+      "kind": "decor-visual",
+      "w": 47,
+      "h": 108
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/lampadaire_droit.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/lampadaire_droit.png",
+      "assetId": "object.decor.city.lampadaire_droit.01",
+      "kind": "decor-visual",
+      "w": 41,
+      "h": 109
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/lampadaire_rond.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/lampadaire_rond.png",
+      "assetId": "object.decor.city.lampadaire_rond.01",
+      "kind": "decor-visual",
+      "w": 45,
+      "h": 109
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/panneau_direction.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/panneau_direction.png",
+      "assetId": "object.decor.city.panneau_direction.01",
+      "kind": "decor-visual",
+      "w": 67,
+      "h": 110
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/poubelle_bleue.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/poubelle_bleue.png",
+      "assetId": "object.decor.city.poubelle_bleue.01",
+      "kind": "decor-visual",
+      "w": 48,
+      "h": 64
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/poubelle_grise.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/poubelle_grise.png",
+      "assetId": "object.decor.city.poubelle_grise.01",
+      "kind": "decor-visual",
+      "w": 45,
+      "h": 63
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/poubelle_verte.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/poubelle_verte.png",
+      "assetId": "object.decor.city.poubelle_verte.01",
+      "kind": "decor-visual",
+      "w": 50,
+      "h": 66
+    },
+    {
+      "archive": "city",
+      "source": "mobilier_compact/statue.png",
+      "dest": "assets/exploration/objects/city/mobilier_compact/statue.png",
+      "assetId": "object.decor.city.statue.01",
+      "kind": "decor-visual",
+      "w": 83,
+      "h": 120
+    },
+    {
+      "archive": "textures",
+      "source": "WebP_labo/bordures_modules/bordure_droite_horizontale.webp",
+      "dest": "assets/exploration/objects/city/bordures_modules/bordure_droite_horizontale.webp",
+      "assetId": "object.decor.city.bordure_droite_horizontale.01",
+      "kind": "decor-visual",
+      "w": 335,
+      "h": 88
+    },
+    {
+      "archive": "textures",
+      "source": "WebP_labo/bordures_modules/bordure_droite_verticale.webp",
+      "dest": "assets/exploration/objects/city/bordures_modules/bordure_droite_verticale.webp",
+      "assetId": "object.decor.city.bordure_droite_verticale.01",
+      "kind": "decor-visual",
+      "w": 77,
+      "h": 252
+    },
+    {
+      "archive": "textures",
+      "source": "WebP_labo/bordures_modules/bordure_angle_droit.webp",
+      "dest": "assets/exploration/objects/city/bordures_modules/bordure_angle_droit.webp",
+      "assetId": "object.decor.city.bordure_angle_droit.01",
+      "kind": "decor-visual",
+      "w": 197,
+      "h": 188
+    },
+    {
+      "archive": "textures",
+      "source": "WebP_labo/bordures_modules/bordure_angle_arrondi.webp",
+      "dest": "assets/exploration/objects/city/bordures_modules/bordure_angle_arrondi.webp",
+      "assetId": "object.decor.city.bordure_angle_arrondi.01",
+      "kind": "decor-visual",
+      "w": 195,
+      "h": 193
+    },
+    {
+      "archive": "textures",
+      "source": "WebP_labo/bordures_modules/bordure_jonction_t.webp",
+      "dest": "assets/exploration/objects/city/bordures_modules/bordure_jonction_t.webp",
+      "assetId": "object.decor.city.bordure_jonction_t.01",
+      "kind": "decor-visual",
+      "w": 275,
+      "h": 177
+    },
+    {
+      "archive": "textures",
+      "source": "WebP_labo/bordures_modules/bordure_extremite.webp",
+      "dest": "assets/exploration/objects/city/bordures_modules/bordure_extremite.webp",
+      "assetId": "object.decor.city.bordure_extremite.01",
+      "kind": "decor-visual",
+      "w": 171,
+      "h": 95
+    },
+    {
+      "archive": "textures",
+      "source": "WebP_labo/bordures_modules/trottoir_angle_lumineux.webp",
+      "dest": "assets/exploration/objects/city/bordures_modules/trottoir_angle_lumineux.webp",
+      "assetId": "object.decor.city.trottoir_angle_lumineux.01",
+      "kind": "decor-visual",
+      "w": 393,
+      "h": 400
+    },
+    {
+      "archive": "textures",
+      "source": "WebP_labo/routes/asphalte_granule.webp",
+      "dest": "assets/exploration/materials/city/routes/asphalte_granule.webp",
+      "w": 128,
+      "h": 128
+    },
+    {
+      "archive": "textures",
+      "source": "WebP_labo/routes/paves_arrondis.webp",
+      "dest": "assets/exploration/materials/city/routes/paves_arrondis.webp",
+      "w": 128,
+      "h": 128
+    },
+    {
+      "archive": "textures",
+      "source": "WebP_labo/routes/asphalte_standard.webp",
+      "dest": "assets/exploration/materials/city/routes/asphalte_standard.webp",
+      "w": 128,
+      "h": 128
+    },
+    {
+      "archive": "textures",
+      "source": "WebP_labo/routes/asphalte_fissure.webp",
+      "dest": "assets/exploration/materials/city/routes/asphalte_fissure.webp",
+      "w": 128,
+      "h": 128
+    },
+    {
+      "archive": "textures",
+      "source": "WebP_labo/routes/beton_urbain.webp",
+      "dest": "assets/exploration/materials/city/routes/beton_urbain.webp",
+      "w": 128,
+      "h": 128
+    },
+    {
+      "archive": "textures",
+      "source": "WebP_labo/routes/paves_routiers.webp",
+      "dest": "assets/exploration/materials/city/routes/paves_routiers.webp",
+      "w": 128,
+      "h": 128
+    },
+    {
+      "archive": "textures",
+      "source": "WebP_labo/sols/dalles_pierre_beige.webp",
+      "dest": "assets/exploration/materials/city/sols/dalles_pierre_beige.webp",
+      "w": 128,
+      "h": 128
+    },
+    {
+      "archive": "textures",
+      "source": "WebP_labo/sols/dalles_beton.webp",
+      "dest": "assets/exploration/materials/city/sols/dalles_beton.webp",
+      "w": 128,
+      "h": 128
+    },
+    {
+      "archive": "textures",
+      "source": "WebP_labo/sols/paves_brique_rouge.webp",
+      "dest": "assets/exploration/materials/city/sols/paves_brique_rouge.webp",
+      "w": 128,
+      "h": 128
+    },
+    {
+      "archive": "textures",
+      "source": "WebP_labo/sols/gravier_vegetal.webp",
+      "dest": "assets/exploration/materials/city/sols/gravier_vegetal.webp",
+      "w": 128,
+      "h": 128
+    },
+    {
+      "archive": "textures",
+      "source": "WebP_labo/sols/trottoir_grandes_dalles.webp",
+      "dest": "assets/exploration/materials/city/sols/trottoir_grandes_dalles.webp",
+      "w": 128,
+      "h": 128
+    },
+    {
+      "archive": "textures",
+      "source": "WebP_labo/sols/trottoir_petites_dalles.webp",
+      "dest": "assets/exploration/materials/city/sols/trottoir_petites_dalles.webp",
+      "w": 128,
+      "h": 128
+    },
+    {
+      "archive": "textures",
+      "source": "WebP_labo/sols/sol_rocheux_herbe_verte.webp",
+      "dest": "assets/exploration/materials/city/sols/sol_rocheux_herbe_verte.webp",
+      "w": 128,
+      "h": 128
+    },
+    {
+      "archive": "textures",
+      "source": "WebP_labo/bordures_bandes/bordure_trottoir_pierre_beige.webp",
+      "dest": "assets/exploration/materials/road-borders/bandes/bordure_trottoir_pierre_beige.webp",
+      "w": 512,
+      "h": 128
+    }
+  ]
+}

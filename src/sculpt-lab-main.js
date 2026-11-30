@@ -4788,7 +4788,8 @@ function surfaceCommit(next){
   return true;
 }
 function commitSurfacePath(points,curve=false){
-  const materialId=curve?'road.dirt':$('surface-material').value;
+  const selectedMaterial=$('surface-material').value;
+  const materialId=curve&&resolveSculptSurfaceMaterial(selectedMaterial,activeSculptMaterialRegistry())?.kind!=='route'?'road.dirt':selectedMaterial;
   const knots=curve?routeKnotsFromPoints(points,{width:terrain.width*SCULPT_TILE.width,height:terrain.height*SCULPT_TILE.height}):null;
   const before=surface;
   const changed=appendSculptSurfaceStroke(surface,{materialId,terrainFamilyId:surfacePaintFamilySelect?.value,points,
