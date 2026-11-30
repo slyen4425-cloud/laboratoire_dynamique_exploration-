@@ -143,7 +143,9 @@ test('building manifest and semantic asset adapter stay in sync', async () => {
   assert.equal(winter.schemaVersion, 1);
   assert.equal(winter.packId, 'winter-houses-2p5d-10x3-v1');
   assert.equal(winter.files.length, 30);
-  const allEntries = [...manifest.files, ...winter.files];
+  const city = JSON.parse(await readFile(new URL('../scripts/city-assets-20261130.json', import.meta.url), 'utf8'));
+  const cityBuildings = city.files.filter(item=>item.kind==='building-visual').map(item=>({assetId:item.assetId,path:item.dest}));
+  const allEntries = [...manifest.files, ...winter.files, ...cityBuildings];
   const manifestIds = new Set(allEntries.map((entry) => entry.assetId));
   const manifestPaths = new Set(allEntries.map((entry) => entry.path));
   assert.equal(manifestIds.size, allEntries.length, 'duplicate building visual asset ID');
@@ -153,6 +155,7 @@ test('building manifest and semantic asset adapter stay in sync', async () => {
   assert.deepEqual(manifestIds, adapterIds);
   for (const entry of allEntries) {
     assert.equal(resolveWorldObjectAsset(entry.assetId)?.path, './' + entry.path);
+    await access(new URL('../'+entry.path,import.meta.url));
   }
 });
 

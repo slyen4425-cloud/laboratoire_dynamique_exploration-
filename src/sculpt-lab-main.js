@@ -1256,6 +1256,27 @@ const images=new Map();
 const themes=[...sculptGroundMaterials];
 const materialFrames=createSculptMaterialFrameCacheV1();
 function personalSurfaceChoices(){return sculptGraphics?.personalSurfaceChoices??[];}
+// Project configured native paint choices from the material pack, not a list
+// duplicated in HTML. Frozen V80 has no modern road editor.
+function refreshConfiguredTextureOptions(){
+  if(!$('road-style-controls'))return;
+  const configured=SCULPT_SURFACE_MATERIALS.filter(m=>m.group);
+  for(const id of ['material','surface-material']){
+    const select=$(id),old=select.value;
+    select.querySelectorAll('[data-configured-textures]').forEach(g=>g.remove());
+    const groups=new Map();
+    for(const m of configured){
+      if(id==='material'&&m.assetKind!=='surface')continue;
+      if([...select.options].some(o=>o.value===m.id))continue;
+      const label=m.assetKind==='path'?'Routes · '+m.group:'Sols · '+m.group;
+      if(!groups.has(label)){const g=document.createElement('optgroup');g.label=label;g.dataset.configuredTextures='';groups.set(label,g);}
+      groups.get(label).append(new Option(m.label,m.id));
+    }
+    select.append(...groups.values());
+    if([...select.options].some(o=>o.value===old))select.value=old;
+  }
+}
+refreshConfiguredTextureOptions();
 function refreshPersonalTextureOptions(){
   const choices=localGraphicPlacementEnabled()?personalSurfaceChoices():[];
   themes.splice(0,themes.length,...sculptGroundMaterials,...personalSurfaceChoices().filter(m=>m.assetKind==='surface').map(m=>m.id));
@@ -4788,7 +4809,8 @@ function surfaceCommit(next){
   return true;
 }
 function commitSurfacePath(points,curve=false){
-  const materialId=curve?'road.dirt':$('surface-material').value;
+  const selectedMaterial=$('surface-material').value;
+  const materialId=curve&&resolveSculptSurfaceMaterial(selectedMaterial,activeSculptMaterialRegistry())?.kind!=='route'?'road.dirt':selectedMaterial;
   const knots=curve?routeKnotsFromPoints(points,{width:terrain.width*SCULPT_TILE.width,height:terrain.height*SCULPT_TILE.height}):null;
   const before=surface;
   const changed=appendSculptSurfaceStroke(surface,{materialId,terrainFamilyId:surfacePaintFamilySelect?.value,points,

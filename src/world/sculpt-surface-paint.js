@@ -1,10 +1,13 @@
+import {materialPackV1} from '../materials/material-pack-v1.js';
 import {eraseSurfaceStrokeParts} from './road-edit-geometry-v1.js';
 // The sculpt preview stores standard WorldSurface v3 routes/zones directly.
 // This editor adapter does not create a second route model or WorldDocument.
 import {normalizeWorldSurface} from './surface-model.js';
 import {normalizeSurfaceBrushShape,squareSurfaceStrokeContainsPoint} from './surface-brush-geometry.js';
 
+const configuredPaintMaterials=materialPackV1.materials.filter(m=>m.editor?.paint&&['surface','path'].includes(m.kind)).map(m=>Object.freeze({id:m.id,label:m.label,assetKind:m.kind,kind:m.kind==='path'?'route':'zone',defaultTerrainFamilyId:m.terrainFamilyId??(m.kind==='path'?'road':null),group:m.editor.group??'Textures'}));
 export const SCULPT_SURFACE_MATERIALS=Object.freeze([
+  ...configuredPaintMaterials,
   Object.freeze({id:'road.dirt',defaultTerrainFamilyId:'road',kind:'route',label:'Route de terre',assetKind:'path'}),
   Object.freeze({id:'grass.forest',defaultTerrainFamilyId:'forest',kind:'zone',label:'Herbe',assetKind:'surface'}),
   Object.freeze({id:'grass.forest.alt',defaultTerrainFamilyId:'forest',kind:'zone',label:'Herbe variante 2',assetKind:'surface'}),
@@ -31,7 +34,7 @@ export function resolveSculptSurfaceMaterial(id,registry=null){
   const material=registry?.resolve(id);
   if(!material||!['surface','path'].includes(material.kind)||!id.startsWith('user.material.'+material.kind+'.'))return null;
   return Object.freeze({id,label:material.label,assetKind:material.kind,
-    kind:material.kind==='path'?'route':'zone',defaultTerrainFamilyId:material.terrainFamilyId});
+    kind:material.kind==='path'?'route':'zone',defaultTerrainFamilyId:material.terrainFamilyId??(material.kind==='path'?'road':null)});
 }
 /* Painter-authoring default only: the persisted WorldSurface remains the
    unique encounter authority. Unknown/indoor materials keep their author's
