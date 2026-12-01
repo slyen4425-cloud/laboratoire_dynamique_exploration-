@@ -4616,6 +4616,7 @@ function syncSculptLightingControls(){
  syncSculptFogControls();
 }
 function syncSculptFogControls(){
+ if(!$('world-fog-enabled'))return;
  const fog=currentSculptAtmosphere()?.fog??WORLD_FOG_DEFAULT_V1;
  $('world-fog-fields').hidden=!fog.enabled;
  for(const name of fogFieldNames){const input=$('world-fog-'+name);
@@ -4624,6 +4625,7 @@ function syncSculptFogControls(){
  }
 }
 function readSculptFogControls(){
+ if(!$('world-fog-enabled'))return currentSculptAtmosphere()?.fog;
  const fog={};
  for(const name of fogFieldNames){const input=$('world-fog-'+name);
   fog[name]=input.type==='checkbox'?input.checked:input.type==='range'?Number(input.value):input.value;
@@ -4653,6 +4655,8 @@ if($('world-light-enabled')){
   input.addEventListener('change',()=>commitSculptLighting(readSculptLightingControls()));
  }
  for(const name of fogFieldNames){const input=$('world-fog-'+name);
+  if(!input)continue;
+  input.addEventListener('input',()=>{if(sculptPlayActive)return;sculptLightingPreview=readSculptLightingControls();scheduleDraw();});
   input.addEventListener('change',()=>commitSculptLighting(readSculptLightingControls()));
  }
  $('world-light-reset').addEventListener('click',()=>commitSculptLighting(normalizeWorldLightingV1({enabled:false,fog:currentSculptAtmosphere()?.fog})));
