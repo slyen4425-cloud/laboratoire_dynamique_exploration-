@@ -83,3 +83,12 @@ test('missing or corrupt publication grant does not authorize an unknown party',
  assert.throws(()=>read(s,allowed),/JSON|illisi|parse/i);
  assert.equal(s.getItem(key),'{garbage');
 });
+test('Encourager is transported only as a validated native battle policy',()=>{
+ const s=storage(),allowed=authorised(s),key=adventurePlayingPartyStorageKeyV1(sessionId);
+ const encourage={reviveHpPercent:100,lossRiskPerUsePercent:0};
+ s.setItem(key,JSON.stringify({...sample(),encourage}));
+ assert.deepEqual(read(s,allowed).encourage,encourage);
+ assert.equal(Object.isFrozen(read(s,allowed).encourage),true);
+ s.setItem(key,JSON.stringify({...sample(),encourage:{...encourage,reviveHpPercent:101}}));
+ assert.throws(()=>read(s,allowed),/Encourager/);
+});
