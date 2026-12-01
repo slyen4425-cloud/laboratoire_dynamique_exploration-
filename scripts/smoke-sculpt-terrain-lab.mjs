@@ -4483,7 +4483,7 @@ try{
         results.push({angle:Number(angle),zoom:Number(zoom),
           x:hero?.x,y:hero?.y,width:rect.width,height:rect.height,
           matrixA:matrix?.a,matrixD:matrix?.d,
-          matrixB:matrix?.b,matrixC:matrix?.c});
+          matrixB:matrix?.b,matrixC:matrix?.c,sky:window.__sculptSkyProbe()});
       }
     }
     document.querySelector('#navigation-toggle').click();
@@ -4492,6 +4492,9 @@ try{
   if(r3dCamera.length!==9||r3dCamera.some(q=>!Number.isFinite(q.x)||
     !Number.isFinite(q.y)||q.x<0||q.y<0||q.x>=q.width||q.y>=q.height))
     throw Error('R3D actor lost after zoom/pitch in Chromium: '+JSON.stringify(r3dCamera));
+  if(r3dCamera.some(q=>!q.sky?.stats?.interior||q.sky.backgroundPixel?.join(',')!=='0,0,0,255'||
+    q.sky.stats.starsDrawn||q.sky.stats.cloudsDrawn||q.sky.stats.mist))
+    throw Error('Interior must have opaque black background for every pitch/zoom: '+JSON.stringify(r3dCamera));
   // R3E: assert ACTUAL sprite Canvas transform across 35°/55°/90° and zooms.
   // The old bug passed the actorScreen check because that metric was
   // theoretical, while the polygon mask prematurely popped ctx.save().
@@ -4512,6 +4515,20 @@ try{
   if(v79Back.activeAreaId!=='sculpt-exterior'||v79Back.objects!==1||
     v79Back.interiorCount!==2||v79Back.interiorAreaBarVisible)
     throw Error('V79 exterior view did not restore: '+JSON.stringify(v79Back));
+  // Real exit then Tester: the exterior recovers the original sky options and
+  // does not reuse the black interior cache even without decorative borders.
+  const returnedSky=await run(`(async()=>{
+    const toggle=document.querySelector('#navigation-toggle');
+    const time=document.querySelector('#navigation-sky-time'),original=time.value;
+    toggle.click();time.value='night';time.dispatchEvent(new Event('change',{bubbles:true}));
+    await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));
+    const sky=window.__sculptSkyProbe();
+    toggle.click();time.value=original;time.dispatchEvent(new Event('change',{bubbles:true}));
+    return sky;
+  })()`);
+  if(returnedSky.stats?.interior||!returnedSky.stats?.night||returnedSky.backgroundPixel?.join(',')==='0,0,0,255')
+    throw Error('Exterior sky did not restore after interior: '+JSON.stringify(returnedSky));
+  console.log('GREEN interior black background in nine real camera configurations, exterior sky restored');
   const v79Saved=await run(`(()=>{
     document.querySelector('#scene-export').click();
     const data=JSON.parse(document.querySelector('#json').value);
@@ -4878,7 +4895,7 @@ try{
 
   // Author parity: actual World Builder -> WorldArea, not a standalone fixture.
   // Keep the existing world graph and restore the test stroke via native Undo.
-  const scopedSetup=await run(`(()=>{
+  const scopedSetup=await run(`(async()=>{
     const el=id=>document.getElementById(id);
     const p=window.__sculptLabProbe();
     const precision=el('precision-mode'),previousPrecision=precision.checked;precision.checked=false;
@@ -4892,20 +4909,29 @@ try{
     el('target').value='6';el('target').dispatchEvent(new Event('input',{bubbles:true}));
     const previousScrollY=scrollY;
     const canvas=el('sculpt-canvas');
-    canvas.scrollIntoView({block:'center',behavior:'instant'});
+    canvas.scrollIntoView({block:'center',inline:'center',behavior:'instant'});
+    // Wait for the actual editor layout and paint after toggling precision
+    // and changing the tool; a freshly mounted WorldArea can still be resizing.
+    await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));
     const rect=canvas.getBoundingClientRect();
     const world=window.__sculptWorldProbe();
     // Choose an actual central logical cell via the real inverse camera.
-    let point=null,best=Infinity;
-    for(let y=rect.top+10;y<rect.bottom-10;y+=10)
-      for(let x=rect.left+10;x<rect.right-10;x+=10){
+    let point=null,best=Infinity,canvasHits=0;
+    const left=Math.max(0,rect.left),top=Math.max(0,rect.top);
+    const right=Math.min(innerWidth,rect.right),bottom=Math.min(innerHeight,rect.bottom);
+    for(let y=top+5;y<bottom-5;y+=10)
+      for(let x=left+5;x<right-5;x+=10){
         if(document.elementFromPoint(x,y)!==canvas)continue;
+        canvasHits++;
         const cell=window.__sculptLabProbe({x,y}).probedCell;
         if(!cell)continue;
         const score=Math.abs(cell.x-world.terrainWidth/2)+Math.abs(cell.y-world.terrainHeight/2);
         if(score<best){best=score;point={x:Math.round(x),y:Math.round(y)};}
       }
-    return {point,before:p.highestLevel,best,previousPrecision,previousScrollY,kind:world.areaKind};
+    return {point,before:p.highestLevel,best,previousPrecision,previousScrollY,kind:world.areaKind,
+      canvasHits,viewport:[innerWidth,innerHeight],rect:{left,top,right,bottom},
+      centerHit:document.elementFromPoint((left+right)/2,(top+bottom)/2)?.id??null,
+      camera:window.__sculptLabProbe().cameraPan};
   })()`);
   if(scopedSetup.kind!=='exterior'||!scopedSetup.point||scopedSetup.best>4)throw Error('Organic WorldArea center unavailable '+JSON.stringify(scopedSetup));
   await send('Input.dispatchMouseEvent',{type:'mouseMoved',...scopedSetup.point});

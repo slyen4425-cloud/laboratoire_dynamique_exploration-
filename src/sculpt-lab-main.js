@@ -30,7 +30,7 @@ import {
 import {createSculptPlaySceneReadinessCacheV1} from './play/sculpt-play-scene-readiness-cache-v1.js';
 import {createSculptNeighborWarmupV1,freezeSculptPlayWorldV1} from './play/sculpt-neighbor-warmup-v1.js';
 import {waitForSculptVisualImageV1,waitForSculptVisualSetV1} from './play/sculpt-play-visual-readiness-v1.js';
-import {drawSculptSkyBackdrop} from './render/sculpt-sky-backdrop.js';
+import {drawSculptSkyBackdrop,drawSculptInteriorBackdrop} from './render/sculpt-sky-backdrop.js';
 import {normalizeSculptBorderPreview,resolveSculptBorderBiome,
   drawSculptBorderExtension,drawSculptDistantBorders
 } from './render/sculpt-border-scenery-v1.js';
@@ -1005,9 +1005,11 @@ function navigationSkyBackdrop(width,height){
   const mist=$('navigation-sky-mist').checked;
   const stars=$('navigation-sky-stars').checked;
   const border=sculptBorderConfig();
-  const isExterior=sculptBorderControlsAvailable&&
-    !activeInteriorId&&!sculptWorldCurrentInterior();
-  const key=[Math.ceil(width),Math.ceil(height),time,clouds,mist,stars,
+  const interior=Boolean(activeInteriorId||sculptWorldCurrentInterior());
+  const isExterior=sculptBorderControlsAvailable&&!interior;
+  // Interior cannot share a cache entry with an exterior without decorations.
+  const key=interior?[Math.ceil(width),Math.ceil(height),'interior'].join('|'):
+    [Math.ceil(width),Math.ceil(height),time,clouds,mist,stars,
     isExterior,border.mapKey,JSON.stringify(border)].join('|');
   if(navSkyCache?.key===key)return navSkyCache;
   const scale=Math.min(1.5,Math.max(1,window.devicePixelRatio||1));
@@ -1015,7 +1017,7 @@ function navigationSkyBackdrop(width,height){
   image.width=Math.ceil(width*scale);image.height=Math.ceil(height*scale);
   const imageCtx=image.getContext('2d',{alpha:false});
   imageCtx.setTransform(scale,0,0,scale,0,0);
-  const stats=drawSculptSkyBackdrop(imageCtx,{width,height,time,clouds,mist,stars});
+  const stats=drawSculptSkyBackdrop(imageCtx,{width,height,time,clouds,mist,stars,interior});
   if(isExterior)drawSculptDistantBorders(imageCtx,{width,height,config:border,mapKey:border.mapKey});
   return navSkyCache={key,image,stats};
 }
@@ -1618,6 +1620,8 @@ function draw(){
   if(navigationTesting){
     const sky=navigationSkyBackdrop(width,height);
     ctx.drawImage(sky.image,0,0,width,height);
+  }else if(activeInteriorId||sculptWorldCurrentInterior()){
+    drawSculptInteriorBackdrop(ctx,width,height);
   }else{
     ctx.fillStyle='#17232b';ctx.fillRect(0,0,width,height);
   }
@@ -1686,7 +1690,7 @@ function draw(){
       ctx.save();
       if(navigationTesting)ctx.transform(1,view.shear,0,view.pitch,0,0);
       const poly=worldAreaBoundaryPoints(boundaryArea);
-      ctx.save();ctx.fillStyle='#17232b';ctx.beginPath();
+      ctx.save();ctx.fillStyle='#000000';ctx.beginPath();
       ctx.rect(-2000,-2000,terrain.width*28+4000,terrain.height*21+4000);
       for(let i=0;i<poly.length;i++){
         const p=poly[i];if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);
@@ -4222,6 +4226,7 @@ window.__sculptSkyProbe=()=>Object.freeze({
   time:$('navigation-sky-time').value,clouds:$('navigation-sky-clouds').checked,
   mist:$('navigation-sky-mist').checked,stars:$('navigation-sky-stars').checked,
   cached:!!navSkyCache,stats:navSkyCache?.stats??null,
+  backgroundPixel:navSkyCache?Array.from(navSkyCache.image.getContext('2d').getImageData(0,0,1,1).data):null,
   size:navSkyCache?{width:navSkyCache.image.width,height:navSkyCache.image.height}:null
 });
 $('navigation-max-step').addEventListener('input',()=>{
