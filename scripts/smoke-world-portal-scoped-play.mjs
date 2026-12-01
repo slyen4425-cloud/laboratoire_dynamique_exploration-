@@ -124,7 +124,7 @@ try{
  for(const mode of modes){
  const sessionId=(preloadAudit||groundAudit)&&mode==='on'?fixture.auditSessionId:fixture.sessionId;
  const start=Date.now();
- await send('Page.navigate',{url:origin+'/sculpt-lab.html?play=1&adventureSession='+sessionId+'&auditAreaPreload='+(groundAudit?'on':mode)+'&auditNeighborGround='+(groundAudit?mode:'on')+'&auditDecorBudget='+budgetMiB+'&auditDecorEviction='+eviction});
+ await send('Page.navigate',{url:origin+'/sculpt-lab.html?play=1&adventureSession='+sessionId+'&auditAreaPreload='+(groundAudit?'on':mode)+'&auditNeighborGround='+(groundAudit?mode:'on')+'&auditDecorBudget='+budgetMiB+'&auditDecorEviction='+eviction+(!preloadAudit&&!groundAudit&&!maxGround?'&cameraMaxDezoom=250':'')});
  const ready=await waitFor("(()=>{const p=window.__sculptPlayProbe?.();return p?.active&&p?.playing?p:document.body.classList.contains('sculpt-play-unavailable')?{error:document.getElementById('play-start-error-message')?.textContent}:null})()", 'scoped native Jouer');
  if(ready.error||ready.areaId!==fixture.from||!ready.decorPortionsEnabled)throw Error('Play start or default decor cache invalid '+JSON.stringify(ready));
  // The hero starts OUTSIDE both Portal hitboxes. Walk across the actual
@@ -132,6 +132,17 @@ try{
  const coverReady=()=> "(()=>{const cover=document.querySelector('#play-area-loading');return !cover||cover.hidden})()";
  await waitFor(coverReady(),'native Portal loading cover cleared');
  await waitFor("!document.documentElement.classList.contains('sculpt-play-booting')",'actual initial loading cover cleared');
+ if(!preloadAudit&&!groundAudit&&!maxGround){
+  const camera=await evaluate(`(()=>{const hud=document.getElementById('navigation-camera-zoom'),slider=document.getElementById('zoom'),canvas=document.getElementById('sculpt-canvas');const original=hud.value;
+   const input=(element,value)=>{element.value=String(value);element.dispatchEvent(new Event('input',{bubbles:true}));};
+   input(hud,40);const hudZoom=Number(slider.value);
+   input(slider,32);const sliderZoom=Number(slider.value);
+   input(hud,100);for(let i=0;i<30;i++)canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:100,bubbles:true,cancelable:true}));
+   const wheelZoom=Number(slider.value);input(hud,original);
+   return {hudMin:Number(hud.min),hudZoom,sliderZoom,wheelZoom,restored:Number(slider.value),original:Number(original)};})()`);
+  if(camera.hudMin!==40||camera.hudZoom!==40||camera.sliderZoom!==40||camera.wheelZoom!==40||camera.restored!==camera.original)throw Error('Native adventure max dezoom not enforced '+JSON.stringify(camera));
+  console.log('GREEN native adventure max dezoom 250 via HUD, slider and wheel',JSON.stringify(camera));
+ }
  const initialMs=Date.now()-start;
  const initialGround=await evaluate('window.__sculptObjectsProbe().neighborGround');
  if(initialGround.activeMaterialId!=='grass.forest'||!initialGround.activeTexture||initialGround.resolvedMaterialId!=='grass.forest')
