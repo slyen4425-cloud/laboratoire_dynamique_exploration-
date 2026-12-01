@@ -216,6 +216,24 @@ try{
  }
  if(preloadAudit)console.log('AREA_PRELOAD_AB '+JSON.stringify(metrics));
  if(groundAudit)console.log('NEIGHBOR_GROUND_AB '+JSON.stringify(metrics));
+ if(!preloadAudit&&!groundAudit&&!maxGround){
+  await send('Page.navigate',{url:origin+'/sculpt-lab.html?worldAssembler=1&areaId='+encodeURIComponent(fixture.to)});
+  await waitFor(`window.__sculptWorldProbe?.().areaId===${JSON.stringify(fixture.to)}&&window.__sculptWorldProbe().editable`,
+    'authoring the same new area with its default ground');
+  await evaluate('(async()=>{await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);return true;})()');
+  const editorGround=await evaluate(`(()=>{
+    const select=document.getElementById('material');
+    const ground=window.__sculptObjectsProbe().neighborGround;
+    return {selected:select.value,label:select.selectedOptions[0]?.textContent,
+      shortcut:document.getElementById('base-ground-shortcut').textContent,
+      activeMaterialId:ground.activeMaterialId,resolvedMaterialId:ground.resolvedMaterialId,texture:ground.activeTexture};
+  })()`);
+  if(editorGround.selected!=='ground.dirt'||editorGround.activeMaterialId!=='ground.dirt'||
+     editorGround.resolvedMaterialId!=='ground.dirt'||editorGround.texture||
+     !editorGround.label?.includes('couleur unie')||!editorGround.shortcut.includes(editorGround.label))
+    throw Error('New Area default ground differs between editor and native Jouer '+JSON.stringify(editorGround));
+  console.log('GREEN same new Area ground in editor and native Jouer',JSON.stringify(editorGround));
+ }
 }finally{
  socket?.close();
  if(chrome&&chrome.exitCode===null&&chrome.signalCode===null){

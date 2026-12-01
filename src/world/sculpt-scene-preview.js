@@ -89,14 +89,14 @@ function requireAvailablePersonalDefinition(id,catalog){
     throw Error('Ressource graphique personnelle manquante ou non compatible : '+id);
 }
 // One Sculpt authoring policy for BOTH placing and dragging native objects.
-// The heightfield owns the wetness, the canonical ObjectDefinition owns kind.
-// No pixel, image alpha or collision shortcut can declare water passable.
+// Ordinary objects and bridges can occupy wet cells; stairs and ramps retain their dry-support rule.
+// Collision World alone decides whether an actor may traverse that surface.
 export function sculptObjectCanOccupyCell(terrain,definitionId,col,row,catalog=objectDefinitionCatalogV1){
   if(!terrain||!Number.isInteger(col)||!Number.isInteger(row)||
     col<0||row<0||col>=terrain.width||row>=terrain.height)return false;
   const definition=catalog.get(definitionId);
   if(!isAllowedDefinition(definition))return false;
-  return sculptWaterAt(terrain,col,row)<=0||definition.kind==='bridge';
+  return !['stairs','ramp'].includes(definition.kind)||sculptWaterAt(terrain,col,row)<=0;
 }
 export function sculptPreviewVariants(definitionId,catalog=objectDefinitionCatalogV1){
   const def=catalog.get(definitionId);
