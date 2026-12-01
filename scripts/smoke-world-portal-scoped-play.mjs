@@ -171,14 +171,14 @@ try{
  // actually consumed by the canonical portal, then rotate on arrival.
  if(!preloadAudit)await waitFor("(()=>{const n=window.__sculptObjectsProbe().neighborWarmup;return n.sourceId==="+JSON.stringify(fixture.from)+"&&n.sceneIds.includes("+JSON.stringify(fixture.to)+")})()", 'prepared directly linked destination');
 
- const arrived=areaId=>"(()=>{const p=window.__sculptPlayProbe?.();const saved=JSON.parse(localStorage.getItem('gensrpg.exploration.play.navigation.v1:'+"
-  +JSON.stringify(sessionId)+")||'null');return p?.areaId==="+JSON.stringify(areaId)+"&&saved?.currentAreaId===p.areaId?{probe:p,saved}:null})()";
- async function walkTo(areaId){
+ const arrived=(areaId,scope=sessionId)=>"(()=>{const p=window.__sculptPlayProbe?.();const saved=JSON.parse(localStorage.getItem('gensrpg.exploration.play.navigation.v1:'+"
+  +JSON.stringify(scope)+")||'null');return p?.areaId==="+JSON.stringify(areaId)+"&&saved?.currentAreaId===p.areaId?{probe:p,saved}:null})()";
+ async function walkTo(areaId,scope=sessionId){
   await evaluate("document.activeElement?.blur()");
   const key={key:'d',code:'KeyD',windowsVirtualKeyCode:68,nativeVirtualKeyCode:68};
   await send('Input.dispatchKeyEvent',{...key,type:'keyDown'});
   try{
-   return await waitFor(arrived(areaId),'automatic Portal crossing and real persisted Spawn');
+   return await waitFor(arrived(areaId,scope),'automatic Portal crossing and real persisted Spawn');
   }finally{
    await send('Input.dispatchKeyEvent',{...key,type:'keyUp'});
   }
@@ -220,7 +220,13 @@ try{
  // Inject a hung native image decode only in the destination, after the
  // ordinary two-way smoke and all cache metrics. No alternate portal owner.
  if(!preloadAudit&&!groundAudit&&!maxGround){
-  const keyName='gensrpg.exploration.play.navigation.v1:'+sessionId;
+  // A return spawn is not necessarily the original approach to this portal.
+  // Use the independently created, untouched session at its authored spawn.
+  const faultSession=fixture.auditSessionId;
+  const faultUrl=origin+'/sculpt-lab.html?play=1&adventureSession='+faultSession;
+  await send('Page.navigate',{url:faultUrl});
+  await waitFor("window.__sculptPlayProbe?.()?.playing&&!document.documentElement.classList.contains('sculpt-play-booting')",'fresh fault session ready');
+  const keyName='gensrpg.exploration.play.navigation.v1:'+faultSession;
   await evaluate(`(()=>{const original=HTMLImageElement.prototype.decode;
    window.__restorePortalDecode=()=>{HTMLImageElement.prototype.decode=original;};
    window.__hungPortalDecodeCount=0;
@@ -241,7 +247,11 @@ try{
    await waitFor(`(()=>{const p=window.__sculptPlayProbe?.(),saved=JSON.parse(localStorage.getItem(${JSON.stringify(keyName)})),feedback=document.getElementById('world-portal-feedback');
     return p?.areaId===${JSON.stringify(fixture.from)}&&p?.playing&&saved?.currentAreaId===p.areaId&&document.getElementById('play-area-loading').hidden&&feedback.dataset.error==='true'&&/délai dépassé/.test(feedback.textContent);})()`,'deadline rollback and intact source checkpoint',150);
   }finally{await evaluate("window.__restorePortalDecode?.();true");}
-  await walkTo(fixture.to);
+  await send('Page.reload',{ignoreCache:false});
+  await waitFor("window.__sculptPlayProbe?.()?.playing&&!document.documentElement.classList.contains('sculpt-play-booting')",'resume after interrupted destination');
+  const resumed=await evaluate(`(()=>{const p=window.__sculptPlayProbe(),s=JSON.parse(localStorage.getItem(${JSON.stringify(keyName)}));return {area:p.areaId,checkpoint:s.currentAreaId,session:s.sessionId};})()`);
+  if(resumed.area!==fixture.from||resumed.checkpoint!==fixture.from||resumed.session!==faultSession)throw Error('Resume lost source checkpoint '+JSON.stringify(resumed));
+  await walkTo(fixture.to,faultSession);
   await waitFor(coverReady(),'retry after interrupted destination');
   console.log('GREEN Chromium stalled destination rolls back and retry commits');
  }
