@@ -77,3 +77,14 @@ test('prepared opaque tiles are real periodic images with unchanged material ide
    assert.equal(resolveMaterialAsset(e.assetId).path,'./'+e.dest);
  }
 });
+
+test('city road module resolves the same materialized bytes as the existing decoration, without duplicating the asset',async()=>{
+ const {resolveWorldObjectAsset}=await import('../src/assets/world-object-asset-adapter.js');
+ const asset=ROAD_BORDER_ASSETS.find(x=>x.id==='road-border.bordure_ville_module_droit');
+ const source=manifest.files.find(x=>x.assetId==='object.decor.city.bordure_droite_horizontale.01');
+ assert.equal(asset.kind,'band');
+ assert.equal(asset.path,'./'+source.dest);
+ assert.equal(asset.path,resolveWorldObjectAsset(source.assetId).path);
+ assert.ok(existsSync(new URL('../'+source.dest,import.meta.url)));
+ assert.equal(manifest.files.filter(x=>'./'+x.dest===asset.path).length,1);
+});
