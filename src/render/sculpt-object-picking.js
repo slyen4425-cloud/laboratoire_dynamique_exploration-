@@ -8,6 +8,22 @@ import {resolveWorldObjectPlacements} from '../world/world-object-placement-mode
 import {objectDefinitionCatalogV1} from '../objects/object-definition-catalog.js?rev=deck-v70-rails-v71-ramp-v77';
 import {sculptBridgeDeckArtShift} from './sculpt-bridge-deck-layers.js?rev=sculpt-bridge-deck-anchor-v67';
 
+// The projected surface is shared by ordinary object authoring and sprite feet.
+export function sculptObjectSurfaceLevel(terrain,col,row){
+  if(!terrain||col<0||row<0||col>=terrain.width||row>=terrain.height)return 0;
+  return Math.max(sculptHeightAt(terrain,col,row),terrain.waterLevels?.[row*terrain.width+col]??-1);
+}
+export function sculptObjectSurfaceCellAtPoint(terrain,{x,y},{tileWidth=28,tileHeight=21,rise=18}={}){
+  if(!terrain||!Number.isFinite(x)||!Number.isFinite(y))return null;
+  const col=Math.floor(x/tileWidth);
+  if(col<0||col>=terrain.width)return null;
+  for(let row=terrain.height-1;row>=0;row--){
+    const level=sculptObjectSurfaceLevel(terrain,col,row);
+    const top=row*tileHeight-level*rise;
+    if(y>=top&&y<top+tileHeight)return {x:col,y:row,level};
+  }
+  return null;
+}
 export function sculptObjectVisualRect(object,terrain,{tileWidth=28,tileHeight=21,rise=18}={}){
   const t=object.transform;
   // Shared canonical dimensions: Bridge baseSize.length is the long axis,
@@ -31,7 +47,8 @@ export function sculptObjectVisualRect(object,terrain,{tileWidth=28,tileHeight=2
     object.visual?.assetId?.includes('_2p5d.')
     ?sculptBridgeDeckHeight(terrain,[object],t.x,t.y,
       {cellWidth:tileWidth,cellHeight:tileHeight}):null;
-  const level=bridgeDeck??groundLevel;
+  const structural=['bridge','stairs','ramp'].includes(object.kind);
+  const level=bridgeDeck??(structural?groundLevel:sculptObjectSurfaceLevel(terrain,col,row));
   // The stair picture must actually REACH the upper platform on screen.
   // Vertical world distance is the full footprint; rise adds only its
   // projected altitude, read from the same corridor as Collision World.
@@ -56,11 +73,11 @@ export function sculptObjectVisualRect(object,terrain,{tileWidth=28,tileHeight=2
   });
 }
 export function findSculptVisualObjectAtPoint(placements,terrain,{x,y},{
-  zoom=1,paddingPx=9
+  zoom=1,paddingPx=9,catalog=objectDefinitionCatalogV1
 }={}){
   if(!Number.isFinite(x)||!Number.isFinite(y))return null;
   const padding=Math.min(22,Math.max(5,paddingPx/Math.max(.2,zoom)));
-  const objects=resolveWorldObjectPlacements(placements,objectDefinitionCatalogV1);
+  const objects=resolveWorldObjectPlacements(placements,catalog);
   // Painter's order: the last (largest Y) intersected sprite owns this pixel.
   let found=null,depth=-Infinity;
   for(const object of objects){
