@@ -59,3 +59,13 @@ test('interior paints a single opaque black rectangle and ignores every sky opti
  const ctx=mockCanvas();drawSculptInteriorBackdrop(ctx,100,200);
  assert.equal(ctx.fillStyle,'#000000');assert.equal(ctx.rects,1);assert.equal(ctx.paths,0);
 });
+
+test('polygonal interiors use black for the cut-out outside the canonical boundary',()=>{
+ const main=readFileSync(new URL('../src/sculpt-lab-main.js',import.meta.url),'utf8');
+ const start=main.indexOf("if(boundaryArea?.boundary?.kind==='polygon'){");
+ const end=main.indexOf("ctx.fill('evenodd')",start);
+ assert.ok(start>=0&&end>start,'canonical polygon mask must exist');
+ const mask=main.slice(start,end);
+ assert.match(mask,/ctx\.fillStyle='#000000'/);
+ assert.doesNotMatch(mask,/#17232b/);
+});
