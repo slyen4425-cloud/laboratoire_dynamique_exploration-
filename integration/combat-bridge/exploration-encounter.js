@@ -410,7 +410,8 @@ async function launch() {
     onBattleOutcome:playOfficialCombatResultSoundtrack,
     ...(adventureParty||placedEncounterPreview?{embeddedBattle:{initialHpByActor:Object.fromEntries(
       nativeCombatSource.fighters.map(fighter=>[fighter.id,
-        adventureParty&&fighter.id==='local-1'?initialAdventureHp:fighter.maxHp]))}}:{}),
+        adventureParty&&fighter.id==='local-1'?initialAdventureHp:fighter.maxHp])),
+      ...(adventureParty?.encourage?{encourage:adventureParty.encourage}:{})}}:{}),
     presentationAssets:nativePresentationAssets
   });
   if(adventureParty||placedEncounterPreview){
@@ -425,15 +426,16 @@ async function launch() {
       // member HP after recalls and KO replacements, mapped to the immutable
       // instance IDs projected by the source builder.
       let nativeMembers=null;
-      if(withReserve){
+      if(withReserve||adventureParty?.encourage){
         const saved=roster?.['local-1']?.members;
         const ids=nativeCombatSource.localInstanceIdsByMemberId;
-        if(!Array.isArray(saved)||saved.length!==1+adventureParty.reserve.length||
+        if(!Array.isArray(saved)||saved.length!==1+(adventureParty.reserve?.length??0)||
            !ids||new Set(saved.map(member=>ids[member.id])).size!==saved.length||
            saved.some(member=>typeof ids[member.id]!=='string'))
           throw new Error('Native Combat reserve snapshot does not match the saved party');
         nativeMembers=saved.map(member=>Object.freeze({
-          instanceId:ids[member.id],speciesId:member.creatureId,hp:member.hp
+          instanceId:ids[member.id],speciesId:member.creatureId,hp:member.hp,
+          ...(adventureParty.encourage&&member.encourageUses>0?{encourageUses:member.encourageUses}:{})
         }));
       }
       // Persist the native result immediately. Closing during presentation
