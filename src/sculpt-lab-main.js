@@ -16,7 +16,7 @@ import {resolveSculptCliffAtlasUrl} from './render/sculpt-cliff-atlas.js';
 import {resolveSculptCliffHDUrl,sculptCliffHDReady} from './render/sculpt-cliff-hd.js';
 import {shouldPaintSculptNavigationFrame} from './render/sculpt-navigation-frame-pacing.js';
 import {sculptCameraView,sculptCameraProject,sculptCameraProjectBridgeFoot,sculptCameraProjectBridgeCorridor,sculptCameraWorldInput,sculptCameraBounds,sculptCameraScreenToWorld,sculptCameraGameView,sculptCameraInteriorView,sculptCameraFollowActor,sculptPlayableCameraZoom} from './render/sculpt-camera-projection.js?rev=interior-v79-r3d-actor-follow';
-import {cameraAngleFromAdventurePlayUrlV1,cameraInitialZoomFromAdventurePlayUrlV1} from './play/exploration-creator-camera-v1.js';
+import {cameraAngleFromAdventurePlayUrlV1,cameraInitialZoomFromAdventurePlayUrlV1,cameraMaxDezoomFromAdventurePlayUrlV1} from './play/exploration-creator-camera-v1.js';
 import {readCaptureLoadingArtSceneV1,createCaptureLoadingArtCycleV1,mountCaptureLoadingArtCrossfadeV1} from './play/exploration-loading-art-v1.js';
 import {clampSculptNavigationCameraToTerrainV1,sculptExteriorFringeCameraBoundsV1,sculptExteriorSouthEdgeAtActorV1} from './render/sculpt-navigation-camera-clamp-v1.js';
 import {sculptPlayableBoundaryOutlineV1} from './render/sculpt-playable-boundary-outline-v1.js';
@@ -415,6 +415,7 @@ if(sculptCreatorCameraAngle!==null){
   $('navigation-camera-angle-value').textContent=sculptCreatorCameraAngle+'° · créateur';
 }
 const sculptPlayRequested=new URL(document.URL).searchParams.get('play')==='1';
+const sculptMaxDezoom=cameraMaxDezoomFromAdventurePlayUrlV1(window.location.search);
 if(sculptPlayRequested&&window.frameElement){
   // The host Capture document owns browser fullscreen and the Sac/Équipe HUD.
   // Never allow its nested Exploration editor to replace this top layer.
@@ -1020,7 +1021,7 @@ function navigationSkyBackdrop(width,height){
   if(isExterior)drawSculptDistantBorders(imageCtx,{width,height,config:border,mapKey:border.mapKey});
   return navSkyCache={key,image,stats};
 }
-function navigationCameraZoom(){return Math.max(1,Math.min(2.4,Number($('navigation-camera-zoom').value)/100||1.75));}
+function navigationCameraZoom(){return sculptPlayableCameraZoom(Number($('navigation-camera-zoom').value)/100||1.75,sculptMaxDezoom);}
 /* Only the static sculpt raster is cached. Actor, objects, collision, input,
    camera and height data retain their existing owners and update separately. */
 const organicReliefKeys=['amount','organic','ambient','shadowWidth','contrast','rearWidth','rearOpacity','frontWidth','frontOpacity','lip'];
@@ -4086,6 +4087,8 @@ function setNavigationTesting(on){
     navActor=navigationSpawn();
     if(!navActor){status('Aucune case sèche disponible pour le test');return;}
     navigationTesting=true;
+    $('navigation-camera-zoom').min=String(Math.floor(10000/sculptMaxDezoom));
+    $('navigation-camera-zoom').step='1';
     syncSculptDecorPortionsControl();
     npcWanderRuntime.reset(npcActorsWithDefinitions());npcWanderElapsed=0;
     npcWanderAggressiveNearId=null;
@@ -4156,6 +4159,8 @@ function setNavigationTesting(on){
     releaseSculptEncounter();
     sculptEncounterController?.resetAnchor();
     navigationTesting=false;
+    $('navigation-camera-zoom').min='100';
+    $('navigation-camera-zoom').step='5';
     npcWanderRuntime.reset();npcWanderElapsed=0;
     npcWanderAggressiveNearId=null;
     closeNpcDialogue();
@@ -6095,10 +6100,10 @@ canvas.addEventListener('lostpointercapture',stop);
 canvas.addEventListener('wheel',event=>{
   event.preventDefault();
   const previous=zoom;
-  // Gameplay zoom-out is bounded to 200% (minimum native scale .5).
+  // Gameplay zoom-out uses the Adventure limit; native Tester defaults to 200%.
   // The editor retains its independent .32 scale for authoring large maps.
   const requestedZoom=zoom*(event.deltaY>0?.90:1.1);
-  zoom=navigationTesting?sculptPlayableCameraZoom(requestedZoom):
+  zoom=navigationTesting?sculptPlayableCameraZoom(requestedZoom,sculptMaxDezoom):
     Math.max(.32,Math.min(2.4,requestedZoom));
   const rect=canvas.getBoundingClientRect();
   const mouseX=event.clientX-rect.left,mouseY=event.clientY-rect.top;
@@ -6295,7 +6300,7 @@ $('preview-cursor').addEventListener('change',scheduleDraw);
 $('zoom').addEventListener('input',()=>{
  const old=zoom;
  const desiredZoom=Number($('zoom').value)/100;
- zoom=navigationTesting?sculptPlayableCameraZoom(desiredZoom):desiredZoom;
+ zoom=navigationTesting?sculptPlayableCameraZoom(desiredZoom,sculptMaxDezoom):desiredZoom;
  if(navigationTesting)$('zoom').value=String(Math.round(zoom*100));
  const {width,height}=dimensions();
  pan.x=width/2-(width/2-pan.x)*zoom/old;

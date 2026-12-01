@@ -4895,7 +4895,7 @@ try{
 
   // Author parity: actual World Builder -> WorldArea, not a standalone fixture.
   // Keep the existing world graph and restore the test stroke via native Undo.
-  const scopedSetup=await run(`(()=>{
+  const scopedSetup=await run(`(async()=>{
     const el=id=>document.getElementById(id);
     const p=window.__sculptLabProbe();
     const precision=el('precision-mode'),previousPrecision=precision.checked;precision.checked=false;
@@ -4909,20 +4909,29 @@ try{
     el('target').value='6';el('target').dispatchEvent(new Event('input',{bubbles:true}));
     const previousScrollY=scrollY;
     const canvas=el('sculpt-canvas');
-    canvas.scrollIntoView({block:'center',behavior:'instant'});
+    canvas.scrollIntoView({block:'center',inline:'center',behavior:'instant'});
+    // Wait for the actual editor layout and paint after toggling precision
+    // and changing the tool; a freshly mounted WorldArea can still be resizing.
+    await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));
     const rect=canvas.getBoundingClientRect();
     const world=window.__sculptWorldProbe();
     // Choose an actual central logical cell via the real inverse camera.
-    let point=null,best=Infinity;
-    for(let y=rect.top+10;y<rect.bottom-10;y+=10)
-      for(let x=rect.left+10;x<rect.right-10;x+=10){
+    let point=null,best=Infinity,canvasHits=0;
+    const left=Math.max(0,rect.left),top=Math.max(0,rect.top);
+    const right=Math.min(innerWidth,rect.right),bottom=Math.min(innerHeight,rect.bottom);
+    for(let y=top+5;y<bottom-5;y+=10)
+      for(let x=left+5;x<right-5;x+=10){
         if(document.elementFromPoint(x,y)!==canvas)continue;
+        canvasHits++;
         const cell=window.__sculptLabProbe({x,y}).probedCell;
         if(!cell)continue;
         const score=Math.abs(cell.x-world.terrainWidth/2)+Math.abs(cell.y-world.terrainHeight/2);
         if(score<best){best=score;point={x:Math.round(x),y:Math.round(y)};}
       }
-    return {point,before:p.highestLevel,best,previousPrecision,previousScrollY,kind:world.areaKind};
+    return {point,before:p.highestLevel,best,previousPrecision,previousScrollY,kind:world.areaKind,
+      canvasHits,viewport:[innerWidth,innerHeight],rect:{left,top,right,bottom},
+      centerHit:document.elementFromPoint((left+right)/2,(top+bottom)/2)?.id??null,
+      camera:window.__sculptLabProbe().cameraPan};
   })()`);
   if(scopedSetup.kind!=='exterior'||!scopedSetup.point||scopedSetup.best>4)throw Error('Organic WorldArea center unavailable '+JSON.stringify(scopedSetup));
   await send('Input.dispatchMouseEvent',{type:'mouseMoved',...scopedSetup.point});
