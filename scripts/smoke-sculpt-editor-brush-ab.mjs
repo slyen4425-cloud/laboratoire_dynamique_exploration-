@@ -175,7 +175,7 @@ try{
          for(let row=0;row<8;row++){
            const points=[];
            for(let col=0;col<=56;col++){
-             points.push({x:col*40,y:84+row*168+Math.sin(col*.17)*45});
+             points.push({x:Math.min(col*40,2239),y:84+row*168+Math.sin(col*.17)*45});
            }
            scene.surface=appendSculptSurfaceStroke(scene.surface,{materialId:'ground.snow',terrainFamilyId:'snow',points,width:230,brushShape:row%2?'round':'square'});
          }

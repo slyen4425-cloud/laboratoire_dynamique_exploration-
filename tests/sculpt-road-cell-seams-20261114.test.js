@@ -67,7 +67,7 @@ test('painted texture uses a single alpha pass at seams and shares base pixel ow
  const until=source.indexOf('export function sculptHillTopProfile',from);
  const painter=source.slice(from,until);
  assert.doesNotMatch(painter,/const seam=|ctx\.globalAlpha=1[;\n]/,'opaque seam-only strips reintroduce the brown grid');
- assert.match(painter,/ctx\.globalAlpha=\.95/);
+ assert.match(painter,/ctx\.globalAlpha=opaqueCore\?1:\.95/);
  const terrain=source.slice(source.indexOf('export function drawSculptTerrain'));
  assert.match(terrain,/const topBounds=sculptPaintCellBoundsV1\(ctx,x,y,w,h,topTransform\)/);
  assert.match(terrain,/ctx\.fillRect\(topBounds\.x,topBounds\.y,topBounds\.width,topBounds\.height\)/);

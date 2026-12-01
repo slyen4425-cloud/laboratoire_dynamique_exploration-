@@ -753,11 +753,11 @@ function sculptPaintByCell(ctx,terrain,tile,surface,paintImages,{replaceOpaqueZo
         if(prepared.feather){
           ctx.fillStyle=pattern;
           ctx.globalAlpha=.20;ctx.fill(prepared.feather);
-          ctx.globalAlpha=.95;if(opaqueCore)ctx.globalAlpha=1;ctx.fill(prepared.path);
+          ctx.globalAlpha=opaqueCore?1:.95;ctx.fill(prepared.path);
         }else{
           ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=pattern;
           ctx.lineWidth=feature.width+6;ctx.globalAlpha=.20;ctx.stroke(prepared.path);
-          ctx.lineWidth=feature.width;ctx.globalAlpha=.95;if(opaqueCore)ctx.globalAlpha=1;ctx.stroke(prepared.path);
+          ctx.lineWidth=feature.width;ctx.globalAlpha=opaqueCore?1:.95;ctx.stroke(prepared.path);
         }
         continue;
       }
@@ -767,7 +767,7 @@ function sculptPaintByCell(ctx,terrain,tile,surface,paintImages,{replaceOpaqueZo
           ctx.globalAlpha=.20;ctx.fill();
         }
         if(drawSquareSurfaceStrokePath(ctx,feature.points,feature.width,0,-level*rise)){
-          ctx.globalAlpha=.95;if(opaqueCore)ctx.globalAlpha=1;ctx.fill();
+          ctx.globalAlpha=opaqueCore?1:.95;ctx.fill();
         }
         continue;
       }
@@ -777,7 +777,7 @@ function sculptPaintByCell(ctx,terrain,tile,surface,paintImages,{replaceOpaqueZo
         ctx.lineTo(feature.points[i].x,feature.points[i].y-level*rise);
       ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=pattern;
       ctx.lineWidth=feature.width+6;ctx.globalAlpha=.20;ctx.stroke();
-      ctx.lineWidth=feature.width;ctx.globalAlpha=.95;if(opaqueCore)ctx.globalAlpha=1;ctx.stroke();
+      ctx.lineWidth=feature.width;ctx.globalAlpha=opaqueCore?1:.95;ctx.stroke();
     }
     drawBorders?.(col,row,level);
     ctx.restore();return items.length+skipped;
