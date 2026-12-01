@@ -3982,7 +3982,7 @@ function navigationTick(time){
       scheduleDraw();
     }
     if(npcStepped&&!navActor.moving&&!sculptPendingEncounter)startNearbyWildContact();
-    if(sculptPlayActive&&sculptWorldDraft&&!navActor.moving&&Math.hypot(intent.x,intent.y)<=.13)
+    if(sculptPlayActive&&sculptWorldDraft)
       sculptNeighborWarmup.pump(sculptNeighborContext());
     const previousVisualLevel=navVisualLevel;
     navVisualLevel=sculptVisualHeightStep(navVisualLevel,navHeight(),elapsed);
@@ -7459,10 +7459,10 @@ const sculptNeighborWarmup=createSculptNeighborWarmupV1({
  schedule:callback=>typeof window.requestIdleCallback==='function'
   ?window.requestIdleCallback(callback):setTimeout(()=>callback({timeRemaining:()=>5}),200),
  isCurrent:context=>navigationTesting&&sculptPlayActive&&!sculptPortalLoading&&
-  !npcDialogueOpen&&!sculptPendingEncounter&&!navActor?.moving&&
-  Math.hypot(navigationInput().x,navigationInput().y)<=.13&&
+  !npcDialogueOpen&&!sculptPendingEncounter&&
   context.world===sculptWorldDraft&&context.sourceId===sculptWorldAreaId&&
   context.catalog===activeSculptObjectCatalog()&&context.materialRegistry===activeSculptMaterialRegistry(),
+ canPrepareVisual:()=>!navActor?.moving&&Math.hypot(navigationInput().x,navigationInput().y)<=.13,
  prepare(area,context){
   const scene=sculptWorldAreaScene(area,{catalog:context.catalog,materialRegistry:context.materialRegistry});
   const assets=[],seen=new Set();
