@@ -1,3 +1,8 @@
+# 2026-12-01 — Limite de dézoom par partie (NON GREEN)
+- START c8b3940f21cace10d8d1b16c38716803ddc7cbb6 ; branche work/exploration-adventure-max-dezoom-20261201 ; checkpoint dédié. Le propriétaire natif Camera conserve la projection, reçoit une préférence Adventure via URL uniquement en mode play avec session. 100 à 300 % par 10, défaut historique 200 %. Molette, slider et HUD bornés ; édition libre, aucune modification terrain, collision, sauvegardes ou assets. Test de compatibilité et de bornes, CI exacte et preuve navigateur/publication nécessaires avant adoption Capture. PR #609 et autres lots préservés.
+
+- Réconciliation : main 6aee4543 (lot relief #609) conservé sans modification ; seule intersection journal, fusion additive.
+
 # 2026-12-01 — #604 lot 3 : liseré roche/cap organique (NON GREEN)
 - START main c8b3940f21cace10d8d1b16c38716803ddc7cbb6, checkpoint checkpoint/exploration-before-organic-rock-seams-20261201, branche work/exploration-organic-rock-seams-20261201. CI et Pages main 46667007746 / 46667007729 verts, aucune file active constatée. PWA #721 publiée de7e1cf6, source Exploration c8b3940. Lot limité au propriétaire graphique organic relief, aucun changement géométrie/hauteurs/collision/stockage/catalogue/route/texture.
 - Cause reproductible : Chromium local, deux polygones opaques adjacents en diagonale, couverture antialias fractionnée. Fuites du fond contrasté à 0,75/1/1,5/2 : 57/75/106/144 pixels, zéro après recouvrement haut 1,5 unité monde. Ce test démontre le mécanisme, pas encore l'identité certaine avec le défaut de la carte auteur (non fournie).

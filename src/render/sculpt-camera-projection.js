@@ -16,9 +16,10 @@ export const SCULPT_GAME_CAMERA_ANGLE=Object.freeze({min:35,max:90,default:55});
 // native map can be displayed at no less than half its 100% reference scale.
 // This is a CAMERA presentation bound, not a WorldArea or editor zoom rule.
 export const SCULPT_PLAY_CAMERA_ZOOM=Object.freeze({min:.5,max:2.4,default:1.75});
-export function sculptPlayableCameraZoom(value){
+export function sculptPlayableCameraZoom(value,maxDezoomPercent=200){
   const requested=Number(value);
-  return Math.max(SCULPT_PLAY_CAMERA_ZOOM.min,
+  const limit=Number.isSafeInteger(maxDezoomPercent)&&maxDezoomPercent>=100&&maxDezoomPercent<=300&&maxDezoomPercent%10===0?maxDezoomPercent:200;
+  return Math.max(100/limit,
     Math.min(SCULPT_PLAY_CAMERA_ZOOM.max,
       Number.isFinite(requested)?requested:SCULPT_PLAY_CAMERA_ZOOM.default));
 }
