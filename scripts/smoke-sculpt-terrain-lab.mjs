@@ -4483,7 +4483,7 @@ try{
         results.push({angle:Number(angle),zoom:Number(zoom),
           x:hero?.x,y:hero?.y,width:rect.width,height:rect.height,
           matrixA:matrix?.a,matrixD:matrix?.d,
-          matrixB:matrix?.b,matrixC:matrix?.c});
+          matrixB:matrix?.b,matrixC:matrix?.c,sky:window.__sculptSkyProbe()});
       }
     }
     document.querySelector('#navigation-toggle').click();
@@ -4492,6 +4492,9 @@ try{
   if(r3dCamera.length!==9||r3dCamera.some(q=>!Number.isFinite(q.x)||
     !Number.isFinite(q.y)||q.x<0||q.y<0||q.x>=q.width||q.y>=q.height))
     throw Error('R3D actor lost after zoom/pitch in Chromium: '+JSON.stringify(r3dCamera));
+  if(r3dCamera.some(q=>!q.sky?.stats?.interior||q.sky.backgroundPixel?.join(',')!=='0,0,0,255'||
+    q.sky.stats.starsDrawn||q.sky.stats.cloudsDrawn||q.sky.stats.mist))
+    throw Error('Interior must have opaque black background for every pitch/zoom: '+JSON.stringify(r3dCamera));
   // R3E: assert ACTUAL sprite Canvas transform across 35°/55°/90° and zooms.
   // The old bug passed the actorScreen check because that metric was
   // theoretical, while the polygon mask prematurely popped ctx.save().
@@ -4512,6 +4515,20 @@ try{
   if(v79Back.activeAreaId!=='sculpt-exterior'||v79Back.objects!==1||
     v79Back.interiorCount!==2||v79Back.interiorAreaBarVisible)
     throw Error('V79 exterior view did not restore: '+JSON.stringify(v79Back));
+  // Real exit then Tester: the exterior recovers the original sky options and
+  // does not reuse the black interior cache even without decorative borders.
+  const returnedSky=await run(`(async()=>{
+    const toggle=document.querySelector('#navigation-toggle');
+    const time=document.querySelector('#navigation-sky-time'),original=time.value;
+    toggle.click();time.value='night';time.dispatchEvent(new Event('change',{bubbles:true}));
+    await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));
+    const sky=window.__sculptSkyProbe();
+    toggle.click();time.value=original;time.dispatchEvent(new Event('change',{bubbles:true}));
+    return sky;
+  })()`);
+  if(returnedSky.stats?.interior||!returnedSky.stats?.night||returnedSky.backgroundPixel?.join(',')==='0,0,0,255')
+    throw Error('Exterior sky did not restore after interior: '+JSON.stringify(returnedSky));
+  console.log('GREEN interior black background in nine real camera configurations, exterior sky restored');
   const v79Saved=await run(`(()=>{
     document.querySelector('#scene-export').click();
     const data=JSON.parse(document.querySelector('#json').value);

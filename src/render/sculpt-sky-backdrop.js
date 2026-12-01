@@ -33,8 +33,14 @@ function cloud(ctx,x,y,w,h,color){
   ctx.ellipse(x+w*.33,y,w*.25,h*.32,0,0,Math.PI*2);
   ctx.fill();ctx.restore();
 }
-export function drawSculptSkyBackdrop(ctx,{width,height,time='midday',clouds=true,mist=true,stars=true}={}){
+// Interior is an area presentation mode, not another sky preset or saved setting.
+export function drawSculptInteriorBackdrop(ctx,width,height){
+  ctx.fillStyle='#000000';ctx.fillRect(0,0,width,height);
+  return Object.freeze({interior:true,time:null,night:false,starsDrawn:0,cloudsDrawn:0,mist:false});
+}
+export function drawSculptSkyBackdrop(ctx,{width,height,time='midday',clouds=true,mist=true,stars=true,interior=false}={}){
   const w=Math.max(1,Number(width)||1),h=Math.max(1,Number(height)||1);
+  if(interior)return drawSculptInteriorBackdrop(ctx,w,h);
   const preset=sculptSkyPreset(time),night=preset===SCULPT_SKY_PRESETS.night;
   // Always opaque: the old dark canvas should never show behind the map.
   const sky=ctx.createLinearGradient(0,0,0,h);
