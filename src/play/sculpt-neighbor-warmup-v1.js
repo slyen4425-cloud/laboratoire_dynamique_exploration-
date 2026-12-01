@@ -13,7 +13,7 @@ export function freezeSculptPlayWorldV1(world){
  }
  freeze(world);return world;
 }
-export function createSculptNeighborWarmupV1({schedule,isCurrent,prepare,load,prepareVisual=null,pruneVisual=null,maxAreas=2,maxAssets=24}){
+export function createSculptNeighborWarmupV1({schedule,isCurrent,prepare,load,prepareVisual=null,canPrepareVisual=()=>true,pruneVisual=null,maxAreas=2,maxAssets=24}){
  let context=null,targets=[],tasks=[],visuals=[],pending=false,scenes=new Map(),attempted=new Set(),loadedKeys=new Set();
  let stats={prepared:0,loaded:0,failed:0,reused:0,transitions:0,sceneHits:0};
  const sameRevision=(a,b)=>a&&b&&a.world===b.world&&a.catalog===b.catalog&&a.materialRegistry===b.materialRegistry;
@@ -59,7 +59,7 @@ export function createSculptNeighborWarmupV1({schedule,isCurrent,prepare,load,pr
  function pump(next){
   if(!next?.world||!next.sourceId||!isCurrent(next))return;
   if(!same(context,next))reset(next);
-  if(pending||(!targets.length&&!tasks.length&&!visuals.length))return;
+  if(pending||(!targets.length&&!tasks.length&&(!visuals.length||!canPrepareVisual(next))))return;
   const captured=context;pending=true;
   try{schedule(async deadline=>{
    try{
@@ -76,7 +76,7 @@ export function createSculptNeighborWarmupV1({schedule,isCurrent,prepare,load,pr
      return;
     }
     if(attempted.size>=maxAssets)tasks=[];
-    if(!tasks.length&&visuals.length){
+    if(!tasks.length&&visuals.length&&canPrepareVisual(captured)){
      const area=visuals[0],record=scenes.get(area);
      try{if(!record||prepareVisual(area,record.scene,captured))visuals.shift();}
      catch{visuals.shift();stats.failed++;}
