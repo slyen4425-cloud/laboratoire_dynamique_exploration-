@@ -1094,7 +1094,7 @@ function sculptGroundExactKey(input){
 }
 function navigationBackground(){
   const materialId=displayedBaseMaterialId();
-  const texture=resolvedGroundMaterialId===materialId?currentTexture:null;
+  const texture=displayedGroundTexture(materialId);
   const inputs=sculptGroundInputs(terrain,surface,texture,materialId,currentOrganicReliefPreview(),Boolean(decorativeFringe));
   const {signature,scale}=inputs;
   const same=navTerrainCache&&navTerrainCache.terrain===terrain&&
@@ -1258,9 +1258,9 @@ let resolvedGroundMaterialId=null,groundLoadPending=null;
 const sphereWallImages={grass:null,earth:null};
 let sphereTexturesLoaded=0;
 // Ground theme choices are projected from the authoritative Material Registry.
-// Keep all historical textured terrain (including volcanic ash) alongside new variants.
+// Include valid solid-colour ground, which can be the saved base of a new Area.
 const sculptGroundMaterials=Object.freeze(registry.list()
-  .filter(material=>material.kind==='surface'&&material.assets?.base
+  .filter(material=>material.kind==='surface'
     &&!material.id.startsWith('floor.')&&!['ground.sea','ground.road'].includes(material.id))
   .map(material=>material.id));
 const sculptWaterMaterials=SCULPT_WATER_MATERIAL_IDS;
@@ -1271,6 +1271,13 @@ const terrainHasWater=(()=>{let last=null,wet=false;return t=>{
 };})();
 const images=new Map();
 const themes=[...sculptGroundMaterials];
+const groundMaterialSelect=$('material');
+const listedGroundMaterials=new Set([...groundMaterialSelect.options].map(option=>option.value));
+for(const id of sculptGroundMaterials){
+  const material=registry.require(id,'surface');
+  if(!material.assets?.base&&!listedGroundMaterials.has(id))
+    groundMaterialSelect.add(new Option(material.label+' · couleur unie',id));
+}
 const materialFrames=createSculptMaterialFrameCacheV1();
 function personalSurfaceChoices(){return sculptGraphics?.personalSurfaceChoices??[];}
 // Project configured native paint choices from the material pack, not a list
@@ -1315,6 +1322,9 @@ if(worldInteriorFloorBase)worldInteriorFloorBase.replaceChildren(...[...$('inter
   .map(option=>option.cloneNode(true)));
 const displayedBaseMaterialId=()=>activeInteriorId||sculptWorldCurrentInterior()?
   $('interior-floor-base').value:surface.baseMaterialId;
+function displayedGroundTexture(id=displayedBaseMaterialId()){
+  return resolvedGroundMaterialId===id?currentTexture:null;
+}
 function imageFor(materialId,kind='surface'){
   const material=activeSculptMaterialRegistry().require(materialId,kind);
   const id=kind==='surface' ? material.assets?.base : material.assets?.center;
@@ -1385,15 +1395,10 @@ function toggleRibbon(kind){
 async function setTheme(){
   const id=displayedBaseMaterialId();
   syncBaseGroundShortcut();
-  // Jouer must resolve the authored material even when it deliberately has
-  // no base bitmap (ground.dirt). The editor's list of textured themes is
-  // not a whitelist of valid WorldSurface materials. Otherwise currentTexture
-  // can retain an unrelated map's bitmap and reject the exact prepared ground.
-  const listed=((activeInteriorId||sculptWorldCurrentInterior())
-    ?interiorFloorMaterials:themes).includes(id);
-  if(!listed&&!(sculptPlayRequested&&activeSculptMaterialRegistry().resolve(id)?.kind==='surface'))return;
+  // The saved WorldSurface determines the base in both the editor and Jouer.
   const materialRegistry=activeSculptMaterialRegistry();
-  const material=materialRegistry.require(id,'surface');
+  const material=materialRegistry.resolve(id);
+  if(material?.kind!=='surface')return;
   if(groundLoadPending?.id===id&&groundLoadPending.registry===materialRegistry)return groundLoadPending.promise;
   const revision=++groundMaterialRevision;
   const promise=(async()=>{
@@ -1460,11 +1465,12 @@ function center(){
 // background relief; no extra per-frame terrain engine or gameplay collision.
 function decorativeFringeRaster(chunk){
   const key=chunk.col+':'+chunk.row;
-  const signature=[$('rock').value,displayedBaseMaterialId(),
+  const materialId=displayedBaseMaterialId(),texture=displayedGroundTexture(materialId);
+  const signature=[$('rock').value,materialId,
     cliffAtlasReady,cliffHDLoaded,!!$('rock-moss')?.checked].join('|');
   const previous=fringeRasterCache.get(key);
   if(previous?.terrain===chunk.terrain&&previous.paintSurface===chunk.surface&&
-     previous.sourceSurface===surface&&previous.texture===currentTexture&&
+     previous.sourceSurface===surface&&previous.texture===texture&&
      previous.signature===signature)return previous;
   // Only an unpainted decorative chunk inherits the nearest saved WorldSurface
   // texture visually. Explicit authored fringe texture is never overwritten.
@@ -1481,15 +1487,15 @@ function decorativeFringeRaster(chunk){
   context.setTransform(scale,0,0,scale,0,0);
   context.translate(paddingX,paddingY);
   drawSculptTerrain(context,{terrain:chunk.terrain,
-    material:activeSculptMaterialRegistry().require(displayedBaseMaterialId(),'surface'),
-    texture:currentTexture,rockPalette:$('rock').value,
+    material:activeSculptMaterialRegistry().require(materialId,'surface'),
+    texture,rockPalette:$('rock').value,
     cliffAtlas:cliffAtlasImage,cliffHD:cliffHDImage,
     cliffMoss:$('rock-moss')?.checked,
     sphereWallImages,overlays:ribbonTextures,
     paintSurface:fringePaintSurface,paintImages:surfacePaintImages,
     drawOuterSouthRim:false});
   const raster={terrain:chunk.terrain,paintSurface:chunk.surface,sourceSurface:surface,
-    texture:currentTexture,signature,
+    texture,signature,
     image,scale,paddingX,paddingY};
   fringeRasterCache.set(key,raster);
   return raster;
@@ -1650,8 +1656,9 @@ function draw(){
     if(navigationTesting)ctx.restore();
     result=snapshot.result;
   }else{
-    const material=activeSculptMaterialRegistry().require(displayedBaseMaterialId(),'surface');
-    result=drawSculptTerrain(ctx,{terrain,material,texture:currentTexture,
+    const materialId=displayedBaseMaterialId();
+    const material=activeSculptMaterialRegistry().require(materialId,'surface');
+    result=drawSculptTerrain(ctx,{terrain,material,texture:displayedGroundTexture(materialId),
       rockPalette:$('rock').value,cliffAtlas:cliffAtlasImage,cliffHD:cliffHDImage,
       cliffMoss:$('rock-moss')?.checked,
       sphereWallImages,overlays:ribbonTextures,paintSurface:surface,paintImages:surfacePaintImages,
@@ -1984,7 +1991,7 @@ function draw(){
 let waterfallPumpHandle=0,waterfallLastPaintMs=0;
 function waterfallPresent(){return sculptPlayObjectDrawCache.get(placedObjects,{playing:navigationTesting}).some(o=>Boolean(sculptObjectAsset(o.visual?.assetId)?.animation));}
 function activeMaterialFrameSources(){
-  const sources=[currentTexture];
+  const sources=[displayedGroundTexture()];
   for(const feature of [...surface.routes,...surface.zones])sources.push(surfacePaintImages.get(feature.materialId));
   return sources;
 }
@@ -4321,7 +4328,7 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
     drawSculptRamp(ctx,object,visualTerrain,{
       view:navigationTesting?cameraView():null,tileWidth:SCULPT_TILE.width,
       tileHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise,
-      texture:currentTexture,
+      texture:displayedGroundTexture(),
       baseColor:activeSculptMaterialRegistry().require(displayedBaseMaterialId(),'surface')?.render?.baseColor??'#677955'
     });
     return;
@@ -4829,10 +4836,12 @@ function loadSurfacePaintAssets(targetSurface=surface){
 }
 function syncBaseGroundShortcut(){
   const shortcut=$('base-ground-shortcut'),select=$('material');
-  if(!shortcut||!select)return;
-  const option=[...select.options].find(o=>o.value===surface.baseMaterialId);
-  if(option&&!activeInteriorId&&!sculptWorldCurrentInterior())select.value=option.value;
-  shortcut.textContent='🌍 Sol : '+(option?.textContent??'de base');
+  if(!select)return;
+  const id=displayedBaseMaterialId();
+  if(!activeInteriorId&&!sculptWorldCurrentInterior())select.value=id;
+  const label=[...select.options].find(option=>option.value===id)?.textContent
+    ??activeSculptMaterialRegistry().resolve(id)?.label;
+  if(shortcut)shortcut.textContent='🌍 Sol : '+(label??'de base');
 }
 function updateSurfaceCount(){
   syncBaseGroundShortcut();
