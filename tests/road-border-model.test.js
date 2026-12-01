@@ -163,3 +163,30 @@ test('vertical borders keep original mapping and diagonal transition never colla
     assert.notEqual(m.v,m.alternateV);
   }
 });
+
+test('declared band repair closes a narrow internal and wrap alpha gap without touching the source',async()=>{
+ const {prepareRoadBorderBand,ROAD_BORDER_ASSETS}=await import('../src/render/road-border-renderer-v1.js');
+ const w=512,h=128,data=new Uint8ClampedArray(w*h*4);
+ for(let y=26;y<=101;y++)for(let x=0;x<w;x++){
+   const i=(y*w+x)*4;data[i]=180;data[i+1]=150;data[i+2]=110;data[i+3]=[0,1,383,384].includes(x)?0:255;
+ }
+ const src={w,h,data},asset=ROAD_BORDER_ASSETS.find(a=>a.id==='road-border.bordure_trottoir_pierre_beige');
+ const repaired=prepareRoadBorderBand(src,asset.sourcePreparation);
+ assert.notEqual(repaired.data,data);
+ for(const x of [0,1,383,384]){
+   assert.equal(repaired.data[(65*w+x)*4+3],255);
+   assert.equal(data[(65*w+x)*4+3],0);
+   assert.equal(repaired.data[(10*w+x)*4+3],0);
+ }
+ assert.equal(prepareRoadBorderBand(src,undefined),src);
+ for(const a of ROAD_BORDER_ASSETS.filter(a=>a.id!==asset.id))assert.equal(a.sourcePreparation,undefined);
+});
+test('urban curb uses the identical V3 guide geometry and camera orientation as wood',()=>{
+ const make=id=>{const r=bent();const style={...thickStyle,assetId:id};return roadBorderField([{...r,border:{enabled:true,left:style,right:style}}]);};
+ const wood=make('road-border.bordure_bois'),city=make('road-border.bordure_trottoir_pierre_beige');
+ assert.deepEqual(city.entries[0].guides,wood.entries[0].guides);
+ const p=roadBorderSourceProfile('road-border.bordure_trottoir_pierre_beige');
+ assert.equal(roadBorderSourceAlpha(p,p.anchor),1);
+ assert.equal(roadBorderSourceAlpha(p,24/128),0);
+ assert.equal(roadBorderSourceAlpha(p,105/128),0);
+});

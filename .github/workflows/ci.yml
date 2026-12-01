@@ -72,6 +72,11 @@ jobs:
         run: node scripts/smoke-world-portal-scoped-play.mjs
         env:
           SCULPT_NEIGHBOR_GROUND_AUDIT: ${{ github.head_ref == 'work/exploration-neighbor-ground-p4-20261129' && '1' || '0' }}
+      - name: Real Chromium maximum dry map ground retry and native Portal cache
+        if: ${{ github.head_ref == 'work/exploration-play-ground-readiness-20261201' || github.ref_name == 'work/exploration-play-ground-readiness-20261201' }}
+        env:
+          SCULPT_PLAY_GROUND_MAX: '1'
+        run: node scripts/smoke-world-portal-scoped-play.mjs
       - name: Real Chromium Builder invalid-encounter navigation smoke
         run: node scripts/smoke-builder-encounter-validation.mjs
       - name: Real Chromium World Assembler drag, save/reload and real Portals
@@ -92,6 +97,8 @@ jobs:
           path: |
             artifacts/road-border-v3-real-preview.png
             artifacts/road-border-facing-real-preview.png
+            artifacts/road-border-city-v3-real-preview.png
+            artifacts/city-materials-real-terrain-preview.png
           if-no-files-found: ignore
           retention-days: 14
       - name: Real Chromium WorldArea fringe painting outside gameplay bounds
