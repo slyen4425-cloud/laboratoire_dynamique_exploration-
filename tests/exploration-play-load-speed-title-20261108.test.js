@@ -18,15 +18,15 @@ test('Adventure speed selects the real native movement slider and minimum 90; Ed
 test('only true Portal traversal shows loading BEFORE expensive map mount; hide AFTER first render',()=>{
  assert.match(html,/id="play-area-loading"/);
  assert.match(html,/Chargement de la zone/);
- assert.match(main,/async function traverseSculptWorldPortal\(\)/);
+ assert.match(main,/async function traverseSculptWorldPortal\(sourcePoint=null\)/);
  assert.match(main,/const overlay=sculptPlayActive\?\$\('play-area-loading'\):null/);
  const entering=main.indexOf('overlay.hidden=false');
- const yieldFrame=main.indexOf('await new Promise(resolve=>requestAnimationFrame',entering);
+ const yieldFrame=main.indexOf('await withSculptReadinessDeadlineV1(()=>new Promise(resolve=>requestAnimationFrame',entering);
  // The mount now consumes the scene already validated before the portal.
  // Require its two-argument form rather than accidentally matching a second
  // projection. The loading veil must still cover the full native mount.
  const mount=main.indexOf('mountWorldSculptArea(transition.currentAreaId,destinationScene)',yieldFrame);
- const readiness=main.indexOf('await awaitSculptPlayArtReady();',mount);
+ const readiness=main.indexOf('await withSculptReadinessDeadlineV1(awaitSculptPlayArtReady);',mount);
  const hide=main.indexOf('overlay.hidden=true',readiness);
  assert.ok(entering>=0&&entering<yieldFrame&&yieldFrame<mount&&mount<readiness&&readiness<hide,
   'Portal must reveal only after decoded scene images and native canvas frame');

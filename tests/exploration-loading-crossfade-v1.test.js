@@ -64,7 +64,7 @@ test('the same native owners retain readiness/cancellation; only artwork changes
  assert.match(encounter,/active\.crossfade\?\.dispose\(\);/);
  assert.match(encounter,/event\.data\.type==='gensrpg\.capture\.combat-ready\.v1'/);
  assert.match(sculpt,/crossfade\?\.dispose\(\);\s*overlay\.hidden=true;/);
- assert.match(sculpt,/await awaitSculptPlayArtReady\(\)/);
+ assert.match(sculpt,/await withSculptReadinessDeadlineV1\(awaitSculptPlayArtReady\)/);
 });
 
 test('standalone Exploration and Dungeon cannot inherit Capture artwork implicitly',()=>{
