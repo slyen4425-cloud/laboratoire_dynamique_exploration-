@@ -7,7 +7,7 @@ import {createMaterialRegistry} from './materials/material-registry.js';
 import {materialPackV1} from './materials/material-pack-v1.js';
 import {resolveMaterialAsset} from './assets/material-asset-adapter.js';
 import {sculptNavigationWaterSupports,SCULPT_TERRAIN_MAX_LEVEL,createSculptTerrain,sculptDemo,applySculptStroke,applySculptWaterStroke,setSculptWaterAnimation,sculptBrushFootprint,applySculptNavigationBlockStroke,appendSculptNavigationAllowedCorridor,removeSculptNavigationAllowedCorridorAt,sculptWaterAt,serializeSculptTerrain,importSculptTerrain,sculptHeightAt,sculptFaces,appendSculptSphere,removeSculptSphereAt,sculptSphereAt,sculptSphereDisplacementAt,sculptTerrainRampProjections,appendSculptTerrainRamp,removeSculptTerrainRampAt} from './world/sculpt-height-model.js?rev=terrain-sixteen-author-maps-three-v1-repaired-20261115-living-water-author-atlas-v1-nav-brush-20261130';
-import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-foreground-water-c4-status-north-c5-depth-c6-plane-c7-multi-c8-core-boundary-c9-existing-maps-c10-organic-water-shore-20261130';
+import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-foreground-water-c4-status-north-c5-depth-c6-plane-c7-multi-c8-core-boundary-c9-existing-maps-c10-organic-water-shore-20261130-editor-brush-perf-20261130-painted-snow-path-cache-base-ground-ux';
 import {RELIEF_PRESETS,normalizeReliefSettings,normalizeWorldOrganicReliefV1} from './world/world-organic-relief-v1.js?rev=per-area-v1';
 import {loadAnimatedSurfaceAtlas,SURFACE_RENDER_FPS} from './render/animated-surface-sprites-v1.js';
 import {SCULPT_WATER_MATERIAL_IDS,DEFAULT_SCULPT_WATER_MATERIAL,sculptWaterMaterialCells} from './world/sculpt-water-materials-v1.js';
@@ -1372,6 +1372,7 @@ function toggleRibbon(kind){
 }
 async function setTheme(){
   const id=displayedBaseMaterialId();
+  syncBaseGroundShortcut();
   // Jouer must resolve the authored material even when it deliberately has
   // no base bitmap (ground.dirt). The editor's list of textured themes is
   // not a whitelist of valid WorldSurface materials. Otherwise currentTexture
@@ -1625,7 +1626,7 @@ function draw(){
   // Tester, project only the background texture, not standing actor sprites.
   if(!navigationTesting)ctx.transform(1,view.shear,0,view.pitch,0,0);
   let result;
-  if(navigationTesting||objectEditing||!drawing){
+  if(navigationTesting||objectEditing||!drawing||navTerrainCache?.terrain===terrain){
     // Reuse the EXISTING terrain-only raster while editing object placements.
     // The ground doesn't change during a drag: mobile pointermove now paints
     // just a cached background plus live objects, never 36x24 tile effects.
@@ -1945,7 +1946,7 @@ function draw(){
     }else previewSummary=drawSculptBrushPreview(ctx,{terrain:base,points,
       radius:Number($('radius').value),strength:Number($('strength').value),
       shape:$('brush-shape').value,edgeSoftness:Number($('edge').value)/100,mode:selectedMode,target,
-      zoom,waterMaterialId:waterBrushMaterial()});
+      zoom,waterMaterialId:waterBrushMaterial(),candidateTerrain:drawing&&strokeUndo&&!precisionOn?terrain:null});
   }
   $('stats').textContent=terrain.width+' × '+terrain.height+' cases · '+result.faceCount+
     ' parois ('+result.faceRuns+' sections) · '+Math.round(zoom*100)+' %';
@@ -3144,7 +3145,10 @@ function stop(event){
     commitUndo(strokeUndo);
     strokeUndo=null;
   }
+  const finishedStroke=drawing;
   drawing=false;lastCell='';strokePoints=[];
+  // Immediately return to the existing static raster after pointer release.
+  if(finishedStroke)scheduleDraw();
   if(selectedMode.startsWith('sphere-')){
     spherePreviewDismissed=false;
     // Retain the last target on touch devices; it is not persisted in the map.
@@ -4811,7 +4815,15 @@ function loadSurfacePaintAssets(targetSurface=surface){
   // edits still use the same asynchronous image registry and cache.
   return Promise.all([...pending,...borderPending]);
 }
+function syncBaseGroundShortcut(){
+  const shortcut=$('base-ground-shortcut'),select=$('material');
+  if(!shortcut||!select)return;
+  const option=[...select.options].find(o=>o.value===surface.baseMaterialId);
+  if(option&&!activeInteriorId&&!sculptWorldCurrentInterior())select.value=option.value;
+  shortcut.textContent='🌍 Sol : '+(option?.textContent??'de base');
+}
 function updateSurfaceCount(){
+  syncBaseGroundShortcut();
   // UI reads the same WorldSurface as the painter, undo and scene import.
   if(surfaceBaseFamilySelect)surfaceBaseFamilySelect.value=surface.baseTerrainFamilyId;
   const count=surface.routes.length+surface.zones.length;
@@ -6085,6 +6097,11 @@ $('mode-waypoints')?.addEventListener('click',()=>{
   }
 });
 $('mode-surface').addEventListener('click',()=>setSurfaceEditing(!surfaceEditing));
+$('base-ground-shortcut')?.addEventListener('click',()=>{
+  setSurfaceEditing(true);
+  const details=$('surface-base-settings');if(details)details.open=true;
+  syncBaseGroundShortcut();details?.scrollIntoView({block:'nearest'});
+});
 $('fullscreen-toggle').addEventListener('click',toggleImmersive);
 $('palette-toggle').addEventListener('click',()=>{
   const collapsed=document.body.classList.toggle('palette-collapsed');
