@@ -4606,7 +4606,8 @@ try{
       selected:exportConfig?.elementChances.map(x=>x.elementId)??null,
       savedAreaAllowed:exported.exteriorEncounters?.randomEnabled,
       buttonVisible:button.right<=innerWidth&&button.left>=0,
-      panelVisible:panel.right<=innerWidth&&panel.left>=0&&panel.height>0};
+      panelVisible:panel.right<=innerWidth&&panel.left>=0&&panel.height>0,
+      panel:panel.toJSON(),viewportWidth:innerWidth};
   })()`);
   const authored=editedEncounter;
   if(!authored.before.available||!authored.before.open||
