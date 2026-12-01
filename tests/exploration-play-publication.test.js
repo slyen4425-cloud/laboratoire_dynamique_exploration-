@@ -71,7 +71,8 @@ test('real native GenSRPG Jouer only enables encounters after scope and Core han
  assert.match(main,/allowedCreatureIds:ids\?\?\[\]/);
  assert.match(main,/await installScopedSculptEncounters\(world,ids\)/);
  assert.match(main,/requestAdventureCombatHostV1\(window\.frameElement,sculptCombatSessionId,'ready'\)/);
- assert.match(main,/if\(pending\)await recoverScopedSculptEncounter\(pending\);\s+if\(scopedEncounter\)scopedEncounter\.armed=true;/);
+ assert.match(main,/if\(pending\)await recoverScopedSculptEncounter\(pending\);\s+if\(scopedEncounter\?\.terminal\)return;\s+if\(scopedEncounter\)scopedEncounter\.armed=true;/);
+ assert.match(main,/if\(response\.gameOver===true\)\{\s+scopedEncounter\.armed=false;\s+scopedEncounter\.terminal=true;\s+return receipt;/);
  assert.doesNotMatch(main,/createNewEncounterEngine|catalogueLegacy|monstersSeptember/i);
 });
 

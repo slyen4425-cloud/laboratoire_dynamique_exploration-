@@ -21,6 +21,27 @@ function jsonValue(value, fallback) {
     : structuredClone(value);
 }
 
+// Project only the hero's native roster. The separate enemy roster has no
+// Adventure instance IDs and cannot report Encourager uses to the save owner.
+export function projectAdventureCombatMembersV1({party,members,instanceIds}={}) {
+  if (!party || (!party.reserve?.length && !party.encourage)) return null;
+  const saved = new Map([party.active,...(party.reserve??[])].map(actor=>[actor.instanceId,actor.speciesId]));
+  if (!Array.isArray(members) || members.length!==saved.size || !instanceIds)
+    throw new Error('Native Combat reserve snapshot does not match the saved party');
+  const seen = new Set();
+  return members.map(member=>{
+    const instanceId=Object.hasOwn(instanceIds,member.id)?instanceIds[member.id]:null;
+    if (!saved.has(instanceId) || saved.get(instanceId)!==member.creatureId || seen.has(instanceId))
+      throw new Error('Native Combat reserve snapshot does not match the saved party');
+    seen.add(instanceId);
+    const uses=member.encourageUses??0;
+    if (!Number.isSafeInteger(uses) || uses<0 || (uses>0&&!party.encourage))
+      throw new RangeError('Native Combat Encourager uses are invalid for this party');
+    return Object.freeze({instanceId,speciesId:member.creatureId,hp:member.hp,
+      ...(uses>0?{encourageUses:uses}:{})});
+  });
+}
+
 export function createCaptureCombatResult(raw = {}) {
   const outcome = requiredText(raw.outcome, 'outcome');
 
