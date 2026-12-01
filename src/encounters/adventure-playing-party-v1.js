@@ -59,10 +59,12 @@ export function readScopedAdventurePlayingPartyV1({
  catch{throw new Error('Adventure playing party JSON illisible; preserved for diagnosis');}
  const hasHpPolicy=Object.hasOwn(value,'combatHpMultiplier');
  const hasReserve=Object.hasOwn(value,'reserve');
+ const hasEncourage=Object.hasOwn(value,'encourage');
  const hasTrainerVictories=Object.hasOwn(value,'trainerVictories');
  const hasWildVictories=Object.hasOwn(value,'wildVictories');
  exactFields(value,['schema','version','sessionId','worldId','combatSha','partyRef','active',
   ...(hasReserve?['reserve']:[]),...(hasHpPolicy?['combatHpMultiplier']:[]),
+  ...(hasEncourage?['encourage']:[]),
   ...(hasTrainerVictories?['trainerVictories']:[]),
   ...(hasWildVictories?['wildVictories']:[])],
   'Adventure playing party');
@@ -72,6 +74,12 @@ export function readScopedAdventurePlayingPartyV1({
  if(typeof combatHpMultiplier!=='number'||!Number.isFinite(combatHpMultiplier)||
     combatHpMultiplier<=0||combatHpMultiplier>1)
   throw new RangeError('Invalid Adventure combatHpMultiplier in (0,1]');
+ const encourage=hasEncourage?value.encourage:null;
+ if(hasEncourage)exactFields(encourage,['reviveHpPercent','lossRiskPerUsePercent'],'Adventure Encourager');
+ if(encourage&&(!Number.isInteger(encourage.reviveHpPercent)||encourage.reviveHpPercent<1||
+   encourage.reviveHpPercent>100||!Number.isInteger(encourage.lossRiskPerUsePercent)||
+   encourage.lossRiskPerUsePercent<0||encourage.lossRiskPerUsePercent>100))
+  throw new RangeError('Invalid Adventure Encourager percentages');
  if(value.schema!==ADVENTURE_PLAYING_PARTY_SCHEMA_V1||value.version!==1)
   throw new RangeError('Invalid versioned Adventure playing party schema');
  if(value.sessionId!==sessionId)
@@ -141,6 +149,6 @@ export function readScopedAdventurePlayingPartyV1({
   active,...(hasReserve?{reserve:Object.freeze(reserveMembers)}:{}),
   ...(hasTrainerVictories?{trainerVictories}:{}),
   ...(hasWildVictories?{wildVictories}:{}),
-  combatHpMultiplier
+  combatHpMultiplier,...(encourage?{encourage:Object.freeze({...encourage})}:{})
  });
 }

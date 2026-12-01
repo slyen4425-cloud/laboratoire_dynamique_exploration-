@@ -8,6 +8,7 @@ import {drawSquareSurfaceStrokePath} from '../world/surface-brush-geometry.js';
 import {paintSculptRockDetails} from './sculpt-rock-detail.js';
 import {drawSculptCliffAtlas,cliffAtlasTheme} from './sculpt-cliff-atlas.js?rev=cliff-depth-v48';
 import {drawOrganicPilot,organicReliefPreviewBlockReason,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall,organicComplexProtectionBounds,organicProjectedCellProtected,organicDryCornerPlan,organicWaterSeparated,organicWaterForegroundCompatible,organicWaterDepthGroups,organicWaterPlaneLevel,clipOrganicWaterPlane,organicWaterPlanes} from './sculpt-organic-relief-v1.js?rev=editor-r5-existing-maps-c10-20261128';
+import {sculptOrganicWaterShorePlan,clipOrganicWaterShore,clipOrganicWaterRects,fillOrganicWaterRegion,drawOrganicWaterShore} from './sculpt-organic-water-shore-v1.js';
 import {sculptCliffHDLayers} from './sculpt-cliff-hd.js';
 import {sculptAltitudeVisualState} from './sculpt-altitude-visual.js?rev=hero-depth-v76-r13';
 import {sculptRoundedHillRegions,sculptHillRegionOutline,sculptClipRoundedHill} from './sculpt-hill-region-contour.js?rev=sculpt-whole-hill-v61';
@@ -407,12 +408,34 @@ function drawSculptShoreFoam(ctx,{terrain,col,row,x,y,w,h,rim,timeSeconds=null,f
 // Render a volume of water per authored surface cell. Actual submerged depth
 // is the difference between water surface elevation and land elevation.
 // One cell can dry out after raising its ground without deleting water data.
-function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.height,waterMask=null,waterPatterns=null,includeCells=null,part='all',wallBand=null}){
+function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.height,waterMask=null,waterPatterns=null,includeCells=null,part='all',wallBand=null,organicWater=null,nativeRowOrder=false}){
   if(!overlay?.visible||!terrain?.waterLevels)return 0;
   const {width:w,height:h,rise}=tile;
   const cells=overlay.living?sculptWaterMaterialCells(terrain):null;
   let count=0;
   const patterns=waterPatterns??new Map();
+  const organicCell=(plane,cell,rects)=>{
+    if(!rects?.length)return;
+    const id=cell.material,entry=overlay.materials?.get(id)??overlay;
+    const style=entry.material?.render??{},lava=id==='water.lava'||entry.material?.id==='water.lava';
+    if(!patterns.has(entry)){
+      const pattern=entry.texture&&ctx.createPattern?.(entry.texture,'repeat');
+      if(pattern?.setTransform&&typeof DOMMatrix!=='undefined')pattern.setTransform(new DOMMatrix().scale(.55));
+      patterns.set(entry,pattern);
+    }
+    const pattern=patterns.get(entry);
+    ctx.save();if(cell.boundary)clipOrganicWaterShore(ctx,plane);clipOrganicWaterRects(ctx,rects);
+    const bounds=plane.materials.get(id).bounds;
+    const fill=()=>ctx.fillRect(bounds.minX,bounds.minY,bounds.maxX-bounds.minX,bounds.maxY-bounds.minY);
+    ctx.globalAlpha=.94;ctx.fillStyle=style.waterColor??'#39aee5';fill();
+    if(pattern){ctx.globalAlpha=.52;ctx.fillStyle=pattern;fill();}
+    if(overlay.living){ctx.globalAlpha=Math.min(.42,.08+cell.depth*.055);ctx.fillStyle=lava?'#52140d':'#102a51';fill();}
+    // Static authoring preview (while the ground raster is being rebuilt)
+    // uses exactly the same shore paths as the cached animation pass.
+    if(!waterMask&&cell.boundary)drawOrganicWaterShore(ctx,plane.materials.get(id),{foamPct:overlay.living?(terrain.waterFoamPct??60):60,rim:style.highlightColor??'#d7f8ff',isLava:lava});
+    ctx.restore();
+    if(waterMask){waterMask.save();if(cell.boundary)clipOrganicWaterShore(waterMask,plane);waterMask.fillStyle='#fff';waterMask.globalAlpha=1;fillOrganicWaterRegion(waterMask,{rects});waterMask.restore();}
+  };
   for(let row=rowStart;row<rowEnd;row++)for(let col=0;col<terrain.width;col++){
     if(includeCells&&!includeCells.has(row*terrain.width+col))continue;
     const depth=sculptWaterAt(terrain,col,row);
@@ -437,6 +460,9 @@ function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.hei
     const visibleWall=sculptWaterSouthDrop(terrain,col,row)*rise;
     // Water surface, optionally textured from the canonical Material Registry.
     if(part!=='walls'){
+    const organicPlane=organicWater?.planes.get(surface),organic=organicPlane?.cells.get(row*terrain.width+col);
+    if(organic)organicCell(organicPlane,organic,nativeRowOrder?organic.nativeRects:organic.rects);
+    else{
     ctx.save();
     const shore=sculptWetShoreProfile(terrain,col,row,tile);
     if(shore.edges.length){
@@ -475,6 +501,7 @@ function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.hei
       waterMask.fillStyle='#fff';waterMask.fillRect(x,y,w,h);waterMask.restore();
     }
     }
+    }
     if(part==='surface')continue;
     // A cascade band shares the original full-height gradient; clip both
     // static and animated layers, never restart the gradient at each band.
@@ -502,18 +529,21 @@ function drawWaterVolume(ctx,{terrain,overlay,tile,rowStart=0,rowEnd=terrain.hei
     }
     if(wallBand){waterMask?.restore();ctx.restore();}
   }
+  if(nativeRowOrder&&organicWater&&part!=='walls')for(const plane of organicWater.planes.values())
+    for(let row=rowStart;row<rowEnd;row++)for(const {cell,rect} of plane.nativeExtras.get(row)??[])
+      if(!includeCells||includeCells.has(cell.i))organicCell(plane,cell,[rect]);
   return count;
 }
 // Preview uses the EXACT same footprint weights as applySculptStroke.
 // Each tinted tile is a cell that a click here would really affect.
 export function drawSculptBrushPreview(ctx,{terrain,points=[],radius=3,edgeSoftness=0,
-  mode='dig',target=3,strength=1,shape='circle',rockRoundness=null,tile=SCULPT_TILE,zoom=1,waterMaterialId=null}={}){
+  mode='dig',target=3,strength=1,shape='circle',rockRoundness=null,tile=SCULPT_TILE,zoom=1,waterMaterialId=null,candidateTerrain=null}={}){
   if(!ctx||!terrain||!points.length)return Object.freeze({cells:0,centerHeight:null});
   const marks=sculptBrushFootprint(terrain,{points,radius,edgeSoftness,mode,shape});
   const waterMode=mode.startsWith('water-');
-  const candidate=waterMode
+  const candidate=candidateTerrain??(waterMode
     ?applySculptWaterStroke(terrain,{points,radius,edgeSoftness,mode,target,strength,shape,waterMaterialId})
-    :applySculptStroke(terrain,{points,radius,edgeSoftness,mode,target,strength,shape,rockRoundness});
+    :applySculptStroke(terrain,{points,radius,edgeSoftness,mode,target,strength,shape,rockRoundness}));
   const w=tile.width,h=tile.height,rise=tile.rise;
   const beforeMaterials=mode==='water-paint'?sculptWaterMaterialCells(terrain):null;
   const afterMaterials=mode==='water-paint'?sculptWaterMaterialCells(candidate):null;
@@ -563,11 +593,11 @@ export function drawSculptBrushPreview(ctx,{terrain,points=[],radius=3,edgeSoftn
 // A single read-only pixel boundary for BOTH authored WorldSurface clipping
 // and translucent raised-ground altitude lighting. It never changes geometry
 // or applies the same opacity twice on neighboring cells.
-export function sculptPaintCellBoundsV1(ctx,x,y,w,h){
+export function sculptPaintCellBoundsV1(ctx,x,y,w,h,knownTransform=undefined){
   // At DPR=1.5, for example, a logical y=21 is between device pixels.
   // Rounding both neighboring edges once closes seams without any overscan.
   // Sheared editor views retain the historic logical-coordinate fallback.
-  const transform=typeof ctx.getTransform==='function'?ctx.getTransform():null;
+  const transform=knownTransform===undefined?(typeof ctx.getTransform==='function'?ctx.getTransform():null):knownTransform;
   if(transform&&Number.isFinite(transform.a)&&Number.isFinite(transform.d)&&
      Number.isFinite(transform.e)&&Number.isFinite(transform.f)&&
      Math.abs(transform.b)<1e-9&&Math.abs(transform.c)<1e-9&&
@@ -588,14 +618,96 @@ export function sculptPaintCellClipV1(ctx,x,y,w,h){
   ctx.rect(bounds.x,bounds.y,bounds.width,bounds.height);
   ctx.clip();
 }
+// WorldSurface strokes are immutable authored geometry. Cache only visual
+// paths, never material pixels or gameplay. Bound per-feature altitude cache.
+const sculptStrokePaths=new WeakMap();
+function sculptPreparedStroke(feature,level,rise){
+  if(typeof Path2D!=='function'||!Object.isFrozen(feature)||!Object.isFrozen(feature.points))return null;
+  let entries=sculptStrokePaths.get(feature);
+  if(!entries){entries=new Map();sculptStrokePaths.set(feature,entries);}
+  const key=level+':'+rise;
+  if(entries.has(key))return entries.get(key);
+  const y=-level*rise;
+  const path=new Path2D();
+  let feather=null;
+  if(feature.brushShape==='square'){
+    feather=new Path2D();
+    // Use exactly the same canonical swept-square geometry as the old painter.
+    const writer=p=>({beginPath(){},moveTo:(...a)=>p.moveTo(...a),lineTo:(...a)=>p.lineTo(...a),closePath:()=>p.closePath()});
+    drawSquareSurfaceStrokePath(writer(feather),feature.points,feature.width+6,0,y);
+    drawSquareSurfaceStrokePath(writer(path),feature.points,feature.width,0,y);
+  }else{
+    path.moveTo(feature.points[0].x,feature.points[0].y+y);
+    for(let i=1;i<feature.points.length;i++)path.lineTo(feature.points[i].x,feature.points[i].y+y);
+  }
+  const entry={path,feather};entries.set(key,entry);
+  if(entries.size>6)entries.delete(entries.keys().next().value);
+  return entry;
+}
+// Conservative per-segment bounding boxes instead of the bounding rectangle
+// of the whole stroke. A long winding stroke is no longer sent to unrelated
+// cells. The margin covers both the feather and fractional device snapping.
+// Only a decoded, static, entirely opaque image may replace its underlay.
+// Alpha-bearing and animated user textures keep their existing layered path.
+const opaqueSculptImages=new WeakMap();
+function sculptOpaqueStaticImage(img){
+  if(typeof HTMLImageElement==='undefined'||!(img instanceof HTMLImageElement)||!img.complete)return false;
+  if(opaqueSculptImages.has(img))return opaqueSculptImages.get(img);
+  let opaque=false;
+  try{
+    const w=img.naturalWidth,h=img.naturalHeight;
+    if(w&&h&&w*h<=4194304){
+      const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+      const g=canvas.getContext('2d',{willReadFrequently:true});
+      g.drawImage(img,0,0);
+      const data=g.getImageData(0,0,w,h).data;opaque=true;
+      for(let i=3;i<data.length;i+=4)if(data[i]!==255){opaque=false;break;}
+    }
+  }catch{/* CORS or unreadable texture: preserve normal paint. */}
+  opaqueSculptImages.set(img,opaque);return opaque;
+}
+function sculptSegmentCoversCell(a,b,col,row,w,h,radius){
+  // The convex round capsule is contained in both brush shapes. Checking
+  // all four expanded corners proves coverage without guessing at joins.
+  if(radius<=0)return false;
+  const dx=b.x-a.x,dy=b.y-a.y,d=dx*dx+dy*dy;
+  for(const x of [col*w-1,(col+1)*w+1])for(const y of [row*h-1,(row+1)*h+1]){
+    const t=d?Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/d)):0;
+    if((x-a.x-t*dx)**2+(y-a.y-t*dy)**2>radius*radius)return false;
+  }
+  return true;
+}
+const sculptStrokeBuckets=new WeakMap();
+function sculptStrokeCellIndices(feature,terrain,w,h){
+  const immutable=Object.isFrozen(feature)&&Object.isFrozen(feature.points);
+  const key=[terrain.width,terrain.height,w,h].join(':');
+  const cached=immutable?sculptStrokeBuckets.get(feature):null;
+  if(cached?.key===key)return cached;
+  const reach=feature.width/2+6,indices=new Set(),covered=new Set();
+  for(let i=1;i<feature.points.length;i++){
+    const a=feature.points[i-1],b=feature.points[i];
+    const minx=Math.max(0,Math.floor((Math.min(a.x,b.x)-reach)/w));
+    const maxx=Math.min(terrain.width-1,Math.floor((Math.max(a.x,b.x)+reach)/w));
+    const miny=Math.max(0,Math.floor((Math.min(a.y,b.y)-reach)/h));
+    const maxy=Math.min(terrain.height-1,Math.floor((Math.max(a.y,b.y)+reach)/h));
+    for(let row=miny;row<=maxy;row++)for(let col=minx;col<=maxx;col++){
+      const i=row*terrain.width+col;indices.add(i);
+      if(!covered.has(i)&&sculptSegmentCoversCell(a,b,col,row,w,h,feature.width/2-3))covered.add(i);
+    }
+  }
+  const entry={key,indices,covered};
+  if(immutable)sculptStrokeBuckets.set(feature,entry);
+  return entry;
+}
 // Canonical WorldSurface strokes are rasterized on top of sculpt terrain.
-function sculptPaintByCell(ctx,terrain,tile,surface,paintImages){
+function sculptPaintByCell(ctx,terrain,tile,surface,paintImages,{replaceOpaqueZones=false}={}){
   if(!surface||!paintImages)return ()=>0;
   const features=[...(surface.zones??[]),...(surface.routes??[])];
   if(!features.length)return ()=>0;
   const {width:w,height:h,rise}=tile;
   const buckets=new Array(terrain.width*terrain.height);
-  const patterns=new Map();
+  const patterns=new Map(),replacements=new Map();
+  const zoneSet=new Set(surface.zones??[]),opaqueZones=new Set();
   const drawBorders=roadBorderCellPainter(ctx,terrain,tile,surface.routes??[],paintImages);
   for(const feature of features){
     const img=paintImages.get(feature.materialId);
@@ -607,21 +719,23 @@ function sculptPaintByCell(ctx,terrain,tile,surface,paintImages){
       patterns.set(feature.materialId,pattern);
     }
     if(!patterns.get(feature.materialId))continue;
-    const reach=feature.width/2+6;
-    const xs=feature.points.map(p=>p.x),ys=feature.points.map(p=>p.y);
-    const minx=Math.max(0,Math.floor((Math.min(...xs)-reach)/w));
-    const maxx=Math.min(terrain.width-1,Math.floor((Math.max(...xs)+reach)/w));
-    const miny=Math.max(0,Math.floor((Math.min(...ys)-reach)/h));
-    const maxy=Math.min(terrain.height-1,Math.floor((Math.max(...ys)+reach)/h));
-    for(let row=miny;row<=maxy;row++)for(let col=minx;col<=maxx;col++){
-      const i=row*terrain.width+col;
+    const {indices,covered}=sculptStrokeCellIndices(feature,terrain,w,h);
+    const opaque=zoneSet.has(feature)&&sculptOpaqueStaticImage(img);
+    if(opaque)opaqueZones.add(feature);
+    for(const i of indices){
       if(!buckets[i])buckets[i]=[];
-      buckets[i].push(feature);
+      if(replaceOpaqueZones&&opaque&&covered.has(i)){
+        // Last fully covering opaque zone owns this cell's ground. Earlier
+        // paint is invisible here; keep all later transitions and roads.
+        replacements.set(i,{pattern:patterns.get(feature.materialId),skipped:buckets[i].length+1+(replacements.get(i)?.skipped??0)});
+        buckets[i]=[];
+      }else buckets[i].push(feature);
     }
   }
-  return (col,row,level,x,y)=>{
-    const items=buckets[row*terrain.width+col]??[];
-    if(!items.length&&!drawBorders?.hasCell(col,row))return 0;
+  const paint=(col,row,level,x,y)=>{
+    const index=row*terrain.width+col,items=buckets[index]??[];
+    const skipped=replacements.get(index)?.skipped??0;
+    if(!items.length&&!drawBorders?.hasCell(col,row))return skipped;
     // Base and paint share exactly the same device-pixel ownership. The
     // former opaque underpaint on join strips caused a brown grid: 100%
     // material at every seam versus 95% in the authored stroke interior.
@@ -630,13 +744,30 @@ function sculptPaintByCell(ctx,terrain,tile,surface,paintImages){
     for(const feature of items){
       const pattern=patterns.get(feature.materialId);
       if(!pattern||feature.points.length<2)continue;
+      const prepared=sculptPreparedStroke(feature,level,rise);
+      // Opaque ground has an opaque core everywhere, not just cached cells.
+      // Only its feather is translucent: otherwise a tile grid appears at
+      // the border between cached full cells and partially covered cells.
+      const opaqueCore=opaqueZones.has(feature);
+      if(prepared){
+        if(prepared.feather){
+          ctx.fillStyle=pattern;
+          ctx.globalAlpha=.20;ctx.fill(prepared.feather);
+          ctx.globalAlpha=opaqueCore?1:.95;ctx.fill(prepared.path);
+        }else{
+          ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=pattern;
+          ctx.lineWidth=feature.width+6;ctx.globalAlpha=.20;ctx.stroke(prepared.path);
+          ctx.lineWidth=feature.width;ctx.globalAlpha=opaqueCore?1:.95;ctx.stroke(prepared.path);
+        }
+        continue;
+      }
       if(feature.brushShape==='square'){
         ctx.fillStyle=pattern;
         if(drawSquareSurfaceStrokePath(ctx,feature.points,feature.width+6,0,-level*rise)){
           ctx.globalAlpha=.20;ctx.fill();
         }
         if(drawSquareSurfaceStrokePath(ctx,feature.points,feature.width,0,-level*rise)){
-          ctx.globalAlpha=.95;ctx.fill();
+          ctx.globalAlpha=opaqueCore?1:.95;ctx.fill();
         }
         continue;
       }
@@ -646,11 +777,13 @@ function sculptPaintByCell(ctx,terrain,tile,surface,paintImages){
         ctx.lineTo(feature.points[i].x,feature.points[i].y-level*rise);
       ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=pattern;
       ctx.lineWidth=feature.width+6;ctx.globalAlpha=.20;ctx.stroke();
-      ctx.lineWidth=feature.width;ctx.globalAlpha=.95;ctx.stroke();
+      ctx.lineWidth=feature.width;ctx.globalAlpha=opaqueCore?1:.95;ctx.stroke();
     }
     drawBorders?.(col,row,level);
-    ctx.restore();return items.length;
+    ctx.restore();return items.length+skipped;
   };
+  paint.baseAt=(col,row)=>replacements.get(row*terrain.width+col)?.pattern??null;
+  return paint;
 }
 
 // V54: same per-cell authored visual profile now also rounds the GRASS
@@ -896,11 +1029,16 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
   const {width:w,height:h,rise}=tile;
   const colors=SCULPT_ROCK_PALETTES[rockPalette]??SCULPT_ROCK_PALETTES.warm;
   const baseColor=material?.render?.baseColor??'#677955';
+  // Only a material explicitly authored without a base asset can use colour
+  // in the organic pass. Missing/unloaded bitmaps must still wait/fallback.
+  const organicSurfaceColor=material?.assets?.base===null&&!texture?baseColor:null;
   const pattern=texture&&typeof ctx.createPattern==='function'
     ?ctx.createPattern(texture,'repeat'):null;
   if(pattern?.setTransform&&typeof DOMMatrix!=='undefined')
     pattern.setTransform(new DOMMatrix().scale(.55));
   const totalWidth=terrain.width*w,totalHeight=terrain.height*h;
+  const organicWater=overlays.water?.visible?sculptOrganicWaterShorePlan(terrain,tile,organicReliefPreview):null;
+  const organicWaterShore=!!organicWater?.planes.size;
   let organicReliefBlocked='',organicRock=null,organicPaintTop=null,organicPaintedCells=0;
   // Reuse the native surface and road-border painter, with every route
   // projected only on its true authored height. No duplicate border algorithm.
@@ -928,7 +1066,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
     const multiPlane=!!waterPlanes&&waterPlanes.size>1;
     // Supported water uses the same pinned north seam as dry rendering.
     const pinNorth=!!(separatedWater||foregroundWater||depthGroups)||waterPlane!==null||multiPlane||!terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]);
-    organicReliefBlocked=organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady,paintRoutesReady,allowInvisibleCorridors:true,cliffMoss,drawOuterSouthRim,tile,separatedWater,foregroundWater,depthOrderedWater:!!depthGroups,planeWater:waterPlane!==null||multiPlane,pinNorth,allowMapEdges:true});
+    organicReliefBlocked=organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,surfaceColor:organicSurfaceColor,rock,paintZonesReady,paintRoutesReady,allowInvisibleCorridors:true,cliffMoss,drawOuterSouthRim,tile,separatedWater,foregroundWater,depthOrderedWater:!!depthGroups,planeWater:waterPlane!==null||multiPlane,pinNorth,allowMapEdges:true});
     // The full R5 land raster can coexist with water on a separated low
     // plane; no second land pass or rectangular composite. Do not
     // generate any artificial plateau on an entirely level map.
@@ -948,8 +1086,8 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
       }
       waterMask?.clearRect(0,-16*rise,totalWidth,totalHeight+16*rise);
       let behindCount=0;
-      const paintBaseWater=depthGroups?()=>{behindCount=drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,includeCells:depthGroups.behind});}:null;
-      const organicPlan=drawOrganicPilot(ctx,terrain,{...organicReliefPreview,surface:texture,rock,paintTop:organicPaintTop,pinNorth,
+      const paintBaseWater=depthGroups?()=>{behindCount=drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,organicWater,includeCells:depthGroups.behind});}:null;
+      const organicPlan=drawOrganicPilot(ctx,terrain,{...organicReliefPreview,surface:texture,surfaceColor:organicSurfaceColor,rock,paintTop:organicPaintTop,pinNorth,
         paintBaseWater,occlusionMask:depthGroups?waterMask:null});
       // Same native water owner, before and after the single organic land pass.
       let planeCount=0;
@@ -959,7 +1097,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
         try{
           clipOrganicWaterPlane(ctx,terrain,organicPlan,waterPlane,clipOptions);
           if(waterMask)clipOrganicWaterPlane(waterMask,terrain,organicPlan,waterPlane,clipOptions);
-          planeCount=drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask});
+          planeCount=drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,organicWater});
         }finally{waterMask?.restore();ctx.restore();}
       }
       if(multiPlane&&overlays.water?.visible){
@@ -991,7 +1129,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
             const opts={...clipOptions,includeCells:ids,wetBounds};
             clipOrganicWaterPlane(ctx,terrain,organicPlan,level,opts);
             if(waterMask)clipOrganicWaterPlane(waterMask,terrain,organicPlan,level,opts);
-            return drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,waterPatterns:patterns,includeCells:ids,part,wallBand});
+            return drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,organicWater,waterPatterns:patterns,includeCells:ids,part,wallBand});
           }finally{waterMask?.restore();ctx.restore();}
         };
         // For vertical drops use the conservative lower depth of the
@@ -1001,10 +1139,10 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
           drawClipped(level,wallGroups.get(level),'walls',[level,level+1]);
         }
       }
-      const isolatedWaterCells=planeCount+behindCount+((separatedWater||foregroundWater||depthGroups)?drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,includeCells:depthGroups?.front??null}):0);
+      const isolatedWaterCells=planeCount+behindCount+((separatedWater||foregroundWater||depthGroups)?drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,organicWater,includeCells:depthGroups?.front??null}):0);
       return {faceCount:sculptFaces(terrain).length,faceRuns:0,outerCliffRuns:0,
         waterCells:isolatedWaterCells,roadCells:0,paintedCells:organicPaintedCells,sphereCount:0,terrainRampCount:0,
-        worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:true,organicReliefMode:'full',organicReliefSeparatedWater:separatedWater,organicReliefForegroundWater:foregroundWater,organicReliefDepthOrderedWater:!!depthGroups,organicReliefPlaneWater:waterPlane!==null,organicReliefMultiPlaneWater:multiPlane,organicReliefBlocked:''};
+        worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:true,organicReliefMode:'full',organicReliefSeparatedWater:separatedWater,organicReliefForegroundWater:foregroundWater,organicReliefDepthOrderedWater:!!depthGroups,organicReliefPlaneWater:waterPlane!==null,organicReliefMultiPlaneWater:multiPlane,organicWaterShore,organicReliefBlocked:''};
     }
   }
   // The outer cliff is deliberately disabled in the canonical 2.5D editor
@@ -1022,7 +1160,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
   let waterCells=0,roadCells=0,faceRuns=0;
   const waterPatterns=new Map();
   // R14: square height tops do not use legacy roundness visual profiles.
-  const drawPaint=sculptPaintByCell(ctx,terrain,tile,paintSurface,paintImages);
+  const drawPaint=sculptPaintByCell(ctx,terrain,tile,paintSurface,paintImages,{replaceOpaqueZones:!overlays.road?.visible});
   // The flat baseColor backing is visible BELOW raised tiles at the south
   // boundary. In a snow-painted WorldSurface that formerly exposed forest
   // green (#536247), even though every playable tile was covered in snow.
@@ -1032,11 +1170,14 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
   // This is the existing paint renderer, not a new surface/texture authority.
   if(paintSurface?.zones?.length&&paintImages){
     const paintBacking=sculptPaintByCell(ctx,terrain,tile,
-      {...paintSurface,zones:paintSurface.zones,routes:[]},paintImages);
+      {...paintSurface,zones:paintSurface.zones,routes:[]},paintImages,{replaceOpaqueZones:true});
     for(let row=0;row<terrain.height;row++)
       for(let col=0;col<terrain.width;col++)
-        if(terrain.levels[row*terrain.width+col]>0)
+        if(terrain.levels[row*terrain.width+col]>0){
+          const replacement=paintBacking.baseAt?.(col,row);
+          if(replacement){const b=sculptPaintCellBoundsV1(ctx,col*w,row*h,w,h);ctx.fillStyle=replacement;ctx.fillRect(b.x,b.y,b.width,b.height);}
           paintBacking(col,row,0,col*w,row*h);
+        }
   }
   let paintedCells=0,organicWetContacts=0,organicWetCorners=0,organicNativeEdges=0,organicDryCorners=0;
   const wetReliefSettings=organicReliefPreview?normalizeReliefSettings(organicReliefPreview):null;
@@ -1050,6 +1191,9 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
     !organicWetCornerRoadProtected(paintSurface,col,row,w,h);
   const safeDryBevel=(col,row,x,y)=>nativeSafe(col,row,x,y)&&organicRock&&!cliffMoss&&
     (!zones.length||paintZonesReady)?organicDryCornerPlan(terrain,col,row,wetReliefSettings):[];
+  // The native row painter preserves the caller's transform. Read its
+  // device matrix once rather than allocating one DOMMatrix per tile.
+  const topTransform=typeof ctx.getTransform==='function'?ctx.getTransform():null;
   for(let row=0;row<terrain.height;row++){
     // Draw all top surfaces of a row first, then contiguous wall runs.
     // A 6-cell cliff has one curved foot, not six square block bottoms.
@@ -1059,10 +1203,18 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
       // Exactly the same device-pixel boundary as the authored paint. A
       // fractional unsnapped or overscanned grass rectangle can otherwise
       // repaint a pixel already owned by the adjacent painted top.
-      const topBounds=sculptPaintCellBoundsV1(ctx,x,y,w,h);
-      ctx.fillStyle=pattern??baseColor;
-      ctx.fillRect(topBounds.x,topBounds.y,topBounds.width,topBounds.height);
+      const topBounds=sculptPaintCellBoundsV1(ctx,x,y,w,h,topTransform);
+      const replacement=drawPaint.baseAt?.(col,row);
+      if(replacement){ctx.fillStyle=replacement;
+        ctx.fillRect(topBounds.x,topBounds.y,topBounds.width,topBounds.height);
+      }else{
+        ctx.fillStyle=pattern??baseColor;
+        ctx.fillRect(topBounds.x,topBounds.y,topBounds.width,topBounds.height);
+      }
       waterMask?.clearRect(x,y,w+.6,h+.6);
+      // The replacement occupies the exact same layer as an opaque zone
+      // core. Do not put the hidden base's colour speckles over that core.
+      if(!replacement){
       ctx.fillStyle=color(['rgba(255,255,255,.035)','rgba(0,0,0,.025)',
         'rgba(0,0,0,.01)'],col,row,2);
       ctx.fillRect(topBounds.x,topBounds.y,topBounds.width,topBounds.height);
@@ -1070,6 +1222,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
         const variation=hash(col,row,91)%5;
         ctx.fillStyle=variation===0?'rgba(255,245,216,.15)':'rgba(39,49,38,.08)';
         ctx.fillRect(x+((hash(col,row,7)%15)+1),y+4,Math.max(2,w*.24),1.5);
+      }
       }
       if(drawRibbonCell(ctx,{kind:'road',col,row,x,y,w,h,overlay:overlays.road}))roadCells++;
       paintedCells+=drawPaint(col,row,level,x,y);
@@ -1130,7 +1283,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
     // Painter order: water belongs to its own absolute-height layer. Paint it
     // before the next (foreground) land row, never over every finished cliff.
     waterCells+=drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,
-      rowStart:row,rowEnd:row+1,waterMask,waterPatterns});
+      rowStart:row,rowEnd:row+1,waterMask,waterPatterns,organicWater,nativeRowOrder:true});
   }
 
   // Outside-world front rim is a V50 HD cliff, not untextured baseColor.
@@ -1168,7 +1321,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
     if(drawSculptRamp(ctx,ramp,terrain,{
       tileWidth:w,tileHeight:h,rise,texture,baseColor}))terrainRampCount++;
   }
-  return {faceCount:faces.length,faceRuns,outerCliffRuns:outerSouthRuns.length,waterCells,roadCells,paintedCells,sphereCount,terrainRampCount,worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:organicWetContacts>0||organicNativeEdges>0,organicReliefMode:'native',organicReliefFallbackReason:organicReliefPreview?(organicReliefBlocked||(!terrain.levels.some(z=>z!==terrain.levels[0])?'Terrain sans différence de hauteur':'')):'',organicReliefDryCornerCount:organicDryCorners,organicReliefNativeEdgeCount:organicNativeEdges,organicReliefPatchCount:0,organicReliefSegmentCount:0,organicReliefWetContactCount:organicWetContacts,organicReliefWetCornerCount:organicWetCorners,organicReliefBlocked:organicWetContacts||organicNativeEdges?'':organicReliefBlocked||'Aucun bord de relief à traiter'};
+  return {faceCount:faces.length,faceRuns,outerCliffRuns:outerSouthRuns.length,waterCells,roadCells,paintedCells,sphereCount,terrainRampCount,worldWidth:totalWidth,worldHeight:totalHeight,organicWaterShore,organicReliefActive:organicWetContacts>0||organicNativeEdges>0,organicReliefMode:'native',organicReliefFallbackReason:organicReliefPreview?(organicReliefBlocked||(!terrain.levels.some(z=>z!==terrain.levels[0])?'Terrain sans différence de hauteur':'')):'',organicReliefDryCornerCount:organicDryCorners,organicReliefNativeEdgeCount:organicNativeEdges,organicReliefPatchCount:0,organicReliefSegmentCount:0,organicReliefWetContactCount:organicWetContacts,organicReliefWetCornerCount:organicWetCorners,organicReliefBlocked:organicWetContacts||organicNativeEdges?'':organicReliefBlocked||'Aucun bord de relief à traiter'};
 }
 
 // Only the animated surface and real shore contacts; clipping is performed by
@@ -1254,7 +1407,30 @@ function fillPreparedWetRegion(ctx,region){
  for(const {x,y} of region.cells)ctx.rect(x,y,region.w,region.h);
  ctx.fill();
 }
-export function drawSculptLivingWaterLayer(ctx,{terrain,tile=SCULPT_TILE,timeSeconds=0,fps=8,viewport,foamPct=60}){
+export function drawSculptLivingWaterLayer(ctx,{terrain,tile=SCULPT_TILE,timeSeconds=0,fps=8,viewport,foamPct=60,organicReliefPreview=null}){
+ const organic=sculptOrganicWaterShorePlan(terrain,tile,organicReliefPreview);
+ if(organic){
+  let visible=0;
+  for(const plane of organic.planes.values()){
+   ctx.save();clipOrganicWaterShore(ctx,plane);
+   for(const material of plane.materials.values()){
+    const b=material.bounds;
+    if(viewport&&(b.maxX<viewport.minX||b.minX>viewport.maxX||b.maxY<viewport.minY||b.minY>viewport.maxY))continue;
+    const sprite=animatedSurfaceSprite(material.id,surfaceMaterialFrame(material.id,timeSeconds,fps));
+    const pattern=sprite?ctx.createPattern(sprite,'repeat'):null;
+    ctx.save();if(material.path)ctx.clip(material.path);else clipOrganicWaterRects(ctx,material.rects);
+    if(pattern){
+     ctx.fillStyle=pattern;ctx.globalAlpha=1;fillOrganicWaterRegion(ctx,material);
+     ctx.fillStyle=material.id==='water.lava'?'#40110a':'#102a51';
+     for(const region of material.depthRegions){ctx.globalAlpha=Math.min(.26,.035*region.depth);fillOrganicWaterRegion(ctx,region);}
+     visible+=material.cells.filter(c=>!viewport||c.rects.some(r=>r.x+r.w>=viewport.minX&&r.x<=viewport.maxX&&r.y+r.h>=viewport.minY&&r.y<=viewport.maxY)).length;
+    }
+    drawOrganicWaterShore(ctx,material,{timeSeconds,foamPct});ctx.restore();
+   }
+   ctx.restore();
+  }
+  return visible;
+ }
  const groups=visibleWaterCells(terrain,tile),{width:w,height:h}=tile;
  let visible=0;
  for(const [id,cells] of groups){

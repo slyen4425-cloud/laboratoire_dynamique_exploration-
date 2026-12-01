@@ -70,6 +70,13 @@ jobs:
         run: node scripts/smoke-sculpt-npc-v1.mjs
       - name: Real Chromium scoped native Jouer Portal traversal and checkpoint
         run: node scripts/smoke-world-portal-scoped-play.mjs
+        env:
+          SCULPT_NEIGHBOR_GROUND_AUDIT: ${{ github.head_ref == 'work/exploration-neighbor-ground-p4-20261129' && '1' || '0' }}
+      - name: Real Chromium maximum dry map ground retry and native Portal cache
+        if: ${{ github.head_ref == 'work/exploration-play-ground-readiness-20261201' || github.ref_name == 'work/exploration-play-ground-readiness-20261201' }}
+        env:
+          SCULPT_PLAY_GROUND_MAX: '1'
+        run: node scripts/smoke-world-portal-scoped-play.mjs
       - name: Real Chromium Builder invalid-encounter navigation smoke
         run: node scripts/smoke-builder-encounter-validation.mjs
       - name: Real Chromium World Assembler drag, save/reload and real Portals
@@ -90,6 +97,8 @@ jobs:
           path: |
             artifacts/road-border-v3-real-preview.png
             artifacts/road-border-facing-real-preview.png
+            artifacts/road-border-city-v3-real-preview.png
+            artifacts/city-materials-real-terrain-preview.png
           if-no-files-found: ignore
           retention-days: 14
       - name: Real Chromium WorldArea fringe painting outside gameplay bounds
@@ -135,6 +144,39 @@ jobs:
           path: artifacts/npc-*-real-preview.png
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Upload real organic water before-after preview
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gensrpg-organic-water-preview-${{ github.run_id }}
+          path: artifacts/organic-water-shore-real-preview.png
+          if-no-files-found: warn
+          retention-days: 14
+
+  editor-brush-matched-ab:
+    if: ${{ github.head_ref == 'work/exploration-sculpt-brush-water-perf-20261130' || github.ref_name == 'work/exploration-sculpt-brush-water-perf-20261130' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch exact PWA and pre-fix Exploration baselines
+        run: git fetch --depth=1 --no-tags origin 340ab8810ab7066a4f78eee984e36091c365b254 46b99f9f38af13993f0d19563a19125dc7a008f0
+      - name: Native dry editor brush matched A/B
+        env:
+          EXPLORATION_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/smoke-sculpt-editor-brush-ab.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sculpt-brush-ab-${{ github.run_id }}
+          path: artifacts/sculpt-brush-ab.json
+          if-no-files-found: warn
 
   performance-matched-ab:
     if: ${{ github.head_ref == 'work/exploration-road-water-frame-pacing-audit-20261128' || github.ref_name == 'work/exploration-road-water-frame-pacing-audit-20261128' }}

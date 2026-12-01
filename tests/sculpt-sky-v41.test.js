@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {SCULPT_SKY_PRESETS,SCULPT_SKY_DEFAULTS,sculptSkyPreset,drawSculptSkyBackdrop}
+import {SCULPT_SKY_PRESETS,SCULPT_SKY_DEFAULTS,sculptSkyPreset,drawSculptSkyBackdrop,drawSculptInteriorBackdrop}
   from '../src/render/sculpt-sky-backdrop.js';
 
 const mockCanvas=()=>({
@@ -47,4 +47,25 @@ test('V41 is scoped to Tester and uses one fixed background cache, no animated t
   assert.equal((html.match(/id="navigation-sky-mist"/g)||[]).length,1);
   assert.equal((html.match(/id="navigation-sky-stars"/g)||[]).length,1);
   assert.match(html,/rev=sculpt-(?:sky-v41|actor-presentation-v42|continuous-cliff-v53|rounded-hills-v54|bridge-crossing-v55|bridge-polish-v56|bridge-deck-v57|bridge-foot-clean-v58|hill-shoulder-v59|bridge-crossing-v60|whole-hill-v61|bridge-bank-v62|high-platform-bridge-v63|bridge-tactile-v64|bridge-camera-v65|bridge-input-v66|bridge-deck-anchor-v67)/);
+});
+
+test('interior paints a single opaque black rectangle and ignores every sky option',()=>{
+ for(const time of Object.keys(SCULPT_SKY_PRESETS)){
+  const calls=[],ctx={fillRect(...args){calls.push({color:this.fillStyle,args});}};
+  const stats=drawSculptSkyBackdrop(ctx,{width:873,height:393,time,clouds:true,mist:true,stars:true,interior:true});
+  assert.deepEqual(calls,[{color:'#000000',args:[0,0,873,393]}]);
+  assert.deepEqual(stats,{interior:true,time:null,night:false,starsDrawn:0,cloudsDrawn:0,mist:false});
+ }
+ const ctx=mockCanvas();drawSculptInteriorBackdrop(ctx,100,200);
+ assert.equal(ctx.fillStyle,'#000000');assert.equal(ctx.rects,1);assert.equal(ctx.paths,0);
+});
+
+test('polygonal interiors use black for the cut-out outside the canonical boundary',()=>{
+ const main=readFileSync(new URL('../src/sculpt-lab-main.js',import.meta.url),'utf8');
+ const start=main.indexOf("if(boundaryArea?.boundary?.kind==='polygon'){");
+ const end=main.indexOf("ctx.fill('evenodd')",start);
+ assert.ok(start>=0&&end>start,'canonical polygon mask must exist');
+ const mask=main.slice(start,end);
+ assert.match(mask,/ctx\.fillStyle='#000000'/);
+ assert.doesNotMatch(mask,/#17232b/);
 });

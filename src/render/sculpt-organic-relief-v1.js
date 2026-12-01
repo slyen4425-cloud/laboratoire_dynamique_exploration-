@@ -35,13 +35,13 @@ export function contourAt(terrain,level){
 // Chamfer in CELL units, not projected pixels. Half a cell on a one-cell
 // staircase joins successive diagonals exactly, including concave turns.
 // This keeps each move inside the adjacent half-cell and never warps a texture.
-export function chamferLoop(loop,{width=28,height=21,amount=.5,pinNorth=false}={}){
+export function chamferLoop(loop,{width=28,height=21,amount=.5,pinNorth=false,pinVertex=null}={}){
   const a=Math.max(0,Math.min(.5,Number(amount)||0));
   const p=loop.map(([x,y])=>[x*width,y*height]);
   if(!a)return p;
   const out=p.flatMap((v,i)=>{
     // Keep exact attachment at the north seam; interior corners stay organic.
-    if(pinNorth&&v[1]===0)return [v];
+    if((pinNorth&&v[1]===0)||pinVertex?.(v))return [v];
     const prev=p[(i+p.length-1)%p.length],next=p[(i+1)%p.length];
     const cut=q=>{const dx=q[0]-v[0],dy=q[1]-v[1];
       const len=Math.hypot(dx/width,dy/height),n=Math.min(len*.5,a);
@@ -67,7 +67,7 @@ export function reliefPlan(terrain,{width=28,height=21,rise=18,amount=.5,pinNort
 // Split collinear contours at shared WORLD coordinates, so a long edge at a
 // lower threshold matches shorter pieces on a higher threshold. No ghost
 // terrace bands caused by unrelated elevations elsewhere in the map.
-function splitEdge(a,b){
+export function splitEdge(a,b){
   const axis=Math.abs(b[0]-a[0])>1e-8?0:1;
   const lo=Math.min(a[axis],b[axis]),hi=Math.max(a[axis],b[axis]),step=7;
   const ts=[0,1];
@@ -113,16 +113,26 @@ function pathLoop(ctx,loop,z,strength,pinNorth=false){
   }
   ctx.closePath();
 }
+// A shared cap/wall edge is antialiased twice by Canvas. Two complementary
+// fractional coverages can leak the background between otherwise touching
+// opaque shapes. Give the existing wall a small top underlap behind its cap.
+// Keep the wall foot, contour stations and all logical geometry unchanged.
+// Use the same underlap for the animated-water mask and plane exclusion.
+const ORGANIC_WALL_CREST_UNDERLAP=1.5;
+export function organicWallCrestUnderlap(amount){return amount>0?ORGANIC_WALL_CREST_UNDERLAP:0;}
 function quad(ctx,a,b,top,bottom){ctx.moveTo(a[0],a[1]-top);ctx.lineTo(b[0],b[1]-top);
   ctx.lineTo(b[0],b[1]-bottom);ctx.lineTo(a[0],a[1]-bottom);ctx.closePath();}
 // Presentation-only settings: no terrain mutation or saved schema changes.
-export function drawOrganicPilot(ctx,terrain,{surface,rock,paintTop=null,pinNorth=false,paintBaseWater=null,occlusionMask=null,...options}={}){
+export function drawOrganicPilot(ctx,terrain,{surface,surfaceColor=null,rock,paintTop=null,pinNorth=false,paintBaseWater=null,occlusionMask=null,...options}={}){
   const {amount,ambient,lip,organic,shadowWidth,contrast,rearWidth,rearOpacity,frontWidth,frontOpacity}=normalizeReliefSettings(options);
   const p=reliefWallPlan(terrain,{amount,pinNorth});const {width:w,height:h,rise}=p;
-  const ground=ctx.createPattern(surface,'repeat'),wall=ctx.createPattern(rock,'repeat');
+  // The canonical material may intentionally have no bitmap. Use its own
+  // baseColor for the exact same organic geometry, never a borrowed texture.
+  const ground=surface?ctx.createPattern(surface,'repeat'):surfaceColor,wall=ctx.createPattern(rock,'repeat');
   if(!ground||!wall)throw Error('Canonical textures unavailable');
   if(ground.setTransform&&typeof DOMMatrix!=='undefined')ground.setTransform(new DOMMatrix().scale(.55));
   const strength=amount>0?organic:0;
+  const crestUnderlap=organicWallCrestUnderlap(amount);
   const shade=Math.max(0,Math.min(1,ambient));
   const extent=[-4,-16*rise-4,terrain.width*w+8,terrain.height*h+16*rise+8];
   const edges=p.edges.map(e=>({...e,front:e.b[0]<e.a[0]-1e-8,
@@ -148,10 +158,10 @@ export function drawOrganicPilot(ctx,terrain,{surface,rock,paintTop=null,pinNort
     }
     // One opaque texture pass for the whole visible face union: no internal
     // rock texture borders, no semi-transparent seams between segments.
-    ctx.beginPath();for(const e of front)quad(ctx,e.a,e.b,top,e.lower*rise);
+    ctx.beginPath();for(const e of front)quad(ctx,e.a,e.b,top+crestUnderlap,e.lower*rise);
     ctx.fillStyle=wall;ctx.fill();
     // Remove animated water exactly where the same opaque organic wall hides it.
-    if(occlusionMask){occlusionMask.beginPath();for(const e of front)quad(occlusionMask,e.a,e.b,top,e.lower*rise);occlusionMask.fill();}
+    if(occlusionMask){occlusionMask.beginPath();for(const e of front)quad(occlusionMask,e.a,e.b,top+crestUnderlap,e.lower*rise);occlusionMask.fill();}
     // Shade by normalized height within the full local cliff, not by
     // global Y or intermediate terrace. The gradient follows the edge.
     for(const e of front){
@@ -207,7 +217,7 @@ export function drawOrganicPilot(ctx,terrain,{surface,rock,paintTop=null,pinNort
 
 // Restrict first native-editor preview to the geometry validated in C1.
 // Return an explicit reason rather than silently replacing unsupported art.
-export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,rock,paintZonesReady=false,paintRoutesReady=false,allowInvisibleCorridors=false,cliffMoss=false,drawOuterSouthRim=false,separatedWater=false,foregroundWater=false,depthOrderedWater=false,planeWater=false,pinNorth=false,allowMapEdges=false,tile={width:28,height:21,rise:18}}={}){
+export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,texture,surfaceColor=null,rock,paintZonesReady=false,paintRoutesReady=false,allowInvisibleCorridors=false,cliffMoss=false,drawOuterSouthRim=false,separatedWater=false,foregroundWater=false,depthOrderedWater=false,planeWater=false,pinNorth=false,allowMapEdges=false,tile={width:28,height:21,rise:18}}={}){
   if(!terrain||!Array.isArray(terrain.levels)||!terrain.levels.length)return 'Terrain indisponible';
   if(drawOuterSouthRim||tile.width!==28||tile.height!==21||tile.rise!==18)return 'Projection non compatible';
   if(!separatedWater&&!foregroundWater&&!depthOrderedWater&&!planeWater&&terrain.waterLevels?.some((v,i)=>v>terrain.levels[i]))return 'Contact eau/lave : rendu natif intégré';
@@ -215,7 +225,7 @@ export function organicReliefPreviewBlockReason(terrain,{paintSurface,overlays,t
   if((paintSurface?.zones?.length&&!paintZonesReady)||(paintSurface?.routes?.length&&!paintRoutesReady)||paintSurface?.rivers?.length)return 'Textures peintes ou routes : rendu natif conservé';
   if(overlays?.road?.visible)return 'Route exemple : désactive-la pour tester le filtre';
   if(cliffMoss)return 'Mousse de falaise : désactive-la pour tester le filtre';
-  if(!texture||!(texture.naturalWidth??texture.width)||!rock)return 'Textures en cours de chargement';
+  if((!(texture&&(texture.naturalWidth??texture.width))&&!(!texture&&typeof surfaceColor==='string'&&surfaceColor.length>0))||!rock)return 'Textures en cours de chargement';
   const low=Math.min(...terrain.levels),{width:w,height:h}=terrain;
   if(!allowMapEdges)for(let y=0;y<h;y++)for(let x=0;x<w;x++)
     if((x===0||(!pinNorth&&y===0)||x===w-1||y===h-1)&&terrain.levels[y*w+x]!==low)
@@ -610,6 +620,7 @@ export function organicWaterPlaneLevel(terrain){
 export function clipOrganicWaterPlane(ctx,terrain,plan,level,{pinNorth=false,includeCells=null,wetBounds=null,...options}={}){
   const {amount,organic}=normalizeReliefSettings(options);
   const strength=amount>0?organic:0,{width:w,height:h,rise}=plan;
+  const crestUnderlap=organicWallCrestUnderlap(amount);
   const plane=level*rise;
   const extent=[-16,-16*rise-32,terrain.width*w+32,terrain.height*h+16*rise+64];
   // Limit costly individual wall clips to the actual projected wet area.
@@ -630,8 +641,8 @@ export function clipOrganicWaterPlane(ctx,terrain,plan,level,{pinNorth=false,inc
     const a=projectedOrganicPoint(e.a,strength,pinNorth),b=projectedOrganicPoint(e.b,strength,pinNorth);
     const top=e.upper*rise,bottom=Math.max(e.lower,level)*rise;
     if(Math.max(a[0],b[0])<minX||Math.min(a[0],b[0])>maxX||
-       Math.max(a[1],b[1])-bottom<minY||Math.min(a[1],b[1])-top>maxY)continue;
-    ctx.beginPath();ctx.rect(...extent);quad(ctx,a,b,top,bottom);ctx.clip('evenodd');
+       Math.max(a[1],b[1])-bottom<minY||Math.min(a[1],b[1])-top-crestUnderlap>maxY)continue;
+    ctx.beginPath();ctx.rect(...extent);quad(ctx,a,b,top+crestUnderlap,bottom);ctx.clip('evenodd');
   }
 }
 

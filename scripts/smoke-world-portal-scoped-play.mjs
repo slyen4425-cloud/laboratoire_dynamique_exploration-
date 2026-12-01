@@ -10,6 +10,9 @@ import {once} from 'node:events';
 
 const root=process.cwd();
 const preloadAudit=process.env.SCULPT_AREA_PRELOAD_AUDIT==='1';
+const groundAudit=process.env.SCULPT_NEIGHBOR_GROUND_AUDIT==='1';
+const maxGround=process.env.SCULPT_PLAY_GROUND_MAX==='1';
+let failGrassOnce=false,grassFailureCount=0;
 const stress=preloadAudit&&process.env.SCULPT_AREA_PRELOAD_STRESS==='1';
 const budgetMiB=preloadAudit?Number(process.env.SCULPT_AREA_PRELOAD_BUDGET||48):48;
 const eviction=preloadAudit&&process.env.SCULPT_AREA_PRELOAD_EVICTION==='legacy'?'legacy':'protected';
@@ -21,6 +24,9 @@ const server=createServer(async(req,res)=>{
  try{
   const path=resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));
   if(!path.startsWith(root+sep)){res.writeHead(403).end();return;}
+  if(failGrassOnce&&path.endsWith('/grass_forest_base_01.webp')){
+    failGrassOnce=false;grassFailureCount++;res.writeHead(503,{'Cache-Control':'no-store'}).end('injected transient texture error');return;
+  }
   const body=await readFile(path);
   res.writeHead(200,{'Content-Type':mime[extname(path)]||'application/octet-stream',
     'Cache-Control':'no-store'}).end(body);
@@ -59,7 +65,7 @@ async function waitFor(expression,title,attempts=115){
  }
  let observed;
  try{
-  observed=await evaluate("(()=>({href:location.href,ready:document.readyState,bodyClass:document.body.className,play:window.__sculptPlayProbe?.(),world:window.__sculptWorldProbe?.(),neighbor:window.__sculptObjectsProbe?.()?.neighborWarmup,feedback:document.getElementById('world-portal-feedback')?.textContent,worldStatus:document.getElementById('world-area-portal-status')?.textContent,playError:document.getElementById('play-start-error-message')?.textContent,playSave:document.getElementById('play-save-status')?.textContent}))()");
+  observed=await evaluate("(()=>({href:location.href,ready:document.readyState,bodyClass:document.body.className,play:window.__sculptPlayProbe?.(),world:window.__sculptWorldProbe?.(),neighbor:window.__sculptObjectsProbe?.()?.neighborWarmup,ground:window.__sculptObjectsProbe?.()?.neighborGround,feedback:document.getElementById('world-portal-feedback')?.textContent,worldStatus:document.getElementById('world-area-portal-status')?.textContent,playError:document.getElementById('play-start-error-message')?.textContent,playSave:document.getElementById('play-save-status')?.textContent}))()");
  }catch(error){observed={probeError:error.message};}
  throw Error('No '+title+' (last '+JSON.stringify(value)+', page '+JSON.stringify(observed)+', exceptions '+JSON.stringify(exceptions.slice(-3))+')');
 }
@@ -108,16 +114,17 @@ try{
  // the unchanged Portal traversal and persistence assertions.
  await waitFor("(()=>location.pathname==='/sculpt-lab.html'&&document.readyState==='complete'&&document.baseURI.startsWith("+JSON.stringify(origin)+"))()",'same-origin native Explorer page');
 
- const fixture=await evaluate("(async()=>{\n const {createBlankWorldBuilderDraft,addWorldArea,connectWorldAreas,updateSpawn,addWorldObject}\n  =await import('/src/builder/world-builder-draft.js');\n const {openWorldDocumentReleaseAccessV1}=await import('/src/storage/world-document-release-access-v1.js');\n const {createNewExplorationPlay}=await import('/src/play/exploration-play-session.js');\n let world=createBlankWorldBuilderDraft({id:'native-linked-play',width:"+(stress?64:36)+"*28,height:"+(stress?40:24)+"*21});\n world=addWorldArea(world,{name:'Deuxième zone',kind:'exterior',width:"+(stress?64:36)+"*28,height:"+(stress?40:24)+"*21});\n const from=world.initialAreaId,to=world.areas[1].id;\n world=connectWorldAreas(world,{sourceAreaId:from,targetAreaId:to,returnPortal:true});\n const forward=world.portals.find(p=>p.sourceAreaId===from);\n const reverse=world.portals.find(p=>p.sourceAreaId===to);\n world=updateSpawn(world,from,world.initialSpawnId,{x:forward.trigger.x-forward.trigger.radius-25,y:forward.trigger.y});\n world=updateSpawn(world,to,forward.targetSpawnId,{x:reverse.trigger.x-reverse.trigger.radius-25,y:reverse.trigger.y});\n "+(preloadAudit?"for(const area of world.areas){for(let i=0;i<"+(stress?1100:180)+";i++){const columns="+(stress?40:20)+",x=40+(i%columns)*"+(stress?42:46)+",y=35+Math.floor(i/columns)*"+(stress?28:48)+";if(world.portals.some(p=>p.sourceAreaId===area.id&&Math.abs(y-p.trigger.y)<100))continue;world=addWorldObject(world,area.id,{objectDefinitionId:'objectdef.tree.snow.spruce_dense_01',transform:{x,y,scaleX:.55,scaleY:.55}});}}":"for(const area of world.areas){for(const x of [740,780])world=addWorldObject(world,area.id,{objectDefinitionId:'objectdef.tree.snow.spruce_dense_01',transform:{x,y:205,scaleX:.45,scaleY:.45}});}")+"\n const access=await openWorldDocumentReleaseAccessV1();await access.saveDraft(world,await access.readDraft());\n world=await access.readDraft();\n if(!world)throw Error('Persisted audit WorldDocument unavailable');\n const sessionId='native-portal-'+crypto.randomUUID();\n const initial=createNewExplorationPlay(localStorage,world,{sessionId});\n const auditSessionId='native-portal-audit-'+crypto.randomUUID();\n createNewExplorationPlay(localStorage,world,{sessionId:auditSessionId});\n return {sessionId,auditSessionId,from,to,initial,portals:world.portals.length,objectCounts:world.areas.map(a=>a.objects.length)};\n})()");
+ const fixture=await evaluate("(async()=>{\n const {createBlankWorldBuilderDraft,addWorldArea,connectWorldAreas,updateSpawn,addWorldObject}\n  =await import('/src/builder/world-builder-draft.js');\n const {openWorldDocumentReleaseAccessV1}=await import('/src/storage/world-document-release-access-v1.js');\n const {createNewExplorationPlay}=await import('/src/play/exploration-play-session.js');\n let world=createBlankWorldBuilderDraft({id:'native-linked-play',materialId:'grass.forest',width:"+(maxGround?80:stress?64:36)+"*28,height:"+(maxGround?64:stress?40:24)+"*21});\n world=addWorldArea(world,{name:'Deuxième zone',kind:'exterior',width:"+(maxGround?80:stress?64:36)+"*28,height:"+(maxGround?64:stress?40:24)+"*21});\n const from=world.initialAreaId,to=world.areas[1].id;\n world=connectWorldAreas(world,{sourceAreaId:from,targetAreaId:to,returnPortal:true});\n const forward=world.portals.find(p=>p.sourceAreaId===from);\n const reverse=world.portals.find(p=>p.sourceAreaId===to);\n world=updateSpawn(world,from,world.initialSpawnId,{x:forward.trigger.x-forward.trigger.radius-25,y:forward.trigger.y});\n world=updateSpawn(world,to,forward.targetSpawnId,{x:reverse.trigger.x-reverse.trigger.radius-25,y:reverse.trigger.y});\n "+(preloadAudit?"for(const area of world.areas){for(let i=0;i<"+(stress?1100:180)+";i++){const columns="+(stress?40:20)+",x=40+(i%columns)*"+(stress?42:46)+",y=35+Math.floor(i/columns)*"+(stress?28:48)+";if(world.portals.some(p=>p.sourceAreaId===area.id&&Math.abs(y-p.trigger.y)<100))continue;world=addWorldObject(world,area.id,{objectDefinitionId:'objectdef.tree.snow.spruce_dense_01',transform:{x,y,scaleX:.55,scaleY:.55}});}}":"for(const area of world.areas){const trigger=world.portals.find(p=>p.sourceAreaId===area.id).trigger;for(const dx of [-180,-140])world=addWorldObject(world,area.id,{objectDefinitionId:'objectdef.tree.snow.spruce_dense_01',transform:{x:trigger.x+dx,y:trigger.y+90,scaleX:.45,scaleY:.45}});}")+"\n const access=await openWorldDocumentReleaseAccessV1();await access.saveDraft(world,await access.readDraft());\n world=await access.readDraft();\n if(!world)throw Error('Persisted audit WorldDocument unavailable');\n const sessionId='native-portal-'+crypto.randomUUID();\n const initial=createNewExplorationPlay(localStorage,world,{sessionId});\n const auditSessionId='native-portal-audit-'+crypto.randomUUID();\n createNewExplorationPlay(localStorage,world,{sessionId:auditSessionId});\n return {sessionId,auditSessionId,from,to,initial,portals:world.portals.length,objectCounts:world.areas.map(a=>a.objects.length)};\n})()");
  if(fixture.portals!==2||fixture.initial.currentAreaId!==fixture.from)
   throw Error('Invalid official linked WorldDocument '+JSON.stringify(fixture));
- const modes=preloadAudit?(stress?['on','off']:['off','on']):['on'];
+ const modes=groundAudit?['off','on']:preloadAudit?(stress?['on','off']:['off','on']):['on'];
  if(stress&&fixture.objectCounts.some(n=>n<700))throw Error('Stress fixture too sparse '+JSON.stringify(fixture.objectCounts));
  const metrics=[];
+ if(maxGround)failGrassOnce=true;
  for(const mode of modes){
- const sessionId=preloadAudit&&mode==='on'?fixture.auditSessionId:fixture.sessionId;
+ const sessionId=(preloadAudit||groundAudit)&&mode==='on'?fixture.auditSessionId:fixture.sessionId;
  const start=Date.now();
- await send('Page.navigate',{url:origin+'/sculpt-lab.html?play=1&adventureSession='+sessionId+'&auditAreaPreload='+mode+'&auditDecorBudget='+budgetMiB+'&auditDecorEviction='+eviction});
+ await send('Page.navigate',{url:origin+'/sculpt-lab.html?play=1&adventureSession='+sessionId+'&auditAreaPreload='+(groundAudit?'on':mode)+'&auditNeighborGround='+(groundAudit?mode:'on')+'&auditDecorBudget='+budgetMiB+'&auditDecorEviction='+eviction+(!preloadAudit&&!groundAudit&&!maxGround?'&cameraMaxDezoom=250':'')});
  const ready=await waitFor("(()=>{const p=window.__sculptPlayProbe?.();return p?.active&&p?.playing?p:document.body.classList.contains('sculpt-play-unavailable')?{error:document.getElementById('play-start-error-message')?.textContent}:null})()", 'scoped native Jouer');
  if(ready.error||ready.areaId!==fixture.from||!ready.decorPortionsEnabled)throw Error('Play start or default decor cache invalid '+JSON.stringify(ready));
  // The hero starts OUTSIDE both Portal hitboxes. Walk across the actual
@@ -125,8 +132,26 @@ try{
  const coverReady=()=> "(()=>{const cover=document.querySelector('#play-area-loading');return !cover||cover.hidden})()";
  await waitFor(coverReady(),'native Portal loading cover cleared');
  await waitFor("!document.documentElement.classList.contains('sculpt-play-booting')",'actual initial loading cover cleared');
+ if(!preloadAudit&&!groundAudit&&!maxGround){
+  const camera=await evaluate(`(()=>{const hud=document.getElementById('navigation-camera-zoom'),slider=document.getElementById('zoom'),canvas=document.getElementById('sculpt-canvas');const original=hud.value;
+   const input=(element,value)=>{element.value=String(value);element.dispatchEvent(new Event('input',{bubbles:true}));};
+   input(hud,40);const hudZoom=Number(slider.value);
+   input(slider,32);const sliderZoom=Number(slider.value);
+   input(hud,100);for(let i=0;i<30;i++)canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:100,bubbles:true,cancelable:true}));
+   const wheelZoom=Number(slider.value);input(hud,original);
+   return {hudMin:Number(hud.min),hudZoom,sliderZoom,wheelZoom,restored:Number(slider.value),original:Number(original)};})()`);
+  if(camera.hudMin!==40||camera.hudZoom!==40||camera.sliderZoom!==40||camera.wheelZoom!==40||camera.restored!==camera.original)throw Error('Native adventure max dezoom not enforced '+JSON.stringify(camera));
+  console.log('GREEN native adventure max dezoom 250 via HUD, slider and wheel',JSON.stringify(camera));
+ }
  const initialMs=Date.now()-start;
+ const initialGround=await evaluate('window.__sculptObjectsProbe().neighborGround');
+ if(initialGround.activeMaterialId!=='grass.forest'||!initialGround.activeTexture||initialGround.resolvedMaterialId!=='grass.forest')
+  throw Error('Textured initial area lost its authored base '+JSON.stringify(initialGround));
+ if(maxGround&&grassFailureCount!==1)throw Error('Transient grass failure was not exercised');
+ console.log('GREEN native textured source readiness',JSON.stringify({maxGround,grassFailureCount,initialMs,ground:initialGround}));
  const initialWarmup=await evaluate("window.__sculptPlayProbe().areaPreload");
+ // Explicit textured source -> canonical solid-colour destination: the
+ // destination must not inherit the preceding bitmap during native play.
  if(preloadAudit&&mode==='on'&&!(initialWarmup?.eligible>0&&initialWarmup.built+initialWarmup.reused>0))
   throw Error('P1 initial load did not prepare native decor '+JSON.stringify(initialWarmup));
  if(preloadAudit&&mode==='off'&&initialWarmup!=null)throw Error('P1 control unexpectedly prewarmed');
@@ -141,6 +166,7 @@ try{
  }
  const initialFrames=preloadAudit?await sampleMotion():null;
  if(!preloadAudit)await waitFor("window.__sculptObjectsProbe().decorPortions.neighborBuilds>0", 'idle neighbor raster built before traversal');
+ if(!preloadAudit&&(!groundAudit||mode==='on'))await waitFor("window.__sculptObjectsProbe().neighborGround.builds>0", 'native dry neighboring ground prepared before travel');
  // Non-benchmark native smoke: prove speculative neighbor scenes are
  // actually consumed by the canonical portal, then rotate on arrival.
  if(!preloadAudit)await waitFor("(()=>{const n=window.__sculptObjectsProbe().neighborWarmup;return n.sourceId==="+JSON.stringify(fixture.from)+"&&n.sceneIds.includes("+JSON.stringify(fixture.to)+")})()", 'prepared directly linked destination');
@@ -157,11 +183,20 @@ try{
    await send('Input.dispatchKeyEvent',{...key,type:'keyUp'});
   }
  }
+ const groundBefore=await evaluate('window.__sculptObjectsProbe().neighborGround');
  const portalStart=Date.now();
  const crossed=await walkTo(fixture.to);
  await waitFor(coverReady(),'native return Portal scene ready');
  const portalMs=Date.now()-portalStart;
+ const groundAfter=await evaluate('window.__sculptObjectsProbe().neighborGround');
+ if(groundAfter.activeMaterialId!=='ground.dirt'||groundAfter.activeTexture)throw Error('Native solid ground inherited source texture '+JSON.stringify(groundAfter));
+ if(!preloadAudit&&(!groundAudit||mode==='on')&&groundAfter.hits>0&&!groundAfter.activePrepared)throw Error('Prepared ground was discarded before arrival cover cleared '+JSON.stringify(groundAfter));
+ if(groundAudit){if(mode==='off'&&(groundBefore.builds||groundAfter.hits))throw Error('Ground control unexpectedly preloaded');metrics.push({mode,initialMs,portalMs,groundBefore,groundAfter});}
  if(!preloadAudit)await waitFor("window.__sculptObjectsProbe().decorPortions.neighborAdoptedEntries>0", 'native draw adopted prebuilt neighboring raster');
+ if(!preloadAudit&&(!groundAudit||mode==='on')){
+  const ground=await waitFor("(()=>{const g=window.__sculptObjectsProbe().neighborGround;return g.hits>0?g:null})()", 'native arrival used exact prepared ground raster');
+  console.log('GREEN Chromium neighboring ground adoption',JSON.stringify(ground));
+ }
  if(!preloadAudit)await waitFor("(()=>{const n=window.__sculptObjectsProbe().neighborWarmup;return n.sourceId==="+JSON.stringify(fixture.to)+"&&n.sceneHits>=1&&n.sceneIds.includes("+JSON.stringify(fixture.from)+")})()", 'neighbor scene consumed and reverse destination prepared');
 
  const portalWarmup=await evaluate('window.__sculptPlayProbe().areaPreload');
@@ -170,6 +205,10 @@ try{
  const back=await walkTo(fixture.from);
  if(!preloadAudit){
   await waitFor(coverReady(),'return loading cover cleared');
+  const returnGround=await evaluate('window.__sculptObjectsProbe().neighborGround');
+  if(returnGround.activeMaterialId!=='grass.forest'||!returnGround.activeTexture||returnGround.resolvedMaterialId!=='grass.forest')
+   throw Error('Returning textured area lost its authored ground '+JSON.stringify(returnGround));
+  console.log('GREEN native return textured ground',JSON.stringify(returnGround));
   const retained=await waitFor("(()=>{const s=window.__sculptObjectsProbe().decorPortions;return s.returnAdoptedEntries>0?s:null})()", 'native return adopted retained departing raster');
   console.log('GREEN Chromium retained return raster',JSON.stringify({retainedDepartures:retained.retainedDepartures,retainedEntries:retained.retainedEntries,returnAdoptedEntries:retained.returnAdoptedEntries,bytes:retained.bytes}));
  }
@@ -187,6 +226,25 @@ try{
  }
  }
  if(preloadAudit)console.log('AREA_PRELOAD_AB '+JSON.stringify(metrics));
+ if(groundAudit)console.log('NEIGHBOR_GROUND_AB '+JSON.stringify(metrics));
+ if(!preloadAudit&&!groundAudit&&!maxGround){
+  await send('Page.navigate',{url:origin+'/sculpt-lab.html?worldAssembler=1&areaId='+encodeURIComponent(fixture.to)});
+  await waitFor(`window.__sculptWorldProbe?.().areaId===${JSON.stringify(fixture.to)}&&window.__sculptWorldProbe().editable`,
+    'authoring the same new area with its default ground');
+  await evaluate('(async()=>{await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);return true;})()');
+  const editorGround=await evaluate(`(()=>{
+    const select=document.getElementById('material');
+    const ground=window.__sculptObjectsProbe().neighborGround;
+    return {selected:select.value,label:select.selectedOptions[0]?.textContent,
+      shortcut:document.getElementById('base-ground-shortcut').textContent,
+      activeMaterialId:ground.activeMaterialId,resolvedMaterialId:ground.resolvedMaterialId,texture:ground.activeTexture};
+  })()`);
+  if(editorGround.selected!=='ground.dirt'||editorGround.activeMaterialId!=='ground.dirt'||
+     editorGround.resolvedMaterialId!=='ground.dirt'||editorGround.texture||
+     !editorGround.label?.includes('couleur unie')||!editorGround.shortcut.includes(editorGround.label))
+    throw Error('New Area default ground differs between editor and native Jouer '+JSON.stringify(editorGround));
+  console.log('GREEN same new Area ground in editor and native Jouer',JSON.stringify(editorGround));
+ }
 }finally{
  socket?.close();
  if(chrome&&chrome.exitCode===null&&chrome.signalCode===null){

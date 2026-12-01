@@ -36,13 +36,13 @@ test('mobile fractional-DPR seams share exact native pixel ownership without opa
  assert.ok(exactClip>0);
  assert.doesNotMatch(painter,/const seam=|ctx\.globalAlpha=1[;\n]|ctx\.rect\(/);
  assert.match(painter.slice(exactClip),/ctx\.globalAlpha=\.20;ctx\.stroke\(\)/);
- assert.match(painter.slice(exactClip),/ctx\.globalAlpha=\.95;ctx\.stroke\(\)/);
+ assert.match(painter.slice(exactClip),/ctx\.globalAlpha=opaqueCore\?1:\.95;ctx\.stroke\(\)/);
  assert.match(painter.slice(exactClip),/ctx\.globalAlpha=\.20;ctx\.fill\(\)/);
- assert.match(painter.slice(exactClip),/ctx\.globalAlpha=\.95;ctx\.fill\(\)/);
+ assert.match(painter.slice(exactClip),/ctx\.globalAlpha=opaqueCore\?1:\.95;ctx\.fill\(\)/);
  const clip=code.slice(code.indexOf('export function sculptPaintCellClipV1'),from);
  assert.match(clip,/sculptPaintCellBoundsV1\(ctx,x,y,w,h\)/);
  const terrain=code.slice(code.indexOf('export function drawSculptTerrain'));
- assert.match(terrain,/const topBounds=sculptPaintCellBoundsV1\(ctx,x,y,w,h\)/);
+ assert.match(terrain,/const topBounds=sculptPaintCellBoundsV1\(ctx,x,y,w,h,topTransform\)/);
  assert.match(terrain,/ctx\.fillStyle=pattern\?\?baseColor;\s*ctx\.fillRect\(topBounds\.x,topBounds\.y,topBounds\.width,topBounds\.height\)/);
  const browser=read('scripts/smoke-sculpt-terrain-lab.mjs');
  assert.match(browser,/paintedGrid\.length!==12\|\|paintedGrid\.some\(v=>v\.bad!==0\|\|v\.count<1000\)/);

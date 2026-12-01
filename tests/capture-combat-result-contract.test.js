@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   createCaptureCombatResult,
+  projectAdventureCombatMembersV1,
   CAPTURE_COMBAT_RESULT_SCHEMA
 } from '../src/encounters/capture-combat-result-contract.js';
 
@@ -54,4 +55,21 @@ test('CaptureCombatResult v1 accepts only declared outcomes', () => {
     }),
     /outcome/
   );
+});
+
+test('only the scoped hero roster can report Encourager uses even with one creature', () => {
+  const active={instanceId:'owned-1',speciesId:'hero-creature'};
+  const party={active,encourage:{reviveHpPercent:50,lossRiskPerUsePercent:10}};
+  const members=[{id:'local-member-1',creatureId:active.speciesId,hp:0,encourageUses:2}];
+  const instanceIds={'local-member-1':active.instanceId};
+  assert.deepEqual(projectAdventureCombatMembersV1({party,members,instanceIds}),[
+    {...active,hp:0,encourageUses:2}
+  ]);
+  assert.equal(projectAdventureCombatMembersV1({party:{active},members,instanceIds}),null);
+  assert.throws(()=>projectAdventureCombatMembersV1({
+    party,members:[{id:'wild-member-1',creatureId:'wild',hp:0,encourageUses:1}],instanceIds
+  }),/snapshot does not match/);
+  assert.throws(()=>projectAdventureCombatMembersV1({
+    party,members:[{...members[0],encourageUses:1.5}],instanceIds
+  }),/uses are invalid/);
 });

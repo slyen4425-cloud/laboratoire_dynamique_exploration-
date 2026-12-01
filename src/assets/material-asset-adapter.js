@@ -1,4 +1,17 @@
 const MATERIAL_ASSETS = Object.freeze({
+  "texture.road.city.asphalte_granule.01": Object.freeze({"id":"texture.road.city.asphalte_granule.01","kind":"texture","path":"./assets/exploration/materials/city/routes/asphalte_granule.webp"}),
+  "texture.road.city.paves_arrondis.01": Object.freeze({"id":"texture.road.city.paves_arrondis.01","kind":"texture","path":"./assets/exploration/materials/city/routes/paves_arrondis.webp"}),
+  "texture.road.city.asphalte_standard.01": Object.freeze({"id":"texture.road.city.asphalte_standard.01","kind":"texture","path":"./assets/exploration/materials/city/routes/asphalte_standard.repeat-v1.png"}),
+  "texture.road.city.asphalte_fissure.01": Object.freeze({"id":"texture.road.city.asphalte_fissure.01","kind":"texture","path":"./assets/exploration/materials/city/routes/asphalte_fissure.repeat-v1.png"}),
+  "texture.road.city.beton_urbain.01": Object.freeze({"id":"texture.road.city.beton_urbain.01","kind":"texture","path":"./assets/exploration/materials/city/routes/beton_urbain.repeat-v1.png"}),
+  "texture.road.city.paves_routiers.01": Object.freeze({"id":"texture.road.city.paves_routiers.01","kind":"texture","path":"./assets/exploration/materials/city/routes/paves_routiers.repeat-v1.png"}),
+  "texture.ground.city.dalles_pierre_beige.01": Object.freeze({"id":"texture.ground.city.dalles_pierre_beige.01","kind":"texture","path":"./assets/exploration/materials/city/sols/dalles_pierre_beige.webp"}),
+  "texture.ground.city.dalles_beton.01": Object.freeze({"id":"texture.ground.city.dalles_beton.01","kind":"texture","path":"./assets/exploration/materials/city/sols/dalles_beton.webp"}),
+  "texture.ground.city.paves_brique_rouge.01": Object.freeze({"id":"texture.ground.city.paves_brique_rouge.01","kind":"texture","path":"./assets/exploration/materials/city/sols/paves_brique_rouge.webp"}),
+  "texture.ground.city.gravier_vegetal.01": Object.freeze({"id":"texture.ground.city.gravier_vegetal.01","kind":"texture","path":"./assets/exploration/materials/city/sols/gravier_vegetal.webp"}),
+  "texture.ground.city.trottoir_grandes_dalles.01": Object.freeze({"id":"texture.ground.city.trottoir_grandes_dalles.01","kind":"texture","path":"./assets/exploration/materials/city/sols/trottoir_grandes_dalles.repeat-v1.png"}),
+  "texture.ground.city.trottoir_petites_dalles.01": Object.freeze({"id":"texture.ground.city.trottoir_petites_dalles.01","kind":"texture","path":"./assets/exploration/materials/city/sols/trottoir_petites_dalles.repeat-v1.png"}),
+  "texture.ground.city.sol_rocheux_herbe_verte.01": Object.freeze({"id":"texture.ground.city.sol_rocheux_herbe_verte.01","kind":"texture","path":"./assets/exploration/materials/city/sols/sol_rocheux_herbe_verte.webp"}),
   'texture.grass.forest.base.01': Object.freeze({
     id: 'texture.grass.forest.base.01',
     kind: 'texture',

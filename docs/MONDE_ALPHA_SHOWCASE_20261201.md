@@ -1,0 +1,3 @@
+# Monde Alpha — candidat du 1 décembre 2026
+
+Base Exploration main: 00537e804d7f770524a8b939250de4fd45516f7f. Source auteur: SHA-256 cf1b0d37fc327940746444dcaa1d79929ca3efc8debc333b15493fd9d28b7685, 8 zones, 1048 objets, 12 portails. Un seul fichier de contenu, manifeste versionné et vérifié avant import natif. Installation transactionnelle opt-in, aucune écriture dans les sauvegardes de parties, aucune substitution d'un brouillon existant. En cas de conflit, un identifiant de révision distinct est créé. L'éditeur natif accepte le raccord explicite showcase=1. Capture doit encore transmettre l'option et présélectionner la révision pour une nouvelle partie. Validation CI, navigateur réel et PWA restent obligatoires avant GREEN.

@@ -17,7 +17,7 @@ import {
 import { createCombatSoundtrackPreviewBridgeV1 } from '../../src/adapters/audio/combat-soundtrack-preview-bridge-v1.js';
 import { buildExplorationNativeCombatSourceV1,officialAdventureCombatRequestV1 } from './exploration-native-source-v1.js?rev=trainer-test-paths-v1';
 import { readCombatHandoff, saveCombatHandoff } from '../../../src/encounters/combat-handoff-store.js';
-import { createCaptureCombatResult } from '../../../src/encounters/capture-combat-result-contract.js';
+import { createCaptureCombatResult,projectAdventureCombatMembersV1 } from '../../../src/encounters/capture-combat-result-contract.js';
 import {createCombatOutcomeHoldV1} from '../../../src/encounters/combat-outcome-hold-v1.js';
 import {captureEncounterVisualFilesV1} from '../../../src/encounters/capture-combat-warmup-v1.js';
 
@@ -410,7 +410,8 @@ async function launch() {
     onBattleOutcome:playOfficialCombatResultSoundtrack,
     ...(adventureParty||placedEncounterPreview?{embeddedBattle:{initialHpByActor:Object.fromEntries(
       nativeCombatSource.fighters.map(fighter=>[fighter.id,
-        adventureParty&&fighter.id==='local-1'?initialAdventureHp:fighter.maxHp]))}}:{}),
+        adventureParty&&fighter.id==='local-1'?initialAdventureHp:fighter.maxHp])),
+      ...(adventureParty?.encourage?{encourage:adventureParty.encourage}:{})}}:{}),
     presentationAssets:nativePresentationAssets
   });
   if(adventureParty||placedEncounterPreview){
@@ -420,22 +421,13 @@ async function launch() {
     void mountedCombat.completion.then(({outcome,state,roster})=>{
       if(!mountedCombat)return;
       const resolved=outcome==='flee'?'fled':outcome;
-      const withReserve=(adventureParty?.reserve?.length??0)>0;
       // No second HP ledger: Combat's existing RosterSession supplies all
       // member HP after recalls and KO replacements, mapped to the immutable
       // instance IDs projected by the source builder.
-      let nativeMembers=null;
-      if(withReserve){
-        const saved=roster?.['local-1']?.members;
-        const ids=nativeCombatSource.localInstanceIdsByMemberId;
-        if(!Array.isArray(saved)||saved.length!==1+adventureParty.reserve.length||
-           !ids||new Set(saved.map(member=>ids[member.id])).size!==saved.length||
-           saved.some(member=>typeof ids[member.id]!=='string'))
-          throw new Error('Native Combat reserve snapshot does not match the saved party');
-        nativeMembers=saved.map(member=>Object.freeze({
-          instanceId:ids[member.id],speciesId:member.creatureId,hp:member.hp
-        }));
-      }
+      const nativeMembers=projectAdventureCombatMembersV1({
+        party:adventureParty,members:roster?.['local-1']?.members,
+        instanceIds:nativeCombatSource.localInstanceIdsByMemberId
+      });
       // Persist the native result immediately. Closing during presentation
       // must leave a recoverable outcome, not a replayable completed battle.
       recordCombatResult(handoff,resolved,state.fighters['local-1'].hp,

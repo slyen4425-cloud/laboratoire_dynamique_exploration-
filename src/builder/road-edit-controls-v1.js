@@ -76,7 +76,7 @@ export function createRoadEditControls({getSurface,commit,redraw,status,getBound
   }
   $('road-curve-cancel').addEventListener('click',()=>{pending=[];refresh();redraw();});
   action.addEventListener('change',()=>{
-    if(action.value==='curve'||action.value==='edit'){material.value='road.dirt';material.dispatchEvent(new Event('change',{bubbles:true}));}
+    if((action.value==='curve'||action.value==='edit')&&resolveSculptSurfaceMaterial(material.value,getRegistry())?.kind!=='route'){material.value='road.dirt';material.dispatchEvent(new Event('change',{bubbles:true}));}
     pending=[];drag=null;
     if(action.value!=='edit')id=null;
     refresh();redraw();

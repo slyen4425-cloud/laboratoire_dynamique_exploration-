@@ -18,6 +18,13 @@ const finitePositive=(n,f)=>Number.isFinite(n)&&n>0?n:f;
 // Read-only index over SculptTerrain's optional authored navigation mask.
 // The SAME swept Collision World route remains the sole movement authority.
 const manualBlockIndex=new WeakMap();
+const manualAllowIndex=new WeakMap();
+export function sculptNavigationCellAllowed(terrain,col,row){
+  if(!terrain?.navigationAllowedCells?.length||col<0||row<0||col>=terrain.width||row>=terrain.height)return false;
+  let cells=manualAllowIndex.get(terrain);
+  if(!cells){cells=new Set(terrain.navigationAllowedCells);manualAllowIndex.set(terrain,cells);}
+  return cells.has(row*terrain.width+col);
+}
 function navigationBlockAt(terrain,x,y,radius,cellWidth,cellHeight){
   const ids=terrain?.navigationBlockedCells;
   if(!ids?.length)return null;
@@ -397,6 +404,7 @@ export function sculptNavigationRoute({
           col:blocked.col,row:blocked.row}));
       }
     }
+    const allowed=sculptNavigationCellAllowed(terrain,sample.col,sample.row);
     const candidate=bridgeCarrierAt(bridges,x,y,radius);
     const stepX=x-previousX,stepY=y-previousY;
     let stairStep=false,stairExit=false;
@@ -503,7 +511,7 @@ export function sculptNavigationRoute({
         // inside the footprint may move away, never deeper into the cliff.
         const edgeConfig={cellWidth,cellHeight,radius,maxStepUp,maxStepDown};
         const edgeBlock=sculptCliffEdgeFootprintBlock(terrain,x,y,edgeConfig);
-        if(!dismounting&&edgeBlock){
+        if(!allowed&&!dismounting&&edgeBlock){
           const priorEdge=sculptCliffEdgeFootprintBlock(
             terrain,previousX,previousY,edgeConfig);
           const retreating=priorEdge?.col===edgeBlock.col&&
@@ -514,7 +522,7 @@ export function sculptNavigationRoute({
         const sideConfig={...edgeConfig,projectionRise};
         const eastBlock=projectionRise>0&&!candidate&&!previousCarrier&&
           sculptEastCliffProjectionBlock(terrain,x,y,sideConfig);
-        if(!dismounting&&eastBlock){
+        if(!allowed&&!dismounting&&eastBlock){
           const previousEast=sculptEastCliffProjectionBlock(
             terrain,previousX,previousY,sideConfig);
           const retreating=previousEast?.col===eastBlock.col&&
@@ -548,14 +556,14 @@ export function sculptNavigationRoute({
           sculptNorthCliffProjectionBlock(terrain,x,y,projectionConfig);
         const priorVisualBlock=visualBlock&&sculptNorthCliffProjectionBlock(
           terrain,previousX,previousY,projectionConfig);
-        if(!dismounting&&visualBlock&&
+        if(!allowed&&!dismounting&&visualBlock&&
            (stepY>=-1e-7||!priorVisualBlock))
           return reject(visualBlock);
-        if(sample.waterDepth>0&&!swimming&&!shorePermitted(x,y,sample))
+        if(!allowed&&sample.waterDepth>0&&!swimming&&!shorePermitted(x,y,sample))
           return reject(Object.freeze({kind:'water',col:sample.col,row:sample.row,
             waterDepth:sample.waterDepth}));
         const rise=sample.level-previous.level;
-        if(!dismounting&&(rise>Math.max(0,maxStepUp)||-rise>Math.max(0,maxStepDown)))
+        if(!allowed&&!dismounting&&(rise>Math.max(0,maxStepUp)||-rise>Math.max(0,maxStepDown)))
           return reject(Object.freeze({kind:rise>0?'height-up':'height-down',
             col:sample.col,row:sample.row,from:previous.level,to:sample.level,
             delta:Math.abs(rise),limit:rise>0?Math.max(0,maxStepUp):Math.max(0,maxStepDown)}));

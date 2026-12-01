@@ -10,6 +10,11 @@ const CATEGORIES = Object.freeze([
 ]);
 
 const FOLDERS = Object.freeze([
+  Object.freeze({"id":"buildings/city/residential","categoryId":"buildings","label":"Ville · Résidentiel","defaultKind":"building"}),
+  Object.freeze({"id":"buildings/city/services","categoryId":"buildings","label":"Ville · Commerces et services","defaultKind":"building"}),
+  Object.freeze({"id":"vegetation/city","categoryId":"vegetation","label":"Ville · Végétation","defaultKind":"decor"}),
+  Object.freeze({"id":"decor/city/street","categoryId":"decor","label":"Ville · Mobilier urbain","defaultKind":"decor"}),
+  Object.freeze({"id":"decor/city/curbs","categoryId":"decor","label":"Ville · Bordures modulaires","defaultKind":"decor"}),
   Object.freeze({"id": "decor/fences", "categoryId": "decor", "label": "Clôtures / barrières", "defaultKind": "decor"}),
   Object.freeze({"id": "decor/storage", "categoryId": "decor", "label": "Caisses / tonneaux / stockage", "defaultKind": "decor"}),
   Object.freeze({"id": "decor/furniture", "categoryId": "decor", "label": "Mobilier intérieur", "defaultKind": "decor"}),
@@ -112,6 +117,11 @@ export function createCustomObjectLibraryFolder({
 // stored in older worlds/records remain unchanged. These are presentation
 // paths, never placement kinds or new asset identities.
 const displayFolders=Object.freeze({
+ "buildings/city/residential":["Bâtiments","Ville","Résidentiel"],
+ "buildings/city/services":["Bâtiments","Ville","Commerces et services"],
+ "vegetation/city":["Végétation","Ville","Végétation"],
+ "decor/city/street":["Décorations","Ville","Mobilier urbain"],
+ "decor/city/curbs":["Décorations","Ville","Bordures modulaires"],
  'buildings/houses/temperate':['Maisons','Standard'],
  'buildings/houses/snow':['Maisons','Neige'],
  'buildings/houses/sand':['Maisons','Sable'],

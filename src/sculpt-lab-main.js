@@ -1,11 +1,13 @@
+import {createSculptObjectInteractionControlsV1} from './ui/sculpt-object-interaction-controls-v1.js';
+import {nearestSculptObjectInteractionV1,objectInteractionPreviewV1,objectInteractionKeyV1,createObjectInteractionStateQueryV1,EXPLORATION_OBJECT_INTERACTION_COMMITTED_V1} from './play/sculpt-object-interaction-runtime-v1.js';
 import {mountNpcWildBehaviorControlsV1} from './actors/npc-wild-behavior-controls-v1.js';
 import {projectDefeatedPlacedWildV1} from './actors/npc-wild-defeat-projection-v1.js';
 // Self-contained optional heightfield experiment. Never changes the live 2D Builder.
 import {createMaterialRegistry} from './materials/material-registry.js';
 import {materialPackV1} from './materials/material-pack-v1.js';
 import {resolveMaterialAsset} from './assets/material-asset-adapter.js';
-import {sculptNavigationWaterSupports,SCULPT_TERRAIN_MAX_LEVEL,createSculptTerrain,sculptDemo,applySculptStroke,applySculptWaterStroke,setSculptWaterAnimation,applySculptNavigationBlockStroke,appendSculptNavigationAllowedCorridor,removeSculptNavigationAllowedCorridorAt,sculptWaterAt,serializeSculptTerrain,importSculptTerrain,sculptHeightAt,sculptFaces,appendSculptSphere,removeSculptSphereAt,sculptSphereAt,sculptSphereDisplacementAt,sculptTerrainRampProjections,appendSculptTerrainRamp,removeSculptTerrainRampAt} from './world/sculpt-height-model.js?rev=terrain-sixteen-author-maps-three-v1-repaired-20261115-living-water-author-atlas-v1';
-import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-foreground-water-c4-status-north-c5-depth-c6-plane-c7-multi-c8-core-boundary-c9-existing-maps-c10';
+import {sculptNavigationWaterSupports,SCULPT_TERRAIN_MAX_LEVEL,createSculptTerrain,sculptDemo,applySculptStroke,applySculptWaterStroke,setSculptWaterAnimation,sculptBrushFootprint,applySculptNavigationBlockStroke,appendSculptNavigationAllowedCorridor,removeSculptNavigationAllowedCorridorAt,sculptWaterAt,serializeSculptTerrain,importSculptTerrain,sculptHeightAt,sculptFaces,appendSculptSphere,removeSculptSphereAt,sculptSphereAt,sculptSphereDisplacementAt,sculptTerrainRampProjections,appendSculptTerrainRamp,removeSculptTerrainRampAt} from './world/sculpt-height-model.js?rev=terrain-sixteen-author-maps-three-v1-repaired-20261115-living-water-author-atlas-v1-nav-brush-20261130';
+import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-foreground-water-c4-status-north-c5-depth-c6-plane-c7-multi-c8-core-boundary-c9-existing-maps-c10-organic-water-shore-20261130-editor-brush-perf-20261130-painted-snow-path-cache-base-ground-ux';
 import {RELIEF_PRESETS,normalizeReliefSettings,normalizeWorldOrganicReliefV1} from './world/world-organic-relief-v1.js?rev=per-area-v1';
 import {loadAnimatedSurfaceAtlas,SURFACE_RENDER_FPS} from './render/animated-surface-sprites-v1.js';
 import {SCULPT_WATER_MATERIAL_IDS,DEFAULT_SCULPT_WATER_MATERIAL,sculptWaterMaterialCells} from './world/sculpt-water-materials-v1.js';
@@ -14,7 +16,7 @@ import {resolveSculptCliffAtlasUrl} from './render/sculpt-cliff-atlas.js';
 import {resolveSculptCliffHDUrl,sculptCliffHDReady} from './render/sculpt-cliff-hd.js';
 import {shouldPaintSculptNavigationFrame} from './render/sculpt-navigation-frame-pacing.js';
 import {sculptCameraView,sculptCameraProject,sculptCameraProjectBridgeFoot,sculptCameraProjectBridgeCorridor,sculptCameraWorldInput,sculptCameraBounds,sculptCameraScreenToWorld,sculptCameraGameView,sculptCameraInteriorView,sculptCameraFollowActor,sculptPlayableCameraZoom} from './render/sculpt-camera-projection.js?rev=interior-v79-r3d-actor-follow';
-import {cameraAngleFromAdventurePlayUrlV1,cameraInitialZoomFromAdventurePlayUrlV1} from './play/exploration-creator-camera-v1.js';
+import {cameraAngleFromAdventurePlayUrlV1,cameraInitialZoomFromAdventurePlayUrlV1,cameraMaxDezoomFromAdventurePlayUrlV1} from './play/exploration-creator-camera-v1.js';
 import {readCaptureLoadingArtSceneV1,createCaptureLoadingArtCycleV1,mountCaptureLoadingArtCrossfadeV1} from './play/exploration-loading-art-v1.js';
 import {clampSculptNavigationCameraToTerrainV1,sculptExteriorFringeCameraBoundsV1,sculptExteriorSouthEdgeAtActorV1} from './render/sculpt-navigation-camera-clamp-v1.js';
 import {sculptPlayableBoundaryOutlineV1} from './render/sculpt-playable-boundary-outline-v1.js';
@@ -28,12 +30,12 @@ import {
 import {createSculptPlaySceneReadinessCacheV1} from './play/sculpt-play-scene-readiness-cache-v1.js';
 import {createSculptNeighborWarmupV1,freezeSculptPlayWorldV1} from './play/sculpt-neighbor-warmup-v1.js';
 import {waitForSculptVisualImageV1,waitForSculptVisualSetV1} from './play/sculpt-play-visual-readiness-v1.js';
-import {drawSculptSkyBackdrop} from './render/sculpt-sky-backdrop.js';
+import {drawSculptSkyBackdrop,drawSculptInteriorBackdrop} from './render/sculpt-sky-backdrop.js';
 import {normalizeSculptBorderPreview,resolveSculptBorderBiome,
   drawSculptBorderExtension,drawSculptDistantBorders
 } from './render/sculpt-border-scenery-v1.js';
 import {stepMovement} from './core/movement.js?rev=bridge-grade-v69-deck-v70-rails-v71-north-r2-sphere-v76-stairs-v78-ramp-v77';
-import {SCULPT_NAVIGATION_PROBE_DEFAULTS,sculptNavigationSample,sculptNavigationBlockDetail,sculptSphereProjectionBlock,sculptBridgeDeckAt,sculptBridgeDeckHeight} from './core/sculpt-navigation-collision.js?rev=sculpt-stairs-dynamic-height-v78-ramp-v77';
+import {SCULPT_NAVIGATION_PROBE_DEFAULTS,sculptNavigationSample,sculptNavigationCellAllowed,sculptNavigationBlockDetail,sculptSphereProjectionBlock,sculptBridgeDeckAt,sculptBridgeDeckHeight} from './core/sculpt-navigation-collision.js?rev=sculpt-stairs-dynamic-height-v78-ramp-v77-nav-brush-20261130';
 import {sculptStairHeightAt,sculptStairCorridor} from './core/sculpt-stair-traversal.js?rev=natural-ramp-v77';
 import {sculptRampVisualMesh} from './render/sculpt-ramp-renderer.js?rev=terrain-native-v77-r2';
 import {normalizeWorldArea} from './world/world-area-model.js?rev=interior-r3c-wall-materials';
@@ -70,6 +72,7 @@ import {createUserHeroAssetResolverV1} from './actors/user-hero-definition-v1.js
 import {readScopedAdventureHeroSelectionV1,readScopedAdventureHeroDisplayNameV1} from './actors/scoped-adventure-hero-v1.js';
 import {resolveWorldObjectAsset} from './assets/world-object-asset-adapter.js?rev=waterfalls-v3';
 import {drawWorldObjectSprite} from './render/world-object-frame-selector.js?rev=waterfalls-v3';
+import {createSculptNeighborGroundCacheV1} from './render/sculpt-neighbor-ground-cache-v1.js';
 import {createSculptMaterialFrameCacheV1} from './render/sculpt-material-frame-cache-v1.js';
 import {drawWorldObjectContactShadowV1} from './render/world-object-renderer.js';
 import {createSculptStaticVisualBoundsCacheV1,sculptStaticVisualOutsideV1} from './render/sculpt-static-visual-bounds-v1.js';
@@ -86,7 +89,7 @@ import {mountSculptGraphicImport} from './assets/sculpt-graphic-import-controls-
 import {loadSculptGraphicCatalog,assertSculptWorldGraphicsAvailableV1} from './assets/sculpt-graphic-catalog-v1.js';
 import {createObjectLibraryLayoutControls} from './objects/object-library-layout-controls-v1.js';
 import {resolveWorldObjectPlacements} from './world/world-object-placement-model.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71-waterfalls-v3-ramp-v77';
-import {sculptObjectVisualRect,findSculptVisualObjectAtPoint} from './render/sculpt-object-picking.js?rev=sculpt-bridge-deck-anchor-v67-deck-v70-rails-v71-directions-v72-stairs-dynamic-v78-ramp-v77';
+import {sculptObjectVisualRect,findSculptVisualObjectAtPoint,sculptObjectSurfaceLevel,sculptObjectSurfaceCellAtPoint} from './render/sculpt-object-picking.js?rev=sculpt-bridge-deck-anchor-v67-deck-v70-rails-v71-directions-v72-stairs-dynamic-v78-ramp-v77';
 import {sculptBridgeForegroundRegions,sculptBridgeVisualFootLift,sculptBridgeDeckArtShift} from './render/sculpt-bridge-deck-layers.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-vertical-v73';
 import {isBlocked,createWorldObjectCollisionCacheV1} from './core/collision.js?rev=sculpt-bridge-crossing-v60-deck-v70-rails-v71-north-r2-sphere-v76-stairs-v78';
 import {SCULPT_OBJECT_LIMIT,sculptObjectCanOccupyCell,listSculptPlaceableDefinitions,appendSculptPreviewObject,
@@ -412,6 +415,7 @@ if(sculptCreatorCameraAngle!==null){
   $('navigation-camera-angle-value').textContent=sculptCreatorCameraAngle+'° · créateur';
 }
 const sculptPlayRequested=new URL(document.URL).searchParams.get('play')==='1';
+const sculptMaxDezoom=cameraMaxDezoomFromAdventurePlayUrlV1(window.location.search);
 if(sculptPlayRequested&&window.frameElement){
   // The host Capture document owns browser fullscreen and the Sac/Équipe HUD.
   // Never allow its nested Exploration editor to replace this top layer.
@@ -822,7 +826,14 @@ function restoreSculptEncounterPosition(envelope){
   centerNavigationCamera();updateNavigationInfo(true);scheduleDraw();
 }
 function finishSculptEncounter(envelope){
-  if(!releaseSculptEncounter())return;
+  const released=releaseSculptEncounter();
+  if(scopedEncounter?.terminal){
+    setNavigationTesting(false);
+    scopedEncounter.release();
+    status('Partie terminée.');
+    return;
+  }
+  if(!released)return;
   updateNpcInteraction();
   queueMicrotask(()=>{if(navigationTesting)explorationSoundtrack.resume();});
   status('Combat terminé : '+envelope.result.outcome+' · exploration reprise');
@@ -834,6 +845,11 @@ async function commitScopedSculptEncounter(envelope){
   if(receipt?.persisted!==true||receipt.session?.sessionId!==sculptCombatSessionId||
      !receipt.session.processedEncounterKeys?.includes(key))
     throw Error('Le Core Aventure n’a pas confirmé ce combat');
+  if(response.gameOver===true){
+    scopedEncounter.armed=false;
+    scopedEncounter.terminal=true;
+    return receipt;
+  }
   const party=readScopedAdventurePlayingPartyV1(scopedEncounter.context);
   if(!party)throw Error('Équipe Aventure non actualisée');
   restoreSculptEncounterPosition(envelope);
@@ -913,6 +929,11 @@ let navMetricFrames=0,navPaintFrames=0,navMetricDistance=0;
 // Does not influence movement, encounter cadence, collisions or camera.
 let navInputElapsedMs=0;
 let navTerrainCache=null,navSkyCache=null,terrainRasterBuilds=0;
+// A single speculative raster, sized for the native 80x64 map at DPR 1.5.
+ // Keep a strict byte ceiling; never retain all neighboring maps as rasters.
+const sculptNeighborGround=createSculptNeighborGroundCacheV1({maxBytes:40*1024*1024,maxCells:80*64});
+const sculptNeighborGroundAssets=new WeakMap();
+let sculptNeighborGroundDiagnostic=null;
 let cliffAtlasImage=null,cliffAtlasReady=false,cliffAtlasError=false;
 const cliffAtlasLoader=new Image();
 cliffAtlasLoader.onload=()=>{
@@ -984,9 +1005,11 @@ function navigationSkyBackdrop(width,height){
   const mist=$('navigation-sky-mist').checked;
   const stars=$('navigation-sky-stars').checked;
   const border=sculptBorderConfig();
-  const isExterior=sculptBorderControlsAvailable&&
-    !activeInteriorId&&!sculptWorldCurrentInterior();
-  const key=[Math.ceil(width),Math.ceil(height),time,clouds,mist,stars,
+  const interior=Boolean(activeInteriorId||sculptWorldCurrentInterior());
+  const isExterior=sculptBorderControlsAvailable&&!interior;
+  // Interior cannot share a cache entry with an exterior without decorations.
+  const key=interior?[Math.ceil(width),Math.ceil(height),'interior'].join('|'):
+    [Math.ceil(width),Math.ceil(height),time,clouds,mist,stars,
     isExterior,border.mapKey,JSON.stringify(border)].join('|');
   if(navSkyCache?.key===key)return navSkyCache;
   const scale=Math.min(1.5,Math.max(1,window.devicePixelRatio||1));
@@ -994,11 +1017,11 @@ function navigationSkyBackdrop(width,height){
   image.width=Math.ceil(width*scale);image.height=Math.ceil(height*scale);
   const imageCtx=image.getContext('2d',{alpha:false});
   imageCtx.setTransform(scale,0,0,scale,0,0);
-  const stats=drawSculptSkyBackdrop(imageCtx,{width,height,time,clouds,mist,stars});
+  const stats=drawSculptSkyBackdrop(imageCtx,{width,height,time,clouds,mist,stars,interior});
   if(isExterior)drawSculptDistantBorders(imageCtx,{width,height,config:border,mapKey:border.mapKey});
   return navSkyCache={key,image,stats};
 }
-function navigationCameraZoom(){return Math.max(1,Math.min(2.4,Number($('navigation-camera-zoom').value)/100||1.75));}
+function navigationCameraZoom(){return sculptPlayableCameraZoom(Number($('navigation-camera-zoom').value)/100||1.75,sculptMaxDezoom);}
 /* Only the static sculpt raster is cached. Actor, objects, collision, input,
    camera and height data retain their existing owners and update separately. */
 const organicReliefKeys=['amount','organic','ambient','shadowWidth','contrast','rearWidth','rearOpacity','frontWidth','frontOpacity','lip'];
@@ -1007,13 +1030,14 @@ const organicReliefPercent=new Set(['amount','organic','ambient','contrast','rea
 // is captureSculptArea -> saveSculptWorldArea -> existing world persistence.
 let sculptOrganicRelief=null;
 function currentOrganicReliefPreview(){
-  if(!sculptOrganicRelief?.enabled||sculptPlayActive||activeInteriorId||sculptWorldCurrentInterior())return null;
+  // Jouer uses the mounted immutable WorldArea's presentation settings too.
+  if(!sculptOrganicRelief?.enabled||activeInteriorId||sculptWorldCurrentInterior())return null;
   return sculptOrganicRelief.settings;
 }
 function refreshOrganicReliefStatus(result){
   const el=$('organic-relief-status');if(!el)return;
   const message=!sculptOrganicRelief?.enabled?'Filtre désactivé — rendu d’origine':
-    !currentOrganicReliefPreview()?'Filtre disponible uniquement dans l’éditeur et Tester extérieur':
+    !currentOrganicReliefPreview()?'Filtre disponible uniquement en extérieur':
     result?.organicReliefMode==='native'&&result?.organicReliefActive?'Filtre partiel (géométrie native)'+(result.organicReliefFallbackReason?' — '+result.organicReliefFallbackReason:'')+' · '+(result.organicReliefDryCornerCount??0)+' angles secs, '+(result.organicReliefNativeEdgeCount??0)+' crêtes, '+(result.organicReliefWetContactCount??0)+' bords eau/lave — sans superposition de terrain':
     result?.organicReliefMultiPlaneWater?'Filtre R5 complet — eau/lave à plusieurs niveaux':
     result?.organicReliefPlaneWater?'Filtre R5 complet — eau/lave au niveau du relief':
@@ -1055,24 +1079,44 @@ function mountOrganicReliefControls(){
   });
   syncOrganicReliefControls();
 }
-function navigationBackground(){
-  const rockPalette=$('rock').value,materialId=displayedBaseMaterialId();
-  const organicReliefPreview=currentOrganicReliefPreview();
+function sculptGroundInputs(visualTerrain,visualSurface,texture,materialId,organicReliefPreview,fringePresent){
+  const rockPalette=$('rock').value;
   const signature=[JSON.stringify(organicReliefPreview),rockPalette,materialId,currentSculptLighting()?.ambientOcclusionPct??'legacy',
     cliffAtlasReady,cliffHDLoaded,!!$('rock-moss')?.checked,
      sphereTexturesLoaded,
     ribbonTextures.water?.visible,ribbonTextures.road?.visible,
     ribbonTextures.water?.material?.id,ribbonTextures.road?.material?.id].join('|');
+  const scale=Math.min(1.5,Math.max(1,window.devicePixelRatio||1));
+  return {visualTerrain,visualSurface,texture,materialId,organicReliefPreview,fringePresent,rockPalette,signature,scale};
+}
+function sculptGroundExactKey(input){
+  const paintRefs=sculptGroundPaintIds(input.visualSurface).map(id=>surfacePaintImages.get(id));
+  const keys=[input.visualTerrain,input.visualSurface,input.texture,input.signature,input.scale,input.fringePresent,activeSculptMaterialRegistry(),cliffAtlasImage,cliffHDImage,
+    ribbonTextures.water?.texture,ribbonTextures.road?.texture,sphereWallImages.grass,sphereWallImages.earth,...paintRefs];
+  return {keys,paintRefs};
+}
+function navigationBackground(){
+  const materialId=displayedBaseMaterialId();
+  const texture=displayedGroundTexture(materialId);
+  const inputs=sculptGroundInputs(terrain,surface,texture,materialId,currentOrganicReliefPreview(),Boolean(decorativeFringe));
+  const {signature,scale}=inputs;
   const same=navTerrainCache&&navTerrainCache.terrain===terrain&&
-    navTerrainCache.texture===currentTexture&&navTerrainCache.signature===signature&&
+    navTerrainCache.texture===texture&&navTerrainCache.signature===signature&&
     navTerrainCache.waterTexture===ribbonTextures.water?.texture&&
     navTerrainCache.roadTexture===ribbonTextures.road?.texture&&
     navTerrainCache.paintSurface===surface&&
-    navTerrainCache.fringePresent===Boolean(decorativeFringe);
+    navTerrainCache.fringePresent===Boolean(decorativeFringe)&&navTerrainCache.scale===scale;
   if(same)return navTerrainCache;
+  const prepared=sculptPlayActive?sculptNeighborGround.take(sculptGroundExactKey(inputs).keys):null;
+  if(prepared){navTerrainCache={...prepared,preloaded:true};return navTerrainCache;}
+  terrainRasterBuilds++;
+  navTerrainCache=buildSculptGroundRaster(inputs);
+  return navTerrainCache;
+}
+function buildSculptGroundRaster(inputs){
+  const {visualTerrain:terrain,visualSurface:surface,texture:currentTexture,materialId,organicReliefPreview,fringePresent,rockPalette,signature,scale}=inputs;
   const paddingX=18,paddingY=SCULPT_TERRAIN_MAX_LEVEL*SCULPT_TILE.rise+18;
   const raster=document.createElement('canvas');
-  const scale=Math.min(1.5,Math.max(1,window.devicePixelRatio||1));
   raster.width=Math.ceil((terrain.width*SCULPT_TILE.width+paddingX*2)*scale);
   raster.height=Math.ceil((terrain.height*SCULPT_TILE.height+paddingY+20)*scale);
   const imageContext=raster.getContext('2d',{alpha:true});
@@ -1093,11 +1137,9 @@ function navigationBackground(){
     waterMask:waterMaskContext,drawOuterSouthRim:false,organicReliefPreview});
   // Pre-#468 paint order: cache one native terrain raster, then draw
   // objects/actors normally. Never build an extra cliff alpha overlay.
-  terrainRasterBuilds++;
-  navTerrainCache={terrain,texture:currentTexture,signature,
+  return {terrain,texture:currentTexture,signature,
     waterTexture:ribbonTextures.water?.texture,roadTexture:ribbonTextures.road?.texture,
-    paintSurface:surface,fringePresent:Boolean(decorativeFringe),image:raster,scale,paddingX,paddingY,result,waterMask};
-  return navTerrainCache;
+    paintSurface:surface,fringePresent,image:raster,scale,paddingX,paddingY,result,waterMask,organicReliefPreview};
 }
 // Reuse one CSS-pixel viewport canvas; never rebuild terrain to animate water.
 let waterLayerCanvas=null,waterLayerKey='',waterLayerSnapshot=null;
@@ -1118,7 +1160,8 @@ function compositeLivingWater(snapshot){
     const corners=[[0,0],[width,0],[0,height],[width,height]].map(([x,y])=>inverse.transformPoint({x,y}));
     const viewport={minX:Math.min(...corners.map(p=>p.x))-28,maxX:Math.max(...corners.map(p=>p.x))+28,
       minY:Math.min(...corners.map(p=>p.y))-21,maxY:Math.max(...corners.map(p=>p.y))+21};
-    drawSculptLivingWaterLayer(layer,{terrain,timeSeconds,fps,viewport,foamPct});
+    drawSculptLivingWaterLayer(layer,{terrain,timeSeconds,fps,viewport,foamPct,
+      organicReliefPreview:snapshot.result.organicWaterShore?snapshot.organicReliefPreview:null});
     layer.globalCompositeOperation='destination-in';
     layer.drawImage(snapshot.waterMask,-snapshot.paddingX,-snapshot.paddingY);
     layer.globalCompositeOperation='source-over';
@@ -1213,13 +1256,14 @@ const ribbonTextures={water:null,road:null};
 // The legacy visual road belongs to the example only, not blank scene data.
 let exampleRoadEnabled=true;
 let waterMaterialRevision=0,groundMaterialRevision=0;
+let resolvedGroundMaterialId=null,groundLoadPending=null;
 // V76 R5: source material artwork from the existing Material Registry.
 const sphereWallImages={grass:null,earth:null};
 let sphereTexturesLoaded=0;
 // Ground theme choices are projected from the authoritative Material Registry.
-// Keep all historical textured terrain (including volcanic ash) alongside new variants.
+// Include valid solid-colour ground, which can be the saved base of a new Area.
 const sculptGroundMaterials=Object.freeze(registry.list()
-  .filter(material=>material.kind==='surface'&&material.assets?.base
+  .filter(material=>material.kind==='surface'
     &&!material.id.startsWith('floor.')&&!['ground.sea','ground.road'].includes(material.id))
   .map(material=>material.id));
 const sculptWaterMaterials=SCULPT_WATER_MATERIAL_IDS;
@@ -1230,8 +1274,36 @@ const terrainHasWater=(()=>{let last=null,wet=false;return t=>{
 };})();
 const images=new Map();
 const themes=[...sculptGroundMaterials];
+const groundMaterialSelect=$('material');
+const listedGroundMaterials=new Set([...groundMaterialSelect.options].map(option=>option.value));
+for(const id of sculptGroundMaterials){
+  const material=registry.require(id,'surface');
+  if(!material.assets?.base&&!listedGroundMaterials.has(id))
+    groundMaterialSelect.add(new Option(material.label+' · couleur unie',id));
+}
 const materialFrames=createSculptMaterialFrameCacheV1();
 function personalSurfaceChoices(){return sculptGraphics?.personalSurfaceChoices??[];}
+// Project configured native paint choices from the material pack, not a list
+// duplicated in HTML. Frozen V80 has no modern road editor.
+function refreshConfiguredTextureOptions(){
+  if(!$('road-style-controls'))return;
+  const configured=SCULPT_SURFACE_MATERIALS.filter(m=>m.group);
+  for(const id of ['material','surface-material']){
+    const select=$(id),old=select.value;
+    select.querySelectorAll('[data-configured-textures]').forEach(g=>g.remove());
+    const groups=new Map();
+    for(const m of configured){
+      if(id==='material'&&m.assetKind!=='surface')continue;
+      if([...select.options].some(o=>o.value===m.id))continue;
+      const label=m.assetKind==='path'?'Routes · '+m.group:'Sols · '+m.group;
+      if(!groups.has(label)){const g=document.createElement('optgroup');g.label=label;g.dataset.configuredTextures='';groups.set(label,g);}
+      groups.get(label).append(new Option(m.label,m.id));
+    }
+    select.append(...groups.values());
+    if([...select.options].some(o=>o.value===old))select.value=old;
+  }
+}
+refreshConfiguredTextureOptions();
 function refreshPersonalTextureOptions(){
   const choices=localGraphicPlacementEnabled()?personalSurfaceChoices():[];
   themes.splice(0,themes.length,...sculptGroundMaterials,...personalSurfaceChoices().filter(m=>m.assetKind==='surface').map(m=>m.id));
@@ -1253,13 +1325,16 @@ if(worldInteriorFloorBase)worldInteriorFloorBase.replaceChildren(...[...$('inter
   .map(option=>option.cloneNode(true)));
 const displayedBaseMaterialId=()=>activeInteriorId||sculptWorldCurrentInterior()?
   $('interior-floor-base').value:surface.baseMaterialId;
+function displayedGroundTexture(id=displayedBaseMaterialId()){
+  return resolvedGroundMaterialId===id?currentTexture:null;
+}
 function imageFor(materialId,kind='surface'){
   const material=activeSculptMaterialRegistry().require(materialId,kind);
   const id=kind==='surface' ? material.assets?.base : material.assets?.center;
   const asset=sculptMaterialAsset(id),path=asset?.path;
   if(!path)return Promise.resolve(null);
   if(images.has(id))return images.get(id);
-  const promise=new Promise(resolve=>{
+  const load=()=>new Promise(resolve=>{
     const img=new Image();img.onload=()=>{
       // Reuse the native atlas descriptor; one mutable frame canvas per
       // loaded material, never tile the entire atlas across the terrain.
@@ -1268,6 +1343,11 @@ function imageFor(materialId,kind='surface'){
       catch(error){console.warn('Texture animée indisponible :',error);resolve(null);}
     };img.onerror=()=>resolve(null);
     img.src=path;
+  });
+  // Share concurrent requests, but never permanently memoize an error.
+  const promise=load().then(image=>image??load()).then(image=>{
+    if(!image&&images.get(id)===promise)images.delete(id);
+    return image;
   });
   images.set(id,promise);return promise;
 }
@@ -1317,13 +1397,24 @@ function toggleRibbon(kind){
 }
 async function setTheme(){
   const id=displayedBaseMaterialId();
-  if(!((activeInteriorId||sculptWorldCurrentInterior())
-    ?interiorFloorMaterials:themes).includes(id))return;
+  syncBaseGroundShortcut();
+  // The saved WorldSurface determines the base in both the editor and Jouer.
+  const materialRegistry=activeSculptMaterialRegistry();
+  const material=materialRegistry.resolve(id);
+  if(material?.kind!=='surface')return;
+  if(groundLoadPending?.id===id&&groundLoadPending.registry===materialRegistry)return groundLoadPending.promise;
   const revision=++groundMaterialRevision;
-  const texture=await imageFor(id);
-  if(revision!==groundMaterialRevision)return;
-  currentTexture=texture;
-  scheduleDraw();
+  const promise=(async()=>{
+    const texture=await imageFor(id);
+    if(revision!==groundMaterialRevision||displayedBaseMaterialId()!==id||activeSculptMaterialRegistry()!==materialRegistry)return null;
+    currentTexture=texture;
+    resolvedGroundMaterialId=id;
+    if(material.assets?.base&&!texture)console.warn('Texture de base non chargée :',id,material.assets.base);
+    scheduleDraw();
+    return texture;
+  })();
+  groundLoadPending={id,registry:materialRegistry,promise};
+  try{return await promise;}finally{if(groundLoadPending?.promise===promise)groundLoadPending=null;}
 }
 function dimensions(){
   const bounds=canvas.getBoundingClientRect();
@@ -1377,11 +1468,12 @@ function center(){
 // background relief; no extra per-frame terrain engine or gameplay collision.
 function decorativeFringeRaster(chunk){
   const key=chunk.col+':'+chunk.row;
-  const signature=[$('rock').value,displayedBaseMaterialId(),
+  const materialId=displayedBaseMaterialId(),texture=displayedGroundTexture(materialId);
+  const signature=[$('rock').value,materialId,
     cliffAtlasReady,cliffHDLoaded,!!$('rock-moss')?.checked].join('|');
   const previous=fringeRasterCache.get(key);
   if(previous?.terrain===chunk.terrain&&previous.paintSurface===chunk.surface&&
-     previous.sourceSurface===surface&&previous.texture===currentTexture&&
+     previous.sourceSurface===surface&&previous.texture===texture&&
      previous.signature===signature)return previous;
   // Only an unpainted decorative chunk inherits the nearest saved WorldSurface
   // texture visually. Explicit authored fringe texture is never overwritten.
@@ -1398,15 +1490,15 @@ function decorativeFringeRaster(chunk){
   context.setTransform(scale,0,0,scale,0,0);
   context.translate(paddingX,paddingY);
   drawSculptTerrain(context,{terrain:chunk.terrain,
-    material:activeSculptMaterialRegistry().require(displayedBaseMaterialId(),'surface'),
-    texture:currentTexture,rockPalette:$('rock').value,
+    material:activeSculptMaterialRegistry().require(materialId,'surface'),
+    texture,rockPalette:$('rock').value,
     cliffAtlas:cliffAtlasImage,cliffHD:cliffHDImage,
     cliffMoss:$('rock-moss')?.checked,
     sphereWallImages,overlays:ribbonTextures,
     paintSurface:fringePaintSurface,paintImages:surfacePaintImages,
     drawOuterSouthRim:false});
   const raster={terrain:chunk.terrain,paintSurface:chunk.surface,sourceSurface:surface,
-    texture:currentTexture,signature,
+    texture,signature,
     image,scale,paddingX,paddingY};
   fringeRasterCache.set(key,raster);
   return raster;
@@ -1528,6 +1620,8 @@ function draw(){
   if(navigationTesting){
     const sky=navigationSkyBackdrop(width,height);
     ctx.drawImage(sky.image,0,0,width,height);
+  }else if(activeInteriorId||sculptWorldCurrentInterior()){
+    drawSculptInteriorBackdrop(ctx,width,height);
   }else{
     ctx.fillStyle='#17232b';ctx.fillRect(0,0,width,height);
   }
@@ -1555,7 +1649,7 @@ function draw(){
   // Tester, project only the background texture, not standing actor sprites.
   if(!navigationTesting)ctx.transform(1,view.shear,0,view.pitch,0,0);
   let result;
-  if(navigationTesting||objectEditing||!drawing){
+  if(navigationTesting||objectEditing||!drawing||navTerrainCache?.terrain===terrain){
     // Reuse the EXISTING terrain-only raster while editing object placements.
     // The ground doesn't change during a drag: mobile pointermove now paints
     // just a cached background plus live objects, never 36x24 tile effects.
@@ -1567,8 +1661,9 @@ function draw(){
     if(navigationTesting)ctx.restore();
     result=snapshot.result;
   }else{
-    const material=activeSculptMaterialRegistry().require(displayedBaseMaterialId(),'surface');
-    result=drawSculptTerrain(ctx,{terrain,material,texture:currentTexture,
+    const materialId=displayedBaseMaterialId();
+    const material=activeSculptMaterialRegistry().require(materialId,'surface');
+    result=drawSculptTerrain(ctx,{terrain,material,texture:displayedGroundTexture(materialId),
       rockPalette:$('rock').value,cliffAtlas:cliffAtlasImage,cliffHD:cliffHDImage,
       cliffMoss:$('rock-moss')?.checked,
       sphereWallImages,overlays:ribbonTextures,paintSurface:surface,paintImages:surfacePaintImages,
@@ -1595,7 +1690,7 @@ function draw(){
       ctx.save();
       if(navigationTesting)ctx.transform(1,view.shear,0,view.pitch,0,0);
       const poly=worldAreaBoundaryPoints(boundaryArea);
-      ctx.save();ctx.fillStyle='#17232b';ctx.beginPath();
+      ctx.save();ctx.fillStyle='#000000';ctx.beginPath();
       ctx.rect(-2000,-2000,terrain.width*28+4000,terrain.height*21+4000);
       for(let i=0;i<poly.length;i++){
         const p=poly[i];if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);
@@ -1732,12 +1827,14 @@ function draw(){
     ctx.fillStyle='rgba(232,62,77,.40)';
     ctx.strokeStyle='rgba(255,205,169,.83)';
     ctx.lineWidth=1/Math.max(.32,zoom);
-    for(const index of terrain.navigationBlockedCells??[]){
-      const col=index%terrain.width,row=Math.floor(index/terrain.width);
-      const x=col*SCULPT_TILE.width,y=row*SCULPT_TILE.height-
-        sculptHeightAt(terrain,col,row)*SCULPT_TILE.rise;
-      ctx.fillRect(x+1,y+1,SCULPT_TILE.width-2,SCULPT_TILE.height-2);
-      ctx.strokeRect(x+1,y+1,SCULPT_TILE.width-2,SCULPT_TILE.height-2);
+    for(const [ids,fill,stroke] of [[terrain.navigationAllowedCells??[],'rgba(47,222,131,.40)','rgba(169,255,207,.9)'],[terrain.navigationBlockedCells??[],'rgba(232,62,77,.40)','rgba(255,205,169,.83)']]){
+      ctx.fillStyle=fill;ctx.strokeStyle=stroke;
+      for(const index of ids){
+        const col=index%terrain.width,row=Math.floor(index/terrain.width);
+        const x=col*SCULPT_TILE.width,y=navigationCellTop(col,row);
+        ctx.fillRect(x+1,y+1,SCULPT_TILE.width-2,SCULPT_TILE.height-2);
+        ctx.strokeRect(x+1,y+1,SCULPT_TILE.width-2,SCULPT_TILE.height-2);
+      }
     }
     // Physical-only permission is outlined ONLY in the editor. The normal
     // renderer deliberately omits navigationOnly ramps in play.
@@ -1779,7 +1876,7 @@ function draw(){
   }
   // Both slope authoring entries use the same preview, mesh and Collision World
   // corridor. Navigation "Autoriser" is a REAL gesture, not a UI-only switch.
-  const navAllowPreview=navigationMaskEditing==='allow';
+  const navAllowPreview=navigationTraceActive();
   const navFromCell=navMaskGesture?.origin??navAllowStart;
   const navToCell=navMaskGesture?.last??hoverCell;
   const rampA=navAllowPreview&&navFromCell?rampPointFromCell(navFromCell):
@@ -1848,7 +1945,14 @@ function draw(){
     precisionOn?precisionCell:hoverCell;
   // R4: display the candidate footprint even if the generic cursor is off.
   const hasFootprint=precisionOn||$('preview-cursor').checked||selectedMode.startsWith('sphere-');
-  if(!navigationTesting&&!objectEditing&&!surfaceEditing&&displayCell&&hasFootprint&&
+  if(!navigationTesting&&navigationMaskEditing&&!navigationTraceActive()&&hoverCell){
+    ctx.save();ctx.strokeStyle=navigationMaskEditing==='normal'?'#fff':navigationMaskEditing==='allow'?'#94ffb7':'#ffb3ad';
+    ctx.lineWidth=1.5/Math.max(.32,zoom);
+    const cells=sculptBrushFootprint(terrain,{points:[{x:hoverCell.x+.5,y:hoverCell.y+.5}],radius:Number($('radius').value),shape:$('brush-shape').value,allowUnderwaterTerrainEdit:true});
+    for(const cell of cells)ctx.strokeRect(cell.x*SCULPT_TILE.width+1,navigationCellTop(cell.x,cell.y)+1,SCULPT_TILE.width-2,SCULPT_TILE.height-2);
+    ctx.restore();
+  }
+  if(!navigationTesting&&!navigationMaskEditing&&!objectEditing&&!surfaceEditing&&displayCell&&hasFootprint&&
      (!selectedMode.startsWith('sphere-')||!spherePreviewDismissed)){
     const points=precisionOn?[{x:displayCell.x+.5,y:displayCell.y+.5}]
       :drawing&&strokePoints.length?strokePoints:[{x:displayCell.x+.5,y:displayCell.y+.5}];
@@ -1866,7 +1970,7 @@ function draw(){
     }else previewSummary=drawSculptBrushPreview(ctx,{terrain:base,points,
       radius:Number($('radius').value),strength:Number($('strength').value),
       shape:$('brush-shape').value,edgeSoftness:Number($('edge').value)/100,mode:selectedMode,target,
-      zoom,waterMaterialId:waterBrushMaterial()});
+      zoom,waterMaterialId:waterBrushMaterial(),candidateTerrain:drawing&&strokeUndo&&!precisionOn?terrain:null});
   }
   $('stats').textContent=terrain.width+' × '+terrain.height+' cases · '+result.faceCount+
     ' parois ('+result.faceRuns+' sections) · '+Math.round(zoom*100)+' %';
@@ -1892,7 +1996,7 @@ function draw(){
 let waterfallPumpHandle=0,waterfallLastPaintMs=0;
 function waterfallPresent(){return sculptPlayObjectDrawCache.get(placedObjects,{playing:navigationTesting}).some(o=>Boolean(sculptObjectAsset(o.visual?.assetId)?.animation));}
 function activeMaterialFrameSources(){
-  const sources=[currentTexture];
+  const sources=[displayedGroundTexture()];
   for(const feature of [...surface.routes,...surface.zones])sources.push(surfacePaintImages.get(feature.materialId));
   return sources;
 }
@@ -2041,13 +2145,40 @@ function handleDecorativeFringeObject(cell,event){
   if(recordDecorativeFringe(before))
     status('Décor hors carte mis à jour · la zone jouable reste inchangée');
 }
-function screenToCell(event){
+function navigationCellTop(col,row){
+  const i=row*terrain.width+col;
+  return row*SCULPT_TILE.height-Math.max(sculptHeightAt(terrain,col,row),terrain.waterLevels?.[i]??-1)*SCULPT_TILE.rise;
+}
+function pickNavigationCell(event){
+  const {x,y}=screenToWorldPoint(event),col=Math.floor(x/SCULPT_TILE.width);
+  if(col<0||col>=terrain.width)return null;
+  const area=sculptInteriors.find(e=>e.area.id===activeInteriorId)?.area;
+  if(area&&!pointInWorldAreaBoundary(area,x,y))return null;
+  // A painted tile is drawn above the terrain. In erase mode pick the last
+  // visible painted tile first, not a different elevated cell underneath it.
+  if(!navigationTraceActive())for(const ids of [terrain.navigationBlockedCells??[],terrain.navigationAllowedCells??[]]){
+    for(let i=ids.length-1;i>=0;i--){const id=ids[i],row=Math.floor(id/terrain.width);
+      if(id%terrain.width!==col)continue;
+      const top=navigationCellTop(col,row);
+      if(y>=top&&y<top+SCULPT_TILE.height)return {x:col,y:row};
+    }
+  }
+  for(let row=terrain.height-1;row>=0;row--){const top=navigationCellTop(col,row);
+    if(y>=top&&y<top+SCULPT_TILE.height)return {x:col,y:row};
+  }
+  return screenToCell(event);
+}
+function screenToCell(event,{objectSurface=false}={}){
   // Exact inverse of the same affine camera used to draw terrain/preview.
   const {x,y}=screenToWorldPoint(event);
   const col=Math.floor(x/SCULPT_TILE.width);
   if(col<0||col>=terrain.width)return null;
   const area=sculptInteriors.find(e=>e.area.id===activeInteriorId)?.area;
   if(area&&!pointInWorldAreaBoundary(area,x,y))return null;
+  if(objectSurface){
+    const hit=sculptObjectSurfaceCellAtPoint(terrain,{x,y},{tileWidth:SCULPT_TILE.width,tileHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise});
+    if(hit)return {x:hit.x,y:hit.y};
+  }
   // Pick the exposed top face, not a static projected pixel geometry.
   for(let row=terrain.height-1;row>=0;row--){
     const top=row*SCULPT_TILE.height-sculptHeightAt(terrain,col,row)*SCULPT_TILE.rise;
@@ -2071,15 +2202,17 @@ const rampPointFromCell=cell=>({x:(cell.x+.5)*SCULPT_TILE.width,
   y:(cell.y+.5)*SCULPT_TILE.height});
 const rampWidth=()=>Number($('radius').value)*SCULPT_TILE.width;
 const navigationSupport=()=>$('nav-zone-support')?.value==='footbridge'?'footbridge':undefined;
+const navigationTraceActive=()=>navigationMaskEditing==='allow'&&['slope','footbridge'].includes($('nav-zone-support')?.value);
 $('nav-zone-support')?.addEventListener('change',()=>{
   $('nav-zone-visibility').hidden=navigationSupport()!=='footbridge';
+  if(navMaskGesture)terrain=navMaskGesture.before;
   navAllowStart=null;navMaskGesture=null;scheduleDraw();
 });
 function updateNavigationZoneCount(){
   const output=$('nav-zone-count');if(!output)return;
   const count=terrain.navigationBlockedCells?.length??0;
   const routes=(terrain.ramps??[]).filter(r=>r.navigationOnly===true).length;
-  output.textContent=count+' cases interdites · '+routes+' passages autorisés';
+  output.textContent=count+' cases interdites · '+(terrain.navigationAllowedCells?.length??0)+' cases autorisées · '+routes+' corridors';
 }
 // One brush engine for No-go / Restore. Normal also removes an authored
 // invisible permission by the existing native ramp hit test, never a
@@ -2088,9 +2221,9 @@ function applyNavigationZoneStroke(base,points){
   const action=navigationMaskEditing;
   let next=applySculptNavigationBlockStroke(base,{
     points,radius:Number($('radius').value),shape:$('brush-shape').value,action});
-  if(action==='normal')for(const point of points)
+  if(action==='normal')for(const cell of sculptBrushFootprint(base,{points,radius:Number($('radius').value),shape:$('brush-shape').value,allowUnderwaterTerrainEdit:true}))
     next=removeSculptNavigationAllowedCorridorAt(next,
-      point.x*SCULPT_TILE.width,point.y*SCULPT_TILE.height);
+      (cell.x+.5)*SCULPT_TILE.width,(cell.y+.5)*SCULPT_TILE.height);
   return next;
 }
 function setNavigationMaskEditing(action=null){
@@ -2104,6 +2237,7 @@ function setNavigationMaskEditing(action=null){
     fringeEditing=false;
     if($('scenery-fringe-toggle'))$('scenery-fringe-toggle').checked=false;
   }
+  if(navMaskGesture)terrain=navMaskGesture.before;
   navigationMaskEditing=next;navMaskGesture=null;navAllowStart=null;
   $('nav-zone-block')?.classList.toggle('active',next==='block');
   $('nav-zone-allow')?.classList.toggle('active',next==='allow');
@@ -2116,15 +2250,26 @@ function setNavigationMaskEditing(action=null){
   if(next){
     if(sculptSettingsPanel)sculptSettingsPanel.open=false;
     status(next==='block'?'Navigation : peins les zones interdites en rouge.':
-      next==='allow'?(navigationSupport()?'Passerelle : trace entre deux berges sèches de même altitude.':'Pente : trace du pied au sommet ou touche les deux extrémités.'):
-      'Navigation : peins en mode Normal pour retirer les interdictions.');
+      next==='allow'?(navigationTraceActive()?(navigationSupport()?'Passerelle : trace entre deux berges sèches de même altitude.':'Pente : trace du pied au sommet ou touche les deux extrémités.'):'Navigation : peins les cases autorisées en vert, même sur l’eau et les dénivelés.'):
+      'Navigation : gomme les cases rouges, vertes et corridors techniques.');
   }
-  updateNavigationZoneCount();updatePrecisionActions();scheduleDraw();
+  updateNavigationZoneCount();syncNavigationBrushControls();updatePrecisionActions();scheduleDraw();
 }
 $('nav-zone-block')?.addEventListener('click',()=>setNavigationMaskEditing('block'));
 $('nav-zone-allow')?.addEventListener('click',()=>setNavigationMaskEditing('allow'));
 $('nav-zone-normal')?.addEventListener('click',()=>setNavigationMaskEditing('normal'));
 $('nav-zone-stop')?.addEventListener('click',()=>setNavigationMaskEditing(null));
+$('nav-zone-undo')?.addEventListener('click',undo);
+$('nav-zone-redo')?.addEventListener('click',redo);
+function syncNavigationBrushControls(){
+  if($('nav-zone-radius'))$('nav-zone-radius').value=$('radius').value;
+  if($('nav-zone-radius-value'))$('nav-zone-radius-value').textContent=$('radius').value;
+  if($('nav-zone-shape'))$('nav-zone-shape').value=$('brush-shape').value;
+}
+$('nav-zone-radius')?.addEventListener('input',()=>{$('radius').value=$('nav-zone-radius').value;$('radius').dispatchEvent(new Event('input',{bubbles:true}));});
+$('nav-zone-shape')?.addEventListener('change',()=>{$('brush-shape').value=$('nav-zone-shape').value;$('brush-shape').dispatchEvent(new Event('change',{bubbles:true}));});
+$('radius').addEventListener('input',syncNavigationBrushControls);
+$('brush-shape').addEventListener('change',syncNavigationBrushControls);
 $('nav-zone-allow-ramp')?.addEventListener('click',()=>{
   setNavigationMaskEditing(null);
   setEditorKind('ground');
@@ -2352,6 +2497,7 @@ function updateHistoryButtons(){
   $('redo').disabled=future.length===0;
   $('undo').textContent='↶ Annuler ('+past.length+')';
   $('redo').textContent='↷ Rétablir ('+future.length+')';
+  for(const [id,count] of [['nav-zone-undo',past.length],['nav-zone-redo',future.length]])if($(id))$(id).disabled=count===0;
 }
 function undo(){
   if(fringeEditing){
@@ -2388,11 +2534,12 @@ function begin(event){
     refreshNpcRouteTools();scheduleDraw();return;
   }
   if(navigationMaskEditing){
-    const cell=screenToCell(event);if(!cell)return;
+    const cell=pickNavigationCell(event);if(!cell)return;
     event.preventDefault();canvas.setPointerCapture(event.pointerId);
-    navMaskGesture={pointerId:event.pointerId,before:terrain,last:cell,
-      origin:navigationMaskEditing==='allow'?(navAllowStart??cell):cell};
-    if(navigationMaskEditing!=='allow')terrain=applyNavigationZoneStroke(terrain,
+    navMaskGesture={pointerId:event.pointerId,before:terrain,last:cell,screen:{x:event.clientX,y:event.clientY},
+      origin:navigationTraceActive()?(navAllowStart??cell):cell};
+    hoverCell=cell;
+    if(!navigationTraceActive())terrain=applyNavigationZoneStroke(terrain,
       [{x:cell.x+.5,y:cell.y+.5}]);
     updateNavigationZoneCount();scheduleDraw();return;
   }
@@ -2488,7 +2635,7 @@ function begin(event){
     // Aim at what the finger SEES: elevated, rotated visible object artwork.
     // A touch never needs to hit the invisible ground cell/center.
     const at=screenToWorldPoint(event);
-    const hit=findSculptVisualObjectAtPoint(placedObjects,terrain,at,{zoom});
+    const hit=findSculptVisualObjectAtPoint(placedObjects,terrain,at,{zoom,catalog:activeSculptObjectCatalog()});
     event.preventDefault();canvas.setPointerCapture(event.pointerId);
     if($('object-action').value==='remove'){
       if(hit&&objectCommit(removeSculptPreviewObject(placedObjects,hit.id,activeSculptObjectCatalog()))){
@@ -2504,7 +2651,8 @@ function begin(event){
     status(hit?'Objet sélectionné : glisse directement pour déplacer':'Aucun objet sous le doigt');
     return;
   }
-  const cell=screenToCell(event);if(!cell)return;
+  const placementKind=objectEditing&&!actorSubmode?activeSculptObjectCatalog().get($('object-definition').value)?.kind:null;
+  const cell=screenToCell(event,{objectSurface:!!placementKind&&!['bridge','stairs','ramp'].includes(placementKind)});if(!cell)return;
   spherePreviewDismissed=false;
   hoverCell=cell;
   event.preventDefault();canvas.setPointerCapture(event.pointerId);
@@ -2568,10 +2716,12 @@ function stroke(event){
   }
   if(navMaskGesture){
     if(event.pointerId!==navMaskGesture.pointerId)return;
-    const cell=screenToCell(event);
+    if(event.clientX===navMaskGesture.screen.x&&event.clientY===navMaskGesture.screen.y)return;
+    const cell=pickNavigationCell(event);
     if(!cell)return;
+    navMaskGesture.screen={x:event.clientX,y:event.clientY};
     const prev=navMaskGesture.last;
-    if(navigationMaskEditing==='allow'){
+    if(navigationTraceActive()){
       navMaskGesture.last=cell;hoverCell=cell;scheduleDraw();return;
     }
     const count=Math.max(Math.abs(cell.x-prev.x),Math.abs(cell.y-prev.y));
@@ -2683,11 +2833,22 @@ function stroke(event){
       event.clientY-source.client.y)<4)return;
     const x=Math.max(.001,Math.min(terrain.width*SCULPT_TILE.width-.001,
       source.origin.x+world.x-source.start.x));
-    const y=Math.max(.001,Math.min(terrain.height*SCULPT_TILE.height-.001,
+    let y=Math.max(.001,Math.min(terrain.height*SCULPT_TILE.height-.001,
       source.origin.y+world.y-source.start.y));
-    // The SAME native bridge permission as placement: a bridge may be
-    // repositioned on wet cells, all other kinds must stay on dry ground.
     const current=placedObjects.find(o=>o.id===source.id);
+    const kind=activeSculptObjectCatalog().get(current?.objectDefinitionId)?.kind;
+    if(kind&&!['bridge','stairs','ramp'].includes(kind)){
+      const col=Math.floor(source.origin.x/SCULPT_TILE.width),row=Math.floor(source.origin.y/SCULPT_TILE.height);
+      const startLevel=sculptObjectSurfaceLevel(terrain,col,row);
+      const projectedY=source.origin.y-startLevel*SCULPT_TILE.rise+world.y-source.start.y;
+      const target=sculptObjectSurfaceCellAtPoint(terrain,{x,y:projectedY},{tileWidth:SCULPT_TILE.width,tileHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise});
+      // Preserve historical dry-to-dry drag; crossing a shore follows the
+      // visible water surface rather than the submerged riverbed.
+      if(target&&(sculptWaterAt(terrain,col,row)>0||sculptWaterAt(terrain,target.x,target.y)>0)){
+        y=Math.max(target.y*SCULPT_TILE.height,Math.min((target.y+1)*SCULPT_TILE.height-.001,projectedY+target.level*SCULPT_TILE.rise));
+      }
+    }
+    // Same bounds and definition policy as placement; never changes navigation.
     if(!current||!sculptObjectCanOccupyCell(terrain,current.objectDefinitionId,
       Math.floor(x/SCULPT_TILE.width),Math.floor(y/SCULPT_TILE.height),activeSculptObjectCatalog()))return;
     if(!current||Math.abs(current.transform.x-x)<.0001&&
@@ -2724,6 +2885,10 @@ function stroke(event){
   if(precisionDragging){
     const next=screenToCell(event);
     if(next){precisionCell=next;hoverCell=next;updatePrecisionActions();}
+    return;
+  }
+  if(navigationMaskEditing&&!drawing){
+    if(event.pointerType!=='touch'){hoverCell=pickNavigationCell(event);scheduleDraw();}
     return;
   }
   // In mobile precision mode, slope preview still follows the fingertip
@@ -2837,11 +3002,11 @@ function stop(event){
   if(navMaskGesture){
     if(event.pointerId!==navMaskGesture.pointerId)return;
     const gesture=navMaskGesture;navMaskGesture=null;
-    if(navigationMaskEditing==='allow'){
+    if(navigationTraceActive()){
       if(event.type==='pointercancel'||event.type==='lostpointercapture'){
         status('Tracé de passage annulé.');scheduleDraw();return;
       }
-      const endCell=screenToCell(event)??gesture.last;
+      const endCell=pickNavigationCell(event)??gesture.last;
       const startCell=gesture.origin;
       if(startCell.x===endCell.x&&startCell.y===endCell.y){
         navAllowStart=startCell;
@@ -2864,7 +3029,12 @@ function stop(event){
     }
     if(event.type==='pointercancel'||event.type==='lostpointercapture')
       terrain=gesture.before;
-    else commitUndo(gesture.before);
+    else{
+      const end=event.clientX===gesture.screen.x&&event.clientY===gesture.screen.y?null:pickNavigationCell(event),prev=gesture.last;
+      if(end){const count=Math.max(Math.abs(end.x-prev.x),Math.abs(end.y-prev.y));
+        if(count)terrain=applyNavigationZoneStroke(terrain,Array.from({length:count},(_,i)=>({x:Math.round(prev.x+(end.x-prev.x)*(i+1)/count)+.5,y:Math.round(prev.y+(end.y-prev.y)*(i+1)/count)+.5})));}
+      commitUndo(gesture.before);
+    }
     updateNavigationZoneCount();scheduleDraw();
     status(event.type==='pointercancel'?'Peinture navigation annulée.':
       'Zone de navigation modifiée · Annuler/Rétablir disponibles · Tester pour vérifier.');
@@ -3015,7 +3185,10 @@ function stop(event){
     commitUndo(strokeUndo);
     strokeUndo=null;
   }
+  const finishedStroke=drawing;
   drawing=false;lastCell='';strokePoints=[];
+  // Immediately return to the existing static raster after pointer release.
+  if(finishedStroke)scheduleDraw();
   if(selectedMode.startsWith('sphere-')){
     spherePreviewDismissed=false;
     // Retain the last target on touch devices; it is not persisted in the map.
@@ -3115,8 +3288,9 @@ function navHeight(){
     navActor.x,navActor.y,{cellWidth:SCULPT_TILE.width,cellHeight:SCULPT_TILE.height}):null;
   // Read height only from World Model; an actor legitimately standing on a
   // flat spherical summit uses that elevation for rendering and hero size.
-  return deck??((info?.level??0)+(navActor?
-    sculptSphereDisplacementAt(terrain,navActor.x,navActor.y):0));
+  const waterWalk=info?.waterDepth>0&&sculptNavigationCellAllowed(terrain,info.col,info.row);
+  return deck??(waterWalk?info.level+info.waterDepth:((info?.level??0)+(navActor?
+    sculptSphereDisplacementAt(terrain,navActor.x,navActor.y):0)));
 }
 function centerNavigationCamera(){
   if(!navigationTesting||!navActor)return;
@@ -3617,12 +3791,108 @@ window.addEventListener('resize',()=>{
  if(npcDialogueOpen)placeActiveNpcDialog();
  else if(navigationTesting)updateNpcInteraction();
 });
+// Derived interactive subset only; normal walking does not scan thousands of
+// inactive scenery placements. Tester consumption never enters a save.
+let interactionSource=null,interactivePlacements=[],interactionNoticeTimer=null;
+const testerObjectInteractions=new Set(),savedObjectInteractions=new Set();
+let pendingObjectInteraction=null,objectInteractionStateReady=false;
+const objectInteractionStateQuery=createObjectInteractionStateQueryV1({
+ createId:()=>crypto.randomUUID(),
+ send:({sessionId,requestId})=>window.parent.postMessage({schema:'gensrpg.exploration.object-interaction.state.request.v1',sessionId,requestId},window.location.origin),
+ schedule:(fn,ms)=>setTimeout(fn,ms),cancel:id=>clearTimeout(id),
+ onUnavailable:()=>{
+  if(sculptPlayActive&&navigationTesting&&placedObjects.some(o=>o.overrides?.interaction?.enabled))
+   showSculptObjectInteractionNotice('Interactions indisponibles : état de la partie non confirmé.');
+ }
+});
+window.addEventListener('pagehide',()=>objectInteractionStateQuery.stop());
+function requestObjectInteractionState(){
+ if(!sculptPlayActive||!playOptions?.sessionId||window.parent===window)return;
+ // Fail closed during reconciliation, including after an ambiguous action.
+ objectInteractionStateReady=false;
+ objectInteractionStateQuery.start(playOptions.sessionId);
+}
+window.addEventListener('message',event=>{
+ const data=event.data;
+ if(event.origin!==window.location.origin||event.source!==window.parent||window.parent===window||
+    data?.schema!=='gensrpg.capture.v2.object-interaction.response.v1'||data.sessionId!==playOptions?.sessionId||typeof data.requestId!=='string')return;
+ const isState=objectInteractionStateQuery.accept(data.requestId),action=pendingObjectInteraction;
+ if(!isState&&data.requestId!==action?.requestId)return;
+ if(!isState)pendingObjectInteraction=null;
+ if(data.ok&&Array.isArray(data.consumed)){
+  savedObjectInteractions.clear();
+  for(const entry of data.consumed)if(typeof entry?.areaId==='string'&&typeof entry?.objectId==='string')
+   savedObjectInteractions.add(objectInteractionKeyV1(entry.areaId,entry.objectId));
+  objectInteractionStateReady=true;
+ }
+ if(isState&&!objectInteractionStateReady&&placedObjects.some(o=>o.overrides?.interaction?.enabled))
+  showSculptObjectInteractionNotice('Interactions indisponibles : état de la partie non confirmé.');
+ if(!isState){
+  if(!data.ok)showSculptObjectInteractionNotice('Action refusée : '+String(data.error??'sauvegarde indisponible'));
+  else{
+   const reward=data.reward;
+   showSculptObjectInteractionNotice(String(data.message??'Action enregistrée')+(reward?.currency?' · +'+reward.currency+' '+(data.currencyLabel??'pièces'):'')+(reward?.items?.length?' · +'+reward.items.reduce((n,x)=>n+x.quantity,0)+' objet(s)':''));
+   if(data.committed===true&&data.applied===true&&data.receipt?.areaId===action.areaId&&data.receipt?.objectId===action.objectId)
+    window.dispatchEvent(new CustomEvent(EXPLORATION_OBJECT_INTERACTION_COMMITTED_V1,{detail:Object.freeze({sessionId:playOptions.sessionId,areaId:action.areaId,objectId:action.objectId})}));
+  }
+ }
+ updateSculptObjectInteraction();
+});
+function nearbySculptObjectInteraction(){
+ if(!navigationTesting||!navActor||npcDialogueOpen||sculptPendingEncounter||sculptPortalLoading)return null;
+ // On resume, do not offer already-consumed objects until the authoritative
+ // session history has arrived. Unsupported play owners remain inactive.
+ if(sculptPlayRequested&&!objectInteractionStateReady)return null;
+ if(interactionSource!==placedObjects){interactionSource=placedObjects;interactivePlacements=placedObjects.filter(o=>o.overrides?.interaction?.enabled);}
+ return nearestSculptObjectInteractionV1(interactivePlacements,navActor,{
+  areaId:activeInteriorId??sculptWorldAreaId??'standalone',
+  consumed:sculptPlayRequested?savedObjectInteractions:testerObjectInteractions,
+  sampleLevel:(x,y)=>sculptNavigationSample(terrain,x,y,{cellWidth:SCULPT_TILE.width,cellHeight:SCULPT_TILE.height})?.level
+ });
+}
+function showSculptObjectInteractionNotice(text){
+ const notice=$('object-interact-notice');if(!notice)return;
+ clearTimeout(interactionNoticeTimer);notice.textContent=text;notice.hidden=false;
+ interactionNoticeTimer=setTimeout(()=>{notice.hidden=true;},4000);
+}
+function updateSculptObjectInteraction(){
+ const button=$('object-interact');if(!button)return;
+ const object=nearbySculptObjectInteraction();
+ // Existing portal and NPC controls retain precedence if they occupy the
+ // same screen area; never hijack a door or a combat action.
+ button.hidden=!object||!!pendingObjectInteraction||!$('npc-talk')?.hidden||!$('world-portal-traverse')?.disabled&&!$('world-portal-traverse')?.hidden;
+ if(button.hidden)return;
+ button.textContent='✋ '+object.overrides.interaction.label;
+ button.setAttribute('aria-label',object.overrides.interaction.label);
+ placeNpcScreenUi(object.transform,button);
+}
+$('object-interact')?.addEventListener('click',()=>{
+ const object=nearbySculptObjectInteraction();if(!object)return;
+ const i=object.overrides.interaction;
+ if(sculptPlayRequested){
+  if(!playOptions?.sessionId||window.parent===window){showSculptObjectInteractionNotice('Ouvre cette partie depuis Monster Capture.');return;}
+  if(pendingObjectInteraction)return;
+  if(!persistPlayNavigationCheckpoint()){showSculptObjectInteractionNotice('Position non enregistrée : action annulée.');return;}
+  const requestId=crypto.randomUUID(),areaId=sculptWorldAreaId,objectId=object.id;
+  pendingObjectInteraction={requestId,areaId,objectId};
+  window.parent.postMessage({schema:'gensrpg.exploration.object-interaction.request.v1',sessionId:playOptions.sessionId,requestId,areaId,objectId},window.location.origin);
+  // A lost response cannot permanently block the UI. Requery the owner;
+  // retries are safe because the same canonical placement is consumed once.
+  setTimeout(()=>{if(pendingObjectInteraction?.requestId===requestId){pendingObjectInteraction=null;requestObjectInteractionState();showSculptObjectInteractionNotice('Réponse non reçue : vérification de la sauvegarde.');updateSculptObjectInteraction();}},5000);
+ }else{
+  const result=objectInteractionPreviewV1(object,{areaId:activeInteriorId??sculptWorldAreaId??'standalone',consumed:testerObjectInteractions});if(!result)return;
+  const reward=i.action==='reward'?' · Simulation : '+result.currency+' pièces, '+result.items.reduce((n,x)=>n+x.quantity,0)+' objet(s)':'';
+  showSculptObjectInteractionNotice(result.message+reward);
+ }
+ updateSculptObjectInteraction();
+});
 function updateNavigationInfo(forced=false){
   if(!navigationTesting||!navActor)return;
   updateNpcInteraction();
   updatePeerInteraction();
   updateSculptDoorAction();
   updateSculptWorldPortalAction();
+  updateSculptObjectInteraction();
   const info=sculptNavigationSample(terrain,navActor.x,navActor.y,
     {cellWidth:SCULPT_TILE.width,cellHeight:SCULPT_TILE.height});
   const deck=activeSculptBridge();
@@ -3756,7 +4026,7 @@ function navigationTick(time){
       scheduleDraw();
     }
     if(npcStepped&&!navActor.moving&&!sculptPendingEncounter)startNearbyWildContact();
-    if(sculptPlayActive&&sculptWorldDraft&&!navActor.moving&&Math.hypot(intent.x,intent.y)<=.13)
+    if(sculptPlayActive&&sculptWorldDraft)
       sculptNeighborWarmup.pump(sculptNeighborContext());
     const previousVisualLevel=navVisualLevel;
     navVisualLevel=sculptVisualHeightStep(navVisualLevel,navHeight(),elapsed);
@@ -3817,6 +4087,8 @@ function setNavigationTesting(on){
     navActor=navigationSpawn();
     if(!navActor){status('Aucune case sèche disponible pour le test');return;}
     navigationTesting=true;
+    $('navigation-camera-zoom').min=String(Math.floor(10000/sculptMaxDezoom));
+    $('navigation-camera-zoom').step='1';
     syncSculptDecorPortionsControl();
     npcWanderRuntime.reset(npcActorsWithDefinitions());npcWanderElapsed=0;
     npcWanderAggressiveNearId=null;
@@ -3887,10 +4159,15 @@ function setNavigationTesting(on){
     releaseSculptEncounter();
     sculptEncounterController?.resetAnchor();
     navigationTesting=false;
+    $('navigation-camera-zoom').min='100';
+    $('navigation-camera-zoom').step='5';
     npcWanderRuntime.reset();npcWanderElapsed=0;
     npcWanderAggressiveNearId=null;
     closeNpcDialogue();
     if($('npc-talk'))$('npc-talk').hidden=true;
+    if($('object-interact'))$('object-interact').hidden=true;
+    if($('object-interact-notice'))$('object-interact-notice').hidden=true;
+    clearTimeout(interactionNoticeTimer);
     explorationSoundtrack.stop();
     cancelAnimationFrame(navFrame);navFrame=0;navPreviousTime=null;
     navStick?.dispose();navStick=null;navKeys.clear();
@@ -3949,6 +4226,7 @@ window.__sculptSkyProbe=()=>Object.freeze({
   time:$('navigation-sky-time').value,clouds:$('navigation-sky-clouds').checked,
   mist:$('navigation-sky-mist').checked,stars:$('navigation-sky-stars').checked,
   cached:!!navSkyCache,stats:navSkyCache?.stats??null,
+  backgroundPixel:navSkyCache?Array.from(navSkyCache.image.getContext('2d').getImageData(0,0,1,1).data):null,
   size:navSkyCache?{width:navSkyCache.image.width,height:navSkyCache.image.height}:null
 });
 $('navigation-max-step').addEventListener('input',()=>{
@@ -3978,6 +4256,7 @@ $('navigation-speed').addEventListener('input',()=>{
   updateNavigationInfo(true);
 });
 $('navigation-toggle').addEventListener('click',()=>{
+  if(!navigationTesting&&!sculptPlayRequested)testerObjectInteractions.clear();
   // This click is the trusted user activation. Start playback BEFORE any
   // optional legacy-encounter confirm() can consume it on Android.
   if(!navigationTesting)explorationSoundtrack.start();
@@ -4075,7 +4354,7 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
     drawSculptRamp(ctx,object,visualTerrain,{
       view:navigationTesting?cameraView():null,tileWidth:SCULPT_TILE.width,
       tileHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise,
-      texture:currentTexture,
+      texture:displayedGroundTexture(),
       baseColor:activeSculptMaterialRegistry().require(displayedBaseMaterialId(),'surface')?.render?.baseColor??'#677955'
     });
     return;
@@ -4441,6 +4720,7 @@ function refreshSelectedObjectShadowControlsV1(selected){
 }
 function syncObjectSelectedControls(){
   const selected=placedObjects.find(o=>o.id===objectSelectedId);
+  objectInteractionControls?.sync(selected);
   refreshSelectedObjectShadowControlsV1(selected);
   const stairSelected=!!selected&&
     activeSculptObjectCatalog().get(selected.objectDefinitionId)?.kind==='stairs';
@@ -4539,8 +4819,15 @@ function objectCommit(next){
   objectRedo=[];placedObjects=next;updateObjectCount();return true;
 }
 // Surface authoring reuses WorldSurface v3; only this UI owns undo/redo.
-function loadSurfacePaintAssets(){
-  const usedBorders=new Set(surface.routes.flatMap(r=>r.border?.enabled?[r.border.left?.assetId,r.border.right?.assetId]:[]));
+function sculptGroundPaintIds(targetSurface){
+  const ids=new Set([...targetSurface.routes,...targetSurface.zones].map(f=>f.materialId));
+  for(const r of targetSurface.routes)if(r.border?.enabled)for(const id of [r.border.left?.assetId,r.border.right?.assetId])if(id)ids.add(id);
+  const edge={snow:'ground.snow',sand:'ground.sand',mountain:'ground.mountain_rock',forest:'grass.forest',plain:'grass.forest'};
+  if(edge[targetSurface.baseTerrainFamilyId])ids.add(edge[targetSurface.baseTerrainFamilyId]);
+  return [...ids];
+}
+function loadSurfacePaintAssets(targetSurface=surface){
+  const usedBorders=new Set(targetSurface.routes.flatMap(r=>r.border?.enabled?[r.border.left?.assetId,r.border.right?.assetId]:[]));
   const borderPending=[];
   for(const asset of ROAD_BORDER_ASSETS){
     if(!usedBorders.has(asset.id)||surfacePaintImages.has(asset.id))continue;
@@ -4549,31 +4836,41 @@ function loadSurfacePaintAssets(){
       roadBorderImagePromises.set(asset.id,Promise.all(urls.map(url=>new Promise(resolve=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src=url;}))));
     }
     borderPending.push(roadBorderImagePromises.get(asset.id).then(imgs=>{
-      if(imgs.every(Boolean)){surfacePaintImages.set(asset.id,imgs);navTerrainCache=null;fringeRasterCache.clear();scheduleDraw();}
+      if(imgs.every(Boolean)){surfacePaintImages.set(asset.id,imgs);if(sculptGroundPaintIds(surface).includes(asset.id)){navTerrainCache=null;fringeRasterCache.clear();scheduleDraw();}}
       else {roadBorderImagePromises.delete(asset.id);status('Bordure non chargée : '+asset.label);}
     }));
   }
-  const used=new Set([...surface.routes,...surface.zones].map(f=>f.materialId));
+  const used=new Set([...targetSurface.routes,...targetSurface.zones].map(f=>f.materialId));
   // The outside rendering is visual only, but snow (or another semantic base)
   // needs the SAME existing texture even on legacy grass-backed WorldAreas.
   const edgeMaterials={snow:'ground.snow',sand:'ground.sand',
     mountain:'ground.mountain_rock',forest:'grass.forest',plain:'grass.forest'};
-  if(edgeMaterials[surface.baseTerrainFamilyId])
-    used.add(edgeMaterials[surface.baseTerrainFamilyId]);
+  if(edgeMaterials[targetSurface.baseTerrainFamilyId])
+    used.add(edgeMaterials[targetSurface.baseTerrainFamilyId]);
   const pending=[];
   for(const meta of [...SCULPT_SURFACE_MATERIALS,...personalSurfaceChoices()]){
     if(!used.has(meta.id)||surfacePaintImages.has(meta.id))continue;
     pending.push(imageFor(meta.id,meta.assetKind).then(texture=>{
       if(!texture)return;
-      surfacePaintImages.set(meta.id,texture);navTerrainCache=null;
-      fringeRasterCache.clear();scheduleDraw();
+      surfacePaintImages.set(meta.id,texture);if(sculptGroundPaintIds(surface).includes(meta.id)){navTerrainCache=null;
+      fringeRasterCache.clear();scheduleDraw();}
     }));
   }
   // The map launch may await the exact existing surface image promises;
   // edits still use the same asynchronous image registry and cache.
   return Promise.all([...pending,...borderPending]);
 }
+function syncBaseGroundShortcut(){
+  const shortcut=$('base-ground-shortcut'),select=$('material');
+  if(!select)return;
+  const id=displayedBaseMaterialId();
+  if(!activeInteriorId&&!sculptWorldCurrentInterior())select.value=id;
+  const label=[...select.options].find(option=>option.value===id)?.textContent
+    ??activeSculptMaterialRegistry().resolve(id)?.label;
+  if(shortcut)shortcut.textContent='🌍 Sol : '+(label??'de base');
+}
 function updateSurfaceCount(){
+  syncBaseGroundShortcut();
   // UI reads the same WorldSurface as the painter, undo and scene import.
   if(surfaceBaseFamilySelect)surfaceBaseFamilySelect.value=surface.baseTerrainFamilyId;
   const count=surface.routes.length+surface.zones.length;
@@ -4591,7 +4888,8 @@ function surfaceCommit(next){
   return true;
 }
 function commitSurfacePath(points,curve=false){
-  const materialId=curve?'road.dirt':$('surface-material').value;
+  const selectedMaterial=$('surface-material').value;
+  const materialId=curve&&resolveSculptSurfaceMaterial(selectedMaterial,activeSculptMaterialRegistry())?.kind!=='route'?'road.dirt':selectedMaterial;
   const knots=curve?routeKnotsFromPoints(points,{width:terrain.width*SCULPT_TILE.width,height:terrain.height*SCULPT_TILE.height}):null;
   const before=surface;
   const changed=appendSculptSurfaceStroke(surface,{materialId,terrainFamilyId:surfacePaintFamilySelect?.value,points,
@@ -4934,6 +5232,12 @@ window.addEventListener('message',event=>{
   $('npc-merchant-status').textContent='Articles et tarifs enregistrés. Enregistre la carte comme d’habitude.';
   status('Marchand configuré dans sa fiche, sans association de boutique séparée.');
 });
+const objectInteractionControls=createSculptObjectInteractionControlsV1({
+ get:$,selected:()=>placedObjects.find(o=>o.id===objectSelectedId),scope:()=>activeInteriorId??sculptWorldAreaId??'standalone',
+ commit:interaction=>editSelectedObject({interaction}),
+ choices:()=>npcRewardChoices,
+ requestCatalog:()=>{if(window.parent===window)objectInteractionControls?.catalogStatus('Ouvre le World Builder depuis Monster Capture pour charger les objets officiels.');else requestNpcRewardCatalog();}
+});
 function npcRewardCatalogRefresh(){
  const picker=$('npc-reward-item');
  if(!picker)return;
@@ -4998,6 +5302,8 @@ window.addEventListener('message',event=>{
       ?'Objets indisponibles : '+String(event.data.error).slice(0,150)
       :npcRewardChoices.length+' objet(s) disponibles · monnaie : '+currency+'.';
     npcRewardCatalogRefresh();
+    objectInteractionControls?.refreshItems();
+    objectInteractionControls?.catalogStatus(event.data.error?'Catalogue indisponible.':npcRewardChoices.length+' objet(s) officiels disponibles · monnaie : '+currency+'.');
   }
   if(event.data?.schema==='gensrpg.capture.v2.npc.merchant.open-ack.v1'&&
      event.data.sessionId===adventureSessionId){
@@ -5568,7 +5874,8 @@ function applyObjectAtCell(cell){
   }
   // Placement and drag use one Scene Preview authoring permission.
   if(!sculptObjectCanOccupyCell(terrain,definitionId,cell.x,cell.y,activeSculptObjectCatalog())){
-    status('Pose refusée dans l’eau : choisir une case de terre sèche');return;
+    const kind=activeSculptObjectCatalog().get(definitionId)?.kind;
+    status(['stairs','ramp'].includes(kind)?'Pose refusée : choisir un appui sec pour cet élément de passage':'Pose refusée : objet indisponible ou emplacement hors carte');return;
   }
   const kind=activeSculptObjectCatalog().get(definitionId)?.kind;
   const bridgeMode=kind==='bridge',stairMode=kind==='stairs'||kind==='ramp';
@@ -5718,7 +6025,7 @@ function refreshLocalSculptGraphics(){
     availableObjects.splice(0,availableObjects.length,...listSculptPlaceableDefinitions(activeSculptObjectCatalog()).filter(o=>
       !o.id.startsWith('user.objectdef.')||localGraphicPlacementEnabled()));
     for(const id of objectImages.keys())if(id.startsWith('user.object.asset.'))objectImages.delete(id);
-    sculptPlayObjectDrawCache.invalidate();navBridgePlacements=null;navStairProjection=null;
+    sculptPlayObjectDrawCache.invalidate();sculptNeighborGround.clear();navBridgePlacements=null;navStairProjection=null;
     for(const id of images.keys())if(id.startsWith('user.texture.'))images.delete(id);
     for(const id of surfacePaintImages.keys())if(id.startsWith('user.material.'))surfacePaintImages.delete(id);
     previous?.dispose();refreshObjectOptions();objectLibraryPicker?.render();refreshPersonalTextureOptions();
@@ -5749,8 +6056,9 @@ if($('object-library-tree')){
 }
 window.__sculptObjectsProbe=()=>Object.freeze({
   active:objectEditing,count:placedObjects.length,selectedId:objectSelectedId,
+  interactionState:{ready:objectInteractionStateReady,consumed:savedObjectInteractions.size,pending:!!pendingObjectInteraction},
   terrainRasterBuilds,cachedGround:!!navTerrainCache,
-  paintCounts:{...sculptObjectPaintCounts},staticSpriteCache:sculptStaticSpriteCache.stats(),decorPortions:sculptDecorPortions.stats(),decorPortionsEnabled:sculptDecorPortionsEnabled(),neighborWarmup:sculptNeighborWarmup.stats(),
+  paintCounts:{...sculptObjectPaintCounts},staticSpriteCache:sculptStaticSpriteCache.stats(),decorPortions:sculptDecorPortions.stats(),decorPortionsEnabled:sculptDecorPortionsEnabled(),neighborWarmup:sculptNeighborWarmup.stats(),neighborGround:{...sculptNeighborGround.stats(),diagnostic:sculptNeighborGroundDiagnostic,activeMaterialId:displayedBaseMaterialId(),activeTexture:!!navTerrainCache?.texture,resolvedMaterialId:resolvedGroundMaterialId,readiness:sculptPlayGroundReadiness,activePrepared:!!navTerrainCache?.preloaded},
   shadowModelCount:currentWorldShadowProfiles().length,
   shadowModelHistoryCount:shadowProfileHistory.length,
   undoCount:objectHistory.length,redoCount:objectRedo.length,
@@ -5792,10 +6100,10 @@ canvas.addEventListener('lostpointercapture',stop);
 canvas.addEventListener('wheel',event=>{
   event.preventDefault();
   const previous=zoom;
-  // Gameplay zoom-out is bounded to 200% (minimum native scale .5).
+  // Gameplay zoom-out uses the Adventure limit; native Tester defaults to 200%.
   // The editor retains its independent .32 scale for authoring large maps.
   const requestedZoom=zoom*(event.deltaY>0?.90:1.1);
-  zoom=navigationTesting?sculptPlayableCameraZoom(requestedZoom):
+  zoom=navigationTesting?sculptPlayableCameraZoom(requestedZoom,sculptMaxDezoom):
     Math.max(.32,Math.min(2.4,requestedZoom));
   const rect=canvas.getBoundingClientRect();
   const mouseX=event.clientX-rect.left,mouseY=event.clientY-rect.top;
@@ -5837,6 +6145,11 @@ $('mode-waypoints')?.addEventListener('click',()=>{
   }
 });
 $('mode-surface').addEventListener('click',()=>setSurfaceEditing(!surfaceEditing));
+$('base-ground-shortcut')?.addEventListener('click',()=>{
+  setSurfaceEditing(true);
+  const details=$('surface-base-settings');if(details)details.open=true;
+  syncBaseGroundShortcut();details?.scrollIntoView({block:'nearest'});
+});
 $('fullscreen-toggle').addEventListener('click',toggleImmersive);
 $('palette-toggle').addEventListener('click',()=>{
   const collapsed=document.body.classList.toggle('palette-collapsed');
@@ -5987,7 +6300,7 @@ $('preview-cursor').addEventListener('change',scheduleDraw);
 $('zoom').addEventListener('input',()=>{
  const old=zoom;
  const desiredZoom=Number($('zoom').value)/100;
- zoom=navigationTesting?sculptPlayableCameraZoom(desiredZoom):desiredZoom;
+ zoom=navigationTesting?sculptPlayableCameraZoom(desiredZoom,sculptMaxDezoom):desiredZoom;
  if(navigationTesting)$('zoom').value=String(Math.round(zoom*100));
  const {width,height}=dimensions();
  pan.x=width/2-(width/2-pan.x)*zoom/old;
@@ -7211,10 +7524,10 @@ const sculptNeighborWarmup=createSculptNeighborWarmupV1({
  schedule:callback=>typeof window.requestIdleCallback==='function'
   ?window.requestIdleCallback(callback):setTimeout(()=>callback({timeRemaining:()=>5}),200),
  isCurrent:context=>navigationTesting&&sculptPlayActive&&!sculptPortalLoading&&
-  !npcDialogueOpen&&!sculptPendingEncounter&&!navActor?.moving&&
-  Math.hypot(navigationInput().x,navigationInput().y)<=.13&&
+  !npcDialogueOpen&&!sculptPendingEncounter&&
   context.world===sculptWorldDraft&&context.sourceId===sculptWorldAreaId&&
   context.catalog===activeSculptObjectCatalog()&&context.materialRegistry===activeSculptMaterialRegistry(),
+ canPrepareVisual:()=>!navActor?.moving&&Math.hypot(navigationInput().x,navigationInput().y)<=.13,
  prepare(area,context){
   const scene=sculptWorldAreaScene(area,{catalog:context.catalog,materialRegistry:context.materialRegistry});
   const assets=[],seen=new Set();
@@ -7224,6 +7537,8 @@ const sculptNeighborWarmup=createSculptNeighborWarmupV1({
    if(seen.has(key))return;
    seen.add(key);assets.push({key,type,id,kind});
   };
+  if(area.kind==='exterior'&&!terrainHasWater(scene.terrain)&&sculptDecorAuditParams.get('auditNeighborGround')!=='off'&&sculptDecorAuditParams.get('auditAreaPreload')!=='off')
+   assets.push({key:'ground:'+area.id,type:'ground',scene});
   add('material',scene.surface.baseMaterialId,'surface');
   const surfaces=[scene.surface]; // C9: archived fringe is never prewarmed.
   for(const surface of surfaces)for(const feature of [...surface.routes,...surface.zones]){
@@ -7239,6 +7554,29 @@ const sculptNeighborWarmup=createSculptNeighborWarmupV1({
  },
  prepareVisual(area,scene,context){
   if(area.kind!=='exterior'||sculptWorldCurrentInterior()||!sculptDecorPortionsEnabled()||sculptDecorAuditParams.get('auditAreaPreload')==='off'||sculptDecorAuditParams.get('auditNeighborRaster')==='off')return true;
+  // P4a: only static dry ground, small enough for a single idle native paint.
+  // Animated/wet/oversized destinations retain the established loading path.
+  const groundAssets=sculptNeighborGroundAssets.get(scene.surface);
+  const enabled=sculptDecorAuditParams.get('auditNeighborGround')!=='off',dry=!terrainHasWater(scene.terrain),roadVisible=!!ribbonTextures.road?.visible;
+  const ready=!!groundAssets&&groundAssets.registry===context.materialRegistry;
+  sculptNeighborGroundDiagnostic={areaId:area.id,enabled,dry,roadVisible,ready,texture:!!groundAssets?.texture};
+  // A successfully resolved null texture is the native solid-colour fallback,
+  // not a missing promise. Its exact null key cannot match a textured raster.
+  if(enabled&&ready&&dry&&!roadVisible&&(!context.materialRegistry.require(scene.surface.baseMaterialId,'surface').assets?.base||groundAssets.texture)){
+   const organic=scene.organicRelief?.enabled?scene.organicRelief.settings:null;
+   const input=sculptGroundInputs(scene.terrain,scene.surface,groundAssets.texture,scene.surface.baseMaterialId,organic,Boolean(scene.decorativeFringe));
+   const {keys,paintRefs}=sculptGroundExactKey(input);
+   const missing=sculptGroundPaintIds(scene.surface).filter((id,i)=>!paintRefs[i]);
+   const animated=materialFrames.maxFps([input.texture,...paintRefs]);
+   sculptNeighborGroundDiagnostic={...sculptNeighborGroundDiagnostic,missing,animated};
+   if(!missing.length&&!animated){
+    const w=Math.ceil((scene.terrain.width*SCULPT_TILE.width+36)*input.scale);
+    const h=Math.ceil((scene.terrain.height*SCULPT_TILE.height+SCULPT_TERRAIN_MAX_LEVEL*SCULPT_TILE.rise+38)*input.scale);
+    const cells=scene.terrain.width*scene.terrain.height,bytes=w*h*4;
+    sculptNeighborGroundDiagnostic={...sculptNeighborGroundDiagnostic,bytes,cells};
+    if(sculptNeighborGround.prepare(keys,{bytes,cells,build:()=>buildSculptGroundRaster(input)}))return false;
+   }
+  }
   const portal=context.world.portals.find(p=>p.enabled===true&&p.sourceAreaId===context.sourceId&&p.targetAreaId===area.id);
   const spawn=area.spawns.find(s=>s.id===portal?.targetSpawnId);if(!spawn)return true;
   const projection=cameraView(),scale=sculptDecorRasterScale();
@@ -7252,10 +7590,17 @@ const sculptNeighborWarmup=createSculptNeighborWarmupV1({
   const {keys,describe}=sculptDecorPlanInputs(scene.terrain,projection,scale);
   return sculptDecorPortions.prepareNeighbor(objects,keys,describe,{scale,viewport,resolveImage:resolveSculptDecorArt});
  },
- pruneVisual(scenes){sculptDecorPortions.pruneNeighbors(scenes.map(scene=>scene.terrain));},
- async load(task){
+ pruneVisual(scenes){const terrains=scenes.map(scene=>scene.terrain);sculptDecorPortions.pruneNeighbors(terrains);sculptNeighborGround.prune(terrains);},
+ async load(task,context){
   // Use only the renderer's existing memoized sources; no duplicate bytes.
-  if(task.type==='object')await waitForSculptVisualImageV1(objectImage(task.id),{optional:true});
+  if(task.type==='ground'){
+   const [texture]=await Promise.all([imageFor(task.scene.surface.baseMaterialId),loadSurfacePaintAssets(task.scene.surface)]);
+   if(context.materialRegistry===activeSculptMaterialRegistry()){
+     const required=context.materialRegistry.require(task.scene.surface.baseMaterialId,'surface').assets?.base;
+     if(required&&!texture)throw Error('Préchargement du sol incomplet : '+task.scene.surface.baseMaterialId);
+     sculptNeighborGroundAssets.set(task.scene.surface,{texture,registry:context.materialRegistry});
+   }
+  }else if(task.type==='object')await waitForSculptVisualImageV1(objectImage(task.id),{optional:true});
   else if(task.type==='water')await loadAnimatedSurfaceAtlas(task.id);
   else await imageFor(task.id,task.kind);
  }
@@ -7445,8 +7790,17 @@ function mountWorldSculptArea(areaId,validatedScene=null){
 }
 // One readiness gate for the existing Sculpt art/image promises, never a
 // second map loader. It is called only when the native gameplay cover is shown.
+let sculptPlayGroundReadiness=null;
 async function awaitSculptPlayArtReady(){
+  const readinessStart=performance.now();
   await Promise.all([setTheme(),loadSurfacePaintAssets(),initialRibbonImagesReady,initialSphereImagesReady]);
+  const baseId=displayedBaseMaterialId();
+  const base=activeSculptMaterialRegistry().require(baseId,'surface');
+  if(resolvedGroundMaterialId!==baseId||(base.assets?.base&&!currentTexture))await setTheme();
+  if(resolvedGroundMaterialId!==baseId||(base.assets?.base&&!currentTexture)){
+    throw Error('Sol de base non chargé : '+baseId+' ('+(base.assets?.base??'couleur')+')');
+  }
+  const artReadyMs=performance.now()-readinessStart;
   const objects=resolveWorldObjectPlacements(placedObjects,activeSculptObjectCatalog());
   // Placements contain definition IDs, not visual IDs. Resolve using the
   // canonical catalog before waiting for the native memoized image source.
@@ -7461,11 +7815,15 @@ async function awaitSculptPlayArtReady(){
     waitForSculptVisualImageV1(cliffAtlasLoader,{optional:true}),
     waitForSculptVisualImageV1(cliffHDLoader,{optional:true})
   ]);
-  navTerrainCache=null;
+  // navigationBackground already validates the exact terrain, texture,
+  // material settings and scale. Do not discard a valid active raster here.
+  const rasterStart=performance.now();
   // The native ground raster and decor preparation share the existing
   // loading owner. No authored map mutation or second renderer.
   navigationBackground();
+  const rasterMs=performance.now()-rasterStart;
   await prewarmSculptActiveArea();
+  sculptPlayGroundReadiness={areaId:sculptWorldAreaId,materialId:baseId,texture:!!currentTexture,artReadyMs,rasterMs,totalMs:performance.now()-readinessStart};
   scheduleDraw();
   // First final paint is after decoded assets, not before their load callbacks.
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
@@ -7687,6 +8045,10 @@ async function recoverScopedSculptEncounter(pending){
     const receipt=await commitScopedSculptEncounter(pending);
     if(!consumeCombatResult(sculptCombatStorage,{sessionId:sculptCombatSessionId,receipt}))
       throw Error('Le journal du combat en attente n’a pas été acquitté');
+    if(scopedEncounter.terminal){
+      finishSculptEncounter(pending);
+      return;
+    }
     status('Résultat du combat récupéré · exploration reprise');
     return;
   }
@@ -7784,6 +8146,7 @@ async function installSculptPlayMode(access=sculptWorldAccess){
     navVisualLevel=navHeight();
     centerNavigationCamera();updateNavigationInfo(true);scheduleDraw();
     if(pending)await recoverScopedSculptEncounter(pending);
+    if(scopedEncounter?.terminal)return;
     if(scopedEncounter)scopedEncounter.armed=true;
     // C4: only Exploration renders the guests. The Capture parent can
     // notify this same-origin window of RLS-verified visual positions.
@@ -7810,7 +8173,7 @@ async function installSculptPlayMode(access=sculptWorldAccess){
       window.__sculptPeerReceiverReadyV1=null;
      },{once:true});
     }
-    updateNpcInteraction();
+    requestObjectInteractionState();updateNpcInteraction();updateSculptObjectInteraction();
     $('play-menu-button').hidden=false;
     // Capture already presents the selected world outside the playfield.
     // Keep the location read-only for standalone Explorer, not as a second HUD.

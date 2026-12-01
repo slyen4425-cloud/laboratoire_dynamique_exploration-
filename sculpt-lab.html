@@ -8,7 +8,7 @@
 *{box-sizing:border-box}body{margin:0}a{color:#94dcf1}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;background:#182631;border-bottom:1px solid #354955}
 h1{font-size:1.08rem;margin:0;font-weight:700}header p{margin:2px 0 0;color:#adc5ca;font-size:.77rem}
-main{max-width:1360px;margin:0 auto;padding:10px;display:grid;gap:10px}
+main{max-width:1360px;margin:0 auto;padding:10px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .controls{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
 button,select{background:#233745;border:1px solid #546979;color:#eef8f7;border-radius:9px;padding:10px 12px;cursor:pointer;font:inherit;font-size:.88rem}
 #level-up,#level-down{font-size:1.2rem;min-width:48px;min-height:44px;font-weight:800}
@@ -40,7 +40,7 @@ button,select{padding:9px;font-size:.8rem}.control{padding:4px 7px}
 button:disabled{opacity:.43;cursor:not-allowed}
 @media(max-width:600px){.water-authoring{gap:5px}.water-authoring strong{width:100%}.water-authoring button{flex:1 1 28%}}
 
-.editor-switch{display:flex;align-items:center;gap:9px;background:#172c36;border:1px solid #3e6971;border-radius:12px;padding:7px}
+.editor-switch{display:flex;align-items:center;gap:9px;overflow-x:auto;overscroll-behavior-x:contain;background:#172c36;border:1px solid #3e6971;border-radius:12px;padding:7px}
 .editor-switch button{flex:1;min-height:46px;font-weight:800;font-size:1.05rem}
 .editor-switch button.active{background:#28646b;border-color:#9be9db}
 #active-tool-label{color:#b8d8dc;font-size:.81rem;min-width:9rem}
@@ -411,6 +411,10 @@ body.sculpt-immersive #surface-palette{top:calc(env(safe-area-inset-top,0px) + 5
 #actor-npc-settings input,#actor-npc-settings select,#actor-npc-settings textarea{width:100%;max-width:100%;box-sizing:border-box}
 /* Actor screen positions come from the one canonical Sculpt camera projection.
    The mobile dialog stays beside the speaking actor, not in a HUD corner. */
+#object-interact:not([hidden]){display:block;position:fixed;z-index:24;min-height:42px;max-width:min(260px,calc(100vw - 16px));background:#66502a;color:white;border:1px solid #f0cf83;border-radius:9px;padding:6px 10px}
+#object-interact-notice:not([hidden]){position:fixed;z-index:25;top:calc(env(safe-area-inset-top,0px) + 105px);left:50%;transform:translateX(-50%);max-width:85vw;padding:8px 14px;border-radius:12px;background:#183949f0;color:white;pointer-events:none;text-align:center}
+#object-interaction-details textarea{width:100%;box-sizing:border-box}
+#object-interaction-items button{margin-left:6px}
 #npc-talk:not([hidden]){display:block;position:fixed;z-index:24;min-height:42px;max-width:min(260px,calc(100vw - 16px));background:#174a43;color:white;border:1px solid #87d9bf;border-radius:9px;padding:6px 10px}
 #peer-greet:not([hidden]){display:block;position:fixed;z-index:24;min-height:42px;max-width:min(250px,calc(100vw - 16px));background:#204769;color:white;border:1px solid #a5dbff;border-radius:9px;padding:6px 10px}
 #peer-greet-notice:not([hidden]){position:fixed;z-index:25;top:calc(env(safe-area-inset-top,0px) + 60px);left:50%;transform:translateX(-50%);max-width:85vw;padding:8px 14px;border-radius:20px;background:#183949f0;color:#fff;box-shadow:0 3px 10px #0007;pointer-events:none;text-align:center;font-weight:700}
@@ -1086,6 +1090,7 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
 .interior-tool-fields{display:grid;gap:7px}
 .interior-tool-fields>label{display:grid;gap:4px;min-width:0}
 .interior-tool-group:has(>section[hidden]){display:none!important}
+body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground-shortcut,body.sculpt-interior-area #base-ground-shortcut{display:none!important}
 </style>
 <script>
  // Play-mode cover is activated before module imports and before the first
@@ -1147,6 +1152,7 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
  <button type="button" id="mode-objects" aria-pressed="false">🌳 Objets</button>
 <button type="button" id="mode-waypoints" aria-controls="waypoints-palette" aria-pressed="false" title="Placer les départs, entrées et sorties sur la carte">📍 Passages</button>
 <button type="button" id="mode-surface" aria-pressed="false">🎨 Textures</button>
+<button type="button" id="base-ground-shortcut" aria-controls="surface-base-settings" title="Choisir le matériau de fond sans repeindre toute la carte">🌍 Sol de base</button>
 <button type="button" id="mode-encounters" aria-pressed="false" aria-controls="sculpt-encounter-editor">🐾 Rencontres</button>
 <button type="button" id="navigation-toggle" aria-pressed="false">🚶 Tester</button>
 <button type="button" id="new-map-toggle" aria-expanded="false" aria-controls="new-map-panel">🗺 Nouvelle carte</button>
@@ -1476,6 +1482,32 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
 <section id="surface-palette" aria-label="Peindre des routes et des zones" hidden>
  <strong>🎨 Textures du terrain</strong>
  <div class="object-actions surface-history-bar"><button id="surface-undo" type="button" disabled aria-label="Annuler la dernière peinture">↶ Annuler</button><button id="surface-redo" type="button" disabled aria-label="Rétablir la dernière peinture">↷ Rétablir</button></div>
+ <details id="surface-base-settings" class="surface-settings-group" open>
+  <summary>🌍 Sol de base de la carte</summary>
+  <div class="surface-settings-body">
+   <label id="world-interior-floor-base-row" hidden>Sol de cette pièce
+    <select id="world-interior-floor-base" aria-label="Sol de base de la WorldArea intérieure"></select>
+   </label>
+   <label>Matériau du sol de base
+    <select id="material"><option value="grass.forest">Herbe · classique</option>
+<option value="grass.forest.alt">Herbe · variante 2</option>
+<option value="grass.forest.tall">Haute herbe</option>
+<option value="grass.forest.flowers">Herbe fleurie</option>
+<option value="ground.forest_floor">Sol de forêt</option>
+<option value="ground.dirt.textured">Terre naturelle</option>
+<option value="ground.mountain_rock">Roche de montagne</option>
+<option value="ground.snow">Neige</option>
+<option value="ground.snow.rocky">Neige rocheuse</option><option value="ground.sand">Sable</option>
+<option value="ground.volcanic_ash_lava">Cendre volcanique</option>
+<option value="ground.volcanic.rocky">Sol volcanique rocheux</option>
+</select>
+   </label>
+   <label>Famille du sol de base
+    <select id="surface-base-family" aria-label="Famille de terrain du sol de base"></select>
+   </label>
+   <small>Pour une carte entièrement enneigée, sableuse ou autre, choisis ici le sol plutôt que de peindre toute la carte. Les zones déjà peintes restent conservées.</small>
+  </div>
+ </details>
  <small>Choisis un visuel et peins sur la carte. La famille contrôle les rencontres, pas l’image.</small>
  <details class="surface-settings-group" open>
   <summary>🖌 Peindre le terrain</summary>
@@ -1550,31 +1582,7 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
    </fieldset>
   </div>
  </details>
- <details class="surface-settings-group">
-  <summary>🌍 Sol de base de la carte</summary>
-  <div class="surface-settings-body">
-   <label id="world-interior-floor-base-row" hidden>Sol de cette pièce
-    <select id="world-interior-floor-base" aria-label="Sol de base de la WorldArea intérieure"></select>
-   </label>
-   <label>Texture du sol de base
-    <select id="material"><option value="grass.forest">Herbe · classique</option>
-<option value="grass.forest.alt">Herbe · variante 2</option>
-<option value="grass.forest.tall">Haute herbe</option>
-<option value="grass.forest.flowers">Herbe fleurie</option>
-<option value="ground.forest_floor">Sol de forêt</option>
-<option value="ground.dirt.textured">Terre naturelle</option>
-<option value="ground.mountain_rock">Roche de montagne</option>
-<option value="ground.snow">Neige</option>
-<option value="ground.snow.rocky">Neige rocheuse</option><option value="ground.sand">Sable</option>
-<option value="ground.volcanic_ash_lava">Cendre volcanique</option>
-<option value="ground.volcanic.rocky">Sol volcanique rocheux</option></select>
-   </label>
-   <label>Famille du sol de base
-    <select id="surface-base-family" aria-label="Famille de terrain du sol de base"></select>
-   </label>
-   <small>Ce choix s’applique aux parties non peintes de la carte. Il n’efface aucune texture.</small>
-  </div>
- </details>
+
  <button id="surface-configure-encounters" type="button">🐾 Créer une famille / régler les rencontres</button>
  <button id="surface-align-families" type="button" title="Action facultative et annulable pour les anciennes cartes : modifie les familles associées aux zones peintes.">Aligner les anciennes familles de rencontres</button>
  <output id="surface-count">Aucune zone peinte</output>
@@ -1690,6 +1698,30 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
   <button type="button" id="object-stair-trace">✏️ Tracer pied → sommet sur la carte</button>
   <button type="button" id="object-stair-reset">↶ Revenir au passage automatique</button>
   <output id="object-stair-path-status" role="status" aria-live="polite"></output>
+ </details>
+ <details id="object-interaction-details" hidden>
+  <summary>✋ Interaction <small id="object-interaction-summary">Inactive</small></summary>
+  <small>Réglage de cet objet placé uniquement.</small>
+  <label><input id="object-interaction-enabled" type="checkbox"> Objet activable</label>
+  <div id="object-interaction-fields" hidden>
+   <label>Action <select id="object-interaction-action"><option value="message">Examiner / message</option><option value="reward">Fouiller / récompense</option></select></label>
+   <label>Texte du bouton <input id="object-interaction-label" maxlength="60" value="Fouiller"></label>
+   <label>Notification <textarea id="object-interaction-message" maxlength="500" rows="2">Tu as fouillé cet objet.</textarea></label>
+   <label>Distance (px) <input id="object-interaction-radius" type="number" min="16" max="240" step="1" value="70"></label>
+   <label><input id="object-interaction-once" type="checkbox" checked> Une fois par partie</label>
+   <div id="object-interaction-rewards" hidden>
+    <label>Or / monnaie <input id="object-interaction-currency" type="number" min="0" max="999999" step="1" value="0"></label>
+    <div id="object-interaction-items"></div>
+    <label>Objet officiel <select id="object-interaction-item"><option value="">Catalogue à charger</option></select></label>
+    <label>Quantité <input id="object-interaction-quantity" type="number" min="1" max="999" step="1" value="1"></label>
+    <button type="button" id="object-interaction-add">＋ Ajouter l'objet</button>
+    <button type="button" id="object-interaction-catalog">↻ Actualiser le catalogue</button>
+    <small>Récompenses réelles : raccord à Monster Capture requis. Tester simule sans modifier l'inventaire.</small>
+   </div>
+   <small>Quêtes : futur raccord au journal officiel, aucune quête fictive créée.</small>
+  </div>
+  <button type="button" id="object-interaction-save">Enregistrer l'interaction</button>
+  <output id="object-interaction-status" role="status" aria-live="polite"></output>
  </details>
  <details id="object-shadow-details" hidden>
   <summary>🌘 Ombre <small id="object-shadow-summary">Auto</small></summary>
@@ -1974,6 +2006,8 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
     <small id="sculpt-encounter-wild-hint">Terrain et rareté issus des données Capture. Le déplacement est interrompu jusqu'à votre choix.</small>
   </div>
 </section>
+<button type="button" id="object-interact" hidden aria-label="Interagir avec l'objet proche">✋ Interagir</button>
+<output id="object-interact-notice" hidden role="status" aria-live="polite"></output>
 <button type="button" id="npc-talk" hidden aria-label="Parler au PNJ proche">💬 Parler</button>
 <button type="button" id="peer-greet" hidden aria-label="Saluer un autre joueur proche">👋 Saluer</button>
 <output id="peer-greet-notice" hidden aria-live="polite"></output>
@@ -2069,19 +2103,23 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
 <details class="sculpt-tool-group" id="navigation-zones-tools">
  <summary>🧭 Navigation · Zones de passage <small>Autoriser / Interdire / Normal</small></summary>
  <div class="sculpt-tool-group-content">
-  <small>Interdire : peindre les zones infranchissables. Autoriser : glisser du pied au sommet (ou toucher deux points) pour tracer un corridor franchissable, largeur réglée par le même pinceau. Normal : rétablir le comportement naturel en effaçant interdictions et passages autorisés, sans toucher au sol ni aux textures.</small>
+  <small>Peins en rouge pour interdire, en vert pour autoriser le passage sur le sol, l’eau ou un dénivelé. La gomme restaure la navigation naturelle. Aucun changement du relief, des textures ou des objets.</small>
+  <label class="control">Taille du pinceau <b id="nav-zone-radius-value">3</b><input id="nav-zone-radius" type="range" min="0.5" max="16" value="3" step="0.5"></label>
+  <label>Forme <select id="nav-zone-shape"><option value="square">▦ Carré plein</option><option value="circle" selected>◯ Rond</option><option value="cross">✚ Croix</option></select></label>
   <button id="nav-zone-block" type="button">⛔ Interdire · peindre une zone</button>
   <label>Type de passage <select id="nav-zone-support">
+    <option value="paint" selected>Peinture libre · cases vertes</option>
     <option value="slope">Pente entre deux niveaux</option>
     <option value="footbridge">Passerelle au-dessus de l’eau</option>
   </select></label>
   <label id="nav-zone-visibility" hidden><input type="checkbox" id="nav-zone-visible"> Afficher le tablier en jeu</label>
-  <button id="nav-zone-allow" type="button">✅ Autoriser · tracer un passage</button>
-  <button id="nav-zone-normal" type="button">↶ Normal · restaurer le passage naturel</button>
+  <button id="nav-zone-allow" type="button">✅ Autoriser · peindre / tracer</button>
+  <button id="nav-zone-normal" type="button">⌫ Gomme — Normal · restaurer le passage naturel</button>
   <button id="nav-zone-allow-ramp" type="button">↗ Réglages avancés · pente native</button>
+  <div class="controls"><button id="nav-zone-undo" type="button" disabled>↶ Annuler</button><button id="nav-zone-redo" type="button" disabled>↷ Rétablir</button></div>
   <button id="nav-zone-stop" type="button" disabled>✓ Terminer l'édition navigation</button>
   <output id="nav-zone-count" role="status" aria-live="polite">Aucune case interdite</output>
-  <small>Le mode Autoriser crée un vrai corridor de pente dans le terrain, avec deux ancrages secs validés et une montée physiquement possible. Il ne traverse ni eau ni mur sans support ; pour une passerelle, choisis deux berges sèches de même altitude.</small>
+  <small>Le pinceau vert autorise le terrain peint, sans désactiver les collisions des objets, murs ou limites. Peins aussi les abords des changements de hauteur. Pour une montée physique progressive ou une passerelle, sélectionne le type de passage technique.</small>
  </div>
 </details>
 <details class="sculpt-tool-group">
@@ -2187,6 +2225,6 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
 <footer><span id="notice" role="status">Choisissez un pinceau et peignez sur le terrain.</span><span id="stats"></span></footer>
 
 </main>
-<script type="module" src="./src/sculpt-lab-main.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-grade-v69-deck-v70-rails-v71-directions-v72-vertical-v73-assets-v74-waterfalls-v3-cliff-lock-v75-north-r2-sphere-v76-volume-r2-plateau-textures-r3-smooth-r4-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-stairs-visible-r15-stairs-dynamic-v78-stairs-depth-perspective-r2-natural-ramp-v77-ground-sculpt-v77-r2-touch-ux-r3-interior-v79-r2-interior-r3e-polygon-camera-balance-no-stair-arrow-encounter-editor-v1-world-portal-v1-compact-ux-v1-markers-v2-map-presets-v3-house-interiors-v1-test-hud-edge-gates-v1-legacy-return-v1-playable-routes-v1-preset-travel-encounters-v2-exploration-mobile-real-play-r2-navigation-raf-pacing-v1-author-maps-three-v1-npc-visual-v2-npc-catalog-retry-v1-combat-arena-v1-trainer-encounters-v1-trainer-engagement-v1-trainer-test-paths-v1-relief-16-dense-forest-depth-20261115-shadow-model-profiles-world-interior-tools-20261115-hero-cliff-mixed-depth-c3-20261116-library-ux-20261118-world-lighting-20261125-interior-inspector-20261126-living-water-author-atlas-20261126-object-library-tree-v1-personal-layout-v1-graphic-import-storage-v1-local-object-runtime-v1-local-texture-runtime-v1-surface-fluidity-36-v1-seamless-20261128-organic-preview-r5-separated-water-c3c-foreground-water-c4-status-world-editor-boot-v1-north-c5-unavailable-return-v2-depth-c6-plane-c7-multi-c8-core-boundary-c9-decor-cache-real-world-r1-existing-maps-c10"></script>
+<script type="module" src="./src/sculpt-lab-main.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-grade-v69-deck-v70-rails-v71-directions-v72-vertical-v73-assets-v74-waterfalls-v3-cliff-lock-v75-north-r2-sphere-v76-volume-r2-plateau-textures-r3-smooth-r4-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-stairs-visible-r15-stairs-dynamic-v78-stairs-depth-perspective-r2-natural-ramp-v77-ground-sculpt-v77-r2-touch-ux-r3-interior-v79-r2-interior-r3e-polygon-camera-balance-no-stair-arrow-encounter-editor-v1-world-portal-v1-compact-ux-v1-markers-v2-map-presets-v3-house-interiors-v1-test-hud-edge-gates-v1-legacy-return-v1-playable-routes-v1-preset-travel-encounters-v2-exploration-mobile-real-play-r2-navigation-raf-pacing-v1-author-maps-three-v1-npc-visual-v2-npc-catalog-retry-v1-combat-arena-v1-trainer-encounters-v1-trainer-engagement-v1-trainer-test-paths-v1-relief-16-dense-forest-depth-20261115-shadow-model-profiles-world-interior-tools-20261115-hero-cliff-mixed-depth-c3-20261116-library-ux-20261118-world-lighting-20261125-interior-inspector-20261126-living-water-author-atlas-20261126-object-library-tree-v1-personal-layout-v1-graphic-import-storage-v1-local-object-runtime-v1-local-texture-runtime-v1-surface-fluidity-36-v1-seamless-20261128-organic-preview-r5-separated-water-c3c-foreground-water-c4-status-world-editor-boot-v1-north-c5-unavailable-return-v2-depth-c6-plane-c7-multi-c8-core-boundary-c9-decor-cache-real-world-r1-existing-maps-c10-native-play-c11-navigation-brush-20261130-organic-water-shore-object-interaction-v1-play-ground-readiness-20261201-painted-snow-base-ground-ux-editor-base-material-parity"></script>
 </body>
 </html>

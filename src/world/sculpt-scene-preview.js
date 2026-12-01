@@ -1,3 +1,4 @@
+import {normalizeWorldObjectInteractionV1} from './world-object-interaction-v1.js';
 import {normalizeWorldOrganicReliefV1} from './world-organic-relief-v1.js';
 import {normalizeWorldLightingV1} from './world-lighting-v1.js';
 // Prototype-only composition of a canonical sculpt heightfield with standard
@@ -88,14 +89,14 @@ function requireAvailablePersonalDefinition(id,catalog){
     throw Error('Ressource graphique personnelle manquante ou non compatible : '+id);
 }
 // One Sculpt authoring policy for BOTH placing and dragging native objects.
-// The heightfield owns the wetness, the canonical ObjectDefinition owns kind.
-// No pixel, image alpha or collision shortcut can declare water passable.
+// Ordinary objects and bridges can occupy wet cells; stairs and ramps retain their dry-support rule.
+// Collision World alone decides whether an actor may traverse that surface.
 export function sculptObjectCanOccupyCell(terrain,definitionId,col,row,catalog=objectDefinitionCatalogV1){
   if(!terrain||!Number.isInteger(col)||!Number.isInteger(row)||
     col<0||row<0||col>=terrain.width||row>=terrain.height)return false;
   const definition=catalog.get(definitionId);
   if(!isAllowedDefinition(definition))return false;
-  return sculptWaterAt(terrain,col,row)<=0||definition.kind==='bridge';
+  return !['stairs','ramp'].includes(definition.kind)||sculptWaterAt(terrain,col,row)<=0;
 }
 export function sculptPreviewVariants(definitionId,catalog=objectDefinitionCatalogV1){
   const def=catalog.get(definitionId);
@@ -128,7 +129,7 @@ export function appendSculptPreviewObject(objects,{
   },list.length,catalog);
   return Object.freeze([...list,placement]);
 }
-export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotationDeg,variantId,x,y,shadow,flipX,stairTraversal}={},catalog=objectDefinitionCatalogV1){
+export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotationDeg,variantId,x,y,shadow,flipX,stairTraversal,interaction}={},catalog=objectDefinitionCatalogV1){
   const items=normalizeSculptPreviewObjects(objects,catalog);
   if(!items.some(o=>o.id===id))return items;
   return Object.freeze(items.map((item,i)=>{
@@ -156,6 +157,7 @@ export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotati
       normalizeWorldObjectShadowSettingsV1(shadow);
     // The authored path follows this WorldObject when the stair is moved;
     // it is an offset from the original object's anchor, not a second ramp.
+    const nextInteraction=interaction===undefined?item.overrides.interaction??null:normalizeWorldObjectInteractionV1(interaction);
     const nextStairTraversal=stairTraversal===undefined
       ?item.overrides.stairTraversal??null:stairTraversal;
     if(nextTransform.scaleX===item.transform.scaleX&&
@@ -165,10 +167,11 @@ export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotati
        (nextTransform.flipX===true)===(item.transform.flipX===true)&&
        nextVariant===item.overrides.visualVariantId&&
        worldObjectShadowSettingsEqualV1(nextShadow,item.overrides.shadow)&&
-       JSON.stringify(nextStairTraversal)===JSON.stringify(item.overrides.stairTraversal??null))return item;
+       JSON.stringify(nextStairTraversal)===JSON.stringify(item.overrides.stairTraversal??null)&&
+       JSON.stringify(nextInteraction)===JSON.stringify(item.overrides.interaction??null))return item;
     return normalizeWorldObjectPlacement({...item,transform:nextTransform,
       overrides:{...item.overrides,visualVariantId:nextVariant,shadow:nextShadow,
-        stairTraversal:nextStairTraversal}},
+        stairTraversal:nextStairTraversal,interaction:nextInteraction}},
       i,catalog);
   }));
 }

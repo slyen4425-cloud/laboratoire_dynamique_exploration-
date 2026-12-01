@@ -88,7 +88,8 @@ test('Material Pack v1 exposes pilot materials plus paintable terrain surfaces',
   );
   assert.equal(registry.resolve('ground.sea')?.kind, 'surface');
   assert.equal(registry.resolve('ground.road')?.kind, 'surface');
-  assert.equal(registry.list().length, 27);
+  assert.equal(registry.list().length, materialPackV1.materials.length);
+  assert.equal(new Set(registry.list().map(item=>item.id)).size, registry.list().length);
 });
 
 test('unknown material ids never silently fall back', () => {

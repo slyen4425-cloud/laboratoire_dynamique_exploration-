@@ -26,18 +26,15 @@ test('V64 same native permission governs bridge placement AND dragging into wet 
  const scene=importSculptPreviewScene(serializeSculptPreviewScene(terrain,objects));
  assert.deepEqual(scene.objects,objects,'round-trip after dragging over water');
 });
-test('V64 buildings/trees/rocks still cannot be dragged onto water; bounds stay strict',()=>{
+test('Water authoring now accepts all known objects; bounds and unknown IDs stay strict',()=>{
  const t=wetMap();
  for(const id of ['objectdef.building.house.blue_cottage.01',
   'objectdef.bridge.wood_rustic_2p5d.01']){
   assert.equal(sculptObjectCanOccupyCell(t,id,-1,5),false);
   assert.equal(sculptObjectCanOccupyCell(t,id,20,5),false);
  }
- for(const id of ['objectdef.building.house.blue_cottage.01',
-   'objectdef.rock.granite.01','objectdef.tree.oak.01']){
-  // Unavailable old example definition IDs must fail closed too.
-  assert.equal(sculptObjectCanOccupyCell(t,id,9,5),false);
- }
+ assert.equal(sculptObjectCanOccupyCell(t,'objectdef.building.house.blue_cottage.01',9,5),true);
+ assert.equal(sculptObjectCanOccupyCell(t,'unknown.objectdef.invalid',9,5),false);
 });
 test('V64 real pointer path shares same scene policy, not unconditional wetness reject',()=>{
  const src=readFileSync(new URL('../src/sculpt-lab-main.js',import.meta.url),'utf8');

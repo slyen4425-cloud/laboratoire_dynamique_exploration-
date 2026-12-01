@@ -29,3 +29,13 @@ export function cameraInitialZoomFromAdventurePlayUrlV1(search){
   throw new RangeError('Zoom initial de caméra : 100 à 240 %, par pas de 5');
  return percent;
 }
+
+/** Optional Adventure-only maximum zoom-out, in inverse scale percent. */
+export function cameraMaxDezoomFromAdventurePlayUrlV1(search){
+ const params=new URLSearchParams(search);
+ if(params.get('play')!=='1'||!params.get('adventureSession'))return 200;
+ const raw=params.get('cameraMaxDezoom');
+ if(raw===null||!/^\d+$/.test(raw))return 200;
+ const value=Number(raw);
+ return Number.isSafeInteger(value)&&value>=100&&value<=300&&value%10===0?value:200;
+}

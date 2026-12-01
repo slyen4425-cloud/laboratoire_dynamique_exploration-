@@ -53,7 +53,7 @@ async function waitFor(expression,title,attempts=115){
  }
  let observed;
  try{
-  observed=await evaluate("(()=>({href:location.href,ready:document.readyState,bodyClass:document.body.className,play:window.__sculptPlayProbe?.(),world:window.__sculptWorldProbe?.(),feedback:document.getElementById('world-portal-feedback')?.textContent,worldStatus:document.getElementById('world-area-portal-status')?.textContent,playError:document.getElementById('play-start-error-message')?.textContent,playSave:document.getElementById('play-save-status')?.textContent}))()");
+  observed=await evaluate("(()=>({href:location.href,ready:document.readyState,bodyClass:document.body.className,play:window.__sculptPlayProbe?.(),relief:(()=>{const p=window.__sculptLabProbe?.();return p?{active:p.organicReliefActive,mode:p.organicReliefMode,blocked:p.organicReliefBlocked,reason:p.organicReliefFallbackReason}:null})(),world:window.__sculptWorldProbe?.(),feedback:document.getElementById('world-portal-feedback')?.textContent,worldStatus:document.getElementById('world-area-portal-status')?.textContent,playError:document.getElementById('play-start-error-message')?.textContent,playSave:document.getElementById('play-save-status')?.textContent}))()");
  }catch(error){observed={probeError:error.message};}
  throw Error('No '+title+' (last '+JSON.stringify(value)+', page '+JSON.stringify(observed)+', exceptions '+JSON.stringify(exceptions.slice(-3))+')');
 }
@@ -152,7 +152,7 @@ try{
   throw Error('Immutable browser revision did not preserve exact checkpoint '+JSON.stringify(recovered));
  console.log('GREEN Chromium IndexedDB immutable revision, deduplication, universe isolation and reload',JSON.stringify({counts:revisionFixture.counts,recovered}));
 
- const fixture=await evaluate("(async()=>{\n const {createBlankWorldBuilderDraft,addWorldArea,connectWorldAreas,updateSpawn}\n  =await import('/src/builder/world-builder-draft.js');\n const {openWorldDocumentReleaseAccessV1}=await import('/src/storage/world-document-release-access-v1.js');\n const {createNewExplorationPlay}=await import('/src/play/exploration-play-session.js');\n let world=createBlankWorldBuilderDraft({id:'native-linked-play',width:36*28,height:24*21});\n world=addWorldArea(world,{name:'Deuxième zone',kind:'exterior',width:36*28,height:24*21});\n const from=world.initialAreaId,to=world.areas[1].id;\n world=connectWorldAreas(world,{sourceAreaId:from,targetAreaId:to,returnPortal:true});\n const forward=world.portals.find(p=>p.sourceAreaId===from);\n const reverse=world.portals.find(p=>p.sourceAreaId===to);\n world=updateSpawn(world,from,world.initialSpawnId,{x:forward.trigger.x-forward.trigger.radius-25,y:forward.trigger.y});\n world=updateSpawn(world,to,forward.targetSpawnId,{x:reverse.trigger.x-reverse.trigger.radius-25,y:reverse.trigger.y});\n const access=await openWorldDocumentReleaseAccessV1();await access.saveDraft(world,await access.readDraft());\n const sessionId='native-portal-'+crypto.randomUUID();\n const initial=createNewExplorationPlay(localStorage,world,{sessionId});\n return {sessionId,from,to,initial,portals:world.portals.length};\n})()");
+ const fixture=await evaluate("(async()=>{\n const {createBlankWorldBuilderDraft,addWorldArea,connectWorldAreas,updateSpawn}\n  =await import('/src/builder/world-builder-draft.js');\n const {openWorldDocumentReleaseAccessV1}=await import('/src/storage/world-document-release-access-v1.js');\n const {createNewExplorationPlay}=await import('/src/play/exploration-play-session.js');\n let world=createBlankWorldBuilderDraft({id:'native-linked-play',width:36*28,height:24*21});\n world=addWorldArea(world,{name:'Deuxième zone',kind:'exterior',width:36*28,height:24*21});\n const from=world.initialAreaId,to=world.areas[1].id;\n world=connectWorldAreas(world,{sourceAreaId:from,targetAreaId:to,returnPortal:true});\n const {createSculptTerrain}=await import('/src/world/sculpt-height-model.js');\n const {createWorldBuilderDraft}=await import('/src/builder/world-builder-draft.js');\n const levels=Array(36*24).fill(2);for(let y=3;y<=7;y++)for(let x=4;x<=9;x++)levels[y*36+x]=5;\n world=createWorldBuilderDraft({...world,areas:world.areas.map(a=>({...a,sculptTerrain:createSculptTerrain({width:36,height:24,levels}),organicRelief:{version:1,enabled:a.id===from,settings:{}}}))});\n const forward=world.portals.find(p=>p.sourceAreaId===from);\n const reverse=world.portals.find(p=>p.sourceAreaId===to);\n world=updateSpawn(world,from,world.initialSpawnId,{x:forward.trigger.x-forward.trigger.radius-25,y:forward.trigger.y});\n world=updateSpawn(world,to,forward.targetSpawnId,{x:reverse.trigger.x-reverse.trigger.radius-25,y:reverse.trigger.y});\n const access=await openWorldDocumentReleaseAccessV1();await access.saveDraft(world,await access.readDraft());\n const sessionId='native-portal-'+crypto.randomUUID();\n const initial=createNewExplorationPlay(localStorage,world,{sessionId});\n return {sessionId,from,to,initial,portals:world.portals.length};\n})()");
  if(fixture.portals!==2||fixture.initial.currentAreaId!==fixture.from)
   throw Error('Invalid official linked WorldDocument '+JSON.stringify(fixture));
  await send('Page.navigate',{url:origin+'/sculpt-lab.html?play=1&adventureSession='+fixture.sessionId});
@@ -162,6 +162,8 @@ try{
  // Collision World via Chromium key events: no synthetic click on an Enter UI.
  const coverReady=()=> "(()=>{const cover=document.querySelector('#play-area-loading');return !cover||cover.hidden})()";
  await waitFor(coverReady(),'native Portal loading cover cleared');
+ const organicReady="(()=>{const p=window.__sculptLabProbe?.();return p?.organicReliefActive&&p.organicReliefMode==='full'?{mode:p.organicReliefMode}:null})()";
+ await waitFor(organicReady,'native Jouer organic relief on mounted WorldArea');
  const arrived=areaId=>"(()=>{const p=window.__sculptPlayProbe?.();const saved=JSON.parse(localStorage.getItem('gensrpg.exploration.play.navigation.v1:'+"
   +JSON.stringify(fixture.sessionId)+")||'null');return p?.areaId==="+JSON.stringify(areaId)+"&&saved?.currentAreaId===p.areaId?{probe:p,saved}:null})()";
  async function walkTo(areaId){
@@ -176,7 +178,10 @@ try{
  }
  const crossed=await walkTo(fixture.to);
  await waitFor(coverReady(),'native return Portal scene ready');
+ await waitFor("(()=>{const p=window.__sculptLabProbe?.();return p&&!p.organicReliefActive?true:null})()",'native Jouer respects disabled relief in destination');
  const back=await walkTo(fixture.from);
+ await waitFor(coverReady(),'native return cover cleared');
+ await waitFor(organicReady,'native Jouer restores organic relief after return Portal');
  if(back.saved.worldId!==fixture.initial.worldId||back.saved.sessionId!==fixture.sessionId)
   throw Error('Portal traveled outside the official player session');
  // Update the actual authoring IndexedDB draft without modifying the saved
@@ -199,6 +204,7 @@ try{
  if(resumed.error||resumed.areaId!==edited.saved.currentAreaId||!resumed.actor||
     Math.abs(resumed.actor.x-edited.saved.x)>.01||Math.abs(resumed.actor.y-edited.saved.y)>.01)
   throw Error('Native resume did not preserve saved position '+JSON.stringify({resumed,edited}));
+ await waitFor(organicReady,'native resumed immutable WorldArea retains organic relief');
  const after=await evaluate(`(async()=>{
   const {openWorldDocumentReleaseAccessV1}=await import('/src/storage/world-document-release-access-v1.js');
   const {playWorldFingerprint,explorationPlayNavigationKey}=await import('/src/play/exploration-play-session.js');

@@ -70,7 +70,7 @@ export function removeSculptSphereAt(terrain,x,y){
 
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const int=(v,f)=>Number.isInteger(v)?v:f;
-export function createSculptTerrain({width=36,height=24,levels=null,waterLevels=null,roundness=null,spheres=null,ramps=null,navigationBlockedCells=null,waterMaterialRuns=null,waterAnimationFps=8,waterFoamPct=60}={}){
+export function createSculptTerrain({width=36,height=24,levels=null,waterLevels=null,roundness=null,spheres=null,ramps=null,navigationBlockedCells=null,navigationAllowedCells=null,waterMaterialRuns=null,waterAnimationFps=8,waterFoamPct=60}={}){
   const w=clamp(int(width,36),8,80),h=clamp(int(height,24),8,64);
   const data=Array.from({length:w*h},(_,i)=>clamp(int(levels?.[i],2),0,16));
   const water=Array.from({length:w*h},(_,i)=>clamp(int(waterLevels?.[i],-1),-1,10));
@@ -80,6 +80,9 @@ export function createSculptTerrain({width=36,height=24,levels=null,waterLevels=
   const blocks=Array.isArray(navigationBlockedCells)
     ?[...new Set(navigationBlockedCells.filter(i=>Number.isInteger(i)&&i>=0&&i<w*h))].sort((a,b)=>a-b)
     :[];
+  const allowed=Array.isArray(navigationAllowedCells)
+    ?[...new Set(navigationAllowedCells.filter(i=>Number.isInteger(i)&&i>=0&&i<w*h&&!blocks.includes(i)))].sort((a,b)=>a-b)
+    :[];
   const waterMaterials=normalizeSculptWaterMaterialRuns(waterMaterialRuns,w*h);
   return Object.freeze({schemaVersion:SCULPT_SCHEMA_VERSION,width:w,height:h,
     ...(waterMaterials.length?{waterMaterialRuns:waterMaterials}:{}),
@@ -88,7 +91,8 @@ export function createSculptTerrain({width=36,height=24,levels=null,waterLevels=
     levels:Object.freeze(data),waterLevels:Object.freeze(water),roundness:Object.freeze(contours),
     spheres:Object.freeze((Array.isArray(spheres)?spheres:[]).map(f=>Object.freeze({...f}))),
     ramps:Object.freeze((Array.isArray(ramps)?ramps:[]).map(f=>Object.freeze({...f}))),
-    ...(blocks.length?{navigationBlockedCells:Object.freeze(blocks)}:{})});
+    ...(blocks.length?{navigationBlockedCells:Object.freeze(blocks)}:{}),
+    ...(allowed.length?{navigationAllowedCells:Object.freeze(allowed)}:{})});
 }
 // Native terrain incline, not a placed WorldObject. Kept alongside spheres
 // in the sculpt height model, so Undo and Export heights share one authority.
@@ -212,8 +216,12 @@ export function appendSculptNavigationAllowedCorridor(terrain,{
     return {x:(foot.x+(head.x-foot.x)*t)/28,
       y:(foot.y+(head.y-foot.y)*t)/21};
   });
-  return applySculptNavigationBlockStroke(tagged,{
+  const restored=applySculptNavigationBlockStroke(tagged,{
     points,radius:Math.max(.5,width/56),shape:'circle',action:'normal'});
+  // Technical corridors clear only the red cells they cross. Existing green
+  // brush permissions are a separate explicit author choice, retained intact.
+  return tagged.navigationAllowedCells?.length&&restored!==tagged
+    ?Object.freeze({...restored,navigationAllowedCells:tagged.navigationAllowedCells}):restored;
 }
 
 export function removeSculptTerrainRampAt(terrain,x,y){
@@ -296,21 +304,25 @@ export function sculptBrushFootprint(terrain,{points=[],radius=3,edgeSoftness=0,
 export function applySculptNavigationBlockStroke(terrain,{
   points=[],radius=3,shape='circle',action='block'
 }={}){
-  if(!terrain||!['block','normal'].includes(action)||!Array.isArray(points)||!points.length)return terrain;
+  if(!terrain||!['block','allow','normal'].includes(action)||!Array.isArray(points)||!points.length)return terrain;
   const footprint=sculptBrushFootprint(terrain,{points,radius,shape,
     allowUnderwaterTerrainEdit:true});
   if(!footprint.length)return terrain;
-  const old=terrain.navigationBlockedCells??[];
-  const next=new Set(old);
+  const old=terrain.navigationBlockedCells??[],oldAllowed=terrain.navigationAllowedCells??[];
+  const next=new Set(old),allowed=new Set(oldAllowed);
   for(const cell of footprint){
     const id=cell.y*terrain.width+cell.x;
-    if(action==='block')next.add(id);else next.delete(id);
+    next.delete(id);allowed.delete(id);
+    if(action==='block')next.add(id);
+    if(action==='allow')allowed.add(id);
   }
-  const sorted=[...next].sort((a,b)=>a-b);
-  if(sorted.length===old.length&&sorted.every((v,i)=>v===old[i]))return terrain;
-  const {navigationBlockedCells:unused,...retained}=terrain;
+  const sorted=[...next].sort((a,b)=>a-b),sortedAllowed=[...allowed].sort((a,b)=>a-b);
+  const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
+  if(same(sorted,old)&&same(sortedAllowed,oldAllowed))return terrain;
+  const {navigationBlockedCells:unused,navigationAllowedCells:unusedAllowed,...retained}=terrain;
   return Object.freeze({...retained,...(sorted.length
-    ?{navigationBlockedCells:Object.freeze(sorted)}:{})});
+    ?{navigationBlockedCells:Object.freeze(sorted)}:{}),...(sortedAllowed.length
+    ?{navigationAllowedCells:Object.freeze(sortedAllowed)}:{})});
 }
 
 export function applySculptStroke(terrain,{
@@ -484,7 +496,8 @@ export function serializeSculptTerrain(terrain){
     spheres:(terrain.spheres??[]).map(f=>({...f})),
     ramps:(terrain.ramps??[]).map(f=>({...f})),
     ...(terrain.navigationBlockedCells?.length
-      ?{navigationBlockedCells:[...terrain.navigationBlockedCells]}:{})});
+      ?{navigationBlockedCells:[...terrain.navigationBlockedCells]}:{}),
+    ...(terrain.navigationAllowedCells?.length?{navigationAllowedCells:[...terrain.navigationAllowedCells]}:{})});
 }
 export function importSculptTerrain(serialized){
   const input=typeof serialized==='string'?JSON.parse(serialized):serialized;
@@ -514,7 +527,11 @@ export function importSculptTerrain(serialized){
         (!Array.isArray(input.navigationBlockedCells)||
          input.navigationBlockedCells.length>input.width*input.height||
          input.navigationBlockedCells.some(i=>!Number.isInteger(i)||i<0||i>=input.width*input.height)||
-         new Set(input.navigationBlockedCells).size!==input.navigationBlockedCells.length)))
+         new Set(input.navigationBlockedCells).size!==input.navigationBlockedCells.length))||
+      (input.navigationAllowedCells!==undefined&&
+        (!Array.isArray(input.navigationAllowedCells)||input.navigationAllowedCells.length>input.width*input.height||
+         input.navigationAllowedCells.some(i=>!Number.isInteger(i)||i<0||i>=input.width*input.height||input.navigationBlockedCells?.includes(i))||
+         new Set(input.navigationAllowedCells).size!==input.navigationAllowedCells.length)))
     throw new Error('Carte sculptable invalide (schemaVersion 1)');
   return createSculptTerrain(input);
 }
