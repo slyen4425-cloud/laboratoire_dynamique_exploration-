@@ -179,7 +179,7 @@ test('declared band repair closes a narrow internal and wrap alpha gap without t
    assert.equal(repaired.data[(10*w+x)*4+3],0);
  }
  assert.equal(prepareRoadBorderBand(src,undefined),src);
- for(const a of ROAD_BORDER_ASSETS.filter(a=>a.id!==asset.id))assert.equal(a.sourcePreparation,undefined);
+ for(const a of ROAD_BORDER_ASSETS.filter(a=>a.id!==asset.id&&a.id!=='road-border.bordure_ville_module_droit'))assert.equal(a.sourcePreparation,undefined);
 });
 test('urban curb uses the identical V3 guide geometry and camera orientation as wood',()=>{
  const make=id=>{const r=bent();const style={...thickStyle,assetId:id};return roadBorderField([{...r,border:{enabled:true,left:style,right:style}}]);};
@@ -189,4 +189,26 @@ test('urban curb uses the identical V3 guide geometry and camera orientation as 
  assert.equal(roadBorderSourceAlpha(p,p.anchor),1);
  assert.equal(roadBorderSourceAlpha(p,24/128),0);
  assert.equal(roadBorderSourceAlpha(p,105/128),0);
+});
+
+test('city straight module reuses its canonical source and keeps both longitudinal joins exact',async()=>{
+ const {prepareRoadBorderBand,ROAD_BORDER_ASSETS}=await import('../src/render/road-border-renderer-v1.js');
+ const asset=ROAD_BORDER_ASSETS.find(a=>a.id==='road-border.bordure_ville_module_droit');
+ assert.ok(asset.path.endsWith('/bordures_modules/bordure_droite_horizontale.webp'));
+ const w=12,h=4,data=new Uint8ClampedArray(w*h*4);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;data[i]=x*17;data[i+1]=y*30;data[i+3]=x<3||x>=9?0:y===0?45:255;}
+ const before=new Uint8ClampedArray(data);
+ const prepared=prepareRoadBorderBand({w,h,data},asset.sourcePreparation);
+ assert.equal(prepared.w,12);assert.equal(prepared.h,h);
+ for(let y=0;y<h;y++){
+   const px=x=>Array.from(prepared.data.subarray((y*prepared.w+x)*4,(y*prepared.w+x+1)*4));
+   assert.deepEqual(px(0),px(11));assert.deepEqual(px(5),px(6));
+   assert.equal(px(0)[3],y===0?45:255);assert.equal(px(0)[0],51);
+ }
+ assert.deepEqual(data,before,'source pixels stay untouched');
+ const r=bent(),s={...thickStyle,assetId:asset.id},routes=[{...r,border:{enabled:true,left:s,right:s}}];
+ assert.deepEqual(roadBorderField(routes).entries[0].guides,roadBorderField([r]).entries[0].guides);
+ const normalized=normalizeWorldSurface({routes}).routes[0];
+ assert.equal(normalized.border.left.assetId,asset.id);
+ assert.equal(normalized.border.right.assetId,asset.id);
 });

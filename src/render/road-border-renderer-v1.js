@@ -23,7 +23,25 @@ export function roadBorderSourceAlpha(profile,v){
 // Repair only narrow FULL-HEIGHT alpha cuts in a declared opaque band core.
 // Wrap horizontally, interpolate premultiplied pixels across a missing column,
 // preserve the actual outer antialiasing and do not alter other images.
+// A straight authored module has endpoints intended for manual assembly.
+// Use only its central span, then reflect the longitudinal samples to obtain
+// an exact periodic seam, without flattening alpha or copying an asset file.
+// The transverse cross-section and V3 perspective stay unchanged.
+export function prepareRoadBorderStraightModule(texture,settings){
+  if(!settings||texture.w<4||texture.h<1)return texture;
+  const {w,h,data}=texture;
+  const trim=Math.max(0,Math.min(Math.floor((w-2)/2),Math.floor(w*settings.trimFraction)));
+  const span=w-trim*2,period=span*2;
+  const out=new Uint8ClampedArray(period*h*4);
+  for(let y=0;y<h;y++)for(let x=0;x<period;x++){
+    const sx=trim+(x<span?x:period-1-x);
+    const from=(y*w+sx)*4,to=(y*period+x)*4;
+    out.set(data.subarray(from,from+4),to);
+  }
+  return {w:period,h,data:out};
+}
 export function prepareRoadBorderBand(texture,preparation){
+  if(preparation?.moduleRepeat)texture=prepareRoadBorderStraightModule(texture,preparation.moduleRepeat);
   if(!preparation?.repairGapMax||!preparation.coreRows)return texture;
   const {w,h,data}=texture;
   if(w<3||h<3)return texture;

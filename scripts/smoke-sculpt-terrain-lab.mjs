@@ -2339,9 +2339,14 @@ try{
     throw Error('V3 real thick curved border pixels: '+JSON.stringify(curveV3));
   console.log('V3 real curved wood: '+JSON.stringify(curveV3));
   // Same validated V3 renderer, same bends, real city source. No alternative path.
+  for(const [cityBorderId,artifactName] of [
+    ['road-border.bordure_trottoir_pierre_beige','road-border-city-v3-real-preview.png'],
+    ['road-border.bordure_ville_module_droit','road-border-city-module-v3-real-preview.png']
+  ]){
   const cityCurveV3=await run(`(async()=>{
     const {roadBorderCellPainter,roadBorderField,roadBorderTextureAt,ROAD_BORDER_ASSETS}=await import('./src/render/road-border-renderer-v1.js');
-    const asset=ROAD_BORDER_ASSETS.find(a=>a.id==='road-border.bordure_trottoir_pierre_beige');
+    const asset=ROAD_BORDER_ASSETS.find(a=>a.id===${JSON.stringify(cityBorderId)});
+    if(![...document.querySelector('#road-border-asset').options].some(o=>o.value===asset.id))throw Error('City border missing from real road controls '+asset.id);
     const image=new Image();image.src=asset.path;await image.decode();
     const style={assetId:asset.id,width:28,scale:1.5,offset:-5,spacing:10,opacity:1};
     const route={id:'curve-v3',width:84,materialId:'road.city.asphalte_standard',points:[{x:55,y:115},{x:135,y:103},{x:170,y:105},{x:177,y:111},{x:180,y:119},{x:190,y:126},{x:209,y:140},{x:235,y:168},{x:270,y:220}],border:{enabled:true,left:style,right:style}};
@@ -2376,10 +2381,11 @@ try{
     pc.setTransform(1,0,0,1,0,0);pc.drawImage(layer,0,0);
     return {visible,leak,core,corePainted,nearLeft,nearRight,png:preview.toDataURL('image/png').split(',')[1]};
   })()`);
-  await mkdir('artifacts',{recursive:true});await writeFile('artifacts/road-border-city-v3-real-preview.png',Buffer.from(cityCurveV3.png,'base64'));delete cityCurveV3.png;
+  await mkdir('artifacts',{recursive:true});await writeFile('artifacts/'+artifactName,Buffer.from(cityCurveV3.png,'base64'));delete cityCurveV3.png;
   if(cityCurveV3.leak!==0||cityCurveV3.visible<1000||cityCurveV3.core<80||cityCurveV3.corePainted/cityCurveV3.core<.90||cityCurveV3.nearLeft<20||cityCurveV3.nearRight<20)
     throw Error('V3 real city curved border pixels: '+JSON.stringify(cityCurveV3));
-  console.log('V3 real curved city curb: '+JSON.stringify(cityCurveV3));
+  console.log('V3 real curved city curb '+cityBorderId+': '+JSON.stringify(cityCurveV3));
+  }
 
   // Render every actual city texture through the real sculpt paint path.
   // The contact sheet is taken from renderer pixels, not a tiled mockup.
