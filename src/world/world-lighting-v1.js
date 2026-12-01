@@ -7,8 +7,19 @@ export const WORLD_LIGHTING_DEFAULT_V1=Object.freeze({
 const number=(v,d,min,max)=>Number.isFinite(Number(v))&&v!=null?Math.max(min,Math.min(max,Math.round(Number(v)))):d;
 const angle=(v,d)=>Number.isFinite(Number(v))&&v!=null?((Math.round(Number(v))%360)+360)%360:d;
 const color=(v,d)=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)?v.toLowerCase():d;
-export function normalizeWorldLightingV1(raw){
+export const WORLD_FOG_DEFAULT_V1=Object.freeze({enabled:false,color:'#bccdd0',intensityPct:55,startTiles:3,rangeTiles:8});
+export function normalizeWorldFogV1(raw){
  if(!raw||typeof raw!=='object'||raw.enabled!==true)return null;
+ const d=WORLD_FOG_DEFAULT_V1;
+ return Object.freeze({enabled:true,color:color(raw.color,d.color),
+  intensityPct:number(raw.intensityPct,d.intensityPct,0,100),
+  startTiles:number(raw.startTiles,d.startTiles,2,40),
+  rangeTiles:number(raw.rangeTiles,d.rangeTiles,1,60)});
+}
+export function normalizeWorldLightingV1(raw){
+ if(!raw||typeof raw!=='object')return null;
+ const fog=normalizeWorldFogV1(raw.fog);
+ if(raw.enabled!==true)return fog?Object.freeze({enabled:false,fog}):null;
  const d=WORLD_LIGHTING_DEFAULT_V1;
  return Object.freeze({enabled:true,directionDeg:angle(raw.directionDeg,d.directionDeg),
   shadowColor:color(raw.shadowColor,d.shadowColor),
@@ -20,7 +31,7 @@ export function normalizeWorldLightingV1(raw){
   cloudOpacityPct:number(raw.cloudOpacityPct,d.cloudOpacityPct,0,25),
   cloudSpeed:number(raw.cloudSpeed,d.cloudSpeed,0,60),
   cloudSize:number(raw.cloudSize,d.cloudSize,150,1200),
-  cloudDirectionDeg:angle(raw.cloudDirectionDeg,d.cloudDirectionDeg)});
+  cloudDirectionDeg:angle(raw.cloudDirectionDeg,d.cloudDirectionDeg),...(fog?{fog}:{})});
 }
 // World direction expressed in the object's local mirrored/rotated space.
 // Right = 0°, down = 90°. Explicit local exceptions are still authoritative.

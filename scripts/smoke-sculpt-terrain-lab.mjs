@@ -4529,6 +4529,39 @@ try{
   if(returnedSky.stats?.interior||!returnedSky.stats?.night||returnedSky.backgroundPixel?.join(',')==='0,0,0,255')
     throw Error('Exterior sky did not restore after interior: '+JSON.stringify(returnedSky));
   console.log('GREEN interior black background in nine real camera configurations, exterior sky restored');
+
+  // Author-facing fog controls and real native canvas: a saturated test colour
+  // is deliberately used to distinguish the overlay from the normal sky.
+  const fogBrowser=await run(`(async()=>{
+    const el=id=>document.getElementById(id);
+    const set=(id,value)=>{const input=el(id);if(input.type==='checkbox')input.checked=value;else input.value=value;
+      input.dispatchEvent(new Event('change',{bubbles:true}));};
+    const frame=()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));
+    const canvas=el('sculpt-canvas'),ctx=canvas.getContext('2d');
+    const pixel=(x,y)=>Array.from(ctx.getImageData(x,y,1,1).data).join(',');
+    const angle=el('navigation-camera-angle'),zoom=el('navigation-camera-zoom');
+    const oldAngle=angle.value,oldZoom=zoom.value;
+    const toggle=el('navigation-toggle');
+    toggle.click();angle.value='90';angle.dispatchEvent(new Event('input',{bubbles:true}));
+    zoom.value='100';zoom.dispatchEvent(new Event('input',{bubbles:true}));
+    await frame();
+    const beforeTop=pixel(0,0),beforeNear=pixel(0,canvas.height-1);
+    set('world-fog-enabled',true);set('world-fog-color','#ff00ff');
+    set('world-fog-intensityPct','100');set('world-fog-startTiles','2');set('world-fog-rangeTiles','1');
+    await frame();
+    const fogTop=pixel(0,0),fogNear=pixel(0,canvas.height-1);
+    set('world-fog-enabled',false);await frame();
+    const restored=pixel(0,0);
+    toggle.click();
+    angle.value=oldAngle;angle.dispatchEvent(new Event('input',{bubbles:true}));
+    zoom.value=oldZoom;zoom.dispatchEvent(new Event('input',{bubbles:true}));
+    return {beforeTop,beforeNear,fogTop,fogNear,restored,width:canvas.width,height:canvas.height};
+  })()`);
+  if(fogBrowser.beforeTop==='255,0,255,255'||fogBrowser.fogTop!=='255,0,255,255'||
+     fogBrowser.beforeNear!==fogBrowser.fogNear||fogBrowser.restored!==fogBrowser.beforeTop)
+    throw Error('Native atmospheric fog must affect far pixels, never near pixels, and restore on disable: '+JSON.stringify(fogBrowser));
+  console.log('GREEN atmospheric fog actual browser pixels and independent toggle:',JSON.stringify(fogBrowser));
+
   const v79Saved=await run(`(()=>{
     document.querySelector('#scene-export').click();
     const data=JSON.parse(document.querySelector('#json').value);

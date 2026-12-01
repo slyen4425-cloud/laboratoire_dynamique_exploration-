@@ -54,3 +54,27 @@ export function drawSculptWarmLightV1(ctx,{lighting,width,height,dpr=1}){
  ctx.globalAlpha=lighting.warmthPct/100;ctx.fillStyle=lighting.warmColor;
  ctx.fillRect(0,0,width,height);ctx.restore();return true;
 }
+
+// Native depth haze: screen projection of the northward distance from the
+// hero. One fill, no image filters or terrain raster invalidation.
+export function sculptFogDepthBandV1({fog,anchorY,zoom,pitch,tileHeight}){
+ if(!fog?.enabled||!fog.intensityPct||![anchorY,zoom,pitch,tileHeight].every(Number.isFinite)
+   ||zoom<=0||pitch<=0||tileHeight<=0)return null;
+ const scale=zoom*pitch*tileHeight;
+ const near=anchorY-fog.startTiles*scale;
+ const far=near-fog.rangeTiles*scale;
+ return Number.isFinite(near)&&Number.isFinite(far)&&near>far?{near,far}:null;
+}
+export function drawSculptAtmosphericFogV1(ctx,{fog,interior=false,width,height,dpr=1,anchorY,zoom,pitch,tileHeight}){
+ if(interior||!fog?.enabled||!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)return false;
+ const band=sculptFogDepthBandV1({fog,anchorY,zoom,pitch,tileHeight});
+ if(!band||band.near<=0)return false;
+ const rgb=[1,3,5].map(i=>parseInt(fog.color.slice(i,i+2),16)).join(',');
+ ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
+ const gradient=ctx.createLinearGradient(0,band.far,0,band.near);
+ gradient.addColorStop(0,'rgba('+rgb+','+fog.intensityPct/100+')');
+ gradient.addColorStop(1,'rgba('+rgb+',0)');
+ ctx.globalAlpha=1;ctx.fillStyle=gradient;
+ ctx.fillRect(0,0,width,Math.min(height,band.near));ctx.restore();
+ return true;
+}

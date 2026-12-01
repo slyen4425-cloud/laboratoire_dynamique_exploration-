@@ -78,8 +78,8 @@ import {drawWorldObjectContactShadowV1} from './render/world-object-renderer.js'
 import {createSculptStaticVisualBoundsCacheV1,sculptStaticVisualOutsideV1} from './render/sculpt-static-visual-bounds-v1.js';
 import {createSculptStaticSpriteCacheV1} from './render/sculpt-static-sprite-cache-v1.js';
 import {createSculptDecorPortionCacheV1,sculptDecorPortionsActiveV1} from './render/sculpt-decor-portion-cache-v1.js';
-import {normalizeWorldLightingV1,WORLD_LIGHTING_DEFAULT_V1} from './world/world-lighting-v1.js';
-import {drawSculptWarmLightV1,drawSculptWorldCloudShadowsV1} from './render/sculpt-world-lighting-v1.js';
+import {normalizeWorldLightingV1,WORLD_LIGHTING_DEFAULT_V1,WORLD_FOG_DEFAULT_V1} from './world/world-lighting-v1.js';
+import {drawSculptWarmLightV1,drawSculptWorldCloudShadowsV1,drawSculptAtmosphericFogV1} from './render/sculpt-world-lighting-v1.js';
 import {normalizeWorldObjectShadowSettingsV1,WORLD_OBJECT_SHADOW_DEFAULT_V1,normalizeWorldObjectShadowProfilesV1,worldObjectShadowProfileForAssetV1,setWorldObjectShadowProfileV1} from './world/world-object-shadow-settings-v1.js?rev=shadow-model-profiles-20261115';
 import {createSculptPlayObjectDrawCacheV1,createSculptPlayVisualRectCacheV1,createSculptFringeObjectDrawCacheV1} from './render/sculpt-play-object-draw-cache-v1.js';
 import {prepareSculptBridgeImage} from './assets/sculpt-bridge-alpha.js?rev=sculpt-bridge-foot-clean-v58';
@@ -1786,6 +1786,11 @@ function draw(){
       ctx.restore();
     }
     drawSculptWarmLightV1(ctx,{lighting,width,height,dpr});
+  }
+  const fog=currentSculptAtmosphere()?.fog;
+  if(navigationTesting&&navActor&&fog?.enabled&&!activeInteriorId&&!sculptWorldCurrentInterior()){
+    const foot=sculptCameraProject(view,navActor.x,navActor.y-(navVisualLevel??navHeight())*SCULPT_TILE.rise);
+    drawSculptAtmosphericFogV1(ctx,{fog,width,height,dpr,anchorY:pan.y+foot.y*zoom,zoom,pitch:view.pitch,tileHeight:SCULPT_TILE.height});
   }
   // Author-approved rollback: the terrain has already been fully painted.
   // Keep the original object/actor Y-order above it (before PR #468).
@@ -4593,11 +4598,13 @@ function refreshObjectVariants(preferred=null){
   }
   objectLibraryPicker?.sync();objectLibraryLayoutControls?.sync();
 }
-function currentSculptLighting(){
+function currentSculptAtmosphere(){
  return sculptLightingPreview!==undefined?sculptLightingPreview:
   (sculptWorldDraft?sculptWorldDraft.lighting??null:sculptStandaloneLighting);
 }
+function currentSculptLighting(){const l=currentSculptAtmosphere();return l?.enabled===true?l:null;}
 const lightingFieldNames=Object.keys(WORLD_LIGHTING_DEFAULT_V1);
+const fogFieldNames=Object.keys(WORLD_FOG_DEFAULT_V1);
 function syncSculptLightingControls(){
  if(!$('world-light-enabled'))return;
  const l=currentSculptLighting(),values=l??WORLD_LIGHTING_DEFAULT_V1;
@@ -4606,9 +4613,28 @@ function syncSculptLightingControls(){
   if(input.type==='checkbox')input.checked=values[name];else input.value=String(values[name]);
   const output=$('world-light-'+name+'-value');if(output)output.textContent=input.value+(name.endsWith('Deg')?'°':name.endsWith('Pct')?' %':'');
  }
+ syncSculptFogControls();
+}
+function syncSculptFogControls(){
+ if(!$('world-fog-enabled'))return;
+ const fog=currentSculptAtmosphere()?.fog??WORLD_FOG_DEFAULT_V1;
+ $('world-fog-fields').hidden=!fog.enabled;
+ for(const name of fogFieldNames){const input=$('world-fog-'+name);
+  if(input.type==='checkbox')input.checked=fog[name];else input.value=String(fog[name]);
+  const output=$('world-fog-'+name+'-value');if(output)output.textContent=input.value+(name.endsWith('Pct')?' %':'');
+ }
+}
+function readSculptFogControls(){
+ if(!$('world-fog-enabled'))return currentSculptAtmosphere()?.fog;
+ const fog={};
+ for(const name of fogFieldNames){const input=$('world-fog-'+name);
+  fog[name]=input.type==='checkbox'?input.checked:input.type==='range'?Number(input.value):input.value;
+  const output=$('world-fog-'+name+'-value');if(output)output.textContent=input.value+(name.endsWith('Pct')?' %':'');
+ }
+ return fog;
 }
 function readSculptLightingControls(){
- const raw={enabled:$('world-light-enabled').checked};
+ const raw={enabled:$('world-light-enabled').checked,fog:readSculptFogControls()};
  for(const name of lightingFieldNames){const input=$('world-light-'+name);
   raw[name]=input.type==='checkbox'?input.checked:input.type==='range'?Number(input.value):input.value;
   const output=$('world-light-'+name+'-value');if(output)output.textContent=input.value+(name.endsWith('Deg')?'°':name.endsWith('Pct')?' %':'');
@@ -4628,7 +4654,12 @@ if($('world-light-enabled')){
   input.addEventListener('input',()=>{if(sculptPlayActive)return;sculptLightingPreview=readSculptLightingControls();scheduleDraw();});
   input.addEventListener('change',()=>commitSculptLighting(readSculptLightingControls()));
  }
- $('world-light-reset').addEventListener('click',()=>commitSculptLighting(null));
+ for(const name of fogFieldNames){const input=$('world-fog-'+name);
+  if(!input)continue;
+  input.addEventListener('input',()=>{if(sculptPlayActive)return;sculptLightingPreview=readSculptLightingControls();scheduleDraw();});
+  input.addEventListener('change',()=>commitSculptLighting(readSculptLightingControls()));
+ }
+ $('world-light-reset').addEventListener('click',()=>commitSculptLighting(normalizeWorldLightingV1({enabled:false,fog:currentSculptAtmosphere()?.fog})));
  syncSculptLightingControls();
 }
 const emptyWorldShadowProfiles=Object.freeze([]);
@@ -7076,7 +7107,7 @@ $('scene-export').addEventListener('click',()=>{
       outdoors.objects,outdoors.surface,outdoors.actors,{
         encounterConfig:sculptEncounterConfig,
         exteriorEncounters:sculptExteriorEncounters
-      },currentWorldShadowProfiles(),currentSculptLighting(),{...sculptGraphicContext(),organicRelief:outdoors.organicRelief}));
+      },currentWorldShadowProfiles(),currentSculptAtmosphere(),{...sculptGraphicContext(),organicRelief:outdoors.organicRelief}));
   }catch(error){
     status('Export bloqué : '+error.message);
     return;
