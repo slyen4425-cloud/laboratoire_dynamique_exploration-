@@ -89,7 +89,7 @@ import {mountSculptGraphicImport} from './assets/sculpt-graphic-import-controls-
 import {loadSculptGraphicCatalog,assertSculptWorldGraphicsAvailableV1} from './assets/sculpt-graphic-catalog-v1.js';
 import {createObjectLibraryLayoutControls} from './objects/object-library-layout-controls-v1.js';
 import {resolveWorldObjectPlacements} from './world/world-object-placement-model.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71-waterfalls-v3-ramp-v77';
-import {sculptObjectVisualRect,findSculptVisualObjectAtPoint} from './render/sculpt-object-picking.js?rev=sculpt-bridge-deck-anchor-v67-deck-v70-rails-v71-directions-v72-stairs-dynamic-v78-ramp-v77';
+import {sculptObjectVisualRect,findSculptVisualObjectAtPoint,sculptObjectSurfaceLevel,sculptObjectSurfaceCellAtPoint} from './render/sculpt-object-picking.js?rev=sculpt-bridge-deck-anchor-v67-deck-v70-rails-v71-directions-v72-stairs-dynamic-v78-ramp-v77';
 import {sculptBridgeForegroundRegions,sculptBridgeVisualFootLift,sculptBridgeDeckArtShift} from './render/sculpt-bridge-deck-layers.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-vertical-v73';
 import {isBlocked,createWorldObjectCollisionCacheV1} from './core/collision.js?rev=sculpt-bridge-crossing-v60-deck-v70-rails-v71-north-r2-sphere-v76-stairs-v78';
 import {SCULPT_OBJECT_LIMIT,sculptObjectCanOccupyCell,listSculptPlaceableDefinitions,appendSculptPreviewObject,
@@ -2156,13 +2156,17 @@ function pickNavigationCell(event){
   }
   return screenToCell(event);
 }
-function screenToCell(event){
+function screenToCell(event,{objectSurface=false}={}){
   // Exact inverse of the same affine camera used to draw terrain/preview.
   const {x,y}=screenToWorldPoint(event);
   const col=Math.floor(x/SCULPT_TILE.width);
   if(col<0||col>=terrain.width)return null;
   const area=sculptInteriors.find(e=>e.area.id===activeInteriorId)?.area;
   if(area&&!pointInWorldAreaBoundary(area,x,y))return null;
+  if(objectSurface){
+    const hit=sculptObjectSurfaceCellAtPoint(terrain,{x,y},{tileWidth:SCULPT_TILE.width,tileHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise});
+    if(hit)return {x:hit.x,y:hit.y};
+  }
   // Pick the exposed top face, not a static projected pixel geometry.
   for(let row=terrain.height-1;row>=0;row--){
     const top=row*SCULPT_TILE.height-sculptHeightAt(terrain,col,row)*SCULPT_TILE.rise;
@@ -2619,7 +2623,7 @@ function begin(event){
     // Aim at what the finger SEES: elevated, rotated visible object artwork.
     // A touch never needs to hit the invisible ground cell/center.
     const at=screenToWorldPoint(event);
-    const hit=findSculptVisualObjectAtPoint(placedObjects,terrain,at,{zoom});
+    const hit=findSculptVisualObjectAtPoint(placedObjects,terrain,at,{zoom,catalog:activeSculptObjectCatalog()});
     event.preventDefault();canvas.setPointerCapture(event.pointerId);
     if($('object-action').value==='remove'){
       if(hit&&objectCommit(removeSculptPreviewObject(placedObjects,hit.id,activeSculptObjectCatalog()))){
@@ -2635,7 +2639,8 @@ function begin(event){
     status(hit?'Objet sélectionné : glisse directement pour déplacer':'Aucun objet sous le doigt');
     return;
   }
-  const cell=screenToCell(event);if(!cell)return;
+  const placementKind=objectEditing&&!actorSubmode?activeSculptObjectCatalog().get($('object-definition').value)?.kind:null;
+  const cell=screenToCell(event,{objectSurface:!!placementKind&&!['bridge','stairs','ramp'].includes(placementKind)});if(!cell)return;
   spherePreviewDismissed=false;
   hoverCell=cell;
   event.preventDefault();canvas.setPointerCapture(event.pointerId);
@@ -2816,11 +2821,22 @@ function stroke(event){
       event.clientY-source.client.y)<4)return;
     const x=Math.max(.001,Math.min(terrain.width*SCULPT_TILE.width-.001,
       source.origin.x+world.x-source.start.x));
-    const y=Math.max(.001,Math.min(terrain.height*SCULPT_TILE.height-.001,
+    let y=Math.max(.001,Math.min(terrain.height*SCULPT_TILE.height-.001,
       source.origin.y+world.y-source.start.y));
-    // The SAME native bridge permission as placement: a bridge may be
-    // repositioned on wet cells, all other kinds must stay on dry ground.
     const current=placedObjects.find(o=>o.id===source.id);
+    const kind=activeSculptObjectCatalog().get(current?.objectDefinitionId)?.kind;
+    if(kind&&!['bridge','stairs','ramp'].includes(kind)){
+      const col=Math.floor(source.origin.x/SCULPT_TILE.width),row=Math.floor(source.origin.y/SCULPT_TILE.height);
+      const startLevel=sculptObjectSurfaceLevel(terrain,col,row);
+      const projectedY=source.origin.y-startLevel*SCULPT_TILE.rise+world.y-source.start.y;
+      const target=sculptObjectSurfaceCellAtPoint(terrain,{x,y:projectedY},{tileWidth:SCULPT_TILE.width,tileHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise});
+      // Preserve historical dry-to-dry drag; crossing a shore follows the
+      // visible water surface rather than the submerged riverbed.
+      if(target&&(sculptWaterAt(terrain,col,row)>0||sculptWaterAt(terrain,target.x,target.y)>0)){
+        y=Math.max(target.y*SCULPT_TILE.height,Math.min((target.y+1)*SCULPT_TILE.height-.001,projectedY+target.level*SCULPT_TILE.rise));
+      }
+    }
+    // Same bounds and definition policy as placement; never changes navigation.
     if(!current||!sculptObjectCanOccupyCell(terrain,current.objectDefinitionId,
       Math.floor(x/SCULPT_TILE.width),Math.floor(y/SCULPT_TILE.height),activeSculptObjectCatalog()))return;
     if(!current||Math.abs(current.transform.x-x)<.0001&&
@@ -5839,7 +5855,7 @@ function applyObjectAtCell(cell){
   }
   // Placement and drag use one Scene Preview authoring permission.
   if(!sculptObjectCanOccupyCell(terrain,definitionId,cell.x,cell.y,activeSculptObjectCatalog())){
-    status('Pose refusée dans l’eau : choisir une case de terre sèche');return;
+    status('Pose refusée : objet indisponible ou emplacement hors carte');return;
   }
   const kind=activeSculptObjectCatalog().get(definitionId)?.kind;
   const bridgeMode=kind==='bridge',stairMode=kind==='stairs'||kind==='ramp';
