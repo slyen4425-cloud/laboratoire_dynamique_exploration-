@@ -62,7 +62,7 @@ test('real Sculpt play owner notifies only AFTER canonical checkpoint writer suc
  const path=new URL('../src/sculpt-lab-main.js',import.meta.url);
  const s=readFileSync(path,'utf8');
  assert.match(s,/emitExplorationPlayNavigationCommittedV1/);
- const fn=s.slice(s.indexOf('function persistPlayNavigationCheckpoint()'),s.indexOf('async function installScopedSculptEncounters('));
+ const fn=s.slice(s.indexOf('function persistPlayNavigationCheckpoint(explicitPosition=null)'),s.indexOf('async function installScopedSculptEncounters('));
  const save=fn.indexOf('const committed=playPositionWriter(');
  const emit=fn.indexOf('emitExplorationPlayNavigationCommittedV1(');
  assert.ok(save>=0&&emit>save,'only post-save position may be emitted');

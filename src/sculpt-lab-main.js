@@ -29,7 +29,7 @@ import {
 } from './world/sculpt-decorative-fringe-v1.js';
 import {createSculptPlaySceneReadinessCacheV1} from './play/sculpt-play-scene-readiness-cache-v1.js';
 import {createSculptNeighborWarmupV1,freezeSculptPlayWorldV1} from './play/sculpt-neighbor-warmup-v1.js';
-import {waitForSculptVisualImageV1,waitForSculptVisualSetV1} from './play/sculpt-play-visual-readiness-v1.js';
+import {waitForSculptVisualImageV1,waitForSculptVisualSetV1,withSculptReadinessDeadlineV1} from './play/sculpt-play-visual-readiness-v1.js';
 import {drawSculptSkyBackdrop,drawSculptInteriorBackdrop} from './render/sculpt-sky-backdrop.js';
 import {normalizeSculptBorderPreview,resolveSculptBorderBiome,
   drawSculptBorderExtension,drawSculptDistantBorders
@@ -78,8 +78,8 @@ import {drawWorldObjectContactShadowV1} from './render/world-object-renderer.js'
 import {createSculptStaticVisualBoundsCacheV1,sculptStaticVisualOutsideV1} from './render/sculpt-static-visual-bounds-v1.js';
 import {createSculptStaticSpriteCacheV1} from './render/sculpt-static-sprite-cache-v1.js';
 import {createSculptDecorPortionCacheV1,sculptDecorPortionsActiveV1} from './render/sculpt-decor-portion-cache-v1.js';
-import {normalizeWorldLightingV1,WORLD_LIGHTING_DEFAULT_V1} from './world/world-lighting-v1.js';
-import {drawSculptWarmLightV1,drawSculptWorldCloudShadowsV1} from './render/sculpt-world-lighting-v1.js';
+import {normalizeWorldLightingV1,WORLD_LIGHTING_DEFAULT_V1,WORLD_FOG_DEFAULT_V1} from './world/world-lighting-v1.js';
+import {drawSculptWarmLightV1,drawSculptWorldCloudShadowsV1,drawSculptAtmosphericFogV1} from './render/sculpt-world-lighting-v1.js';
 import {normalizeWorldObjectShadowSettingsV1,WORLD_OBJECT_SHADOW_DEFAULT_V1,normalizeWorldObjectShadowProfilesV1,worldObjectShadowProfileForAssetV1,setWorldObjectShadowProfileV1} from './world/world-object-shadow-settings-v1.js?rev=shadow-model-profiles-20261115';
 import {createSculptPlayObjectDrawCacheV1,createSculptPlayVisualRectCacheV1,createSculptFringeObjectDrawCacheV1} from './render/sculpt-play-object-draw-cache-v1.js';
 import {prepareSculptBridgeImage} from './assets/sculpt-bridge-alpha.js?rev=sculpt-bridge-foot-clean-v58';
@@ -1786,6 +1786,11 @@ function draw(){
       ctx.restore();
     }
     drawSculptWarmLightV1(ctx,{lighting,width,height,dpr});
+  }
+  const fog=currentSculptAtmosphere()?.fog;
+  if(navigationTesting&&navActor&&fog?.enabled&&!activeInteriorId&&!sculptWorldCurrentInterior()){
+    const foot=sculptCameraProject(view,navActor.x,navActor.y-(navVisualLevel??navHeight())*SCULPT_TILE.rise);
+    drawSculptAtmosphericFogV1(ctx,{fog,width,height,dpr,anchorY:pan.y+foot.y*zoom,zoom,pitch:view.pitch,tileHeight:SCULPT_TILE.height});
   }
   // Author-approved rollback: the terrain has already been fully painted.
   // Keep the original object/actor Y-order above it (before PR #468).
@@ -3996,9 +4001,6 @@ function navigationTick(time){
         navActor.directionX=intent.x;
         navActor.directionY=intent.y;
       }
-      if(sculptPlayActive&&moved>.001&&time-playLastCheckpointAt>(playOptions?.sessionId?120:1500)){
-        persistPlayNavigationCheckpoint();playLastCheckpointAt=time;
-      }
       // Cross the canonical hitbox AFTER Collision World has moved the hero.
       // Spawning inside a reverse Portal never counts as a new crossing.
       const entered=sculptWorldDraft&&navActor.moving
@@ -4006,13 +4008,16 @@ function navigationTick(time){
           {x:previousX,y:previousY},navActor):null;
       const target=entered&&sculptWorldDraft.areas.find(a=>a.id===entered.targetAreaId);
       const autoReady=target&&sculptPortalPreviewReadiness(target,sculptWorldDraft).ok;
+      if(!autoReady&&sculptPlayActive&&moved>.001&&time-playLastCheckpointAt>(playOptions?.sessionId?120:1500)){
+        persistPlayNavigationCheckpoint();playLastCheckpointAt=time;
+      }
       if(autoReady)queueMicrotask(()=>{
         // Complete the current RAF before replacing its Area/Actor. Otherwise
         // an immediate (Tester) transition can schedule two navigation loops.
         if(navigationTesting&&!sculptPortalLoading&&
            sculptWorldAreaId===entered.sourceAreaId&&
            sculptWorldPortalAtHero()?.id===entered.id)
-          void traverseSculptWorldPortal();
+          void traverseSculptWorldPortal({x:previousX,y:previousY});
       });
       else if(!(npcStepped&&startNearbyWildContact())&&(!navActor.moving||!startNearbyAggressiveTrainer({x:previousX,y:previousY})))
         sculptEncounterStep();
@@ -4508,7 +4513,7 @@ function resolveSculptDecorArt(item){
  return art&&(!(art instanceof Image)||art.complete)&&(art.naturalWidth??art.width)>0?art:null;
 }
 let sculptAreaPreloadStatus=null;
-async function prewarmSculptActiveArea(){
+async function prewarmSculptActiveArea(signal){
  if(new URL(document.URL).searchParams.get('auditAreaPreload')==='off'||!sculptDecorPortionsEnabled()||!Object.isFrozen(terrain))return;
  const area=sculptWorldAreaId,initialTerrain=terrain,projection=cameraView(),scale=sculptDecorRasterScale();
  const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:true});
@@ -4517,9 +4522,9 @@ async function prewarmSculptActiveArea(){
  const viewport={minX:-pan.x/zoom,maxX:(width-pan.x)/zoom,minY:-pan.y/zoom,maxY:(height-pan.y)/zoom};
  const started=performance.now();
  const result=await sculptDecorPortions.prewarm(groups,{scale,viewport,resolveImage:resolveSculptDecorArt,
-  isCurrent:()=>sculptWorldAreaId===area&&terrain===initialTerrain&&sculptDecorRasterScale()===scale&&cameraView().pitch===projection.pitch&&cameraView().shear===projection.shear,
+  isCurrent:()=>!signal?.aborted&&sculptWorldAreaId===area&&terrain===initialTerrain&&sculptDecorRasterScale()===scale&&cameraView().pitch===projection.pitch&&cameraView().shear===projection.shear,
   yieldFrame:()=>new Promise(resolve=>requestAnimationFrame(resolve))});
- sculptAreaPreloadStatus={areaId:area,ms:performance.now()-started,...result};
+ if(!signal?.aborted)sculptAreaPreloadStatus={areaId:area,ms:performance.now()-started,...result};
 }
 function drawPreviewObjects(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipStairId=null){
   const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:navigationTesting});
@@ -4593,11 +4598,13 @@ function refreshObjectVariants(preferred=null){
   }
   objectLibraryPicker?.sync();objectLibraryLayoutControls?.sync();
 }
-function currentSculptLighting(){
+function currentSculptAtmosphere(){
  return sculptLightingPreview!==undefined?sculptLightingPreview:
   (sculptWorldDraft?sculptWorldDraft.lighting??null:sculptStandaloneLighting);
 }
+function currentSculptLighting(){const l=currentSculptAtmosphere();return l?.enabled===true?l:null;}
 const lightingFieldNames=Object.keys(WORLD_LIGHTING_DEFAULT_V1);
+const fogFieldNames=Object.keys(WORLD_FOG_DEFAULT_V1);
 function syncSculptLightingControls(){
  if(!$('world-light-enabled'))return;
  const l=currentSculptLighting(),values=l??WORLD_LIGHTING_DEFAULT_V1;
@@ -4606,9 +4613,28 @@ function syncSculptLightingControls(){
   if(input.type==='checkbox')input.checked=values[name];else input.value=String(values[name]);
   const output=$('world-light-'+name+'-value');if(output)output.textContent=input.value+(name.endsWith('Deg')?'°':name.endsWith('Pct')?' %':'');
  }
+ syncSculptFogControls();
+}
+function syncSculptFogControls(){
+ if(!$('world-fog-enabled'))return;
+ const fog=currentSculptAtmosphere()?.fog??WORLD_FOG_DEFAULT_V1;
+ $('world-fog-fields').hidden=!fog.enabled;
+ for(const name of fogFieldNames){const input=$('world-fog-'+name);
+  if(input.type==='checkbox')input.checked=fog[name];else input.value=String(fog[name]);
+  const output=$('world-fog-'+name+'-value');if(output)output.textContent=input.value+(name.endsWith('Pct')?' %':'');
+ }
+}
+function readSculptFogControls(){
+ if(!$('world-fog-enabled'))return currentSculptAtmosphere()?.fog;
+ const fog={};
+ for(const name of fogFieldNames){const input=$('world-fog-'+name);
+  fog[name]=input.type==='checkbox'?input.checked:input.type==='range'?Number(input.value):input.value;
+  const output=$('world-fog-'+name+'-value');if(output)output.textContent=input.value+(name.endsWith('Pct')?' %':'');
+ }
+ return fog;
 }
 function readSculptLightingControls(){
- const raw={enabled:$('world-light-enabled').checked};
+ const raw={enabled:$('world-light-enabled').checked,fog:readSculptFogControls()};
  for(const name of lightingFieldNames){const input=$('world-light-'+name);
   raw[name]=input.type==='checkbox'?input.checked:input.type==='range'?Number(input.value):input.value;
   const output=$('world-light-'+name+'-value');if(output)output.textContent=input.value+(name.endsWith('Deg')?'°':name.endsWith('Pct')?' %':'');
@@ -4628,7 +4654,12 @@ if($('world-light-enabled')){
   input.addEventListener('input',()=>{if(sculptPlayActive)return;sculptLightingPreview=readSculptLightingControls();scheduleDraw();});
   input.addEventListener('change',()=>commitSculptLighting(readSculptLightingControls()));
  }
- $('world-light-reset').addEventListener('click',()=>commitSculptLighting(null));
+ for(const name of fogFieldNames){const input=$('world-fog-'+name);
+  if(!input)continue;
+  input.addEventListener('input',()=>{if(sculptPlayActive)return;sculptLightingPreview=readSculptLightingControls();scheduleDraw();});
+  input.addEventListener('change',()=>commitSculptLighting(readSculptLightingControls()));
+ }
+ $('world-light-reset').addEventListener('click',()=>commitSculptLighting(normalizeWorldLightingV1({enabled:false,fog:currentSculptAtmosphere()?.fog})));
  syncSculptLightingControls();
 }
 const emptyWorldShadowProfiles=Object.freeze([]);
@@ -7076,7 +7107,7 @@ $('scene-export').addEventListener('click',()=>{
       outdoors.objects,outdoors.surface,outdoors.actors,{
         encounterConfig:sculptEncounterConfig,
         exteriorEncounters:sculptExteriorEncounters
-      },currentWorldShadowProfiles(),currentSculptLighting(),{...sculptGraphicContext(),organicRelief:outdoors.organicRelief}));
+      },currentWorldShadowProfiles(),currentSculptAtmosphere(),{...sculptGraphicContext(),organicRelief:outdoors.organicRelief}));
   }catch(error){
     status('Export bloqué : '+error.message);
     return;
@@ -7791,12 +7822,16 @@ function mountWorldSculptArea(areaId,validatedScene=null){
 // One readiness gate for the existing Sculpt art/image promises, never a
 // second map loader. It is called only when the native gameplay cover is shown.
 let sculptPlayGroundReadiness=null;
-async function awaitSculptPlayArtReady(){
+async function awaitSculptPlayArtReady(signal){
+  const check=()=>signal?.throwIfAborted();
+  check();
   const readinessStart=performance.now();
   await Promise.all([setTheme(),loadSurfacePaintAssets(),initialRibbonImagesReady,initialSphereImagesReady]);
+  check();
   const baseId=displayedBaseMaterialId();
   const base=activeSculptMaterialRegistry().require(baseId,'surface');
   if(resolvedGroundMaterialId!==baseId||(base.assets?.base&&!currentTexture))await setTheme();
+  check();
   if(resolvedGroundMaterialId!==baseId||(base.assets?.base&&!currentTexture)){
     throw Error('Sol de base non chargé : '+baseId+' ('+(base.assets?.base??'couleur')+')');
   }
@@ -7806,6 +7841,7 @@ async function awaitSculptPlayArtReady(){
   // canonical catalog before waiting for the native memoized image source.
   await waitForSculptVisualSetV1([...new Set(objects.map(o=>o.visual?.assetId)
     .filter(Boolean))].map(id=>objectImage(id)));
+  check();
   const visibleDoors=[...placedObjects].map(o=>
     interiorVisualImages.get(o.visual?.assetId)).filter(Boolean);
   await waitForSculptVisualSetV1(visibleDoors);
@@ -7815,6 +7851,7 @@ async function awaitSculptPlayArtReady(){
     waitForSculptVisualImageV1(cliffAtlasLoader,{optional:true}),
     waitForSculptVisualImageV1(cliffHDLoader,{optional:true})
   ]);
+  check();
   // navigationBackground already validates the exact terrain, texture,
   // material settings and scale. Do not discard a valid active raster here.
   const rasterStart=performance.now();
@@ -7822,7 +7859,8 @@ async function awaitSculptPlayArtReady(){
   // loading owner. No authored map mutation or second renderer.
   navigationBackground();
   const rasterMs=performance.now()-rasterStart;
-  await prewarmSculptActiveArea();
+  await prewarmSculptActiveArea(signal);
+  check();
   sculptPlayGroundReadiness={areaId:sculptWorldAreaId,materialId:baseId,texture:!!currentTexture,artReadyMs,rasterMs,totalMs:performance.now()-readinessStart};
   scheduleDraw();
   // First final paint is after decoded assets, not before their load callbacks.
@@ -7842,7 +7880,7 @@ function reportScopedPlayZoneLoadingV1(visible){
     sessionId:playOptions.sessionId,visible
   },window.location.origin);
 }
-async function traverseSculptWorldPortal(){
+async function traverseSculptWorldPortal(sourcePoint=null){
   if(sculptPortalLoading||(!sculptPlayActive&&sculptWorldPersistence?.transitioning))return;
   let portal=sculptWorldPortalAtHero();
   if(!portal){
@@ -7866,7 +7904,11 @@ async function traverseSculptWorldPortal(){
   }
   const overlay=sculptPlayActive?$('play-area-loading'):null;
   let crossfade=null;
+  const source=sculptPlayActive?{areaId:sculptWorldAreaId,scene:sculptMountedWorldScene,
+    x:sourcePoint?.x??navActor.x,y:sourcePoint?.y??navActor.y}:null;
+  if(source&&!persistPlayNavigationCheckpoint(source))return;
   sculptPortalLoading=true;
+  try{
   if(overlay){
     overlay.hidden=false;
     reportScopedPlayZoneLoadingV1(true);
@@ -7880,13 +7922,12 @@ async function traverseSculptWorldPortal(){
       const idx=zoneLoadingImages.indexOf(sceneArt);
       const ordered=[...zoneLoadingImages.slice(idx),...zoneLoadingImages.slice(0,idx)];
       if(ordered.length>1)crossfade=mountCaptureLoadingArtCrossfadeV1({
-        host:overlay,images:ordered,documentRef:document,windowRef:window
+        host:overlay,images:ordered,documentRef:window.document,windowRef:window
       });
     }
     // Yield a real painted frame BEFORE the expensive destination mount.
-    await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+    await withSculptReadinessDeadlineV1(()=>new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0))));
   }
-  try{
     let target=sculptWorldDraft.areas.find(a=>a.id===portal.targetAreaId);
     let validatedTargetScene=null;
     try{validatedTargetScene=(sculptPlayActive?sculptNeighborWarmup.get(target,sculptNeighborContext()):null)??sculptWorldAreaScene(target,sculptGraphicContext());}
@@ -7949,7 +7990,11 @@ async function traverseSculptWorldPortal(){
     sculptEncounterController?.resetAnchor();
     navVisualLevel=navHeight();
     centerNavigationCamera();updateNavigationInfo(true);scheduleDraw();
-    if(sculptPlayActive)persistPlayNavigationCheckpoint();
+    if(sculptPlayActive){
+      await withSculptReadinessDeadlineV1(awaitSculptPlayArtReady);
+      if(!persistPlayNavigationCheckpoint({areaId:sculptWorldAreaId,x:navActor.x,y:navActor.y}))
+        throw Error('Arrivée non enregistrée');
+    }
     sculptWorldStatus('Passage franchi : '+sculptWorldArea().label+
       ' · arrivée par Spawn '+portal.targetSpawnId);
     const feedback=$('world-portal-feedback');
@@ -7959,20 +8004,25 @@ async function traverseSculptWorldPortal(){
     feedback.textContent='✓ Arrivée : '+(sculptWorldArea().label??sculptWorldAreaId);
     feedback.dataset.error='false';feedback.hidden=Boolean(sculptPlayActive);
   }catch(error){
+    if(source){
+      try{
+        if(sculptWorldAreaId!==source.areaId||!navigationTesting||!navActor){
+          if(navigationTesting)setNavigationTesting(false);
+          mountWorldSculptArea(source.areaId,source.scene);
+          setNavigationTesting(true);
+        }
+        if(!navActor)throw Error('Acteur source indisponible');
+        navActor.x=source.x;navActor.y=source.y;navActor.moving=false;
+        navKeys.clear();sculptEncounterController?.resetAnchor();navVisualLevel=navHeight();
+        centerNavigationCamera();updateNavigationInfo(true);scheduleDraw();
+      }catch(rollbackError){console.error('Retour source impossible, checkpoint source conservé',rollbackError);}
+    }
     sculptWorldStatus('Passage indisponible : '+error.message,true);
     const feedback=$('world-portal-feedback');
     feedback.textContent='Passage bloqué : '+error.message;
     feedback.dataset.error='true';feedback.hidden=false;
   }finally{
     if(overlay){
-      // On successful Portal navigation, retain the SAME cover until the
-      // destination's native texture and object images have decoded.
-      try{await awaitSculptPlayArtReady();}
-      catch(error){
-        const feedback=$('world-portal-feedback');
-        feedback.textContent='Texture de destination indisponible : '+error.message;
-        feedback.dataset.error='true';feedback.hidden=false;
-      }
       crossfade?.dispose();
       overlay.hidden=true;
       reportScopedPlayZoneLoadingV1(false);
@@ -7980,11 +8030,15 @@ async function traverseSculptWorldPortal(){
     sculptPortalLoading=false;
   }
 }
-function persistPlayNavigationCheckpoint(){
+function persistPlayNavigationCheckpoint(explicitPosition=null){
+  // pagehide receives an Event, not an authorized transition commit.
+  const explicit=explicitPosition&&typeof explicitPosition.areaId==='string';
+  if(sculptPortalLoading&&!explicit)return false;
   if(!sculptPlayActive||!navigationTesting||!navActor||!sculptWorldDraft)return false;
   try{
     const committed=playPositionWriter({
-      currentAreaId:sculptWorldAreaId,x:navActor.x,y:navActor.y
+      currentAreaId:explicit?explicitPosition.areaId:sculptWorldAreaId,
+      x:explicit?explicitPosition.x:navActor.x,y:explicit?explicitPosition.y:navActor.y
     });
     // An opt-in scoped consumer may observe the SAME canonical checkpoint.
     // The notification is never allowed to change the result of a save.
@@ -8139,9 +8193,14 @@ async function installSculptPlayMode(access=sculptWorldAccess){
     if(!navigationTesting||!navActor)
       throw Error('Aucun emplacement de marche praticable dans cette carte.');
     const pending=scopedEncounter?readCombatHandoff(sculptCombatStorage,{sessionId:sculptCombatSessionId}):null;
-    const point={...navActor,x:pending?.returnState.x??checkpoint.x,y:pending?.returnState.y??checkpoint.y};
-    if(isBlocked(navigationWorld(),point,point.x,point.y,undefined,navigationContext()))
-      throw Error('Position sauvegardée bloquée : corrige le Spawn ou la carte dans World Builder.');
+    let point={...navActor,x:pending?.returnState.x??checkpoint.x,y:pending?.returnState.y??checkpoint.y};
+    let recoveredPosition=false;
+    if(isBlocked(navigationWorld(),point,point.x,point.y,undefined,navigationContext())){
+      if(pending)throw Error('Position du combat en attente bloquée : journal conservé.');
+      const fallback=navigationSpawn();
+      if(!fallback)throw Error('Position sauvegardée bloquée : aucun emplacement praticable.');
+      point=fallback;recoveredPosition=true;
+    }
     navActor.x=point.x;navActor.y=point.y;navActor.moving=false;
     navVisualLevel=navHeight();
     centerNavigationCamera();updateNavigationInfo(true);scheduleDraw();
@@ -8234,7 +8293,8 @@ async function installSculptPlayMode(access=sculptWorldAccess){
     });
     // The same native image/cache owner controls readiness. Do not send
     // "play.ready" while terrain, routes or visible object art can still pop in.
-    await awaitSculptPlayArtReady();
+    await withSculptReadinessDeadlineV1(awaitSculptPlayArtReady);
+    if(recoveredPosition&&!persistPlayNavigationCheckpoint())throw Error('Position récupérée non enregistrée');
     requestAnimationFrame(()=>requestAnimationFrame(()=>{
       const cover=$('sculpt-play-boot-mask');
       if(cover)cover.hidden=true;

@@ -36,6 +36,7 @@ export function worldObjectContactShadowV1({kind,width,height,footOffset=0,pitch
  });
 }
 export function drawWorldObjectContactShadowV1(ctx,args){
+ if(args?.lighting?.enabled===false)args={...args,lighting:null};
  const contact=worldObjectContactShadowV1(args);
  if(!contact)return false;
  if(args?.image){
@@ -88,6 +89,7 @@ function drawWorldObjectAmbientContactV1(ctx,args,contact){
  ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,1,0,Math.PI*2);ctx.fill();ctx.restore();
 }
 export function worldObjectShadowProjectionV1({width,height,footOffset=0,pitch=1,shadow=null,lighting=null}={}){
+ if(lighting?.enabled===false)lighting=null;
  if(!Number.isFinite(width)||width<=0||!Number.isFinite(height)||height<=0)return null;
  const settings=normalizeWorldObjectShadowSettingsV1(shadow)??WORLD_OBJECT_SHADOW_DEFAULT_V1;
  return Object.freeze({
