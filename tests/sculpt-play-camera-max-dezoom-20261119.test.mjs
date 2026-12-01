@@ -18,9 +18,9 @@ test('showcase player cannot zoom out farther than 200% while zoom in remains av
 
 test('both wheel and zoom slider clamp in native Tester and Adventure, not in the map editor',()=>{
  assert.match(page,/const requestedZoom=zoom\*\(event\.deltaY>0\?\.90:1\.1\)/);
- assert.match(page,/zoom=navigationTesting\?sculptPlayableCameraZoom\(requestedZoom\):/);
+ assert.match(page,/zoom=navigationTesting\?sculptPlayableCameraZoom\(requestedZoom,sculptMaxDezoom\):/);
  assert.match(page,/Math\.max\(\.32,Math\.min\(2\.4,requestedZoom\)\)/);
- assert.match(page,/zoom=navigationTesting\?sculptPlayableCameraZoom\(desiredZoom\):desiredZoom/);
+ assert.match(page,/zoom=navigationTesting\?sculptPlayableCameraZoom\(desiredZoom,sculptMaxDezoom\):desiredZoom/);
  assert.match(page,/if\(navigationTesting\)\$\('zoom'\)\.value=String\(Math\.round\(zoom\*100\)\)/);
  assert.match(page,/if\(navigationTesting\)centerNavigationCamera\(\)/);
  assert.match(page,/const old=zoom;/);
@@ -33,4 +33,16 @@ test('creator-selected camera angle and initial zoom remain separate and existin
  assert.match(page,/cameraInitialZoomFromAdventurePlayUrlV1\(window\.location\.search\)/);
  assert.match(page,/function navigationCameraZoom\(\)/);
  assert.match(page,/navigation-camera-zoom'\)\.addEventListener\('input'/);
+});
+
+import {cameraMaxDezoomFromAdventurePlayUrlV1} from '../src/play/exploration-creator-camera-v1.js';
+test('adventure limit is scoped, backwards compatible and enforced by native zoom',()=>{
+ for(const limit of [100,150,200,250,300]){
+  const query='?play=1&adventureSession=example&cameraMaxDezoom='+limit;
+  assert.equal(cameraMaxDezoomFromAdventurePlayUrlV1(query),limit);
+  assert.equal(sculptPlayableCameraZoom(.1,limit),100/limit);
+  assert.equal(sculptPlayableCameraZoom(2.4,limit),2.4);
+ }
+ for(const query of ['','?play=1&cameraMaxDezoom=300','?adventureSession=example&cameraMaxDezoom=300','?play=1&adventureSession=example&cameraMaxDezoom=999','?play=1&adventureSession=example&cameraMaxDezoom=155'])assert.equal(cameraMaxDezoomFromAdventurePlayUrlV1(query),200);
+ assert.match(page,/sculptPlayableCameraZoom\(Number\(\$\('navigation-camera-zoom'\)\.value\)\/100\|\|1\.75,sculptMaxDezoom\)/);
 });
