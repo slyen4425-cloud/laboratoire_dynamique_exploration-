@@ -8,6 +8,7 @@ import { once } from 'node:events';
 import {checkSculptWaterPassage} from './check-sculpt-water-passage.mjs';
 import {checkSculptWaterObjectPlacement} from './check-sculpt-water-object-placement.mjs';
 import {checkSculptMotionPerf} from './check-sculpt-motion-perf.mjs';
+import {checkOrganicRockCrestSeams} from './check-organic-rock-crest-seams.mjs';
 
 import {buildLivingWaterAtlases} from './build-living-water-atlases.mjs';
 // The organic shore intentionally changes boundary pixels. Preserve a strict
@@ -231,6 +232,7 @@ try{
   if(!organicGate.active||!organicGate.different||!organicGate.exported||!organicGate.restored||!organicGate.unchanged||!organicGate.disabled)
     throw Error('Organic relief editor preview: '+JSON.stringify(organicGate));
   console.log('Organic relief editor preview GREEN:',JSON.stringify(organicGate));
+  await checkOrganicRockCrestSeams({run});
 
   // A dry north-edge plateau must not square a previously organic hill.
   const northEdgeGate=await run(`(async()=>{

@@ -113,6 +113,13 @@ function pathLoop(ctx,loop,z,strength,pinNorth=false){
   }
   ctx.closePath();
 }
+// A shared cap/wall edge is antialiased twice by Canvas. Two complementary
+// fractional coverages can leak the background between otherwise touching
+// opaque shapes. Give the existing wall a small top underlap behind its cap.
+// Keep the wall foot, contour stations and all logical geometry unchanged.
+// Use the same underlap for the animated-water mask and plane exclusion.
+const ORGANIC_WALL_CREST_UNDERLAP=1.5;
+export function organicWallCrestUnderlap(amount){return amount>0?ORGANIC_WALL_CREST_UNDERLAP:0;}
 function quad(ctx,a,b,top,bottom){ctx.moveTo(a[0],a[1]-top);ctx.lineTo(b[0],b[1]-top);
   ctx.lineTo(b[0],b[1]-bottom);ctx.lineTo(a[0],a[1]-bottom);ctx.closePath();}
 // Presentation-only settings: no terrain mutation or saved schema changes.
@@ -125,6 +132,7 @@ export function drawOrganicPilot(ctx,terrain,{surface,surfaceColor=null,rock,pai
   if(!ground||!wall)throw Error('Canonical textures unavailable');
   if(ground.setTransform&&typeof DOMMatrix!=='undefined')ground.setTransform(new DOMMatrix().scale(.55));
   const strength=amount>0?organic:0;
+  const crestUnderlap=organicWallCrestUnderlap(amount);
   const shade=Math.max(0,Math.min(1,ambient));
   const extent=[-4,-16*rise-4,terrain.width*w+8,terrain.height*h+16*rise+8];
   const edges=p.edges.map(e=>({...e,front:e.b[0]<e.a[0]-1e-8,
@@ -150,10 +158,10 @@ export function drawOrganicPilot(ctx,terrain,{surface,surfaceColor=null,rock,pai
     }
     // One opaque texture pass for the whole visible face union: no internal
     // rock texture borders, no semi-transparent seams between segments.
-    ctx.beginPath();for(const e of front)quad(ctx,e.a,e.b,top,e.lower*rise);
+    ctx.beginPath();for(const e of front)quad(ctx,e.a,e.b,top+crestUnderlap,e.lower*rise);
     ctx.fillStyle=wall;ctx.fill();
     // Remove animated water exactly where the same opaque organic wall hides it.
-    if(occlusionMask){occlusionMask.beginPath();for(const e of front)quad(occlusionMask,e.a,e.b,top,e.lower*rise);occlusionMask.fill();}
+    if(occlusionMask){occlusionMask.beginPath();for(const e of front)quad(occlusionMask,e.a,e.b,top+crestUnderlap,e.lower*rise);occlusionMask.fill();}
     // Shade by normalized height within the full local cliff, not by
     // global Y or intermediate terrace. The gradient follows the edge.
     for(const e of front){
@@ -612,6 +620,7 @@ export function organicWaterPlaneLevel(terrain){
 export function clipOrganicWaterPlane(ctx,terrain,plan,level,{pinNorth=false,includeCells=null,wetBounds=null,...options}={}){
   const {amount,organic}=normalizeReliefSettings(options);
   const strength=amount>0?organic:0,{width:w,height:h,rise}=plan;
+  const crestUnderlap=organicWallCrestUnderlap(amount);
   const plane=level*rise;
   const extent=[-16,-16*rise-32,terrain.width*w+32,terrain.height*h+16*rise+64];
   // Limit costly individual wall clips to the actual projected wet area.
@@ -632,8 +641,8 @@ export function clipOrganicWaterPlane(ctx,terrain,plan,level,{pinNorth=false,inc
     const a=projectedOrganicPoint(e.a,strength,pinNorth),b=projectedOrganicPoint(e.b,strength,pinNorth);
     const top=e.upper*rise,bottom=Math.max(e.lower,level)*rise;
     if(Math.max(a[0],b[0])<minX||Math.min(a[0],b[0])>maxX||
-       Math.max(a[1],b[1])-bottom<minY||Math.min(a[1],b[1])-top>maxY)continue;
-    ctx.beginPath();ctx.rect(...extent);quad(ctx,a,b,top,bottom);ctx.clip('evenodd');
+       Math.max(a[1],b[1])-bottom<minY||Math.min(a[1],b[1])-top-crestUnderlap>maxY)continue;
+    ctx.beginPath();ctx.rect(...extent);quad(ctx,a,b,top+crestUnderlap,bottom);ctx.clip('evenodd');
   }
 }
 
