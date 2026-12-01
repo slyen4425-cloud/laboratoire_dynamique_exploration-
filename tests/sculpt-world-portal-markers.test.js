@@ -82,5 +82,5 @@ test('2.5D editor offers an actual arrival marker and editable Portal label inst
   // Passage piloté par le héros après Collision World, sans clic sur Entrer.
   assert.match(main,/findPortalEnteredDuringMove\(sculptWorldDraft,sculptWorldAreaId/);
   assert.match(main,/if\(autoReady\)queueMicrotask\(\(\)=>\{/);
-  assert.match(main,/void traverseSculptWorldPortal\(\)/);
+  assert.match(main,/void traverseSculptWorldPortal\(\{x:previousX,y:previousY\}\)/);
 });

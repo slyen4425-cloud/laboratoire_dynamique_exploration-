@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 const source=readFileSync(new URL('../src/sculpt-lab-main.js',import.meta.url),'utf8');
-const start=source.indexOf('async function traverseSculptWorldPortal(){');
-const end=source.indexOf('function persistPlayNavigationCheckpoint(){',start);
+const start=source.indexOf('async function traverseSculptWorldPortal(sourcePoint=null){');
+const end=source.indexOf('function persistPlayNavigationCheckpoint(explicitPosition=null){',start);
 const transition=source.slice(start,end);
 
 test('play portal validates the destination before leaving its current world area',()=>{

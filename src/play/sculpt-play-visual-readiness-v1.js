@@ -29,3 +29,18 @@ export function waitForSculptVisualImageV1(image,{optional=false}={}){
 export async function waitForSculptVisualSetV1(images){
  await Promise.all(images.map(image=>waitForSculptVisualImageV1(image)));
 }
+
+// A single bounded readiness operation, never a global repair timer. Late
+// work receives an aborted signal and cannot commit or paint another area.
+export async function withSculptReadinessDeadlineV1(operation,{timeoutMs=15000}={}){
+ const controller=new AbortController();
+ let timer;
+ const deadline=new Promise((_,reject)=>{
+   timer=setTimeout(()=>{
+     const error=new Error('Chargement interrompu : délai dépassé. Réessaie le passage.');
+     controller.abort(error);reject(error);
+   },timeoutMs);
+ });
+ try{return await Promise.race([Promise.resolve().then(()=>operation(controller.signal)),deadline]);}
+ finally{clearTimeout(timer);}
+}
