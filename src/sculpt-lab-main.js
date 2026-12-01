@@ -5855,7 +5855,8 @@ function applyObjectAtCell(cell){
   }
   // Placement and drag use one Scene Preview authoring permission.
   if(!sculptObjectCanOccupyCell(terrain,definitionId,cell.x,cell.y,activeSculptObjectCatalog())){
-    status('Pose refusée : objet indisponible ou emplacement hors carte');return;
+    const kind=activeSculptObjectCatalog().get(definitionId)?.kind;
+    status(['stairs','ramp'].includes(kind)?'Pose refusée : choisir un appui sec pour cet élément de passage':'Pose refusée : objet indisponible ou emplacement hors carte');return;
   }
   const kind=activeSculptObjectCatalog().get(definitionId)?.kind;
   const bridgeMode=kind==='bridge',stairMode=kind==='stairs'||kind==='ramp';

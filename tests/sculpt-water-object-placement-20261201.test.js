@@ -8,10 +8,10 @@ import {objectDefinitionCatalogV1} from '../src/objects/object-definition-catalo
 import {isSculptNavigationBlocked} from '../src/core/sculpt-navigation-collision.js';
 const W=18,H=16;
 const pond=()=>createSculptTerrain({width:W,height:H,levels:Array(W*H).fill(2),waterLevels:Array.from({length:W*H},(_,i)=>i%W>=7&&i%W<=12?5:-1)});
-test('all placeable definitions including waterfalls may occupy wet cells, not outside or unknown IDs',()=>{
+test('ordinary objects and bridges may occupy wet cells; stairs retain dry supports and bounds stay strict',()=>{
  const terrain=pond();
  for(const d of listSculptPlaceableDefinitions()){
-  assert.equal(sculptObjectCanOccupyCell(terrain,d.id,9,8),true,d.id);
+  assert.equal(sculptObjectCanOccupyCell(terrain,d.id,9,8),d.kind!=='stairs',d.id);
   assert.equal(sculptObjectCanOccupyCell(terrain,d.id,1,8),true,d.id);
   assert.equal(sculptObjectCanOccupyCell(terrain,d.id,-1,8),false,d.id);
  }

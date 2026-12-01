@@ -3,7 +3,7 @@ import {normalizeWorldOrganicReliefV1} from './world-organic-relief-v1.js';
 import {normalizeWorldLightingV1} from './world-lighting-v1.js';
 // Prototype-only composition of a canonical sculpt heightfield with standard
 // WorldObject placements. It is NOT a WorldDocument nor a runtime save.
-import {createSculptTerrain,importSculptTerrain,serializeSculptTerrain,appendSculptTerrainRamp} from './sculpt-height-model.js?rev=author-maps-three-v1';
+import {createSculptTerrain,importSculptTerrain,serializeSculptTerrain,sculptWaterAt,appendSculptTerrainRamp} from './sculpt-height-model.js?rev=author-maps-three-v1';
 import {objectDefinitionCatalogV1} from '../objects/object-definition-catalog.js';
 import {createSculptSurface,normalizeSculptSurface} from './sculpt-surface-paint.js';
 import {normalizeTerrainFamilyEncounterConfig} from '../encounters/terrain-family-encounter-config.js';
@@ -89,14 +89,14 @@ function requireAvailablePersonalDefinition(id,catalog){
     throw Error('Ressource graphique personnelle manquante ou non compatible : '+id);
 }
 // One Sculpt authoring policy for BOTH placing and dragging native objects.
-// Authoring accepts any known placeable object inside the terrain, including water.
+// Ordinary objects and bridges can occupy wet cells; stairs and ramps retain their dry-support rule.
 // Collision World alone decides whether an actor may traverse that surface.
 export function sculptObjectCanOccupyCell(terrain,definitionId,col,row,catalog=objectDefinitionCatalogV1){
   if(!terrain||!Number.isInteger(col)||!Number.isInteger(row)||
     col<0||row<0||col>=terrain.width||row>=terrain.height)return false;
   const definition=catalog.get(definitionId);
   if(!isAllowedDefinition(definition))return false;
-  return true;
+  return !['stairs','ramp'].includes(definition.kind)||sculptWaterAt(terrain,col,row)<=0;
 }
 export function sculptPreviewVariants(definitionId,catalog=objectDefinitionCatalogV1){
   const def=catalog.get(definitionId);
