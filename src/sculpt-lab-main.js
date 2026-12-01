@@ -825,7 +825,14 @@ function restoreSculptEncounterPosition(envelope){
   centerNavigationCamera();updateNavigationInfo(true);scheduleDraw();
 }
 function finishSculptEncounter(envelope){
-  if(!releaseSculptEncounter())return;
+  const released=releaseSculptEncounter();
+  if(scopedEncounter?.terminal){
+    setNavigationTesting(false);
+    scopedEncounter.release();
+    status('Partie terminée.');
+    return;
+  }
+  if(!released)return;
   updateNpcInteraction();
   queueMicrotask(()=>{if(navigationTesting)explorationSoundtrack.resume();});
   status('Combat terminé : '+envelope.result.outcome+' · exploration reprise');
@@ -837,6 +844,11 @@ async function commitScopedSculptEncounter(envelope){
   if(receipt?.persisted!==true||receipt.session?.sessionId!==sculptCombatSessionId||
      !receipt.session.processedEncounterKeys?.includes(key))
     throw Error('Le Core Aventure n’a pas confirmé ce combat');
+  if(response.gameOver===true){
+    scopedEncounter.armed=false;
+    scopedEncounter.terminal=true;
+    return receipt;
+  }
   const party=readScopedAdventurePlayingPartyV1(scopedEncounter.context);
   if(!party)throw Error('Équipe Aventure non actualisée');
   restoreSculptEncounterPosition(envelope);
@@ -7997,6 +8009,10 @@ async function recoverScopedSculptEncounter(pending){
     const receipt=await commitScopedSculptEncounter(pending);
     if(!consumeCombatResult(sculptCombatStorage,{sessionId:sculptCombatSessionId,receipt}))
       throw Error('Le journal du combat en attente n’a pas été acquitté');
+    if(scopedEncounter.terminal){
+      finishSculptEncounter(pending);
+      return;
+    }
     status('Résultat du combat récupéré · exploration reprise');
     return;
   }
@@ -8094,6 +8110,7 @@ async function installSculptPlayMode(access=sculptWorldAccess){
     navVisualLevel=navHeight();
     centerNavigationCamera();updateNavigationInfo(true);scheduleDraw();
     if(pending)await recoverScopedSculptEncounter(pending);
+    if(scopedEncounter?.terminal)return;
     if(scopedEncounter)scopedEncounter.armed=true;
     // C4: only Exploration renders the guests. The Capture parent can
     // notify this same-origin window of RLS-verified visual positions.
