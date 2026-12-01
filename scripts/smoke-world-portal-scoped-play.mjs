@@ -217,6 +217,35 @@ try{
  if(exceptions.some(x=>/ReferenceError|TypeError|is not defined/.test(x)))
   throw Error('Browser runtime exception '+JSON.stringify(exceptions));
  console.log('GREEN Chromium scoped Jouer two-way Portal traversal',JSON.stringify({from:fixture.from,to:crossed.probe.areaId,back:back.probe.areaId}));
+ // Inject a hung native image decode only in the destination, after the
+ // ordinary two-way smoke and all cache metrics. No alternate portal owner.
+ if(!preloadAudit&&!groundAudit&&!maxGround){
+  const keyName='gensrpg.exploration.play.navigation.v1:'+sessionId;
+  await evaluate(`(()=>{const original=HTMLImageElement.prototype.decode;
+   window.__restorePortalDecode=()=>{HTMLImageElement.prototype.decode=original;};
+   window.__hungPortalDecodeCount=0;
+   HTMLImageElement.prototype.decode=function(){
+    if(window.__sculptPlayProbe()?.areaId===${JSON.stringify(fixture.to)}){
+     window.__hungPortalDecodeCount++;return new Promise(()=>{});
+    }
+    return original.call(this);
+   };return true;})()`);
+  const key={key:'d',code:'KeyD',windowsVirtualKeyCode:68,nativeVirtualKeyCode:68};
+  await evaluate("document.activeElement?.blur()");
+  await send('Input.dispatchKeyEvent',{...key,type:'keyDown'});
+  try{
+   await waitFor(`(()=>{const p=window.__sculptPlayProbe?.();const saved=JSON.parse(localStorage.getItem(${JSON.stringify(keyName)}));
+    return p?.areaId===${JSON.stringify(fixture.to)}&&window.__hungPortalDecodeCount>0&&saved?.currentAreaId===${JSON.stringify(fixture.from)};})()`,'uncommitted destination with stalled native image');
+  }finally{await send('Input.dispatchKeyEvent',{...key,type:'keyUp'});}
+  try{
+   await waitFor(`(()=>{const p=window.__sculptPlayProbe?.(),saved=JSON.parse(localStorage.getItem(${JSON.stringify(keyName)})),feedback=document.getElementById('world-portal-feedback');
+    return p?.areaId===${JSON.stringify(fixture.from)}&&p?.playing&&saved?.currentAreaId===p.areaId&&document.getElementById('play-area-loading').hidden&&feedback.dataset.error==='true'&&/délai dépassé/.test(feedback.textContent);})()`,'deadline rollback and intact source checkpoint',150);
+  }finally{await evaluate("window.__restorePortalDecode?.();true");}
+  await walkTo(fixture.to);
+  await waitFor(coverReady(),'retry after interrupted destination');
+  console.log('GREEN Chromium stalled destination rolls back and retry commits');
+ }
+
  if(preloadAudit){
   for(const sample of [initialFrames,portalFrames]){
    if(sample.cache.invalidations!==sample.before.invalidations)throw Error('Decor cache invalidated during motion '+JSON.stringify(sample));
