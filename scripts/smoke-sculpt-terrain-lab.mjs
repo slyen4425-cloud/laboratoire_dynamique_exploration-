@@ -4881,23 +4881,28 @@ try{
     el('organic-relief-preset').dispatchEvent(new Event('change',{bubbles:true}));
     el('edge').value='0';el('edge').dispatchEvent(new Event('input',{bubbles:true}));
     el('target').value='6';el('target').dispatchEvent(new Event('input',{bubbles:true}));
-    const rect=el('sculpt-canvas').getBoundingClientRect();
+    const previousScrollY=scrollY;
+    const canvas=el('sculpt-canvas');
+    canvas.scrollIntoView({block:'center',behavior:'instant'});
+    const rect=canvas.getBoundingClientRect();
     const world=window.__sculptWorldProbe();
     // Choose an actual central logical cell via the real inverse camera.
     let point=null,best=Infinity;
     for(let y=rect.top+10;y<rect.bottom-10;y+=10)
       for(let x=rect.left+10;x<rect.right-10;x+=10){
+        if(document.elementFromPoint(x,y)!==canvas)continue;
         const cell=window.__sculptLabProbe({x,y}).probedCell;
         if(!cell)continue;
         const score=Math.abs(cell.x-world.terrainWidth/2)+Math.abs(cell.y-world.terrainHeight/2);
         if(score<best){best=score;point={x:Math.round(x),y:Math.round(y)};}
       }
-    return {point,before:p.highestLevel,best,previousPrecision,kind:world.areaKind};
+    return {point,before:p.highestLevel,best,previousPrecision,previousScrollY,kind:world.areaKind};
   })()`);
   if(scopedSetup.kind!=='exterior'||!scopedSetup.point||scopedSetup.best>4)throw Error('Organic WorldArea center unavailable '+JSON.stringify(scopedSetup));
   await send('Input.dispatchMouseEvent',{type:'mouseMoved',...scopedSetup.point});
   await send('Input.dispatchMouseEvent',{type:'mousePressed',...scopedSetup.point,button:'left',clickCount:1});
   await send('Input.dispatchMouseEvent',{type:'mouseReleased',...scopedSetup.point,button:'left',clickCount:1});
+  await run('window.scrollTo(0,'+scopedSetup.previousScrollY+')');
   await sleep(180);
   const scopedRelief=await run(`(()=>{
     const p=window.__sculptLabProbe();return {world:window.__sculptWorldProbe().editable,
