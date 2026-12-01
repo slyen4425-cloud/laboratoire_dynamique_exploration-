@@ -5,6 +5,8 @@
 
 - Raccord main be0072c5f06de0b7d07b370a9a1e2240c701e029 : lot dézoom #610 conservé sans changement ; test WorldArea de publication attend deux frames de layout et échantillonne la zone visible réelle, diagnostic ajouté (aucun critère réduit). Cause du blocage exact encore à confirmer sur CI Pages.
 
+- Reprise : CI c9e5611 (46736724684, 46736724608, 46736724597) verte, déploiement PR sauté. Audit du renderer : le masque evenodd des intérieurs polygonaux conservait le bleu #17232b, indépendamment du cache ciel noir. Correction ciblée en noir, test sentinelle du masque canonique ; géométrie, caméra et extérieur inchangés. Nouvelle CI exacte requise, recette visuelle mobile encore non acquise.
+
 # 2026-12-01 — Limite de dézoom par partie (NON GREEN)
 - START c8b3940f21cace10d8d1b16c38716803ddc7cbb6 ; branche work/exploration-adventure-max-dezoom-20261201 ; checkpoint dédié. Le propriétaire natif Camera conserve la projection, reçoit une préférence Adventure via URL uniquement en mode play avec session. 100 à 300 % par 10, défaut historique 200 %. Molette, slider et HUD bornés ; édition libre, aucune modification terrain, collision, sauvegardes ou assets. Test de compatibilité et de bornes, CI exacte et preuve navigateur/publication nécessaires avant adoption Capture. PR #609 et autres lots préservés.
 
