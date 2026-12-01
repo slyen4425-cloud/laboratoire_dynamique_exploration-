@@ -1690,7 +1690,7 @@ function draw(){
       ctx.save();
       if(navigationTesting)ctx.transform(1,view.shear,0,view.pitch,0,0);
       const poly=worldAreaBoundaryPoints(boundaryArea);
-      ctx.save();ctx.fillStyle='#17232b';ctx.beginPath();
+      ctx.save();ctx.fillStyle='#000000';ctx.beginPath();
       ctx.rect(-2000,-2000,terrain.width*28+4000,terrain.height*21+4000);
       for(let i=0;i<poly.length;i++){
         const p=poly[i];if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);
