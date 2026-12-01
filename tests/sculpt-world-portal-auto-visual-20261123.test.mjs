@@ -85,7 +85,7 @@ test('one existing waypoint UI exposes visibility and official material selectio
  }
  assert.match(script,/findPortalEnteredDuringMove\(sculptWorldDraft,sculptWorldAreaId/);
  assert.match(script,/if\(autoReady\)queueMicrotask\(\(\)=>\{/);
-  assert.match(script,/void traverseSculptWorldPortal\(\)/);
+  assert.match(script,/void traverseSculptWorldPortal\(\{x:previousX,y:previousY\}\)/);
  assert.match(script,/if\(sculptPortalLoading\)/);
  assert.match(script,/setSculptWorldPortalAppearance\(sculptWorldDraft/);
  assert.match(script,/showHidden:!navigationTesting/);
