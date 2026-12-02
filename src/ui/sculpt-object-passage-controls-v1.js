@@ -34,11 +34,13 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
   for(const name of ['a','b']){const p=draft[name],x=rect.x+p.x*rect.w,y=rect.y+p.y*rect.h;
    ctx.fillStyle='#ffe27a';ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.fill();
    ctx.fillStyle='#222';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(name.toUpperCase(),x,y);}
-  q('width').value=String(Math.round(draft.width*100));q('undo').disabled=!history.length;q('redo').disabled=!redo.length;
+  q('width').value=String(Math.round(draft.width*100));q('occlusion-mode').value=draft.occlusionMode;
+  q('undo').disabled=!history.length;q('redo').disabled=!redo.length;
  }
  function checkpoint(){history.push(copy(draft));if(history.length>30)history.shift();redo=[];}
  function paint(p){
   const tool=q('tool').value;
+  if(tool==='occlusion')draft.occlusionMode='painted';
   if(tool==='a'||tool==='b'){draft[tool]={x:p.x,y:p.y};return;}
   const radius=Number(q('brush').value)||1,cx=Math.floor(p.x*N),cy=Math.floor(p.y*N);
   const rows=draft.rows.map(s=>s.split(''));
@@ -67,6 +69,7 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
  q('undo').addEventListener('click',()=>{if(history.length){redo.push(copy(draft));draft=history.pop();redraw();}});
  q('redo').addEventListener('click',()=>{if(redo.length){history.push(copy(draft));draft=redo.pop();redraw();}});
  q('width').addEventListener('change',()=>{if(!draft)return;checkpoint();draft.width=Number(q('width').value)/100;redraw();});
+ q('occlusion-mode').addEventListener('change',()=>{if(!draft)return;checkpoint();draft.occlusionMode=q('occlusion-mode').value;redraw();});
  q('clear').addEventListener('click',()=>{if(!draft)return;checkpoint();draft.rows=Array(N).fill('0'.repeat(N));redraw();});
  q('open').addEventListener('click',async()=>{
   const o=current();if(!compatible(o))return;

@@ -79,7 +79,7 @@ import {drawWorldObjectContactShadowV1} from './render/world-object-renderer.js'
 import {createSculptStaticVisualBoundsCacheV1,sculptStaticVisualOutsideV1} from './render/sculpt-static-visual-bounds-v1.js';
 import {createSculptStaticSpriteCacheV1} from './render/sculpt-static-sprite-cache-v1.js';
 import {mountSculptObjectPassageControlsV1} from './ui/sculpt-object-passage-controls-v1.js';
-import {compileObjectPassageProfileV1} from './world/world-object-passage-profile-v1.js';
+import {sculptPassageForegroundRegionsV1} from './render/sculpt-object-passage-foreground-v1.js';
 import {worldObjectDrawDepthV1} from './render/world-object-depth-v1.js';
 import {createSculptDecorPortionCacheV1,sculptDecorPortionsActiveV1} from './render/sculpt-decor-portion-cache-v1.js?rev=object-depth-20261202';
 import {normalizeWorldLightingV1,WORLD_LIGHTING_DEFAULT_V1,WORLD_FOG_DEFAULT_V1} from './world/world-lighting-v1.js';
@@ -283,6 +283,7 @@ let spherePreviewDismissed=false;
 let editorKind='ground',lastGroundMode='dig',lastWaterMode='water-fill';
 let precisionCell=null,precisionDragging=false;
 let nativeFullscreenEntered=false;
+let objectPassageControls=null;
 let objectEditing=false,waypointsEditing=false,placedObjects=Object.freeze([]),objectHistory=[],objectRedo=[];
 let stairTraceMode=false,stairTraceOwnerId=null,stairTraceStart=null,stairTraceGesture=null;
  // A standalone Sculpt preview can export the same official profile format;
@@ -1767,7 +1768,7 @@ function draw(){
     if(deckBridge)drawPreviewObject(deckBridge);
     drawNavigationActor();
     if(deckBridge)drawPreviewObject(deckBridge,{foregroundRailOnly:true});
-    if(activeStair?.passageProfile)drawPreviewObject(activeStair,{foregroundRailOnly:true});
+    if(activeStair?.passageProfile?.occlusionMode==='painted')drawPreviewObject(activeStair,{foregroundRailOnly:true});
     // Ground-level traffic is physically BELOW the entire bridge, not just
     // behind its low front rail. Do not promote it to the deck in the renderer.
     if(underBridge)drawPreviewObject(underBridge);
@@ -4466,10 +4467,9 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
   if(perspectiveStairArt)ctx.translate(-rect.stairArtFootOffsetX,
     rect.stairArtFootOffsetY);
   if(foregroundRailOnly){
-    const custom=compileObjectPassageProfileV1(object.passageProfile);
-    if(object.kind!=='bridge'&&!custom){ctx.restore();return;}
-    const regions=custom?custom.occlusion.map(r=>({x:-width/2+r.x*width,y:-height+artShift+r.y*height,width:r.width*width,height:r.height*height})):
-      sculptBridgeForegroundRegions(rect,artShift,object);
+    const custom=sculptPassageForegroundRegionsV1(rect,artShift,object.passageProfile);
+    if(object.kind!=='bridge'&&custom===null){ctx.restore();return;}
+    const regions=custom??sculptBridgeForegroundRegions(rect,artShift,object);
     // One foreground path: vertical variants expose only their lateral
     // handrails; never repaint centre planks over a bridge-mounted actor.
     if(!regions.length){ctx.restore();return;}
@@ -4778,7 +4778,6 @@ function refreshSelectedObjectShadowControlsV1(selected){
  $('object-shadow-summary').textContent=(model?'Modèle · ':'')+(shadow?'Personnalisée':(!model&&modelValue?'Héritée du modèle':'Auto'));
  updateShadowModelHistoryButtons();
 }
-let objectPassageControls=null;
 function syncObjectSelectedControls(){
   const selected=placedObjects.find(o=>o.id===objectSelectedId);
   objectPassageControls?.sync();

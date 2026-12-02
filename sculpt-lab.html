@@ -1733,6 +1733,7 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
    <label>Taille <input type="range" min="1" max="6" step="1" value="2" data-passage="brush"></label>
    <canvas width="640" height="420" data-passage="canvas" style="width:100%;height:auto;touch-action:none;background:#142b31;border:1px solid #69958e"></canvas>
    <label>Largeur du passage sur l’image (%) <input type="range" min="5" max="100" step="1" value="35" data-passage="width"></label>
+   <label>Masquage <select data-passage="occlusion-mode"><option value="auto">Automatique (natif)</option><option value="painted">Personnalisé (bleu, même vide)</option></select></label>
    <small>Les hauteurs réelles des rives ou des niveaux restent automatiques. Si du vert est peint, le héros reste dans cette zone du passage natif. Le bleu masque seulement les pixels du sprite.</small>
    <div><button type="button" data-passage="undo">Annuler</button><button type="button" data-passage="redo">Rétablir</button><button type="button" data-passage="clear">Effacer les masques</button></div>
    <button type="button" data-passage="save">Enregistrer le profil</button><button type="button" data-passage="cancel">Fermer sans enregistrer</button>

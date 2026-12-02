@@ -415,9 +415,9 @@ export function sculptNavigationRoute({
       const inside=sculptStairAt(stairCorridors,x,y,radius);
       const active=stairId?stairCorridors.find(stair=>stair.id===stairId):null;
       if(active){
+        if(sculptPassageMaskBlocksV1(stairs.find(o=>o.id===stairId),active,x,y,radius,previousX,previousY))
+          return reject(Object.freeze({kind:'object-passage-mask',id:stairId}));
         if(inside?.id===stairId){
-          if(sculptPassageMaskBlocksV1(stairs.find(o=>o.id===stairId),inside,x,y,radius))
-            return reject(Object.freeze({kind:'object-passage-mask',id:stairId}));
           stairStep=true;
         }else{
           const from=sculptStairLocal(active,previousX,previousY);
@@ -443,7 +443,7 @@ export function sculptNavigationRoute({
           previous.level===inside.topLevel;
         if(!fromFoot&&!fromHead)
           return reject(Object.freeze({kind:'stair-edge',id:inside.id}));
-        if(sculptPassageMaskBlocksV1(stairs.find(o=>o.id===inside.id),inside,x,y,radius))
+        if(sculptPassageMaskBlocksV1(stairs.find(o=>o.id===inside.id),inside,x,y,radius,previousX,previousY))
           return reject(Object.freeze({kind:'object-passage-mask',id:inside.id}));
         stairId=inside.id;stairStep=true;
       }
@@ -453,6 +453,8 @@ export function sculptNavigationRoute({
       if(bridgeId&&candidate?.bridge.id!==bridgeId){
         const active=bridgeCarrier(bridges,bridgeId);
         const corridor=active?.corridor;
+        if(active&&sculptPassageMaskBlocksV1(active.bridge,corridor,x,y,radius,previousX,previousY))
+          return reject(Object.freeze({kind:'object-passage-mask',id:bridgeId}));
         // No step off the side rail, no leap down from the deck and no
         // transition to a second bridge without touching real dry land.
         const properExit=corridor&&bridgeEndGate(corridor,x,y,radius,
@@ -483,7 +485,7 @@ export function sculptNavigationRoute({
           bridgeId=candidate.bridge.id;
       }
       const supportedBridgeStep=!!bridgeId&&candidate?.bridge.id===bridgeId;
-      if(supportedBridgeStep&&sculptPassageMaskBlocksV1(candidate.bridge,candidate.corridor,x,y,radius))
+      if(supportedBridgeStep&&sculptPassageMaskBlocksV1(candidate.bridge,candidate.corridor,x,y,radius,previousX,previousY))
         return reject(Object.freeze({kind:'object-passage-mask',id:bridgeId}));
       if((stairStep||stairExit)&&!supportedBridgeStep){
         // Allow exactly this validated corridor to cross an abrupt height
