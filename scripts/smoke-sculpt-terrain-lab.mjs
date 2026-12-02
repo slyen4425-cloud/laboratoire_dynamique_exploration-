@@ -2106,16 +2106,26 @@ try{
     if(q('section-index').options.length!==2)throw Error('Section undo failed');
     q('redo').click();
     if(q('section-index').options.length!==3)throw Error('Section redo failed');
+    q('section-index').value='1';q('section-index').dispatchEvent(new Event('change',{bubbles:true}));
+    q('section-position').value='45';q('section-position').dispatchEvent(new Event('change',{bubbles:true}));
+    q('physical-enable').click();
+    if(q('physical-settings').hidden)throw Error('Physical controls hidden');
+    q('physical-left').value='-100';q('physical-left').dispatchEvent(new Event('change',{bubbles:true}));
+    q('physical-right').value='80';q('physical-right').dispatchEvent(new Event('change',{bubbles:true}));
+    const physicalPng=q('physical-preview').toDataURL('image/png').split(',')[1];
     const png=q('canvas').toDataURL('image/png').split(',')[1];
     q('save').click();
     const read=()=>{document.querySelector('#scene-export').click();return JSON.parse(document.querySelector('#json').value).objects.find(o=>o.id===${JSON.stringify(passageOpen.selected)})?.overrides?.passageProfiles;};
     const saved=read();document.querySelector('#object-undo').click();const undo=read()??null;root.open=false;
-    return {saved,undo,png};
+    return {saved,undo,png,physicalPng};
   })()`);
-  if(multipoint.saved?.[0]?.version!==2||multipoint.saved[0].sections.length!==3||multipoint.undo!==null)
-    throw Error('Native multipoint export / undo failed: '+JSON.stringify({...multipoint,png:undefined}));
+  if(multipoint.saved?.[0]?.version!==2||multipoint.saved[0].sections.length!==3||multipoint.undo!==null||
+    multipoint.saved[0].sections[1].t!==.45||multipoint.saved[0].sections[1].support?.left!==-1||
+    multipoint.saved[0].sections[1].support?.right!==.8)
+    throw Error('Native multipoint export / undo failed: '+JSON.stringify({...multipoint,png:undefined,physicalPng:undefined}));
   await writeFile('artifacts/object-passage-multipoint.png',Buffer.from(multipoint.png,'base64'));
-  console.log('Native multipoint section insertion / undo / redo / export GREEN');
+  await writeFile('artifacts/object-passage-physical.png',Buffer.from(multipoint.physicalPng,'base64'));
+  console.log('Native multipoint section insertion / undo / redo / export and physical width GREEN');
   // Any placement, even a bridge, owns its own interaction. Exercise the
   // actual inspector and export, then undo to preserve this regression fixture.
   const interaction=await run(`(()=>{

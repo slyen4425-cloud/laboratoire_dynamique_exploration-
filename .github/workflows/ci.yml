@@ -112,6 +112,7 @@ jobs:
             artifacts/object-passage-before.png
             artifacts/object-passage-painted.png
             artifacts/object-passage-multipoint.png
+            artifacts/object-passage-physical.png
             artifacts/object-passage-mobile-review.html
           if-no-files-found: error
           retention-days: 14
