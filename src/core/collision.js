@@ -1,8 +1,9 @@
+import {circleIntersectsWorldObjectObstacleV1} from './world-object-contact-mask-v1.js';
 import {interiorWallBlocksCircle} from '../world/interior-wall-model.js';
 import {
   bridgeTraversalRect,
   worldObjectObstacleRect
-} from '../world/world-object-model.js?rev=collision-boundary-worldobject-obstacles-v1-r2&bridge-axis-v55-deck-v70-rails-v71';
+} from '../world/world-object-model.js?rev=collision-boundary-worldobject-obstacles-v1-r2&bridge-axis-v55-deck-v70-rails-v71-contact-mask-20261202';
 import {
   resolveWorldObjectPlacements
 } from '../world/world-object-placement-model.js?rev=collision-boundary-worldobject-obstacles-v1-r2&bridge-axis-v55-deck-v70-rails-v71';
@@ -69,10 +70,10 @@ export function createWorldObjectCollisionCacheV1(){
       // and entries are frozen by normalizeWorldObjectPlacements.
       if(!Array.isArray(placements)||!Object.isFrozen(placements))
         return resolveWorldObjectPlacements(placements,definitions).some(o=>{
-          const r=worldObjectObstacleRect(o);return r&&circleIntersectsOrientedRect(x,y,radius,r);
+          const r=worldObjectObstacleRect(o);return r&&circleIntersectsWorldObjectObstacleV1(x,y,radius,r);
         });
       prepare(placements,definitions);
-      const hit=r=>circleIntersectsOrientedRect(x,y,radius,r);
+      const hit=r=>circleIntersectsWorldObjectObstacleV1(x,y,radius,r);
       const radiusAbs=Math.abs(radius);
       const x0=Math.floor((x-radiusAbs-COLLISION_EPSILON)/size),x1=Math.floor((x+radiusAbs+COLLISION_EPSILON)/size);
       const y0=Math.floor((y-radiusAbs-COLLISION_EPSILON)/size),y1=Math.floor((y+radiusAbs+COLLISION_EPSILON)/size);
@@ -141,7 +142,7 @@ export function isBlocked(
   }else{
     for(const object of resolveWorldObjectPlacements(placements,catalog)){
       const obstacle=worldObjectObstacleRect(object);
-      if(obstacle&&circleIntersectsOrientedRect(x,y,entity.radius,obstacle))return true;
+      if(obstacle&&circleIntersectsWorldObjectObstacleV1(x,y,entity.radius,obstacle))return true;
     }
   }
 
