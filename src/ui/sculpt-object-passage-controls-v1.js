@@ -4,7 +4,7 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
  if(!root)return null;
  const q=id=>root.querySelector('[data-passage="'+id+'"]');
  const dialog=q('dialog'),canvas=q('canvas'),ctx=canvas.getContext('2d');
- let selection=null,draft=null,art=null,rect=null,stroke=null,history=[],redo=[],token=0;
+ let selection=null,draft=null,art=null,rect=null,stroke=null,history=[],redo=[],token=0,sectionIndex=0;
  const copy=p=>JSON.parse(JSON.stringify(p));
  const key=o=>o&&o.id+'|'+o.visual?.assetId;
  const compatible=o=>!!o&&['bridge','stairs'].includes(o.kind)&&!assetFor(o.visual?.assetId)?.animation;
@@ -35,6 +35,38 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
     else ctx.fillRect(left,top,cw,ch);
    }
   }
+  const multi=draft.version===2;
+  q('mode').value=multi?'sections':'simple';
+  q('section-controls').hidden=!multi;
+  q('width').disabled=multi;
+  for(const opt of q('tool').options){
+   if(['a','b'].includes(opt.value))opt.disabled=multi;
+   if(['left','right'].includes(opt.value))opt.disabled=!multi;
+  }
+  if(q('tool').selectedOptions[0]?.disabled)q('tool').value='walk';
+  if(multi){
+   sectionIndex=Math.min(sectionIndex,draft.sections.length-1);
+   const select=q('section-index');
+   select.replaceChildren(...draft.sections.map((s,i)=>new Option((i===0?'Entrée':i===draft.sections.length-1?'Sortie':'Section '+(i+1))+' · '+Math.round(s.t*100)+' %',String(i))));
+   select.value=String(sectionIndex);
+   q('section-add').disabled=draft.sections.length>=12;
+   q('section-remove').disabled=sectionIndex===0||sectionIndex===draft.sections.length-1;
+   const at=p=>({x:rect.x+p.x*rect.w,y:rect.y+p.y*rect.h});
+   const line=(points,closed=false)=>{
+    ctx.beginPath();points.map(at).forEach((p,i)=>ctx[i?'lineTo':'moveTo'](p.x,p.y));
+    if(closed)ctx.closePath();ctx.stroke();
+   };
+   ctx.save();ctx.strokeStyle='#ffe27a';ctx.lineWidth=2;
+   line([...draft.sections.map(s=>s.left),...draft.sections.slice().reverse().map(s=>s.right)],true);
+   for(const [i,s] of draft.sections.entries()){
+    ctx.strokeStyle=i===sectionIndex?'#fff':'#ffe27a';ctx.setLineDash([5,4]);line([s.left,s.right]);ctx.setLineDash([]);
+    for(const [side,p] of [['G',s.left],['D',s.right]]){
+     const a=at(p);ctx.fillStyle=i===sectionIndex?'#fff':'#ffe27a';ctx.beginPath();ctx.arc(a.x,a.y,i===sectionIndex?9:6,0,Math.PI*2);ctx.fill();
+     ctx.fillStyle='#222';ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(i+1)+side,a.x,a.y);
+    }
+   }
+   ctx.restore();
+  }else{
   const dx=draft.b.x-draft.a.x,dy=draft.b.y-draft.a.y,len=Math.hypot(dx,dy)||1;
   const ox=-dy/len*draft.width/2,oy=dx/len*draft.width/2;
   const corners=[{x:draft.a.x+ox,y:draft.a.y+oy},{x:draft.b.x+ox,y:draft.b.y+oy},
@@ -48,6 +80,7 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
   for(const name of ['a','b']){const p=draft[name],x=rect.x+p.x*rect.w,y=rect.y+p.y*rect.h;
    ctx.fillStyle='#ffe27a';ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.fill();
    ctx.fillStyle='#222';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(name.toUpperCase(),x,y);}
+  }
   q('width').value=String(Math.round(draft.width*100));q('occlusion-mode').value=draft.occlusionMode;
   q('undo').disabled=!history.length;q('redo').disabled=!redo.length;
  }
@@ -56,6 +89,7 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
   const tool=q('tool').value;
   if(tool==='occlusion')draft.occlusionMode='painted';
   if(tool==='a'||tool==='b'){draft[tool]={x:p.x,y:p.y};return;}
+  if(draft.version===2&&['left','right'].includes(tool)){draft.sections[sectionIndex][tool]={x:p.x,y:p.y};return;}
   const radius=Number(q('brush').value)||1,cx=Math.floor(p.x*N),cy=Math.floor(p.y*N);
   const rows=draft.rows.map(s=>s.split(''));
   for(let y=Math.max(0,cy-radius+1);y<=Math.min(N-1,cy+radius-1);y++)
@@ -75,11 +109,40 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
  }
  canvas.addEventListener('pointerdown',e=>{if(!draft||stroke!==null)return;const p=point(e);if(!p)return;e.preventDefault();canvas.setPointerCapture(e.pointerId);checkpoint();stroke={id:e.pointerId,p};paint(p);redraw();});
  canvas.addEventListener('pointermove',e=>{if(stroke?.id!==e.pointerId||!draft)return;const p=point(e);if(!p)return;
-  if(['a','b'].includes(q('tool').value))return;
+  if(['a','b','left','right'].includes(q('tool').value)){paint(p);stroke.p=p;redraw();return;}
   const a=stroke.p,steps=Math.max(1,Math.ceil(Math.hypot(p.x-a.x,p.y-a.y)*N*2));
   for(let i=1;i<=steps;i++)paint({x:a.x+(p.x-a.x)*i/steps,y:a.y+(p.y-a.y)*i/steps});
   stroke.p=p;redraw();});
  for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(stroke?.id===e.pointerId)stroke=null;});
+ q('mode').addEventListener('change',()=>{
+  if(!draft)return;
+  const want=q('mode').value==='sections';
+  if(want===(draft.version===2))return;
+  checkpoint();
+  if(want){
+   const dx=draft.b.x-draft.a.x,dy=draft.b.y-draft.a.y,len=Math.hypot(dx,dy)||1;
+   const ox=-dy/len*draft.width/2,oy=dx/len*draft.width/2,clamp=v=>Math.max(0,Math.min(1,v));
+   draft.sections=[draft.a,draft.b].map((p,t)=>({t,left:{x:clamp(p.x-ox),y:clamp(p.y-oy)},right:{x:clamp(p.x+ox),y:clamp(p.y+oy)}}));
+   draft.version=2;sectionIndex=0;q('tool').value='left';
+  }else{
+   const mid=s=>({x:(s.left.x+s.right.x)/2,y:(s.left.y+s.right.y)/2});
+   draft.a=mid(draft.sections[0]);draft.b=mid(draft.sections.at(-1));delete draft.sections;draft.version=1;q('tool').value='a';
+  }
+  redraw();
+ });
+ q('section-index').addEventListener('change',()=>{sectionIndex=Number(q('section-index').value);redraw();});
+ q('section-add').addEventListener('click',()=>{
+  if(draft?.version!==2||draft.sections.length>=12)return;
+  const i=Math.min(sectionIndex,draft.sections.length-2),a=draft.sections[i],b=draft.sections[i+1];
+  if(b.t-a.t<.03)return;
+  const mid=(p,q)=>({x:(p.x+q.x)/2,y:(p.y+q.y)/2});
+  checkpoint();draft.sections.splice(i+1,0,{t:(a.t+b.t)/2,left:mid(a.left,b.left),right:mid(a.right,b.right)});
+  sectionIndex=i+1;redraw();
+ });
+ q('section-remove').addEventListener('click',()=>{
+  if(draft?.version!==2||sectionIndex===0||sectionIndex===draft.sections.length-1)return;
+  checkpoint();draft.sections.splice(sectionIndex,1);sectionIndex--;redraw();
+ });
  q('undo').addEventListener('click',()=>{if(history.length){redo.push(copy(draft));draft=history.pop();redraw();}});
  q('redo').addEventListener('click',()=>{if(redo.length){history.push(copy(draft));draft=redo.pop();redraw();}});
  q('width').addEventListener('change',()=>{if(!draft)return;checkpoint();draft.width=Number(q('width').value)/100;redraw();});
@@ -88,7 +151,7 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
  q('open').addEventListener('click',async()=>{
   const o=current();if(!compatible(o))return;
   const mine=++token;selection=key(o);history=[];redo=[];rect=null;art=null;
-  draft=copy(o.passageProfile??blankObjectPassageProfileV1(o.visual.assetId,{vertical:o.visual.bridgeArtOrientation==='vertical'||o.visual.assetId.includes('.vertical.'),stairs:o.kind==='stairs'}));
+  sectionIndex=0;draft=copy(o.passageProfile??blankObjectPassageProfileV1(o.visual.assetId,{vertical:o.visual.bridgeArtOrientation==='vertical'||o.visual.assetId.includes('.vertical.'),stairs:o.kind==='stairs'}));
   dialog.hidden=false;q('save').disabled=true;q('status').textContent='Chargement du sprite…';
   let img=imageFor(o.visual.assetId);
   try{if(img?.decode)await img.decode();}catch{}
@@ -101,7 +164,7 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
  function commit(remove=false){
   const o=current(),placed=getSelected();if(!compatible(o)||!placed||(selection&&key(o)!==selection))return;
   const p=remove?null:normalizeObjectPassageProfileV1(draft);
-  if(!remove&&!p){q('status').textContent='A et B doivent être distincts ; vérifie les réglages.';return;}
+  if(!remove&&!p){q('status').textContent=draft?.version===2?'Sections invalides : conserve leur ordre et évite les croisements.':'A et B doivent être distincts ; vérifie les réglages.';return;}
   const old=placed.overrides?.passageProfiles??[];
   const next=old.filter(v=>v.assetId!==o.visual.assetId);
   if(p&&next.length>=16){q('status').textContent='Limite de 16 variantes configurées.';return;}

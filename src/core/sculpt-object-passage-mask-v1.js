@@ -28,6 +28,70 @@ function clipCorridor(a,b,length,width,r){
  const at=t=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
  return [at(clamp(lo,0,1)),at(clamp(hi,0,1))];
 }
+// Clip an image-space triangle against a mask cell, then map its vertices
+// back into normalized support coordinates. The cache owns derived geometry,
+// not navigation state; the native corridor and radius remain authoritative.
+const sectionGeometryCache=new WeakMap();
+function clipCell(poly,axis,bound,sign){
+ const out=[];
+ for(let i=0;i<poly.length;i++){
+  const a=poly[i],b=poly[(i+1)%poly.length],da=sign*(a[axis]-bound),db=sign*(b[axis]-bound);
+  if(da>=0)out.push(a);
+  if((da<0)!==(db<0)){const t=da/(da-db);out.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});}
+ }
+ return out;
+}
+function sectionMaskPolygons(profile,compiled){
+ if(sectionGeometryCache.has(profile))return sectionGeometryCache.get(profile);
+ const polygons=[];
+ function triangle(image,local){
+  const [a,b,c]=image,det=cross(a,b,c);
+  const inverse=p=>{
+   const u=cross(a,p,c)/det,v=cross(a,b,p)/det;
+   return {x:local[0].x+u*(local[1].x-local[0].x)+v*(local[2].x-local[0].x),
+    y:local[0].y+u*(local[1].y-local[0].y)+v*(local[2].y-local[0].y)};
+  };
+  const x0=clamp(Math.floor(Math.min(...image.map(p=>p.x))*N),0,N-1),x1=clamp(Math.floor(Math.max(...image.map(p=>p.x))*N),0,N-1);
+  const y0=clamp(Math.floor(Math.min(...image.map(p=>p.y))*N),0,N-1),y1=clamp(Math.floor(Math.max(...image.map(p=>p.y))*N),0,N-1);
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+   const bits=compiled.grid[y*N+x];
+   if(!(bits&2)&&(!compiled.hasWalk||(bits&1)))continue;
+   let p=image;
+   for(const [axis,bound,sign] of [['x',x/N,1],['x',(x+1)/N,-1],['y',y/N,1],['y',(y+1)/N,-1]])p=clipCell(p,axis,bound,sign);
+   if(p.length<3)continue;
+   const q=p.map(inverse);
+   let area=0;for(let i=0;i<q.length;i++)area+=q[i].x*q[(i+1)%q.length].y-q[(i+1)%q.length].x*q[i].y;
+   if(Math.abs(area)<1e-12)continue;
+   polygons.push({q,minX:Math.min(...q.map(p=>p.x)),maxX:Math.max(...q.map(p=>p.x)),minY:Math.min(...q.map(p=>p.y)),maxY:Math.max(...q.map(p=>p.y))});
+  }
+ }
+ for(let i=1;i<profile.sections.length;i++){
+  const a=profile.sections[i-1],b=profile.sections[i];
+  const al={x:a.t,y:-.5},ar={x:a.t,y:.5},bl={x:b.t,y:-.5},br={x:b.t,y:.5};
+  triangle([a.left,b.left,b.right],[al,bl,br]);
+  triangle([a.left,b.right,a.right],[al,br,ar]);
+ }
+ if(Object.isFrozen(profile))sectionGeometryCache.set(profile,polygons);
+ return polygons;
+}
+function sectionMaskBlocks(profile,compiled,corridor,start,end,r){
+ const length=corridor.length,width=corridor.width;
+ const minX=(Math.min(start.x,end.x)-r)/length,maxX=(Math.max(start.x,end.x)+r)/length;
+ const minY=(Math.min(start.y,end.y)-r)/width,maxY=(Math.max(start.y,end.y)+r)/width;
+ for(const p of sectionMaskPolygons(profile,compiled)){
+  if(p.maxX<minX-EPS||p.minX>maxX+EPS||p.maxY<minY-EPS||p.minY>maxY+EPS)continue;
+  const q=p.q.map(v=>({x:v.x*length,y:v.y*width}));
+  const inside=v=>q.every((a,i)=>cross(a,q[(i+1)%q.length],v)>=-EPS);
+  if(inside(start)||inside(end))return true;
+  for(let i=0;i<q.length;i++){
+   const a=q[i],b=q[(i+1)%q.length];
+   if(segmentsTouch(start,end,a,b))return true;
+   if(r>0&&Math.min(pointToSegmentDistance(start,a,b),pointToSegmentDistance(end,a,b),
+      pointToSegmentDistance(a,start,end),pointToSegmentDistance(b,start,end))<r-EPS)return true;
+  }
+ }
+ return false;
+}
 export function sculptPassageMaskBlocksV1(object,corridor,x,y,radius,fromX=x,fromY=y){
  const p=object?.passageProfile,c=compileObjectPassageProfileV1(p);
  if(!c||(!c.hasWalk&&!c.hasBlock)||!(corridor?.length>0)||!(corridor?.width>0))return false;
@@ -47,6 +111,7 @@ export function sculptPassageMaskBlocksV1(object,corridor,x,y,radius,fromX=x,fro
  const clipped=clipCorridor(local(fromX,fromY),local(x,y),corridor.length,corridor.width,r);
  if(!clipped)return false;
  const [start,end]=clipped;
+ if(p.version===2)return sectionMaskBlocks(p,c,corridor,start,end,r);
  const toImage=a=>({x:p.a.x+dx*a.x/corridor.length-uy*p.width*a.y/corridor.width,
   y:p.a.y+dy*a.x/corridor.length+ux*p.width*a.y/corridor.width});
  const toLocal=(u,v)=>{const a=u-p.a.x,b=v-p.a.y;
