@@ -20,6 +20,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install offline contact-mask source image decoder (CI only)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/contact-mask-python"
+          "$RUNNER_TEMP/contact-mask-python/bin/python" -m pip install Pillow==11.3.0
+          echo "$RUNNER_TEMP/contact-mask-python/bin" >> "$GITHUB_PATH"
       - run: npm test
       - run: npm run check
 
