@@ -128,6 +128,24 @@ export function createUserWorldObjectStore({
         (objectStore) => objectStore.put(record)
       );
     },
+    // Derived alpha cache only. Read and update in the same transaction:
+    // never replace the image, identity, author metadata, or resurrect a deletion.
+    async attachSculptContact(id,sculptContact) {
+      const db=await open();
+      return new Promise((resolve,reject)=>{
+        const tx=db.transaction(USER_WORLD_OBJECT_STORE_NAME,'readwrite');
+        const store=tx.objectStore(USER_WORLD_OBJECT_STORE_NAME);
+        const req=store.get(id);
+        req.onsuccess=()=>{
+          const record=req.result;
+          if(record&&record.sculptContact?.version!==sculptContact.version)
+            store.put({...record,sculptContact});
+        };
+        tx.oncomplete=()=>resolve();
+        tx.onerror=()=>reject(tx.error??Error('Derived contact cache update failed'));
+        tx.onabort=()=>reject(tx.error??Error('Derived contact cache update aborted'));
+      });
+    },
     // Insert only: no overwrite on concurrent import.
     add(record) {
       if (!record?.id) return Promise.reject(new Error('User asset id is required'));
