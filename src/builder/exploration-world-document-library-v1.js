@@ -160,5 +160,27 @@ export function createExplorationWorldDocumentLibraryV1({storage}={}){
   saveWorldAssemblerDraft(storage,selected);
   return selected;
  }
- return Object.freeze({list,load,save,activate,remove});
+ // Publish an immutable release into the existing archive without replacing
+ // personal worlds, active drafts or IDs used by existing adventures.
+ function installOfficialShowcase(document,{revision}={}){
+  if(typeof revision!=='string'||!/^[a-f0-9]{64}$/.test(revision))throw Error('Révision officielle invalide');
+  const source=importWorldBuilderDocument(serializeWorldBuilderDraft(document));
+  const activeBytes=storage.getItem(WORLD_ASSEMBLER_DRAFT_KEY);
+  const active=readWorldAssemblerDraft(storage);
+  if(activeBytes!==null&&!active)throw Error('Monde actif illisible : conservation');
+  const known=ids();
+  for(let n=-1;n<100;n++){
+   const candidateId=n===-1?source.id:'showcase-'+revision+(n===0?'':'-'+n);
+   const candidate=importWorldBuilderDocument(serializeWorldBuilderDraft({...source,id:candidateId}));
+   const serialized=serializeWorldBuilderDraft(candidate);
+   if(active?.id===candidateId&&serializeWorldBuilderDraft(active)!==serialized)continue;
+   if(known.includes(candidateId)){
+    if(serializeWorldBuilderDraft(load(candidateId))!==serialized)continue;
+   }else save(candidate);
+   if(!active)activate(candidateId);
+   return Object.freeze({id:candidateId,revision,areaCount:candidate.areas.length});
+  }
+  throw Error('Aucun identifiant de révision disponible : conservation des mondes');
+ }
+ return Object.freeze({list,load,save,activate,remove,installOfficialShowcase});
 }

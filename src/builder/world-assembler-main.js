@@ -124,7 +124,7 @@ export async function installWorldAssembler({owner=null,store=null}={}){
   const universeId=params.get('universe');
   const worldProjects=universeId!==null;
   const access=await openWorldDocumentReleaseAccessV1({storage:window.localStorage,sessionStorage:window.sessionStorage,
-    universeId,owner,store,makeId:()=>crypto.randomUUID()});
+    universeId,owner,store,makeId:()=>crypto.randomUUID(),officialShowcase:universeId===null&&params.get('showcase')==='1'});
   const worldStorage=universeId===null?window.localStorage:
     createExplorationUniverseWorkspaceStorageV1(window.localStorage,universeId);
   const allowed=worldProjects?await access.list():null;

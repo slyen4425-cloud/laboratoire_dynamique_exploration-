@@ -53,6 +53,10 @@ export function createWorldAuthoringAccessV1({storage,sessionStorage,universeId=
   // Cross-universe operations only on the explicit unscoped composition.
   ...(universeId===null?{projects}:{}),
   async list(){return list();},
+  async installOfficialShowcase(document,options){
+   if(universeId!==null)throw Error('Vitrine officielle réservée à la bibliothèque non cloisonnée');
+   return run(({library})=>library.installOfficialShowcase(document,options));
+  },
   async load(id){return run(({library,projects})=>universeId===null?library.load(id):projects.load(universeId,id));},
   async readDraft(){return run(({readDraft})=>readDraft(universeId));},
   // Historical recovery is read-only and scoped to a world the caller owns.
