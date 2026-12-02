@@ -105,13 +105,38 @@ export function organicPoint([x,y],strength=.7){
 function projectedOrganicPoint(point,strength,pinNorth){
   return pinNorth&&point[1]===0?point:organicPoint(point,strength);
 }
+function projectedOrganicLoop(loop,strength,pinNorth=false){
+  const points=[];
+  for(let i=0;i<loop.length;i++)for(const point of splitEdge(loop[i],loop[(i+1)%loop.length]).slice(0,-1))
+    points.push(projectedOrganicPoint(point,strength,pinNorth));
+  return points;
+}
 function pathLoop(ctx,loop,z,strength,pinNorth=false){
-  let first=true;
-  for(let i=0;i<loop.length;i++)for(const point of splitEdge(loop[i],loop[(i+1)%loop.length]).slice(0,-1)){
-    const [x,y]=projectedOrganicPoint(point,strength,pinNorth);
-    if(first){ctx.moveTo(x,y-z);first=false;}else ctx.lineTo(x,y-z);
+  const points=projectedOrganicLoop(loop,strength,pinNorth);
+  for(let i=0;i<points.length;i++){
+    const [x,y]=points[i];
+    if(i===0)ctx.moveTo(x,y-z);else ctx.lineTo(x,y-z);
   }
   ctx.closePath();
+}
+// Derived geometry from the actual full organic painter plan. Captured once
+// with its existing raster, never used to author terrain or collision.
+export function organicHeroOcclusionGeometryV1(plan,options={}){
+  const {amount,organic}=normalizeReliefSettings(options);
+  const strength=amount>0?organic:0,pinNorth=options.pinNorth===true;
+  const bounds=points=>points.reduce((b,[x,y])=>({
+    minX:Math.min(b.minX,x),maxX:Math.max(b.maxX,x),
+    minY:Math.min(b.minY,y),maxY:Math.max(b.maxY,y)
+  }),{minX:Infinity,maxX:-Infinity,minY:Infinity,maxY:-Infinity});
+  const terraces=plan.terraces.map(t=>({level:t.level,loops:t.loops.map(loop=>{
+    const points=projectedOrganicLoop(loop,strength,pinNorth);
+    return {points,bounds:bounds(points)};
+  })}));
+  const walls=plan.edges.filter(e=>e.b[0]<e.a[0]-1e-8).map(e=>{
+    const a=projectedOrganicPoint(e.a,strength,pinNorth),b=projectedOrganicPoint(e.b,strength,pinNorth);
+    return {a,b,upper:e.upper,lower:e.lower,bounds:bounds([a,b])};
+  });
+  return {terraces,walls,rise:plan.rise,crestUnderlap:organicWallCrestUnderlap(amount)};
 }
 // A shared cap/wall edge is antialiased twice by Canvas. Two complementary
 // fractional coverages can leak the background between otherwise touching

@@ -1,0 +1,86 @@
+// Only the local hero's painter is clipped. No terrain raster, alpha mask,
+// collision or object draw order is added here.
+import {sculptSphereFrustumContours} from './sculpt-sphere-mesh.js';
+
+function southPart(points,cut){
+  if(points.length<3)return [];
+  const out=[];
+  let a=points.at(-1),insideA=a[1]>=cut;
+  for(const b of points){
+    const insideB=b[1]>=cut;
+    if(insideA!==insideB){
+      const t=(cut-a[1])/(b[1]-a[1]);
+      out.push([a[0]+(b[0]-a[0])*t,cut]);
+    }
+    if(insideB)out.push(b);
+    a=b;insideA=insideB;
+  }
+  return out.length>=3?out:[];
+}
+function overlaps(b,range,top,bottom=top){
+  return b.maxX>=range.minX&&b.minX<=range.maxX&&
+    b.maxY-bottom>=range.minY&&b.minY-top<=range.maxY;
+}
+function wallSouth(a,b,cut){
+  if(a[1]<cut&&b[1]<cut)return null;
+  if(a[1]<cut||b[1]<cut){
+    const t=(cut-a[1])/(b[1]-a[1]),p=[a[0]+(b[0]-a[0])*t,cut];
+    if(a[1]<cut)a=p;else b=p;
+  }
+  return [a,b];
+}
+export function sculptHeroOcclusionPolygonsV1({terrain,tile,organic,actor,level,reach=160}){
+  if(!actor||!Number.isFinite(level)||actor.sculptBridgeId||actor.sculptStairId)return [];
+  const {x,y}=actor,footY=y-level*tile.rise;
+  const range={minX:x-reach,maxX:x+reach,minY:footY-reach,maxY:footY+reach};
+  const groups=[];
+  if(organic){
+    for(const t of organic.terraces){
+      if(t.level<=level)continue;
+      const z=t.level*organic.rise;
+      const loops=t.loops.filter(l=>l.bounds.maxY>=y&&overlaps(l.bounds,range,z))
+        .map(l=>southPart(l.points,y)).filter(p=>p.length>=3)
+        .map(p=>p.map(([px,py])=>[px,py-z]));
+      if(loops.length)groups.push(loops); // even-odd preserves holes in caps
+    }
+    for(const e of organic.walls){
+      if(e.upper<=level||e.bounds.maxY<y||
+        !overlaps(e.bounds,range,e.upper*organic.rise,e.lower*organic.rise))continue;
+      const part=wallSouth(e.a,e.b,y);if(!part)continue;
+      const [a,b]=part,top=e.upper*organic.rise+organic.crestUnderlap,bottom=e.lower*organic.rise;
+      groups.push([[[a[0],a[1]-top],[b[0],b[1]-top],[b[0],b[1]-bottom],[a[0],a[1]-bottom]]]);
+    }
+  }
+  for(const s of terrain.spheres??[]){
+    if(s.kind!=='hill'||!(s.summitRatio>0)||level>=s.baseLevel+s.height||
+      y>=s.y||Math.abs(x-s.x)>s.radius+reach||
+      Math.hypot(x-s.x,y-s.y)<s.radius-1e-6)continue;
+    const c=sculptSphereFrustumContours(terrain,s,tile);
+    if(!c)continue;
+    const points=p=>p.map(v=>[v.x,v.y]);
+    groups.push([points(c.cap)]);
+    groups.push([points([...c.topFront,...c.baseFront.slice().reverse()])]);
+  }
+  return groups;
+}
+// The caller saves/restores the actor draw context. Each inverse clip
+// subtracts one opaque native silhouette, so overlapping silhouettes never
+// XOR each other and terrain holes stay holes.
+export function clipSculptLocalHeroV1(ctx,{terrain,tile,organic,actor,level,view,visualHeight}){
+  const reach=Math.max(100,2*(Number(visualHeight)||80)/Math.max(.25,view.pitch));
+  const groups=sculptHeroOcclusionPolygonsV1({terrain,tile,organic,actor,level,reach});
+  if(!groups.length)return false;
+  const matrix=ctx.getTransform();
+  ctx.transform(1,view.shear,0,view.pitch,0,0);
+  const pad=reach+tile.rise*16;
+  for(const group of groups){
+    ctx.beginPath();ctx.rect(-pad,-pad,terrain.width*tile.width+2*pad,terrain.height*tile.height+2*pad);
+    for(const loop of group){
+      ctx.moveTo(loop[0][0],loop[0][1]);
+      for(let i=1;i<loop.length;i++)ctx.lineTo(loop[i][0],loop[i][1]);
+      ctx.closePath();
+    }
+    ctx.clip('evenodd');
+  }
+  ctx.setTransform(matrix);return true;
+}
