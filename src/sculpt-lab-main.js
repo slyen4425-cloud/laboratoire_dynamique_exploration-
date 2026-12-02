@@ -6135,7 +6135,7 @@ window.__sculptObjectsProbe=()=>Object.freeze({
     const placement=resolveWorldObjectPlacements([o],activeSculptObjectCatalog())[0];
     const art=objectImage(placement?.visual?.assetId);
     return {id:o.id,definition:o.objectDefinitionId,
-      x:o.transform.x,y:o.transform.y,z:o.transform.z??0,rotationDeg:o.transform.rotationDeg,
+      x:o.transform.x,y:o.transform.y,z:placement?.transform.z??0,rotationDeg:o.transform.rotationDeg,
       scaleX:o.transform.scaleX,scaleY:o.transform.scaleY,
       visualVariantId:o.overrides.visualVariantId,
       visualAssetReady:Boolean(art?.complete&&(art?.naturalWidth??art?.width)>0)};
