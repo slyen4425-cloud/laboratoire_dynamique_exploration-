@@ -25,3 +25,12 @@ test('bent image strip maps painted cell into native corridor and checks swept r
  assert.equal(sculptPassageMaskBlocksV1(green,c,100,100,2),false);
  assert.equal(sculptPassageMaskBlocksV1(green,c,100,84,3),true);
 });
+
+test('optional physical section bounds survive normalization; native entrances are fixed',()=>{
+ const raw={...blank,version:2,sections:sections.map((s,i)=>({...s,support:{left:i===1?-1.2:-.5,right:.5}}))};
+ const v=normalizeObjectPassageProfileV1(raw);assert.ok(v);
+ assert.equal(v.sections[1].support.left,-1.2);
+ assert.deepEqual(normalizeObjectPassageProfilesV1(JSON.parse(JSON.stringify([v]))),[v]);
+ assert.equal(normalizeObjectPassageProfileV1({...raw,sections:raw.sections.map((s,i)=>i===0?{...s,support:{left:-1,right:.5}}:s)}),null);
+ assert.equal(normalizeObjectPassageProfileV1({...raw,sections:raw.sections.map((s,i)=>i===1?{...s,support:{left:.1,right:.5}}:s)}),null);
+});

@@ -50,7 +50,27 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
    select.replaceChildren(...draft.sections.map((s,i)=>new Option((i===0?'Entrée':i===draft.sections.length-1?'Sortie':'Section '+(i+1))+' · '+Math.round(s.t*100)+' %',String(i))));
    select.value=String(sectionIndex);
    q('section-add').disabled=draft.sections.length>=12;
-   q('section-remove').disabled=sectionIndex===0||sectionIndex===draft.sections.length-1;
+   const endpoint=sectionIndex===0||sectionIndex===draft.sections.length-1;
+   q('section-remove').disabled=endpoint;
+   const physical=draft.sections[0].support!==undefined;
+   q('physical-controls').hidden=current()?.kind!=='bridge';
+   q('physical-enable').checked=physical;
+   q('physical-settings').hidden=!physical;
+   q('physical-left').disabled=endpoint;q('physical-right').disabled=endpoint;
+   q('physical-left').value=String(Math.round((draft.sections[sectionIndex].support?.left??-.5)*100));
+   q('physical-right').value=String(Math.round((draft.sections[sectionIndex].support?.right??.5)*100));
+   q('section-position').disabled=endpoint;
+   q('section-position').min=String(endpoint?0:Math.ceil((draft.sections[sectionIndex-1].t+.015)*100));
+   q('section-position').max=String(endpoint?100:Math.floor((draft.sections[sectionIndex+1].t-.015)*100));
+   q('section-position').value=String(draft.sections[sectionIndex].t*100);
+   const preview=q('physical-preview'),pc=preview.getContext('2d');
+   const px=s=>20+s.t*(preview.width-40),py=v=>preview.height/2+v*(preview.height-18)/3;
+   pc.clearRect(0,0,preview.width,preview.height);
+   pc.strokeStyle='#7e9c99';pc.setLineDash([4,3]);pc.strokeRect(20,py(-.5),preview.width-40,py(.5)-py(-.5));pc.setLineDash([]);
+   pc.beginPath();
+   const outline=[...draft.sections.map(s=>[px(s),py(s.support?.left??-.5)]),...draft.sections.slice().reverse().map(s=>[px(s),py(s.support?.right??.5)])];
+   outline.forEach(([x,y],i)=>pc[i?'lineTo':'moveTo'](x,y));pc.closePath();pc.fillStyle='rgba(45,220,123,.32)';pc.fill();pc.strokeStyle='#4ade80';pc.stroke();
+   draft.sections.forEach((s,i)=>{pc.beginPath();pc.moveTo(px(s),py(s.support?.left??-.5));pc.lineTo(px(s),py(s.support?.right??.5));pc.strokeStyle=i===sectionIndex?'#fff':'#ffe27a';pc.stroke();});
    const at=p=>({x:rect.x+p.x*rect.w,y:rect.y+p.y*rect.h});
    const line=(points,closed=false)=>{
     ctx.beginPath();points.map(at).forEach((p,i)=>ctx[i?'lineTo':'moveTo'](p.x,p.y));
@@ -136,12 +156,32 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
   const i=Math.min(sectionIndex,draft.sections.length-2),a=draft.sections[i],b=draft.sections[i+1];
   if(b.t-a.t<.03)return;
   const mid=(p,q)=>({x:(p.x+q.x)/2,y:(p.y+q.y)/2});
-  checkpoint();draft.sections.splice(i+1,0,{t:(a.t+b.t)/2,left:mid(a.left,b.left),right:mid(a.right,b.right)});
+  checkpoint();draft.sections.splice(i+1,0,{t:(a.t+b.t)/2,left:mid(a.left,b.left),right:mid(a.right,b.right),
+   ...(a.support?{support:{left:(a.support.left+b.support.left)/2,right:(a.support.right+b.support.right)/2}}:{})});
   sectionIndex=i+1;redraw();
  });
  q('section-remove').addEventListener('click',()=>{
   if(draft?.version!==2||sectionIndex===0||sectionIndex===draft.sections.length-1)return;
   checkpoint();draft.sections.splice(sectionIndex,1);sectionIndex--;redraw();
+ });
+ q('section-position').addEventListener('change',()=>{
+  if(draft?.version!==2||sectionIndex===0||sectionIndex===draft.sections.length-1)return;
+  const t=Number(q('section-position').value)/100;
+  if(!Number.isFinite(t)||t-draft.sections[sectionIndex-1].t<.015||draft.sections[sectionIndex+1].t-t<.015){redraw();return;}
+  checkpoint();draft.sections[sectionIndex].t=t;redraw();
+ });
+ q('physical-enable').addEventListener('change',()=>{
+  if(draft?.version!==2||current()?.kind!=='bridge')return;
+  checkpoint();
+  for(const s of draft.sections){if(q('physical-enable').checked)s.support={left:-.5,right:.5};else delete s.support;}
+  redraw();
+ });
+ for(const side of ['left','right'])q('physical-'+side).addEventListener('change',()=>{
+  if(draft?.version!==2||sectionIndex===0||sectionIndex===draft.sections.length-1||!draft.sections[sectionIndex].support)return;
+  const v=Number(q('physical-'+side).value)/100;
+  const old=draft.sections[sectionIndex].support;
+  if(!Number.isFinite(v)||v< -1.5||v>1.5||(side==='left'?(v>-.05||old.right-v<.2):(v<.05||v-old.left<.2))){redraw();return;}
+  checkpoint();old[side]=v;redraw();
  });
  q('undo').addEventListener('click',()=>{if(history.length){redo.push(copy(draft));draft=history.pop();redraw();}});
  q('redo').addEventListener('click',()=>{if(redo.length){history.push(copy(draft));draft=redo.pop();redraw();}});

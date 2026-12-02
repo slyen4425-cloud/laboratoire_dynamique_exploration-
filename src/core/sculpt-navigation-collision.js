@@ -4,8 +4,8 @@
 import {SCULPT_TERRAIN_MAX_LEVEL,sculptHeightAt,sculptWaterAt,sculptSphereAt,
   sculptSphereDisplacementAt} from '../world/sculpt-height-model.js?rev=sphere-frustum-v76-r9';
 import {bridgeTraversalRect} from '../world/world-object-model.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71';
-import {sculptPassageMaskBlocksV1} from './sculpt-object-passage-mask-v1.js';
-import {circleFitsOrientedRect,orientedLocalPoint} from './geometry.js';
+import {sculptPassageMaskBlocksV1,sculptBridgeSupportFitsV2,sculptBridgeHasPhysicalSectionsV2} from './sculpt-object-passage-mask-v1.js';
+import {orientedLocalPoint} from './geometry.js';
 import {sculptStairCorridor,sculptStairLocal,sculptStairAt} from './sculpt-stair-traversal.js?rev=natural-ramp-v77';
 
 // V75: a heightfield cell boundary is a sheer CLIFF unless a later explicit
@@ -262,7 +262,7 @@ export function sculptSphereSupportedSummit(terrain,x,y,radius=0){
 export function sculptBridgeDeckAt(bridges=[],x,y,radius=0){
   for(const bridge of bridges){
     const corridor=bridgeTraversalRect(bridge);
-    if(corridor&&circleFitsOrientedRect(x,y,radius,corridor))return corridor;
+    if(corridor&&sculptBridgeSupportFitsV2(bridge,corridor,x,y,radius))return corridor;
   }
   return null;
 }
@@ -304,7 +304,7 @@ function bridgeCarrier(bridges,id){
 function bridgeCarrierAt(bridges,x,y,radius){
   for(const bridge of bridges){
     const corridor=bridgeTraversalRect(bridge);
-    if(corridor&&circleFitsOrientedRect(x,y,radius,corridor))
+    if(corridor&&sculptBridgeSupportFitsV2(bridge,corridor,x,y,radius))
       return {bridge,corridor};
   }
   return null;
@@ -367,7 +367,7 @@ export function sculptNavigationRoute({
   let bridgeId=null;
   if(!flying){
     const stored=bridgeCarrier(bridges,entity.sculptBridgeId);
-    if(stored&&circleFitsOrientedRect(previousX,previousY,radius,stored.corridor))
+    if(stored&&sculptBridgeSupportFitsV2(stored.bridge,stored.corridor,previousX,previousY,radius))
       bridgeId=stored.bridge.id;
     else if(previousCarrier&&origin.waterDepth===0){
       const corridor=previousCarrier.corridor;
@@ -457,7 +457,11 @@ export function sculptNavigationRoute({
           return reject(Object.freeze({kind:'object-passage-mask',id:bridgeId}));
         // No step off the side rail, no leap down from the deck and no
         // transition to a second bridge without touching real dry land.
-        const properExit=corridor&&bridgeEndGate(corridor,x,y,radius,
+        const exitLocal=corridor?orientedLocalPoint(x,y,corridor):null;
+        const customEnd=!sculptBridgeHasPhysicalSectionsV2(active?.bridge)||
+          (exitLocal&&Math.abs(exitLocal.x)>=corridor.length/2-radius-1e-6&&
+            exitLocal.x*(stepX*Math.cos(corridor.rotation)+stepY*Math.sin(corridor.rotation))>0);
+        const properExit=customEnd&&corridor&&bridgeEndGate(corridor,x,y,radius,
           cellWidth,cellHeight)&&bridgeLongitudinal(corridor,stepX,stepY);
         const banks=corridor?sculptBridgeBankHeights(terrain,corridor,options):null;
         // Boarding already uses the local bank. Dismount must use that

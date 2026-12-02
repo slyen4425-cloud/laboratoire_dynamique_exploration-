@@ -23,9 +23,17 @@ export function normalizeObjectPassageSectionsV2(raw){
   const left=point(entry?.left),right=point(entry?.right),t=entry?.t;
   if(!left||!right||!Number.isFinite(t)||t<0||t>1||Math.hypot(left.x-right.x,left.y-right.y)<.02||
      (sections.length&&t-sections.at(-1).t<.015))return null;
-  sections.push(Object.freeze({t,left,right}));
+  const physical=entry.support;
+  if(physical!==undefined&&(!physical||typeof physical!=='object'||
+   !Number.isFinite(physical.left)||!Number.isFinite(physical.right)||
+   physical.left< -1.5||physical.left>-.05||physical.right<.05||physical.right>1.5||
+   physical.right-physical.left<.2))return null;
+  sections.push(Object.freeze({t,left,right,...(physical?{support:Object.freeze({left:physical.left,right:physical.right})}:{})}));
  }
  if(sections[0].t!==0||sections.at(-1).t!==1)return null;
+ const physical=sections.some(s=>s.support);
+ if(physical&&(!sections.every(s=>s.support)||
+   [sections[0],sections.at(-1)].some(s=>s.support.left!==-.5||s.support.right!==.5)))return null;
  // Each quad must preserve the same orientation as the V1 local axes.
  for(let i=1;i<sections.length;i++){
   const a=sections[i-1],b=sections[i],q=[a.left,b.left,b.right,a.right];
