@@ -2093,6 +2093,29 @@ try{
     JSON.stringify(passageSaved.redo)!==JSON.stringify(passageSaved.saved))
     throw Error('Native passage painting/export/undo failed: '+JSON.stringify(passageSaved));
   console.log('Native object passage painting / export / undo GREEN');
+  const multipoint=await run(`(async()=>{
+    const root=document.querySelector('#object-passage-profile');
+    const q=id=>root.querySelector('[data-passage="'+id+'"]');
+    root.open=true;q('open').click();
+    for(let i=0;i<60&&q('save').disabled;i++)await new Promise(ok=>setTimeout(ok,50));
+    if(q('save').disabled)throw Error('Multipoint image unavailable');
+    q('mode').value='sections';q('mode').dispatchEvent(new Event('change',{bubbles:true}));
+    q('section-add').click();
+    if(q('section-index').options.length!==3)throw Error('Third section missing');
+    q('undo').click();
+    if(q('section-index').options.length!==2)throw Error('Section undo failed');
+    q('redo').click();
+    if(q('section-index').options.length!==3)throw Error('Section redo failed');
+    const png=q('canvas').toDataURL('image/png').split(',')[1];
+    q('save').click();
+    const read=()=>{document.querySelector('#scene-export').click();return JSON.parse(document.querySelector('#json').value).objects.find(o=>o.id===${JSON.stringify(passageOpen.selected)})?.overrides?.passageProfiles;};
+    const saved=read();document.querySelector('#object-undo').click();const undo=read()??null;root.open=false;
+    return {saved,undo,png};
+  })()`);
+  if(multipoint.saved?.[0]?.version!==2||multipoint.saved[0].sections.length!==3||multipoint.undo!==null)
+    throw Error('Native multipoint export / undo failed: '+JSON.stringify({...multipoint,png:undefined}));
+  await writeFile('artifacts/object-passage-multipoint.png',Buffer.from(multipoint.png,'base64'));
+  console.log('Native multipoint section insertion / undo / redo / export GREEN');
   // Any placement, even a bridge, owns its own interaction. Exercise the
   // actual inspector and export, then undo to preserve this regression fixture.
   const interaction=await run(`(()=>{
