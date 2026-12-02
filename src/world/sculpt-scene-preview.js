@@ -129,7 +129,7 @@ export function appendSculptPreviewObject(objects,{
   },list.length,catalog);
   return Object.freeze([...list,placement]);
 }
-export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotationDeg,variantId,x,y,shadow,flipX,stairTraversal,interaction}={},catalog=objectDefinitionCatalogV1){
+export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotationDeg,variantId,x,y,shadow,flipX,stairTraversal,interaction,z}={},catalog=objectDefinitionCatalogV1){
   const items=normalizeSculptPreviewObjects(objects,catalog);
   if(!items.some(o=>o.id===id))return items;
   return Object.freeze(items.map((item,i)=>{
@@ -149,6 +149,10 @@ export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotati
     if(Number.isFinite(scaleY)&&scaleY>=.25&&scaleY<=maxScale)
       nextTransform.scaleY=scaleY;
     if(Number.isFinite(rotationDeg))nextTransform.rotationDeg=rotationDeg;
+    if(typeof z==='number'&&Number.isFinite(z)){
+      if(z===0)delete nextTransform.z;
+      else nextTransform.z=Math.max(-224,Math.min(224,z));
+    }
     if(flipX===true)nextTransform.flipX=true;
     else if(flipX===false)delete nextTransform.flipX;
     const nextVariant=variantId===undefined?item.overrides.visualVariantId:
@@ -164,6 +168,7 @@ export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotati
        nextTransform.scaleY===item.transform.scaleY&&
        nextTransform.x===item.transform.x&&nextTransform.y===item.transform.y&&
        nextTransform.rotationDeg===item.transform.rotationDeg&&
+       (nextTransform.z??0)===(item.transform.z??0)&&
        (nextTransform.flipX===true)===(item.transform.flipX===true)&&
        nextVariant===item.overrides.visualVariantId&&
        worldObjectShadowSettingsEqualV1(nextShadow,item.overrides.shadow)&&
