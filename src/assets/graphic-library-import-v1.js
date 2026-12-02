@@ -21,7 +21,7 @@ export function createGraphicLibraryImporter({materialStore=createUserMaterialSt
   const store=type==='object'?objectStore:materialStore,factory=type==='object'?createUserWorldObjectRecord:createUserMaterialRecord;
   const folder=type==='object'?resolveObjectLibraryFolder(folderId):null;
   if(type==='object'&&(!folder||folder.defaultKind==='bridge'))throw Error('Dossier technique non pris en charge.');
-  const input={...prepared,kind:folder?.defaultKind??kind,label,terrainFamilyId,collisionRole,categoryId:folder?.categoryId,folderId:folder?.id,folderLabel:folder?.label};
+  const input={...prepared,kind:folder?.defaultKind??kind,label,terrainFamilyId,collisionRole:collisionRole||(folder?.defaultKind==='building'?'obstacle':undefined),categoryId:folder?.categoryId,folderId:folder?.id,folderLabel:folder?.label};
   const draft=factory({...input,idToken:'validation'});
   const signature=semantic(draft,type),data=new Uint8Array(await prepared.blob.arrayBuffer());
   const hash=hex(await subtle.digest('SHA-256',data));
