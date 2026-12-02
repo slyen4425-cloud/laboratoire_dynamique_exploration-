@@ -453,7 +453,10 @@ export function sculptNavigationRoute({
         const properExit=corridor&&bridgeEndGate(corridor,x,y,radius,
           cellWidth,cellHeight)&&bridgeLongitudinal(corridor,stepX,stepY);
         const banks=corridor?sculptBridgeBankHeights(terrain,corridor,options):null;
-        const height=banks?Math.max(...banks):null;
+        // Boarding already uses the local bank. Dismount must use that
+        // same endpoint, not the opposite (possibly higher) bank.
+        const end=corridor?orientedLocalPoint(x,y,corridor):null;
+        const height=end&&banks?banks[end.x<0?0:1]:null;
         const safeBank=height!==null&&sample.waterDepth===0&&
           sample.level>=height-maxStepDown&&sample.level<=height+maxStepUp;
         if(!properExit||!safeBank)

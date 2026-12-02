@@ -1695,6 +1695,26 @@ try{
   if(!updated||updated.visualVariantId!=='back'||updated.rotationDeg!==137||
      edited.scene.objects.find(o=>o.id===updated.id)?.overrides.visualVariantId!=='back')
     throw Error('V23 house edit/rotation/export failed: '+JSON.stringify(edited));
+  // Depth uses the actual selected placement, undo stack, and scene JSON,
+  // not a test-only API or independently maintained editor value.
+  const depthEdit=await run(`(()=>{
+    const q=id=>document.querySelector('#'+id);
+    const get=()=>window.__sculptObjectsProbe().objects.find(o=>o.id===window.__sculptObjectsProbe().selectedId);
+    const before=get(),slider=q('object-depth-z'),visible=!q('object-depth-wrap').hidden;
+    slider.value='80';slider.dispatchEvent(new Event('input',{bubbles:true}));
+    slider.dispatchEvent(new Event('change',{bubbles:true}));
+    const moved=get();q('scene-export').click();
+    const exported=JSON.parse(q('json').value).objects.find(o=>o.id===before.id);
+    q('object-undo').click();const undo=get()?.z;
+    q('object-redo').click();const redo=get()?.z;
+    q('object-depth-reset').click();const reset=get()?.z;
+    return {visible,before,moved,exported,undo,redo,reset};
+  })()`);
+  if(!depthEdit.visible||depthEdit.before.z!==0||depthEdit.moved.z!==80||
+    depthEdit.exported.transform.z!==80||depthEdit.undo!==0||depthEdit.redo!==80||depthEdit.reset!==0||
+    depthEdit.moved.x!==depthEdit.before.x||depthEdit.moved.y!==depthEdit.before.y)
+    throw Error('Native object Z control / export / undo failed: '+JSON.stringify(depthEdit));
+  console.log('Native object depth control + export + undo/redo GREEN');
   let rearLoaded=false;
   for(let i=0;i<40;i++){
     rearLoaded=await run("window.__sculptObjectsProbe().objects.some(o=>o.id==="+JSON.stringify(updated.id)+"&&o.visualVariantId==='back'&&o.visualAssetReady)");
