@@ -2168,6 +2168,48 @@ try{
   await writeFile('artifacts/object-passage-multipoint.png',Buffer.from(multipoint.png,'base64'));
   await writeFile('artifacts/object-passage-physical.png',Buffer.from(multipoint.physicalPng,'base64'));
   console.log('Native multipoint section insertion / undo / redo / export and physical width GREEN');
+  // Persist the actual calibrated profile as a reusable model via the same
+  // authoring controls, then reload the committed IDB record and apply to map.
+  const modelSaved=await run(`(async()=>{
+    const root=document.querySelector('#object-passage-profile'),q=id=>root.querySelector('[data-passage="'+id+'"]');
+    const library=document.querySelector('#object-passage-model-library'),l=id=>library.querySelector('[data-passage-model="'+id+'"]');
+    const until=async(fn,label)=>{for(let i=0;i<100&&!fn();i++)await new Promise(r=>setTimeout(r,50));if(!fn())throw Error(label);};
+    const store=(await import('./src/storage/object-library-layout-store-v1.js')).createObjectLibraryLayoutStore();
+    const contract=await import('./src/objects/object-passage-model-library-v1.js');
+    const catalog=(await import('./src/objects/object-definition-catalog.js')).objectDefinitionCatalogV1;
+    const read=()=>{document.querySelector('#scene-export').click();return JSON.parse(document.querySelector('#json').value).objects.find(o=>o.id===${JSON.stringify(passageOpen.selected)});};
+    const before=read();
+    if(before.overrides?.passageProfiles?.length)throw Error('Fixture must start without model snapshots');
+    root.open=true;q('open').click();await until(()=>!q('save').disabled,'Passage sprite unavailable');
+    q('width').value='41';q('width').dispatchEvent(new Event('change',{bubbles:true}));
+    q('model-save').click();await until(()=>q('status').textContent.includes('Modèle enregistré'),'Model save failed');
+    const saved=await store.loadPassageModels();
+    const entry=saved.models.entries.find(e=>e.definitionId===before.objectDefinitionId);
+    if(entry?.profile.width!==.41)throw Error('Persisted profile missing');
+    q('cancel').click();
+    if(JSON.stringify(read())!==JSON.stringify(before))throw Error('Saving a model changed an existing placement');
+    library.open=true;l('reload').click();await until(()=>!l('apply').disabled,'Model reload failed');
+    const exported=contract.exportPassageModelLibrary(saved.models);
+    const roundtrip=contract.importPassageModelLibrary(JSON.stringify(exported),catalog);
+    if(JSON.stringify(roundtrip)!==JSON.stringify(saved.models))throw Error('Model export roundtrip failed');
+    const transferred=new DataTransfer();
+    transferred.items.add(new File([JSON.stringify(exported)],'calibrages.json',{type:'application/json'}));
+    l('import').files=transferred.files;l('import').dispatchEvent(new Event('change',{bubbles:true}));
+    await until(()=>l('status').textContent.includes('importés')&&!l('apply').disabled,'Model import failed');
+    l('apply').click();await until(()=>l('status').textContent.includes('mis à jour')&&!l('apply').disabled,'Model application failed');
+    const applied=read();
+    document.querySelector('#object-undo').click();
+    const undone=read();library.open=false;root.open=false;
+    // Keep this fixture isolated from subsequent placement tests; restore
+    // previous metadata with the existing optimistic revision transaction.
+    const committed=await store.loadPassageModels();
+    const next={version:1,entries:committed.models.entries.filter(e=>e.definitionId!==before.objectDefinitionId)};
+    await store.savePassageModels(next,committed.revision);
+    l('reload').click();await until(()=>!l('apply').disabled,'Model fixture cleanup failed');
+    return {applied:applied.overrides?.passageProfiles?.find(p=>p.assetId===entry.profile.assetId)?.width,undone:JSON.stringify(undone)===JSON.stringify(before)};
+  })()`);
+  if(modelSaved.applied!==.41||!modelSaved.undone)throw Error('Native passage model library route failed: '+JSON.stringify(modelSaved));
+  console.log('Native passage model save / IndexedDB reload / JSON import / explicit map application / undo GREEN');
   // Any placement, even a bridge, owns its own interaction. Exercise the
   // actual inspector and export, then undo to preserve this regression fixture.
   const interaction=await run(`(()=>{
