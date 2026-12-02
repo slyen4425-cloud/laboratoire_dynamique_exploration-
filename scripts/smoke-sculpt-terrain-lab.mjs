@@ -2062,6 +2062,20 @@ try{
     await send('Input.dispatchMouseEvent',{type:'mousePressed',x:passageOpen.x,y:passageOpen.y,button:'left',clickCount:1});
     await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:passageOpen.x,y:passageOpen.y,button:'left',clickCount:1});
   }
+  // Calibrate the real diagonal artwork using touch, not synthetic DOM clicks.
+  const touchAnchors=await run(`(()=>{
+    const canvas=document.querySelector('[data-passage="canvas"]'),b=canvas.getBoundingClientRect();
+    const points=[{x:b.x+b.width*.38,y:b.y+b.height*.38},{x:b.x+b.width*.62,y:b.y+b.height*.62}];
+    if(!points.every(p=>document.elementFromPoint(p.x,p.y)===canvas))throw Error('Passage anchors not reachable');
+    return points;
+  })()`);
+  await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+  for(const [i,tool] of ['a','b'].entries()){
+    await run(`document.querySelector('[data-passage="tool"]').value='${tool}';true`);
+    await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...touchAnchors[i],id:1}]});
+    await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  }
+  await send('Emulation.setTouchEmulationEnabled',{enabled:false});
   await capturePassageCanvas('object-passage-painted.png');
   const passageSaved=await run(`(()=>{
     const root=document.querySelector('#object-passage-profile');
@@ -2074,6 +2088,8 @@ try{
   })()`);
   if(passageSaved.saved?.length!==1||!passageSaved.saved[0].rows.some(row=>row.includes('6'))||
     passageSaved.saved[0].occlusionMode!=='painted'||passageSaved.undo!==null||
+    !(passageSaved.saved[0].a.x<.5&&passageSaved.saved[0].a.y<.5&&
+      passageSaved.saved[0].b.x>.5&&passageSaved.saved[0].b.y>.5)||
     JSON.stringify(passageSaved.redo)!==JSON.stringify(passageSaved.saved))
     throw Error('Native passage painting/export/undo failed: '+JSON.stringify(passageSaved));
   console.log('Native object passage painting / export / undo GREEN');
