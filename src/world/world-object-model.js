@@ -1,3 +1,4 @@
+import {compileWorldObjectContactMaskV1} from '../core/world-object-contact-mask-v1.js';
 import {
   WORLD_OBJECT_PLACEMENT_LIMITS,
   normalizeWorldObjectPlacements,
@@ -227,6 +228,7 @@ export function worldObjectObstacleRect(
       ? value
       : 0;
 
+  const contactMask=compileWorldObjectContactMaskV1(collision.contactMask);
   const visualWidth =
     base.width * scaleX;
   const visualHeight =
@@ -250,7 +252,8 @@ export function worldObjectObstacleRect(
       ratio(collision.widthRatio, 0.7),
     width:
       visualHeight *
-      ratio(collision.heightRatio, 0.55)
+      ratio(collision.heightRatio, 0.55),
+    ...(contactMask?{contactMask,contactMaskFlipX:object.transform.flipX===true}:{})
   });
 }
 
