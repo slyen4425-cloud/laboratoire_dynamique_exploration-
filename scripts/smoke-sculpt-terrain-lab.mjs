@@ -2029,6 +2029,44 @@ try{
     throw Error('V64 real wet bridge drag did not edit WorldObject center or lost scale: '+
       JSON.stringify({v64BridgeDrag,v64Moved}));
   console.log('V64 Chromium real 250% water bridge selected and dragged:',JSON.stringify(v64Moved));
+  // Author a profile through the actual selected-object inspector and mouse
+  // events on its sprite canvas, then verify the single native undo stack.
+  const passageOpen=await run(`(async()=>{
+    const root=document.querySelector('#object-passage-profile');
+    if(!root||root.hidden)throw Error('Missing selected bridge passage inspector');
+    root.open=true;root.querySelector('[data-passage="open"]').click();
+    const save=root.querySelector('[data-passage="save"]');
+    for(let i=0;i<60&&save.disabled;i++)await new Promise(ok=>setTimeout(ok,50));
+    if(save.disabled)throw Error('Passage editor image unavailable');
+    root.querySelector('[data-passage="tool"]').value='block';
+    const canvas=root.querySelector('[data-passage="canvas"]');
+    canvas.scrollIntoView({block:'center',inline:'nearest'});
+    await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));
+    const b=canvas.getBoundingClientRect();
+    const x=b.x+b.width/2,y=b.y+b.height/2;
+    return {x,y,hit:document.elementFromPoint(x,y)===canvas,
+      selected:window.__sculptObjectsProbe().selectedId};
+  })()`);
+  if(!passageOpen.hit||!passageOpen.selected)throw Error('Passage editor canvas is not reachable: '+JSON.stringify(passageOpen));
+  for(const tool of ['block','occlusion']){
+    await run(`document.querySelector('[data-passage="tool"]').value='${tool}';true`);
+    await send('Input.dispatchMouseEvent',{type:'mousePressed',x:passageOpen.x,y:passageOpen.y,button:'left',clickCount:1});
+    await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:passageOpen.x,y:passageOpen.y,button:'left',clickCount:1});
+  }
+  const passageSaved=await run(`(()=>{
+    const root=document.querySelector('#object-passage-profile');
+    root.querySelector('[data-passage="save"]').click();
+    const read=()=>{document.querySelector('#scene-export').click();return JSON.parse(document.querySelector('#json').value).objects.find(o=>o.id===${JSON.stringify(passageOpen.selected)})?.overrides?.passageProfiles;};
+    const saved=read();document.querySelector('#object-undo').click();const undo=read();
+    document.querySelector('#object-redo').click();const redo=read();
+    document.querySelector('#object-undo').click();root.open=false;
+    return {saved,undo:undo??null,redo};
+  })()`);
+  if(passageSaved.saved?.length!==1||!passageSaved.saved[0].rows.some(row=>row.includes('6'))||
+    passageSaved.saved[0].occlusionMode!=='painted'||passageSaved.undo!==null||
+    JSON.stringify(passageSaved.redo)!==JSON.stringify(passageSaved.saved))
+    throw Error('Native passage painting/export/undo failed: '+JSON.stringify(passageSaved));
+  console.log('Native object passage painting / export / undo GREEN');
   // Any placement, even a bridge, owns its own interaction. Exercise the
   // actual inspector and export, then undo to preserve this regression fixture.
   const interaction=await run(`(()=>{
