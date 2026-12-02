@@ -2048,11 +2048,21 @@ try{
       selected:window.__sculptObjectsProbe().selectedId};
   })()`);
   if(!passageOpen.hit||!passageOpen.selected)throw Error('Passage editor canvas is not reachable: '+JSON.stringify(passageOpen));
+  // Retain the actual authoring canvas from the existing Chromium gate.
+  // These artifacts are CI-only; never copied into the published site.
+  const capturePassageCanvas=async name=>{
+    const png=await run(`document.querySelector('[data-passage="canvas"]').toDataURL('image/png').split(',')[1]`);
+    if(typeof png!=='string'||png.length<100)throw Error('Missing real passage canvas PNG');
+    await mkdir('artifacts',{recursive:true});
+    await writeFile('artifacts/'+name,Buffer.from(png,'base64'));
+  };
+  await capturePassageCanvas('object-passage-before.png');
   for(const tool of ['block','occlusion']){
     await run(`document.querySelector('[data-passage="tool"]').value='${tool}';true`);
     await send('Input.dispatchMouseEvent',{type:'mousePressed',x:passageOpen.x,y:passageOpen.y,button:'left',clickCount:1});
     await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:passageOpen.x,y:passageOpen.y,button:'left',clickCount:1});
   }
+  await capturePassageCanvas('object-passage-painted.png');
   const passageSaved=await run(`(()=>{
     const root=document.querySelector('#object-passage-profile');
     root.querySelector('[data-passage="save"]').click();
