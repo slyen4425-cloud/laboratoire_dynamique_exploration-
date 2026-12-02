@@ -283,18 +283,21 @@ function completeBattle(outcome) {
 async function readAdventureCombatParty(handoff,bundle,universeId){
   // Historical Tester previews package this bridge over older Exploration.
   // Load the scoped readers only when the launched battle belongs to Aventure.
-  const [{openWorldDocumentReleaseAccessV1},{readScopedAdventurePublishedEncountersV1},
-    {readScopedAdventurePlayingPartyV1}]=await Promise.all([
-    import('../../../src/storage/world-document-release-access-v1.js'),
+  const [{resolveScopedPlayWorldV1},{createExplorationUniverseWorkspaceStorageV1},
+    {readScopedAdventurePublishedEncountersV1},{readScopedAdventurePlayingPartyV1}]=await Promise.all([
+    import('../../../src/play/exploration-play-world-resolution-v1.js'),
+    import('../../../src/storage/exploration-universe-workspace-storage-v1.js'),
     import('../../../src/encounters/adventure-published-encounters-v1.js'),
     import('../../../src/encounters/adventure-playing-party-v1.js')
   ]);
-  const access=await openWorldDocumentReleaseAccessV1({
-    storage:window.localStorage,sessionStorage:window.sessionStorage,universeId
+  // Jouer has already bound the immutable revision before arming encounters.
+  // Never authorize combat against the mutable active editor draft.
+  // Missing/corrupt session bindings fail closed; no author fallback.
+  const storage=universeId===null?window.localStorage:
+    createExplorationUniverseWorkspaceStorageV1(window.localStorage,universeId);
+  const world=await resolveScopedPlayWorldV1({
+    storage,legacyStorage:window.localStorage,universeId,sessionId:encounterSessionId
   });
-  if(!access.durable)throw new Error('Propriétaire WorldDocument durable requis pour Aventure');
-  const world=await access.readDraft();
-  if(!world)throw new Error('Le monde de la partie Aventure est absent');
   const context={
     storage:window.sessionStorage,sessionId:encounterSessionId,worldId:world.id,
     authorSha:bundle.authorSha,engineSha:bundle.engineSha
