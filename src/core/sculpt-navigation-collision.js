@@ -4,6 +4,7 @@
 import {SCULPT_TERRAIN_MAX_LEVEL,sculptHeightAt,sculptWaterAt,sculptSphereAt,
   sculptSphereDisplacementAt} from '../world/sculpt-height-model.js?rev=sphere-frustum-v76-r9';
 import {bridgeTraversalRect} from '../world/world-object-model.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71';
+import {sculptPassageMaskBlocksV1} from './sculpt-object-passage-mask-v1.js';
 import {circleFitsOrientedRect,orientedLocalPoint} from './geometry.js';
 import {sculptStairCorridor,sculptStairLocal,sculptStairAt} from './sculpt-stair-traversal.js?rev=natural-ramp-v77';
 
@@ -415,6 +416,8 @@ export function sculptNavigationRoute({
       const active=stairId?stairCorridors.find(stair=>stair.id===stairId):null;
       if(active){
         if(inside?.id===stairId){
+          if(sculptPassageMaskBlocksV1(stairs.find(o=>o.id===stairId),inside,x,y,radius))
+            return reject(Object.freeze({kind:'object-passage-mask',id:stairId}));
           stairStep=true;
         }else{
           const from=sculptStairLocal(active,previousX,previousY);
@@ -440,6 +443,8 @@ export function sculptNavigationRoute({
           previous.level===inside.topLevel;
         if(!fromFoot&&!fromHead)
           return reject(Object.freeze({kind:'stair-edge',id:inside.id}));
+        if(sculptPassageMaskBlocksV1(stairs.find(o=>o.id===inside.id),inside,x,y,radius))
+          return reject(Object.freeze({kind:'object-passage-mask',id:inside.id}));
         stairId=inside.id;stairStep=true;
       }
     }
@@ -478,6 +483,8 @@ export function sculptNavigationRoute({
           bridgeId=candidate.bridge.id;
       }
       const supportedBridgeStep=!!bridgeId&&candidate?.bridge.id===bridgeId;
+      if(supportedBridgeStep&&sculptPassageMaskBlocksV1(candidate.bridge,candidate.corridor,x,y,radius))
+        return reject(Object.freeze({kind:'object-passage-mask',id:bridgeId}));
       if((stairStep||stairExit)&&!supportedBridgeStep){
         // Allow exactly this validated corridor to cross an abrupt height
         // boundary. Adjacent cliffs, water and spherical walls stay solid.
