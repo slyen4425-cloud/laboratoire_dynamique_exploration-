@@ -45,12 +45,22 @@ function normalizeRotationDegrees(value) {
   return ((degrees % 360) + 360) % 360;
 }
 
-function normalizeTransform(raw) {
+// Category default is independent from collision and physical elevation.
+// A finite explicit placement override (including 0) always wins.
+export function worldObjectDefaultDepthZV1(definition){
+  const value=definition?.defaultDepthZ;
+  return typeof value==='number'&&Number.isFinite(value)
+    ?Math.max(-224,Math.min(224,value)):definition?.kind==='building'?30:0;
+}
+function normalizeTransform(raw,definition=null) {
   const source =
     raw && typeof raw === 'object'
       ? raw
       : {};
 
+  const defaultZ=worldObjectDefaultDepthZV1(definition);
+  const explicitZ=typeof source.z==='number'&&Number.isFinite(source.z);
+  const z=explicitZ?Math.max(-224,Math.min(224,source.z)):defaultZ;
   return Object.freeze({
     x: finiteNumber(source.x, 0),
     y: finiteNumber(source.y, 0),
@@ -76,8 +86,9 @@ function normalizeTransform(raw) {
     ),
     // Legacy placements remain unchanged; only mirrored ones set this.
     ...(source.flipX === true ? {flipX: true} : {}),
-    ...(typeof source.z === 'number' && Number.isFinite(source.z) && source.z !== 0
-      ? {z: Math.max(-224, Math.min(224, source.z))} : {})
+    // A building at explicit zero is a valid authored exception. Unknown
+    // personal definitions may be resolved later, so keep their explicit zero.
+    ...(z!==0||(explicitZ&&(defaultZ!==0||!definition))?{z}:{})
   });
 }
 
@@ -163,6 +174,7 @@ export function normalizeWorldObjectPlacement(
     return null;
   }
 
+  const definition=(catalog??objectDefinitionCatalogV1)?.get(objectDefinitionId);
   return Object.freeze({
     schemaVersion:
       WORLD_OBJECT_PLACEMENT_SCHEMA_VERSION,
@@ -171,10 +183,9 @@ export function normalizeWorldObjectPlacement(
       `object-${index + 1}`,
     objectDefinitionId,
     transform:
-      normalizeTransform(raw.transform),
+      normalizeTransform(raw.transform,definition),
     overrides:
-      normalizeOverrides(raw.overrides,
-        (catalog??objectDefinitionCatalogV1)?.get(objectDefinitionId)?.kind)
+      normalizeOverrides(raw.overrides,definition?.kind)
   });
 }
 
@@ -280,7 +291,9 @@ export function resolveWorldObjectPlacement(
     objectDefinitionId:
       placement.objectDefinitionId,
     kind: definition.kind,
-    transform: placement.transform,
+    transform:typeof placement.transform?.z==='number'&&Number.isFinite(placement.transform.z)
+      ?placement.transform:worldObjectDefaultDepthZV1(definition)!==0
+        ?Object.freeze({...placement.transform,z:worldObjectDefaultDepthZV1(definition)}):placement.transform,
     visual:resolvedVisual,
     baseSize: definition.baseSize,
     collision:

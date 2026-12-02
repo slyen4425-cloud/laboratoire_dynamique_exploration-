@@ -150,8 +150,9 @@ export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotati
       nextTransform.scaleY=scaleY;
     if(Number.isFinite(rotationDeg))nextTransform.rotationDeg=rotationDeg;
     if(typeof z==='number'&&Number.isFinite(z)){
-      if(z===0)delete nextTransform.z;
-      else nextTransform.z=Math.max(-224,Math.min(224,z));
+      // Keep zero for building exceptions; the canonical normalizer removes
+      // redundant zero for definitions whose default is already zero.
+      nextTransform.z=Math.max(-224,Math.min(224,z));
     }
     if(flipX===true)nextTransform.flipX=true;
     else if(flipX===false)delete nextTransform.flipX;

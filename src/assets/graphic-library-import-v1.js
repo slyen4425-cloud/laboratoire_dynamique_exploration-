@@ -21,7 +21,12 @@ export function createGraphicLibraryImporter({materialStore=createUserMaterialSt
   const store=type==='object'?objectStore:materialStore,factory=type==='object'?createUserWorldObjectRecord:createUserMaterialRecord;
   const folder=type==='object'?resolveObjectLibraryFolder(folderId):null;
   if(type==='object'&&(!folder||folder.defaultKind==='bridge'))throw Error('Dossier technique non pris en charge.');
-  const input={...prepared,kind:folder?.defaultKind??kind,label,terrainFamilyId,collisionRole:collisionRole||(folder?.defaultKind==='building'?'obstacle':undefined),categoryId:folder?.categoryId,folderId:folder?.id,folderLabel:folder?.label};
+  // New personal imports use the same sensible folder defaults. Previously
+  // stored records and explicit passable/obstacle choices remain authoritative.
+  const defaultRole=folder&&(['building','tree','rock'].includes(folder.defaultKind)||
+    (folder.defaultKind==='decor'&&!['vegetation/bushes','vegetation/flowers-grass','vegetation/city','decor/city/curbs'].includes(folder.id)))
+    ?'obstacle':undefined;
+  const input={...prepared,kind:folder?.defaultKind??kind,label,terrainFamilyId,collisionRole:collisionRole||defaultRole,categoryId:folder?.categoryId,folderId:folder?.id,folderLabel:folder?.label};
   const draft=factory({...input,idToken:'validation'});
   const signature=semantic(draft,type),data=new Uint8Array(await prepared.blob.arrayBuffer());
   const hash=hex(await subtle.digest('SHA-256',data));
