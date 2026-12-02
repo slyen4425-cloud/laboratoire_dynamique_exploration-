@@ -37,11 +37,14 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
   }
   const multi=draft.version===2;
   q('mode').value=multi?'sections':'simple';
-  q('section-controls').hidden=!multi;
+  if(!multi)q('section-controls').hidden=true;
   q('width').disabled=multi;
+  q('simple-width').hidden=multi;
+  q('point-help').hidden=!multi;
+  q('point-tools').hidden=!multi;
   for(const opt of q('tool').options){
    if(['a','b'].includes(opt.value))opt.disabled=multi;
-   if(['left','right'].includes(opt.value))opt.disabled=!multi;
+   if(opt.value==='points')opt.hidden=opt.disabled=!multi;
   }
   if(q('tool').selectedOptions[0]?.disabled)q('tool').value='walk';
   if(multi){
@@ -52,6 +55,8 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
    q('section-add').disabled=draft.sections.length>=12;
    const endpoint=sectionIndex===0||sectionIndex===draft.sections.length-1;
    q('section-remove').disabled=endpoint;
+   q('remove-point').disabled=endpoint;
+   q('point-count').textContent=String(draft.sections.length*2)+' points';
    const physical=draft.sections[0].support!==undefined;
    q('physical-controls').hidden=current()?.kind!=='bridge';
    q('physical-enable').checked=physical;
@@ -78,11 +83,22 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
    };
    ctx.save();ctx.strokeStyle='#ffe27a';ctx.lineWidth=2;
    line([...draft.sections.map(s=>s.left),...draft.sections.slice().reverse().map(s=>s.right)],true);
-   for(const [i,s] of draft.sections.entries()){
-    ctx.strokeStyle=i===sectionIndex?'#fff':'#ffe27a';ctx.setLineDash([5,4]);line([s.left,s.right]);ctx.setLineDash([]);
-    for(const [side,p] of [['G',s.left],['D',s.right]]){
-     const a=at(p);ctx.fillStyle=i===sectionIndex?'#fff':'#ffe27a';ctx.beginPath();ctx.arc(a.x,a.y,i===sectionIndex?9:6,0,Math.PI*2);ctx.fill();
-     ctx.fillStyle='#222';ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(i+1)+side,a.x,a.y);
+   // Only the contour and touch handles are shown; internal sections remain
+   // an implementation detail. Painting tools do not capture point handles.
+   const editing=q('tool').value==='points';
+   if(editing){
+    const scale=canvas.width/Math.max(1,canvas.getBoundingClientRect().width);
+    const radius=Math.min(19,Math.max(8,8*scale));
+    for(const [i,s] of draft.sections.entries()){
+     for(const side of ['left','right']){
+      const a=at(s[side]);ctx.fillStyle=i===sectionIndex?'#fff':'#ffe27a';ctx.strokeStyle='#40351d';ctx.lineWidth=2;
+      ctx.beginPath();ctx.arc(a.x,a.y,radius,0,Math.PI*2);ctx.fill();ctx.stroke();
+     }
+    }
+    if(draft.sections.length<12)for(const p of addHandles()){
+     const a=at(p);ctx.fillStyle='#253b39';ctx.strokeStyle='#ffe27a';ctx.lineWidth=2;
+     ctx.beginPath();ctx.arc(a.x,a.y,radius*.85,0,Math.PI*2);ctx.fill();ctx.stroke();
+     ctx.fillStyle='#ffe27a';ctx.font='bold '+Math.round(radius*1.6)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('+',a.x,a.y);
     }
    }
    ctx.restore();
@@ -105,11 +121,39 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
   q('undo').disabled=!history.length;q('redo').disabled=!redo.length;
  }
  function checkpoint(){history.push(copy(draft));if(history.length>30)history.shift();redo=[];}
+ function addHandles(){
+  const out=[];
+  if(draft?.version!==2)return out;
+  for(let i=0;i<draft.sections.length-1;i++){
+   const a=draft.sections[i],b=draft.sections[i+1];
+   if(b.t-a.t<.03)continue;
+   for(const side of ['left','right'])out.push({i,side,x:(a[side].x+b[side].x)/2,y:(a[side].y+b[side].y)/2});
+  }
+  return out;
+ }
+ function pointDistance(p,q){
+  const box=canvas.getBoundingClientRect();
+  return Math.hypot((p.x-q.x)*rect.w*box.width/canvas.width,(p.y-q.y)*rect.h*box.height/canvas.height);
+ }
+ function closest(p,items){
+  let best=null,dist=Infinity;
+  for(const item of items){const d=pointDistance(p,item);if(d<dist){best=item;dist=d;}}
+  return dist<=20?best:null;
+ }
+ function insertSection(i){
+  if(draft?.version!==2||draft.sections.length>=12)return false;
+  const a=draft.sections[i],b=draft.sections[i+1];
+  if(!a||!b||b.t-a.t<.03)return false;
+  const mid=(p,q)=>({x:(p.x+q.x)/2,y:(p.y+q.y)/2});
+  draft.sections.splice(i+1,0,{t:(a.t+b.t)/2,left:mid(a.left,b.left),right:mid(a.right,b.right),
+   ...(a.support?{support:{left:(a.support.left+b.support.left)/2,right:(a.support.right+b.support.right)/2}}:{})});
+  sectionIndex=i+1;return true;
+ }
  function paint(p){
   const tool=q('tool').value;
   if(tool==='occlusion')draft.occlusionMode='painted';
   if(tool==='a'||tool==='b'){draft[tool]={x:p.x,y:p.y};return;}
-  if(draft.version===2&&['left','right'].includes(tool)){draft.sections[sectionIndex][tool]={x:p.x,y:p.y};return;}
+  if(tool==='points')return;
   const radius=Number(q('brush').value)||1,cx=Math.floor(p.x*N),cy=Math.floor(p.y*N);
   const rows=draft.rows.map(s=>s.split(''));
   for(let y=Math.max(0,cy-radius+1);y<=Math.min(N-1,cy+radius-1);y++)
@@ -127,9 +171,26 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
   const y=((e.clientY-box.top)*canvas.height/box.height-rect.y)/rect.h;
   return x>=0&&x<1&&y>=0&&y<1?{x,y}:null;
  }
- canvas.addEventListener('pointerdown',e=>{if(!draft||stroke!==null)return;const p=point(e);if(!p)return;e.preventDefault();canvas.setPointerCapture(e.pointerId);checkpoint();stroke={id:e.pointerId,p};paint(p);redraw();});
+ canvas.addEventListener('pointerdown',e=>{
+  if(!draft||stroke!==null)return;
+  const p=point(e);if(!p)return;
+  if(draft.version===2&&q('tool').value==='points'){
+   const handles=draft.sections.flatMap((s,i)=>['left','right'].map(side=>({...s[side],i,side})));
+   const handle=closest(p,handles),plus=handle?null:closest(p,addHandles());
+   if(!handle&&!plus){q('status').textContent='Glisse un point jaune ou touche un + sur le contour.';return;}
+   if(plus&&draft.sections.length>=12)return;
+   e.preventDefault();canvas.setPointerCapture(e.pointerId);checkpoint();
+   if(plus){if(!insertSection(plus.i))return;stroke={id:e.pointerId,p,handle:{i:sectionIndex,side:plus.side},added:true};}
+   else{sectionIndex=handle.i;stroke={id:e.pointerId,p,handle};}
+   redraw();return;
+  }
+  e.preventDefault();canvas.setPointerCapture(e.pointerId);checkpoint();stroke={id:e.pointerId,p};paint(p);redraw();
+ });
  canvas.addEventListener('pointermove',e=>{if(stroke?.id!==e.pointerId||!draft)return;const p=point(e);if(!p)return;
-  if(['a','b','left','right'].includes(q('tool').value)){paint(p);stroke.p=p;redraw();return;}
+  if(stroke.handle){
+   const {i,side}=stroke.handle;draft.sections[i][side]={x:p.x,y:p.y};stroke.p=p;redraw();return;
+  }
+  if(['a','b'].includes(q('tool').value)){paint(p);stroke.p=p;redraw();return;}
   const a=stroke.p,steps=Math.max(1,Math.ceil(Math.hypot(p.x-a.x,p.y-a.y)*N*2));
   for(let i=1;i<=steps;i++)paint({x:a.x+(p.x-a.x)*i/steps,y:a.y+(p.y-a.y)*i/steps});
   stroke.p=p;redraw();});
@@ -143,7 +204,7 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
    const dx=draft.b.x-draft.a.x,dy=draft.b.y-draft.a.y,len=Math.hypot(dx,dy)||1;
    const ox=-dy/len*draft.width/2,oy=dx/len*draft.width/2,clamp=v=>Math.max(0,Math.min(1,v));
    draft.sections=[draft.a,draft.b].map((p,t)=>({t,left:{x:clamp(p.x-ox),y:clamp(p.y-oy)},right:{x:clamp(p.x+ox),y:clamp(p.y+oy)}}));
-   draft.version=2;sectionIndex=0;q('tool').value='left';
+   draft.version=2;sectionIndex=0;q('tool').value='points';q('status').textContent='Glisse les points jaunes. Touche un + pour ajouter une paire de points.';
   }else{
    const mid=s=>({x:(s.left.x+s.right.x)/2,y:(s.left.y+s.right.y)/2});
    draft.a=mid(draft.sections[0]);draft.b=mid(draft.sections.at(-1));delete draft.sections;draft.version=1;q('tool').value='a';
@@ -153,17 +214,18 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
  q('section-index').addEventListener('change',()=>{sectionIndex=Number(q('section-index').value);redraw();});
  q('section-add').addEventListener('click',()=>{
   if(draft?.version!==2||draft.sections.length>=12)return;
-  const i=Math.min(sectionIndex,draft.sections.length-2),a=draft.sections[i],b=draft.sections[i+1];
-  if(b.t-a.t<.03)return;
-  const mid=(p,q)=>({x:(p.x+q.x)/2,y:(p.y+q.y)/2});
-  checkpoint();draft.sections.splice(i+1,0,{t:(a.t+b.t)/2,left:mid(a.left,b.left),right:mid(a.right,b.right),
-   ...(a.support?{support:{left:(a.support.left+b.support.left)/2,right:(a.support.right+b.support.right)/2}}:{})});
-  sectionIndex=i+1;redraw();
+  const i=Math.min(sectionIndex,draft.sections.length-2);
+  if(draft.sections[i+1].t-draft.sections[i].t<.03)return;
+  checkpoint();insertSection(i);redraw();
  });
- q('section-remove').addEventListener('click',()=>{
+ function removeSelectedPair(){
   if(draft?.version!==2||sectionIndex===0||sectionIndex===draft.sections.length-1)return;
   checkpoint();draft.sections.splice(sectionIndex,1);sectionIndex--;redraw();
- });
+ }
+ q('section-remove').addEventListener('click',removeSelectedPair);
+ q('remove-point').addEventListener('click',removeSelectedPair);
+ q('tool').addEventListener('change',()=>redraw());
+ q('expert-toggle').addEventListener('click',()=>{const panel=q('section-controls');panel.hidden=!panel.hidden;q('expert-toggle').setAttribute('aria-expanded',String(!panel.hidden));});
  q('section-position').addEventListener('change',()=>{
   if(draft?.version!==2||sectionIndex===0||sectionIndex===draft.sections.length-1)return;
   const t=Number(q('section-position').value)/100;
@@ -191,6 +253,7 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
  q('open').addEventListener('click',async()=>{
   const o=current();if(!compatible(o))return;
   const mine=++token;selection=key(o);history=[];redo=[];rect=null;art=null;
+  q('section-controls').hidden=true;q('expert-toggle').setAttribute('aria-expanded','false');
   sectionIndex=0;draft=copy(o.passageProfile??blankObjectPassageProfileV1(o.visual.assetId,{vertical:o.visual.bridgeArtOrientation==='vertical'||o.visual.assetId.includes('.vertical.'),stairs:o.kind==='stairs'}));
   dialog.hidden=false;q('save').disabled=true;q('status').textContent='Chargement du sprite…';
   let img=imageFor(o.visual.assetId);
@@ -198,13 +261,13 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
   if(mine!==token)return;
   img=imageFor(o.visual.assetId);
   if(!img||(img instanceof Image&&!img.complete)||!(img.naturalWidth??img.width)){q('status').textContent='Image indisponible : aucun changement enregistré.';return;}
-  art=img;redraw();q('save').disabled=false;q('status').textContent='Place A/B au centre des deux extrémités du tablier, même en diagonale, puis peins les zones. Une case bicolore combine collision et occlusion.';
+  art=img;q('tool').value='walk';redraw();q('save').disabled=false;q('status').textContent='Peins les zones sur l’image. Pour modifier le contour, choisis les points multiples.';
  });
  q('cancel').addEventListener('click',close);
  function commit(remove=false){
   const o=current(),placed=getSelected();if(!compatible(o)||!placed||(selection&&key(o)!==selection))return;
   const p=remove?null:normalizeObjectPassageProfileV1(draft);
-  if(!remove&&!p){q('status').textContent=draft?.version===2?'Sections invalides : conserve leur ordre et évite les croisements.':'A et B doivent être distincts ; vérifie les réglages.';return;}
+  if(!remove&&!p){q('status').textContent=draft?.version===2?'Le contour se croise : déplace les points jaunes pour que les bords ne se coupent pas.':'A et B doivent être distincts ; vérifie les réglages.';return;}
   const old=placed.overrides?.passageProfiles??[];
   const next=old.filter(v=>v.assetId!==o.visual.assetId);
   if(p&&next.length>=16){q('status').textContent='Limite de 16 variantes configurées.';return;}

@@ -35,7 +35,7 @@ const html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta nam
 '<h1>GenSRPG — Recette tactile passage / occlusion</h1><p>Composant natif du laboratoire, sans carte ni moteur de déplacement. Cette page ne modifie aucun monde ou sauvegarde. Révision : <code>'+sha+'</code>.</p>'+
 '<button id="review-official" type="button">Recharger le pont officiel</button><label>Ou tester ton propre sprite fixe <input id="review-image" type="file" accept="image/png,image/webp,image/jpeg"></label>'+
 markup+'<output id="review-status" role="status">Chargement…</output><label>Profil de test enregistré (JSON, lecture seule)<textarea id="review-json" readonly>\\[\\]</textarea></label>'+
-'<p>Recette : calibrer A/B ou insérer et régler plusieurs sections sur ce pont diagonal, peindre vert/rouge/bleu, superposer deux masques, essayer gomme et annuler/rétablir, enregistrer puis rouvrir. Aucun test de déplacement du héros n’est réalisé par cette page.</p></main><script>'+bundle+'</script></body></html>';
+'<p>Recette : peins comme avant. Pour un contour complexe, choisis les points multiples, glisse les points jaunes et touche les + sur les bords. Peins vert/rouge/bleu, superposer deux masques, essayer gomme et annuler/rétablir, enregistrer puis rouvrir. Aucun test de déplacement du héros n’est réalisé par cette page.</p></main><script>'+bundle+'</script></body></html>';
 const clean=html.replace('readonly>\\[\\]','readonly>[]');
 if(Buffer.byteLength(clean)>512*1024)throw Error('Review artifact exceeds 512 KiB');
 await mkdir('artifacts',{recursive:true});

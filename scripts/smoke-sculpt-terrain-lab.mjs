@@ -2100,6 +2100,8 @@ try{
     for(let i=0;i<60&&q('save').disabled;i++)await new Promise(ok=>setTimeout(ok,50));
     if(q('save').disabled)throw Error('Multipoint image unavailable');
     q('mode').value='sections';q('mode').dispatchEvent(new Event('change',{bubbles:true}));
+    if(!q('section-controls').hidden||q('tool').value!=='points')throw Error('Multipoint interface must start simple');
+    q('expert-toggle').click();
     q('section-add').click();
     if(q('section-index').options.length!==3)throw Error('Third section missing');
     q('undo').click();
