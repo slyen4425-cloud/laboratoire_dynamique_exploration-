@@ -78,6 +78,8 @@ import {createSculptMaterialFrameCacheV1} from './render/sculpt-material-frame-c
 import {drawWorldObjectContactShadowV1} from './render/world-object-renderer.js';
 import {createSculptStaticVisualBoundsCacheV1,sculptStaticVisualOutsideV1} from './render/sculpt-static-visual-bounds-v1.js';
 import {createSculptStaticSpriteCacheV1} from './render/sculpt-static-sprite-cache-v1.js';
+import {mountSculptObjectPassageControlsV1} from './ui/sculpt-object-passage-controls-v1.js';
+import {compileObjectPassageProfileV1} from './world/world-object-passage-profile-v1.js';
 import {worldObjectDrawDepthV1} from './render/world-object-depth-v1.js';
 import {createSculptDecorPortionCacheV1,sculptDecorPortionsActiveV1} from './render/sculpt-decor-portion-cache-v1.js?rev=object-depth-20261202';
 import {normalizeWorldLightingV1,WORLD_LIGHTING_DEFAULT_V1,WORLD_FOG_DEFAULT_V1} from './world/world-lighting-v1.js';
@@ -1765,6 +1767,7 @@ function draw(){
     if(deckBridge)drawPreviewObject(deckBridge);
     drawNavigationActor();
     if(deckBridge)drawPreviewObject(deckBridge,{foregroundRailOnly:true});
+    if(activeStair?.passageProfile)drawPreviewObject(activeStair,{foregroundRailOnly:true});
     // Ground-level traffic is physically BELOW the entire bridge, not just
     // behind its low front rail. Do not promote it to the deck in the renderer.
     if(underBridge)drawPreviewObject(underBridge);
@@ -3274,6 +3277,7 @@ function navigationBlockMessage(reason){
   if(reason.kind==='water')return 'eau profonde (nage nécessaire)';
   if(reason.kind==='sphere-wall'||reason.kind==='sphere-projection')
     return 'colline haute : flanc et sommet bloqués depuis le sol (pentes V77)';
+  if(reason.kind==='object-passage-mask')return 'zone bloquée par le profil personnalisé du passage';
   if(reason.kind==='bridge-edge')return 'rebord du pont : sortie par les extrémités uniquement';
   if(reason.kind==='stair-edge')return 'pente/escalier : accès uniquement par une extrémité praticable';
   if(reason.kind==='cliff-projection')return 'falaise nord : rebord bloqué avant le sommet visible';
@@ -4462,8 +4466,10 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
   if(perspectiveStairArt)ctx.translate(-rect.stairArtFootOffsetX,
     rect.stairArtFootOffsetY);
   if(foregroundRailOnly){
-    if(object.kind!=='bridge'){ctx.restore();return;}
-    const regions=sculptBridgeForegroundRegions(rect,artShift,object);
+    const custom=compileObjectPassageProfileV1(object.passageProfile);
+    if(object.kind!=='bridge'&&!custom){ctx.restore();return;}
+    const regions=custom?custom.occlusion.map(r=>({x:-width/2+r.x*width,y:-height+artShift+r.y*height,width:r.width*width,height:r.height*height})):
+      sculptBridgeForegroundRegions(rect,artShift,object);
     // One foreground path: vertical variants expose only their lateral
     // handrails; never repaint centre planks over a bridge-mounted actor.
     if(!regions.length){ctx.restore();return;}
@@ -4772,8 +4778,10 @@ function refreshSelectedObjectShadowControlsV1(selected){
  $('object-shadow-summary').textContent=(model?'Modèle · ':'')+(shadow?'Personnalisée':(!model&&modelValue?'Héritée du modèle':'Auto'));
  updateShadowModelHistoryButtons();
 }
+let objectPassageControls=null;
 function syncObjectSelectedControls(){
   const selected=placedObjects.find(o=>o.id===objectSelectedId);
+  objectPassageControls?.sync();
   const depthControl=$('object-depth-z');
   if(depthControl){
     $('object-depth-wrap').hidden=!selected;
@@ -5975,6 +5983,10 @@ if($('object-flip-x'))$('object-flip-x').addEventListener('change',()=>{
   if(objectSelectedId)editSelectedObject({flipX:$('object-flip-x').checked});
   else scheduleDraw();
 });
+objectPassageControls=mountSculptObjectPassageControlsV1({root:$('object-passage-profile'),
+ getSelected:()=>placedObjects.find(o=>o.id===objectSelectedId),
+ resolve:placed=>resolveWorldObjectPlacements([placed],activeSculptObjectCatalog())[0],
+ imageFor:objectImage,assetFor:sculptObjectAsset,onCommit:editSelectedObject});
 // Native collapsed panel. Slider input redraws the preview with NO history;
 // each committed change enters the existing single undo/redo WorldObject path.
 if($('object-depth-z')){

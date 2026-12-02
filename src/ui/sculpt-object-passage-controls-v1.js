@@ -1,0 +1,96 @@
+import {PASSAGE_GRID_V1 as N,blankObjectPassageProfileV1,normalizeObjectPassageProfileV1} from '../world/world-object-passage-profile-v1.js';
+// No asset or world writer here: the parent commits the ONE selected placement.
+export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,imageFor,assetFor,onCommit}){
+ if(!root)return null;
+ const q=id=>root.querySelector('[data-passage="'+id+'"]');
+ const dialog=q('dialog'),canvas=q('canvas'),ctx=canvas.getContext('2d');
+ let selection=null,draft=null,art=null,rect=null,stroke=null,history=[],redo=[],token=0;
+ const copy=p=>JSON.parse(JSON.stringify(p));
+ const key=o=>o&&o.id+'|'+o.visual?.assetId;
+ const compatible=o=>!!o&&['bridge','stairs'].includes(o.kind)&&!assetFor(o.visual?.assetId)?.animation;
+ function current(){const placed=getSelected();return placed&&resolve(placed);}
+ function sync(){
+  const o=current();root.hidden=!compatible(o);
+  if(!dialog.hidden&&key(o)!==selection)close();
+  q('summary').textContent=o?.passageProfile?'Personnalisé':'Automatique';
+ }
+ function close(){token++;dialog.hidden=true;draft=null;stroke=null;selection=null;}
+ function redraw(){
+  if(!draft||!art)return;
+  const w=canvas.width,h=canvas.height;
+  ctx.clearRect(0,0,w,h);
+  const aw=art.naturalWidth??art.width,ah=art.naturalHeight??art.height;
+  const scale=Math.min(w/aw,h/ah);
+  rect={x:(w-aw*scale)/2,y:(h-ah*scale)/2,w:aw*scale,h:ah*scale};
+  ctx.drawImage(art,rect.x,rect.y,rect.w,rect.h);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+   const bits=Number(draft.rows[y][x]),left=rect.x+x*rect.w/N,top=rect.y+y*rect.h/N;
+   if(bits&3){ctx.fillStyle=bits&1?'rgba(45,220,123,.48)':'rgba(243,67,86,.50)';ctx.fillRect(left,top,rect.w/N,rect.h/N);}
+   if(bits&4){ctx.fillStyle='rgba(99,154,255,.55)';ctx.fillRect(left,top,rect.w/N,rect.h/N);}
+  }
+  ctx.strokeStyle='#ffe27a';ctx.lineWidth=2;ctx.beginPath();
+  ctx.moveTo(rect.x+draft.a.x*rect.w,rect.y+draft.a.y*rect.h);
+  ctx.lineTo(rect.x+draft.b.x*rect.w,rect.y+draft.b.y*rect.h);ctx.stroke();
+  for(const name of ['a','b']){const p=draft[name],x=rect.x+p.x*rect.w,y=rect.y+p.y*rect.h;
+   ctx.fillStyle='#ffe27a';ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#222';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(name.toUpperCase(),x,y);}
+  q('width').value=String(Math.round(draft.width*100));q('undo').disabled=!history.length;q('redo').disabled=!redo.length;
+ }
+ function checkpoint(){history.push(copy(draft));if(history.length>30)history.shift();redo=[];}
+ function paint(p){
+  const tool=q('tool').value;
+  if(tool==='a'||tool==='b'){draft[tool]={x:p.x,y:p.y};return;}
+  const radius=Number(q('brush').value)||1,cx=Math.floor(p.x*N),cy=Math.floor(p.y*N);
+  const rows=draft.rows.map(s=>s.split(''));
+  for(let y=Math.max(0,cy-radius+1);y<=Math.min(N-1,cy+radius-1);y++)
+   for(let x=Math.max(0,cx-radius+1);x<=Math.min(N-1,cx+radius-1);x++){
+    if(Math.hypot(x-cx,y-cy)>radius-.5)continue;
+    const v=Number(rows[y][x]);
+    rows[y][x]=String(tool==='walk'?(v&4)|1:tool==='block'?(v&4)|2:tool==='occlusion'?v|4:0);
+   }
+  draft.rows=rows.map(s=>s.join(''));
+ }
+ function point(e){
+  if(!rect)return null;
+  const box=canvas.getBoundingClientRect();
+  const x=((e.clientX-box.left)*canvas.width/box.width-rect.x)/rect.w;
+  const y=((e.clientY-box.top)*canvas.height/box.height-rect.y)/rect.h;
+  return x>=0&&x<1&&y>=0&&y<1?{x,y}:null;
+ }
+ canvas.addEventListener('pointerdown',e=>{if(!draft||stroke!==null)return;const p=point(e);if(!p)return;e.preventDefault();canvas.setPointerCapture(e.pointerId);checkpoint();stroke={id:e.pointerId,p};paint(p);redraw();});
+ canvas.addEventListener('pointermove',e=>{if(stroke?.id!==e.pointerId||!draft)return;const p=point(e);if(!p)return;
+  if(['a','b'].includes(q('tool').value))return;
+  const a=stroke.p,steps=Math.max(1,Math.ceil(Math.hypot(p.x-a.x,p.y-a.y)*N*2));
+  for(let i=1;i<=steps;i++)paint({x:a.x+(p.x-a.x)*i/steps,y:a.y+(p.y-a.y)*i/steps});
+  stroke.p=p;redraw();});
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(stroke?.id===e.pointerId)stroke=null;});
+ q('undo').addEventListener('click',()=>{if(history.length){redo.push(copy(draft));draft=history.pop();redraw();}});
+ q('redo').addEventListener('click',()=>{if(redo.length){history.push(copy(draft));draft=redo.pop();redraw();}});
+ q('width').addEventListener('change',()=>{if(!draft)return;checkpoint();draft.width=Number(q('width').value)/100;redraw();});
+ q('clear').addEventListener('click',()=>{if(!draft)return;checkpoint();draft.rows=Array(N).fill('0'.repeat(N));redraw();});
+ q('open').addEventListener('click',async()=>{
+  const o=current();if(!compatible(o))return;
+  const mine=++token;selection=key(o);history=[];redo=[];rect=null;art=null;
+  draft=copy(o.passageProfile??blankObjectPassageProfileV1(o.visual.assetId,{vertical:o.visual.assetId.includes('.vertical.'),stairs:o.kind==='stairs'}));
+  dialog.hidden=false;q('save').disabled=true;q('status').textContent='Chargement du sprite…';
+  let img=imageFor(o.visual.assetId);
+  try{if(img?.decode)await img.decode();}catch{}
+  if(mine!==token)return;
+  img=imageFor(o.visual.assetId);
+  if(!img||(img instanceof Image&&!img.complete)||!(img.naturalWidth??img.width)){q('status').textContent='Image indisponible : aucun changement enregistré.';return;}
+  art=img;redraw();q('save').disabled=false;q('status').textContent='Peins les zones et place A/B sur les deux extrémités du passage.';
+ });
+ q('cancel').addEventListener('click',close);
+ function commit(remove=false){
+  const o=current(),placed=getSelected();if(!compatible(o)||!placed||(selection&&key(o)!==selection))return;
+  const p=remove?null:normalizeObjectPassageProfileV1(draft);
+  if(!remove&&!p){q('status').textContent='A et B doivent être distincts ; vérifie les réglages.';return;}
+  const old=placed.overrides?.passageProfiles??[];
+  const next=old.filter(v=>v.assetId!==o.visual.assetId);
+  if(p&&next.length>=16){q('status').textContent='Limite de 16 variantes configurées.';return;}
+  if(p)next.push(p);onCommit({passageProfiles:next});close();sync();
+ }
+ q('save').addEventListener('click',()=>commit());
+ q('reset').addEventListener('click',()=>commit(true));
+ return Object.freeze({sync,close});
+}
