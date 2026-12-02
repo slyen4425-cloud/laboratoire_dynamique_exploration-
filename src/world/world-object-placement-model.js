@@ -269,6 +269,8 @@ export function resolveWorldObjectPlacement(
     return null;
   }
 
+  const resolvedVisual=resolveDefinitionVisual(definition,placement);
+  const variantCollision=definition.collisionByAsset?.[resolvedVisual?.assetId];
   const common = {
     schemaVersion:
       definition.schemaVersion,
@@ -277,14 +279,10 @@ export function resolveWorldObjectPlacement(
       placement.objectDefinitionId,
     kind: definition.kind,
     transform: placement.transform,
-    visual:
-      resolveDefinitionVisual(
-        definition,
-        placement
-      ),
+    visual:resolvedVisual,
     baseSize: definition.baseSize,
     collision:
-      definition.collision ?? null,
+      variantCollision ?? definition.collision ?? null,
     // Display-only override travels with the one authoritative placement.
     ...(placement.overrides?.shadow ? {shadow:placement.overrides.shadow} : {}),
     ...(placement.overrides?.interaction ? {interaction:placement.overrides.interaction} : {}),
