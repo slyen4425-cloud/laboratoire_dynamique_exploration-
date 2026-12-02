@@ -1,5 +1,6 @@
 // A read-only projection of the existing two IndexedDB libraries. No new
 // persistent store, placement model, material registry or animation clock.
+import {deriveSculptContactRecordV1,normalizeSculptContactRecordV1,needsSculptContactV1} from './sculpt-contact-import-v1.js';
 import {createObjectDefinitionCatalog,createComposedObjectDefinitionCatalog} from '../objects/object-definition-catalog.js';
 import {sculptPreviewCollisionCatalog} from '../core/sculpt-preview-object-collisions.js';
 import {objectDefinitionFromUserRecord} from '../objects/user-object-library.js';
@@ -34,7 +35,11 @@ export function createSculptGraphicCatalog({objectRecords=[],materialRecords=[],
  if(new Set(definitions.map(d=>d.id)).size!==definitions.length)throw Error('Identifiants objets personnels dupliqués.');
  // Only the historical native collision profiles differ from the visual catalog.
  // Personal definitions have the exact authored collision geometry in both.
- const collisionCatalog=createObjectDefinitionCatalog([...sculptPreviewCollisionCatalog.list(),...definitions]);
+ const collisionDefinitions=definitions.map((def,i)=>{
+  const profile=normalizeSculptContactRecordV1(objects[i].sculptContact)?.profile;
+  return profile&&needsSculptContactV1(objects[i])?{...def,collision:{role:'obstacle',shape:'box',...profile}}:def;
+ });
+ const collisionCatalog=createObjectDefinitionCatalog([...sculptPreviewCollisionCatalog.list(),...collisionDefinitions]);
  const materialRegistry=createMaterialRegistry(composeMaterialPackWithUserMaterials(materialPackV1,materials));
  let objectResolver,materialResolver;
  try{
@@ -51,9 +56,23 @@ export function createSculptGraphicCatalog({objectRecords=[],materialRecords=[],
   dispose(){objectResolver.dispose();materialResolver.dispose();}
  });
 }
-export async function loadSculptGraphicCatalog({objectStore=createUserWorldObjectStore(),materialStore=createUserMaterialStore(),urlApi=globalThis.URL}={}){
+export async function loadSculptGraphicCatalog({objectStore=createUserWorldObjectStore(),materialStore=createUserMaterialStore(),urlApi=globalThis.URL,deriveContact=deriveSculptContactRecordV1}={}){
  const [objectRecords,materialRecords]=await Promise.all([objectStore.list(),materialStore.list()]);
- return createSculptGraphicCatalog({objectRecords,materialRecords,urlApi});
+ const prepared=[];
+ for(const record of objectRecords){
+  let next=record;
+  if(needsSculptContactV1(record)&&!normalizeSculptContactRecordV1(record.sculptContact)){
+   try{
+    const sculptContact=await deriveContact(record);
+    if(sculptContact){
+     next={...record,sculptContact};
+     await objectStore.attachSculptContact?.(record.id,sculptContact);
+    }
+   }catch(error){console.warn('Collision alpha indisponible, géométrie historique conservée : '+record.id,error);}
+  }
+  prepared.push(next);
+ }
+ return createSculptGraphicCatalog({objectRecords:prepared,materialRecords,urlApi});
 }
 
 // Resolve all personal references BEFORE opening the world or switching its

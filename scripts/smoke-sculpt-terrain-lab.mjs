@@ -9,6 +9,7 @@ import {checkSculptWaterPassage} from './check-sculpt-water-passage.mjs';
 import {checkSculptWaterObjectPlacement} from './check-sculpt-water-object-placement.mjs';
 import {checkSculptMotionPerf} from './check-sculpt-motion-perf.mjs';
 import {checkLocalHeroReliefOcclusion} from './check-local-hero-relief-occlusion.mjs';
+import {checkSculptContactImport} from './check-sculpt-contact-import.mjs';
 import {checkOrganicRockCrestSeams} from './check-organic-rock-crest-seams.mjs';
 
 import {buildLivingWaterAtlases} from './build-living-water-atlases.mjs';
@@ -233,6 +234,7 @@ try{
   if(!organicGate.active||!organicGate.different||!organicGate.exported||!organicGate.restored||!organicGate.unchanged||!organicGate.disabled)
     throw Error('Organic relief editor preview: '+JSON.stringify(organicGate));
   console.log('Organic relief editor preview GREEN:',JSON.stringify(organicGate));
+  await checkSculptContactImport({run});
   await checkOrganicRockCrestSeams({run});
   await checkLocalHeroReliefOcclusion({run});
 

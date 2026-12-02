@@ -1,6 +1,7 @@
-// Isolated pilot of object contact footprints for 2.5D sculpt preview.
-// Uses the official ObjectDefinition catalog and Collision World geometry.
-// NEVER changes canonical Builder, WorldDocument, or object asset definitions.
+// Sculpt-specific bottom-anchored contact geometry. The canonical native
+// ObjectDefinitions still own identities, visual variants and legacy roles.
+import {SCULPT_NATIVE_CONTACT_LIBRARY_V1} from './sculpt-native-contact-library-v1.js';
+import {compileWorldObjectContactMaskV1} from './world-object-contact-mask-v1.js';
 import {createObjectDefinitionCatalog,listNativeObjectDefinitions} from '../objects/object-definition-catalog.js?rev=sculpt-bridge-crossing-v55-deck-v70-ramp-v77';
 
 const PROFILES=Object.freeze({
@@ -10,10 +11,20 @@ const PROFILES=Object.freeze({
 });
 export const sculptPreviewCollisionCatalog=createObjectDefinitionCatalog(
   listNativeObjectDefinitions().map(def=>{
+    // Structural traversal and authored cliff profiles remain authoritative.
+    if(['bridge','stairs','ramp'].includes(def.kind)||def.id.startsWith('objectdef.relief.'))return def;
     const profile=PROFILES[def.kind];
-    if(!profile||def.id.startsWith('objectdef.relief.'))return def;
-    const base={...def};
-    if(def.kind==='building')return {...base,footprint:{enabled:true,...profile}};
-    return {...base,collision:{role:'obstacle',shape:'box',...profile}};
+    if(!profile&&def.collision?.role!=='obstacle'&&def.footprint?.enabled!==true)return def;
+    if(compileWorldObjectContactMaskV1(def.collision?.contactMask)||
+       compileWorldObjectContactMaskV1(def.footprint?.contactMask))return def;
+    const base=def.kind==='building'?{...def,footprint:{enabled:true,...profile}}:
+      profile?{...def,collision:{role:'obstacle',shape:'box',...profile}}:{...def};
+    const collisionByAsset={};
+    for(const id of new Set([def.visual?.assetId,...(def.visual?.variants??[]).map(v=>v.assetId)].filter(Boolean))){
+      const authored=SCULPT_NATIVE_CONTACT_LIBRARY_V1.profiles[id];
+      if(authored&&compileWorldObjectContactMaskV1(authored.contactMask))
+        collisionByAsset[id]={role:'obstacle',shape:'box',...authored};
+    }
+    return Object.keys(collisionByAsset).length?{...base,collisionByAsset}:base;
   })
 );

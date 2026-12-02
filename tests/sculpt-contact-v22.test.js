@@ -27,7 +27,7 @@ test('V22 shore: ground may wade only 14% of a wet cell, swimmer crosses',()=>{
   assert.equal(isSculptNavigationBlocked({...cfg,shoreEntryFraction:0},who,4*28+2,who.y),true,
     'V17 default remains strict when opt-in margin absent');
 });
-test('V22 rock edge contact is narrower than canonical but blocks the center',()=>{
+test('V22 rock contact follows its real opaque base and preserves the canonical Builder rectangle',()=>{
   const terrain=createSculptTerrain({width:24,height:16});
   const objects=appendSculptPreviewObject([],{definitionId:'objectdef.rock.forest.boulder.01',
     x:280,y:160,scale:.6});
@@ -35,12 +35,26 @@ test('V22 rock edge contact is narrower than canonical but blocks the center',()
   const canon=resolveWorldObjectPlacements(objects,objectDefinitionCatalogV1)[0];
   const preview=resolveWorldObjectPlacements(objects,sculptPreviewCollisionCatalog)[0];
   const oldRect=worldObjectObstacleRect(canon),newRect=worldObjectObstacleRect(preview);
-  assert.ok(newRect.length<oldRect.length&&newRect.width<oldRect.width);
-  assert.equal(isBlocked(w,actor(200,160),280,160,undefined,contact),true);
-  const edgeX=280+newRect.length/2+6;
-  assert.equal(isBlocked(w,actor(200,160),edgeX,160,undefined,contact),false);
-  assert.equal(isBlocked(w,actor(200,160),edgeX,160),true,
+  // V22's generic narrower-box assertion is superseded by the author's
+  // pixel-derived contact request. The true broadphase may be wider, while
+  // the solid lower contour is tapered and transparent corners stay open.
+  assert.ok(newRect.contactMask);
+  assert.ok(newRect.width<oldRect.width);
+  assert.equal(oldRect.length,170*.6*.78);
+  assert.equal(oldRect.width,160*.6*.58);
+  assert.equal(oldRect.x,280);
+  assert.equal(oldRect.y,160+160*.6*.1);
+  assert.equal(oldRect.contactMask,undefined);
+  assert.equal(isBlocked(w,actor(200,160),newRect.x,newRect.y,undefined,contact),true,
+    'opaque rock base blocks the hero');
+  const edgeX=newRect.x-newRect.length*.42;
+  const edgeY=newRect.y+newRect.width*.40;
+  assert.equal(isBlocked(w,actor(200,160),edgeX,edgeY,undefined,contact),false,
+    'transparent lower corner inside the mask bounding rectangle is walkable');
+  assert.equal(isBlocked(w,actor(200,160),edgeX,edgeY),true,
     'Builder default continues to use existing canonical object profile');
+  assert.equal(isBlocked(w,actor(200,160),newRect.x+newRect.length/2+6,newRect.y,undefined,contact),false,
+    'outside the true silhouette is walkable');
 });
 test('V22 trees and houses block foot region, not the empty area behind the silhouette',()=>{
   const terrain=createSculptTerrain({width:24,height:16});

@@ -1,3 +1,4 @@
+import {deriveSculptContactRecordV1} from './sculpt-contact-import-v1.js';
 import {createUserMaterialRecord} from '../materials/user-material-library.js';
 import {createUserWorldObjectRecord} from '../objects/user-object-library.js';
 import {createUserMaterialStore} from '../storage/user-material-store.js';
@@ -12,7 +13,7 @@ function semantic(r,type){
 }
 // Existing stores are the only owners. Identity is generated from content
 // and technical properties, not a name or presentation folder.
-export function createGraphicLibraryImporter({materialStore=createUserMaterialStore(),objectStore=createUserWorldObjectStore(),subtle=globalThis.crypto?.subtle}={}){
+export function createGraphicLibraryImporter({materialStore=createUserMaterialStore(),objectStore=createUserWorldObjectStore(),subtle=globalThis.crypto?.subtle,deriveContact=deriveSculptContactRecordV1}={}){
  return Object.freeze({async save(prepared,{type,kind,label,folderId,collisionRole,terrainFamilyId}={}){
   if(type!=='material'&&type!=='object')throw Error('Type de ressource invalide.');
   if(!(prepared?.blob instanceof Blob)||prepared.blob.size!==prepared.bytes||prepared.blob.type!==prepared.mimeType)throw Error('Données de l’image incohérentes.');
@@ -20,14 +21,18 @@ export function createGraphicLibraryImporter({materialStore=createUserMaterialSt
   const store=type==='object'?objectStore:materialStore,factory=type==='object'?createUserWorldObjectRecord:createUserMaterialRecord;
   const folder=type==='object'?resolveObjectLibraryFolder(folderId):null;
   if(type==='object'&&(!folder||folder.defaultKind==='bridge'))throw Error('Dossier technique non pris en charge.');
-  const input={...prepared,kind:folder?.defaultKind??kind,label,terrainFamilyId,collisionRole,categoryId:folder?.categoryId,folderId:folder?.id,folderLabel:folder?.label};
+  const input={...prepared,kind:folder?.defaultKind??kind,label,terrainFamilyId,collisionRole:collisionRole||(folder?.defaultKind==='building'?'obstacle':undefined),categoryId:folder?.categoryId,folderId:folder?.id,folderLabel:folder?.label};
   const draft=factory({...input,idToken:'validation'});
   const signature=semantic(draft,type),data=new Uint8Array(await prepared.blob.arrayBuffer());
   const hash=hex(await subtle.digest('SHA-256',data));
   const idToken=hex(await subtle.digest('SHA-256',new TextEncoder().encode(hash+'|'+signature)));
-  const candidate=factory({...input,idToken});
+  let candidate=factory({...input,idToken});
   const identical=async r=>r?.blob instanceof Blob&&r.blob.size===data.length&&semantic(r,type)===signature&&sameBytes(new Uint8Array(await r.blob.arrayBuffer()),data);
   for(const r of await store.list())if(await identical(r))return Object.freeze({record:r,reused:true});
+  if(type==='object'){
+   const sculptContact=await deriveContact(candidate);
+   if(sculptContact)candidate=factory({...input,idToken,sculptContact});
+  }
   try{await store.add(candidate);}
   catch(error){
    if(error?.name!=='ConstraintError')throw error;

@@ -20,6 +20,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install offline contact-mask source image decoder (CI only)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/contact-mask-python"
+          "$RUNNER_TEMP/contact-mask-python/bin/python" -m pip install Pillow==11.3.0
+          echo "$RUNNER_TEMP/contact-mask-python/bin" >> "$GITHUB_PATH"
+      - name: Generate full native contact catalog from canonical sprite pixels
+        run: |
+          npm run build:city-assets
+          node tools/compile_native_contact_library.mjs --check
+      - name: Reproduce native contact profiles from canonical sprite alpha
+        run: |
+          python3 tools/compile_native_contact_pilot.py | node --input-type=module -e 'import assert from "node:assert/strict"; import {SCULPT_NATIVE_CONTACT_PROFILES_V1 as profiles} from "./src/core/sculpt-native-contact-profiles-v1.js"; let raw=""; for await (const chunk of process.stdin) raw+=chunk; assert.deepEqual(JSON.parse(raw),profiles);'
       - run: npm test
       - run: npm run check
 

@@ -1,3 +1,4 @@
+import {normalizeSculptContactRecordV1} from '../assets/sculpt-contact-import-v1.js';
 import {normalizeGraphicAnimation} from '../assets/graphic-animation-v1.js';
 import {
   categoryIdFromFolderId,
@@ -164,6 +165,7 @@ export function createUserWorldObjectRecord({
   sourceName,
   blob,
   animation=null,
+  sculptContact=null,
   createdAt
 } = {}) {
   const token = safeToken(idToken);
@@ -204,6 +206,7 @@ export function createUserWorldObjectRecord({
 
   const descriptor=normalizeGraphicAnimation(animation,Number(width),Number(height));
   const baseSize = logicalBaseSize(descriptor?.frameWidth??width, descriptor?.frameHeight??height);
+  const derived=normalizeSculptContactRecordV1(sculptContact);
 
   return Object.freeze({
     schemaVersion: USER_WORLD_OBJECT_SCHEMA_VERSION,
@@ -226,6 +229,7 @@ export function createUserWorldObjectRecord({
     bytes: Number(bytes),
     baseSize,
     ...(descriptor?{animation:descriptor}:{}),
+    ...(derived?{sculptContact:derived}:{}),
     sourceName: safe(sourceName) || 'object',
     provenance: 'user-local',
     createdAt: safe(createdAt) || new Date().toISOString(),

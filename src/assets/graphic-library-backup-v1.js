@@ -39,7 +39,9 @@ function canonicalRecord(raw,type,blob){
  return record;
 }
 function metadata(record){const {blob,...meta}=record;return meta;}
-function signature(record){return JSON.stringify(metadata(record));}
+// Derived contact geometry is a cache, not resource identity. Old backups
+// and freshly analyzed records therefore remain additive and compatible.
+function signature(record){const {sculptContact,...meta}=metadata(record);return JSON.stringify(meta);}
 async function digest(blob,subtle){return hex(await subtle.digest('SHA-256',await blob.arrayBuffer()));}
 const verifiedEqual=async(a,b,type,subtle)=>{
  if(!(a?.blob instanceof Blob))return false;
