@@ -20,7 +20,11 @@ test('legacy IDs and simultaneous import are protected; invalid input and quota 
  const results=await Promise.all([i.save(prepared('another'),material),i.save(prepared('another'),material)]);
  assert.equal(results[0].record.id,results[1].record.id);assert.equal(results.filter(r=>!r.reused).length,1);
  await assert.rejects(i.save({...prepared(),bytes:999},material),/incohérentes/);
- await assert.rejects(i.save(prepared(),{type:'object',folderId:'bridges/general',label:'Pont'}),/non pris en charge/);
+ await assert.rejects(i.save(prepared(),{type:'object',folderId:'unknown/folder',label:'Invalide'}),/non pris en charge/);
+ const bridge=await i.save(prepared('bridge'),{type:'object',folderId:'bridges/general',label:'Pont'});
+ assert.equal(bridge.record.kind,'bridge');assert.equal(bridge.record.collisionRole,'passable');
+ assert.equal((await i.save(prepared('bridge'),{type:'object',folderId:'bridges/general',label:'Pont bis'})).record.id,bridge.record.id);
+ await assert.rejects(i.save(prepared('invalid-solid-bridge'),{type:'object',folderId:'bridges/general',label:'Pont bloqué',collisionRole:'obstacle'}),/passage natif/);
  m.add=async()=>{throw Object.assign(Error('quota'),{name:'QuotaExceededError'});};
  await assert.rejects(i.save(prepared('new'),material),/quota/);assert.equal(m.records.size,2);
 });

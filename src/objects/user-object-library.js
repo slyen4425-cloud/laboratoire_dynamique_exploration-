@@ -22,6 +22,7 @@ const ALLOWED_KINDS = Object.freeze([
   'rock',
   'door',
   'stairs',
+  'bridge',
   'decor'
 ]);
 
@@ -205,6 +206,8 @@ export function createUserWorldObjectRecord({
   }
 
   const descriptor=normalizeGraphicAnimation(animation,Number(width),Number(height));
+  if(safeKind==='bridge'&&(descriptor||collisionRole==='obstacle'))
+    throw Error('Pont personnel : importe une image fixe avec passage natif. Pour un obstacle sans passage, choisis Décors.');
   const baseSize = logicalBaseSize(descriptor?.frameWidth??width, descriptor?.frameHeight??height);
   const derived=normalizeSculptContactRecordV1(sculptContact);
 
@@ -273,6 +276,18 @@ export function objectDefinitionFromUserRecord(record) {
       )
   };
 
+  if(record.kind==='bridge'){
+    // Same native Bridge definition and longitudinal scale contract.
+    const vertical=record.baseSize.height>record.baseSize.width;
+    const orientation=vertical?'vertical':'horizontal';
+    definition.visual={...definition.visual,defaultVariantId:orientation,
+      bridgeArtOrientation:orientation,bridgeDeckAnchor:true};
+    definition.baseSize={length:vertical?record.baseSize.height:record.baseSize.width,
+      width:vertical?record.baseSize.width:record.baseSize.height};
+    definition.collision={role:'passable'};
+    definition.traversal={enabled:true,lengthRatio:.92,widthRatio:.35,
+      viewAxesDeg:{horizontal:0,vertical:90}};
+  }
   if (record.kind === 'building') {
     definition.footprint = {
       enabled: false,

@@ -1,3 +1,4 @@
+import {normalizeObjectPassageProfilesV1,normalizeObjectPassageProfileV1} from './world-object-passage-profile-v1.js';
 import {normalizeWorldObjectInteractionV1} from './world-object-interaction-v1.js';
 import {
   objectDefinitionCatalogV1
@@ -130,6 +131,7 @@ function normalizeOverrides(raw,kind) {
 
   const combatArenaId = normalizeCombatArenaIdV1(source.combatArenaId);
   const interaction=normalizeWorldObjectInteractionV1(source.interaction);
+  const passageProfiles=normalizeObjectPassageProfilesV1(source.passageProfiles);
   return Object.freeze({
     traversalSurfaceFeatureIds:
       normalizeIds(
@@ -141,6 +143,7 @@ function normalizeOverrides(raw,kind) {
       ),
     ...(combatArenaId ? {combatArenaId} : {}),
     ...(interaction ? {interaction} : {}),
+    ...(passageProfiles.length?{passageProfiles}:{}),
     // Absent by default: older WorldDocuments keep their exact save shape.
     ...(normalizeWorldObjectShadowSettingsV1(source.shadow)
       ? {shadow:normalizeWorldObjectShadowSettingsV1(source.shadow)} : {}),
@@ -284,6 +287,7 @@ export function resolveWorldObjectPlacement(
 
   const resolvedVisual=resolveDefinitionVisual(definition,placement);
   const variantCollision=definition.collisionByAsset?.[resolvedVisual?.assetId];
+  const passageProfile=normalizeObjectPassageProfileV1(placement.overrides?.passageProfiles?.find(p=>p.assetId===resolvedVisual?.assetId));
   const common = {
     schemaVersion:
       definition.schemaVersion,
@@ -295,6 +299,7 @@ export function resolveWorldObjectPlacement(
       ?placement.transform:worldObjectDefaultDepthZV1(definition)!==0
         ?Object.freeze({...placement.transform,z:worldObjectDefaultDepthZV1(definition)}):placement.transform,
     visual:resolvedVisual,
+    ...(passageProfile?{passageProfile}:{}),
     baseSize: definition.baseSize,
     collision:
       variantCollision ?? definition.collision ?? null,

@@ -1,3 +1,4 @@
+import {normalizeObjectPassageProfilesV1} from './world-object-passage-profile-v1.js';
 import {normalizeWorldObjectInteractionV1} from './world-object-interaction-v1.js';
 import {normalizeWorldOrganicReliefV1} from './world-organic-relief-v1.js';
 import {normalizeWorldLightingV1} from './world-lighting-v1.js';
@@ -129,7 +130,7 @@ export function appendSculptPreviewObject(objects,{
   },list.length,catalog);
   return Object.freeze([...list,placement]);
 }
-export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotationDeg,variantId,x,y,shadow,flipX,stairTraversal,interaction,z}={},catalog=objectDefinitionCatalogV1){
+export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotationDeg,variantId,x,y,shadow,flipX,stairTraversal,interaction,z,passageProfiles}={},catalog=objectDefinitionCatalogV1){
   const items=normalizeSculptPreviewObjects(objects,catalog);
   if(!items.some(o=>o.id===id))return items;
   return Object.freeze(items.map((item,i)=>{
@@ -163,6 +164,7 @@ export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotati
     // The authored path follows this WorldObject when the stair is moved;
     // it is an offset from the original object's anchor, not a second ramp.
     const nextInteraction=interaction===undefined?item.overrides.interaction??null:normalizeWorldObjectInteractionV1(interaction);
+    const nextPassageProfiles=passageProfiles===undefined?item.overrides.passageProfiles??[]:normalizeObjectPassageProfilesV1(passageProfiles);
     const nextStairTraversal=stairTraversal===undefined
       ?item.overrides.stairTraversal??null:stairTraversal;
     if(nextTransform.scaleX===item.transform.scaleX&&
@@ -174,10 +176,11 @@ export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotati
        nextVariant===item.overrides.visualVariantId&&
        worldObjectShadowSettingsEqualV1(nextShadow,item.overrides.shadow)&&
        JSON.stringify(nextStairTraversal)===JSON.stringify(item.overrides.stairTraversal??null)&&
-       JSON.stringify(nextInteraction)===JSON.stringify(item.overrides.interaction??null))return item;
+       JSON.stringify(nextInteraction)===JSON.stringify(item.overrides.interaction??null)&&
+       JSON.stringify(nextPassageProfiles)===JSON.stringify(item.overrides.passageProfiles??[]))return item;
     return normalizeWorldObjectPlacement({...item,transform:nextTransform,
       overrides:{...item.overrides,visualVariantId:nextVariant,shadow:nextShadow,
-        stairTraversal:nextStairTraversal,interaction:nextInteraction}},
+        stairTraversal:nextStairTraversal,interaction:nextInteraction,passageProfiles:nextPassageProfiles}},
       i,catalog);
   }));
 }

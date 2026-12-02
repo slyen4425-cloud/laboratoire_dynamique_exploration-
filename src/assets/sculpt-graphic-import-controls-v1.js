@@ -1,6 +1,6 @@
 import {graphicImportMarkup,createGraphicImportControls} from './graphic-import-controls-v1.js';
 import {createGraphicLibraryImporter,graphicImportObjectFolders} from './graphic-library-import-v1.js';
-import {defaultObjectCollisionRoleForFolder} from '../objects/object-library-taxonomy.js';
+import {defaultObjectCollisionRoleForFolder,resolveObjectLibraryFolder} from '../objects/object-library-taxonomy.js';
 import {createGraphicLibraryBackup,GRAPHIC_LIBRARY_BACKUP_MAX_BYTES,GRAPHIC_LIBRARY_LAYOUT_MAX_BYTES} from './graphic-library-backup-v1.js';
 export function mountSculptGraphicImport({root,terrainFamilies=()=>[],importer=createGraphicLibraryImporter(),backup=createGraphicLibraryBackup(),onLibraryChanged=async()=>{},onLayoutRestored=async()=>{}}={}){
  if(!root)return null;
@@ -20,6 +20,13 @@ export function mountSculptGraphicImport({root,terrainFamilies=()=>[],importer=c
   if([...$('family').options].some(o=>o.value===selected))$('family').value=selected;
  }
  function updateCollisionHint(){
+  const bridge=resolveObjectLibraryFolder($('folder').value)?.defaultKind==='bridge';
+  $('collision').disabled=bridge;
+  if(bridge){
+   $('collision').value='';$('collision').options[0].textContent='Auto — Pont (passage natif)';
+   $('collision-hint').textContent='Image fixe transparente. Le passage est automatique ; pose le pont, sélectionne-le puis ouvre Passage / occlusion pour le personnaliser.';
+   return;
+  }
   const auto=defaultObjectCollisionRoleForFolder($('folder').value);
   $('collision').options[0].textContent='Auto — '+(auto==='obstacle'?'Obstacle':'Franchissable');
   const role=$('collision').value||auto;
