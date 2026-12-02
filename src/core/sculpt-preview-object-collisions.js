@@ -1,3 +1,4 @@
+import {SCULPT_NATIVE_CONTACT_PROFILES_V1} from './sculpt-native-contact-profiles-v1.js';
 import {compileWorldObjectContactMaskV1} from './world-object-contact-mask-v1.js';
 // Isolated pilot of object contact footprints for 2.5D sculpt preview.
 // Uses the official ObjectDefinition catalog and Collision World geometry.
@@ -18,6 +19,9 @@ export const sculptPreviewCollisionCatalog=createObjectDefinitionCatalog(
     if(compileWorldObjectContactMaskV1(def.collision?.contactMask)||
        compileWorldObjectContactMaskV1(def.footprint?.contactMask))return def;
     const base={...def};
+    const authored=!def.visual?.variants?.length&&SCULPT_NATIVE_CONTACT_PROFILES_V1[def.visual?.assetId];
+    if(authored&&compileWorldObjectContactMaskV1(authored.contactMask))
+      return {...base,collision:{role:'obstacle',shape:'box',...authored}};
     if(def.kind==='building')return {...base,footprint:{enabled:true,...profile}};
     return {...base,collision:{role:'obstacle',shape:'box',...profile}};
   })
