@@ -2093,16 +2093,50 @@ try{
     JSON.stringify(passageSaved.redo)!==JSON.stringify(passageSaved.saved))
     throw Error('Native passage painting/export/undo failed: '+JSON.stringify(passageSaved));
   console.log('Native object passage painting / export / undo GREEN');
-  const multipoint=await run(`(async()=>{
+  const contourTouch=await run(`(async()=>{
     const root=document.querySelector('#object-passage-profile');
     const q=id=>root.querySelector('[data-passage="'+id+'"]');
     root.open=true;q('open').click();
     for(let i=0;i<60&&q('save').disabled;i++)await new Promise(ok=>setTimeout(ok,50));
     if(q('save').disabled)throw Error('Multipoint image unavailable');
+    if(q('tool').value!=='walk'||!q('point-tools').hidden)throw Error('Original paint-first opening changed');
     q('mode').value='sections';q('mode').dispatchEvent(new Event('change',{bubbles:true}));
     if(!q('section-controls').hidden||q('tool').value!=='points')throw Error('Multipoint interface must start simple');
+    const model=await import('./src/world/world-object-placement-model.js');
+    const assets=await import('./src/assets/world-object-asset-adapter.js');
+    document.querySelector('#scene-export').click();
+    const scene=JSON.parse(document.querySelector('#json').value);
+    const o=model.resolveWorldObjectPlacements([scene.objects.find(o=>o.id===${JSON.stringify(passageOpen.selected)})])[0];
+    const asset=assets.resolveWorldObjectAsset(o.visual.assetId),img=new Image();
+    img.src=asset.path;await img.decode();
+    const canvas=q('canvas');
+    canvas.scrollIntoView({block:'center',inline:'nearest'});
+    await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));
+    const box=canvas.getBoundingClientRect(),scale=Math.min(canvas.width/img.naturalWidth,canvas.height/img.naturalHeight);
+    const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
+    const vertical=o.visual.bridgeArtOrientation==='vertical'||o.visual.assetId.includes('.vertical.');
+    const at=(x,y)=>({x:box.x+(canvas.width/2+(x-.5)*w)*box.width/canvas.width,y:box.y+(canvas.height/2+(y-.5)*h)*box.height/canvas.height});
+    const plus=vertical?at(.675,.5):at(.5,.325);
+    const moved=vertical?at(.70,.5):at(.5,.30);
+    if(document.elementFromPoint(plus.x,plus.y)!==canvas||document.elementFromPoint(moved.x,moved.y)!==canvas)throw Error('Direct contour handles not reachable');
+    return {plus,moved,vertical};
+  })()`);
+  await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+  await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...contourTouch.plus,id:1}]});
+  await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...contourTouch.plus,id:1}]});
+  await send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...contourTouch.moved,id:1}]});
+  await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await send('Emulation.setTouchEmulationEnabled',{enabled:false});
+  const multipoint=await run(`(async()=>{
+    const root=document.querySelector('#object-passage-profile'),q=id=>root.querySelector('[data-passage="'+id+'"]');
+    if(q('point-count').textContent!=='6 points')throw Error('Touch on + did not add two points');
+    q('undo').click();
+    if(q('point-count').textContent!=='6 points')throw Error('Undo of drag removed a section');
+    q('undo').click();
+    if(q('point-count').textContent!=='4 points')throw Error('Undo of touch insertion failed');
+    q('redo').click();q('redo').click();
     q('expert-toggle').click();
-    q('section-add').click();
     if(q('section-index').options.length!==3)throw Error('Third section missing');
     q('undo').click();
     if(q('section-index').options.length!==2)throw Error('Section undo failed');
@@ -2123,7 +2157,8 @@ try{
   })()`);
   if(multipoint.saved?.[0]?.version!==2||multipoint.saved[0].sections.length!==3||multipoint.undo!==null||
     multipoint.saved[0].sections[1].t!==.45||multipoint.saved[0].sections[1].support?.left!==-1||
-    multipoint.saved[0].sections[1].support?.right!==.8)
+    multipoint.saved[0].sections[1].support?.right!==.8||
+    !(contourTouch.vertical?multipoint.saved[0].sections[1].left.x>.685:multipoint.saved[0].sections[1].left.y<.315))
     throw Error('Native multipoint export / undo failed: '+JSON.stringify({...multipoint,png:undefined,physicalPng:undefined}));
   await writeFile('artifacts/object-passage-multipoint.png',Buffer.from(multipoint.png,'base64'));
   await writeFile('artifacts/object-passage-physical.png',Buffer.from(multipoint.physicalPng,'base64'));
