@@ -101,6 +101,16 @@ jobs:
         run: node scripts/smoke-relief-canyon-pilot.mjs
       - name: Real Chromium sculptable terrain lab brush and material smoke
         run: node scripts/smoke-sculpt-terrain-lab.mjs
+      - name: Upload actual passage atelier preview for author review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gensrpg-object-passage-${{ github.run_id }}
+          path: |
+            artifacts/object-passage-before.png
+            artifacts/object-passage-painted.png
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload actual curved road preview for author review
         if: always()
         uses: actions/upload-artifact@v4
