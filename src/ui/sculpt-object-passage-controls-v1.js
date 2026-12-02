@@ -42,6 +42,8 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
   q('simple-width').hidden=multi;
   q('point-help').hidden=!multi;
   q('point-tools').hidden=!multi;
+  q('point-edit').textContent=q('tool').value==='points'?'Revenir au pinceau':'Modifier le contour';
+  q('point-edit').setAttribute('aria-pressed',String(q('tool').value==='points'));
   for(const opt of q('tool').options){
    if(['a','b'].includes(opt.value))opt.disabled=multi;
    if(opt.value==='points')opt.hidden=opt.disabled=!multi;
@@ -81,7 +83,9 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
     ctx.beginPath();points.map(at).forEach((p,i)=>ctx[i?'lineTo':'moveTo'](p.x,p.y));
     if(closed)ctx.closePath();ctx.stroke();
    };
-   ctx.save();ctx.strokeStyle='#ffe27a';ctx.lineWidth=2;
+   const valid=!!normalizeObjectPassageProfileV1(draft);
+   q('contour-warning').hidden=valid;
+   ctx.save();ctx.strokeStyle=valid?'#ffe27a':'#ff6576';ctx.lineWidth=2;
    line([...draft.sections.map(s=>s.left),...draft.sections.slice().reverse().map(s=>s.right)],true);
    // Only the contour and touch handles are shown; internal sections remain
    // an implementation detail. Painting tools do not capture point handles.
@@ -103,6 +107,7 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
    }
    ctx.restore();
   }else{
+  q('contour-warning').hidden=true;
   const dx=draft.b.x-draft.a.x,dy=draft.b.y-draft.a.y,len=Math.hypot(dx,dy)||1;
   const ox=-dy/len*draft.width/2,oy=dx/len*draft.width/2;
   const corners=[{x:draft.a.x+ox,y:draft.a.y+oy},{x:draft.b.x+ox,y:draft.b.y+oy},
@@ -164,11 +169,12 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
    }
   draft.rows=rows.map(s=>s.join(''));
  }
- function point(e){
+ function point(e,allowOutside=false){
   if(!rect)return null;
   const box=canvas.getBoundingClientRect();
   const x=((e.clientX-box.left)*canvas.width/box.width-rect.x)/rect.w;
   const y=((e.clientY-box.top)*canvas.height/box.height-rect.y)/rect.h;
+  if(allowOutside)return {x:Math.max(0,Math.min(1,x)),y:Math.max(0,Math.min(1,y))};
   return x>=0&&x<1&&y>=0&&y<1?{x,y}:null;
  }
  canvas.addEventListener('pointerdown',e=>{
@@ -176,19 +182,21 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
   const p=point(e);if(!p)return;
   if(draft.version===2&&q('tool').value==='points'){
    const handles=draft.sections.flatMap((s,i)=>['left','right'].map(side=>({...s[side],i,side})));
-   const handle=closest(p,handles),plus=handle?null:closest(p,addHandles());
+   const hit=closest(p,[...handles.map(h=>({...h,kind:'point'})),...(draft.sections.length<12?addHandles().map(h=>({...h,kind:'plus'})):[])]);
+   const handle=hit?.kind==='point'?hit:null,plus=hit?.kind==='plus'?hit:null;
    if(!handle&&!plus){q('status').textContent='Glisse un point jaune ou touche un + sur le contour.';return;}
    if(plus&&draft.sections.length>=12)return;
    e.preventDefault();canvas.setPointerCapture(e.pointerId);checkpoint();
-   if(plus){if(!insertSection(plus.i))return;stroke={id:e.pointerId,p,handle:{i:sectionIndex,side:plus.side},added:true};}
-   else{sectionIndex=handle.i;stroke={id:e.pointerId,p,handle};}
+   if(plus){if(!insertSection(plus.i))return;stroke={id:e.pointerId,p,handle:{i:sectionIndex,side:plus.side},offset:{x:plus.x-p.x,y:plus.y-p.y}};}
+   else{sectionIndex=handle.i;stroke={id:e.pointerId,p,handle,offset:{x:handle.x-p.x,y:handle.y-p.y}};}
    redraw();return;
   }
   e.preventDefault();canvas.setPointerCapture(e.pointerId);checkpoint();stroke={id:e.pointerId,p};paint(p);redraw();
  });
- canvas.addEventListener('pointermove',e=>{if(stroke?.id!==e.pointerId||!draft)return;const p=point(e);if(!p)return;
+ canvas.addEventListener('pointermove',e=>{if(stroke?.id!==e.pointerId||!draft)return;const p=point(e,!!stroke.handle);if(!p)return;
   if(stroke.handle){
-   const {i,side}=stroke.handle;draft.sections[i][side]={x:p.x,y:p.y};stroke.p=p;redraw();return;
+   const {i,side}=stroke.handle,clamp=v=>Math.max(0,Math.min(1,v));
+   draft.sections[i][side]={x:clamp(p.x+stroke.offset.x),y:clamp(p.y+stroke.offset.y)};stroke.p=p;redraw();return;
   }
   if(['a','b'].includes(q('tool').value)){paint(p);stroke.p=p;redraw();return;}
   const a=stroke.p,steps=Math.max(1,Math.ceil(Math.hypot(p.x-a.x,p.y-a.y)*N*2));
@@ -225,6 +233,7 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
  q('section-remove').addEventListener('click',removeSelectedPair);
  q('remove-point').addEventListener('click',removeSelectedPair);
  q('tool').addEventListener('change',()=>redraw());
+ q('point-edit').addEventListener('click',()=>{if(draft?.version!==2)return;q('tool').value=q('tool').value==='points'?'walk':'points';redraw();});
  q('expert-toggle').addEventListener('click',()=>{const panel=q('section-controls');panel.hidden=!panel.hidden;q('expert-toggle').setAttribute('aria-expanded',String(!panel.hidden));});
  q('section-position').addEventListener('change',()=>{
   if(draft?.version!==2||sectionIndex===0||sectionIndex===draft.sections.length-1)return;
@@ -253,7 +262,7 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
  q('open').addEventListener('click',async()=>{
   const o=current();if(!compatible(o))return;
   const mine=++token;selection=key(o);history=[];redo=[];rect=null;art=null;
-  q('section-controls').hidden=true;q('expert-toggle').setAttribute('aria-expanded','false');
+  q('section-controls').hidden=true;q('expert-toggle').setAttribute('aria-expanded','false');q('contour-warning').hidden=true;
   sectionIndex=0;draft=copy(o.passageProfile??blankObjectPassageProfileV1(o.visual.assetId,{vertical:o.visual.bridgeArtOrientation==='vertical'||o.visual.assetId.includes('.vertical.'),stairs:o.kind==='stairs'}));
   dialog.hidden=false;q('save').disabled=true;q('status').textContent='Chargement du sprite…';
   let img=imageFor(o.visual.assetId);
