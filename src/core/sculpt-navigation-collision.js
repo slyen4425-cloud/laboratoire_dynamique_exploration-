@@ -330,10 +330,12 @@ export function sculptNavigationRoute({
   terrain,cellWidth=28,cellHeight=21,
   maxStepUp=SCULPT_NAVIGATION_PROBE_DEFAULTS.maxStepUp,
   maxStepDown=SCULPT_NAVIGATION_PROBE_DEFAULTS.maxStepDown,
-  shoreEntryFraction=0,bridges=[],stairs=[],projectionRise=0
+  shoreEntryFraction=0,bridges=[],stairs=[],projectionRise=0,
+  heroOcclusionActor=null,heroOcclusionOrganic=false,heroOcclusionFrustums=false
 }={},entity,targetX,targetY){
   if(!terrain||!entity)return Object.freeze({reason:null,bridgeId:entity?.sculptBridgeId??null,stairId:entity?.sculptStairId??null});
   const options={cellWidth,cellHeight};
+  const localHero=entity===heroOcclusionActor;
   const radius=Math.max(0,Number(entity.radius)||0);
   const flying=entity.locomotion?.modes?.includes('fly')===true;
   const swimming=entity.locomotion?.modes?.includes('swim')===true;
@@ -536,7 +538,9 @@ export function sculptNavigationRoute({
             {cellWidth,cellHeight,projectionRise,radius});
         // Existing actors already standing on the flat cap are above this
         // projection; the north-facing visual blocker applies to LOW ground.
-        if(projectedSphere&&!dismounting&&!walkingSameTop){
+        const maskedFrustum=localHero&&heroOcclusionFrustums&&projectedSphere&&
+          terrain.spheres?.some(h=>h.id===projectedSphere.id&&h.kind==='hill'&&h.summitRatio>0);
+        if(projectedSphere&&!maskedFrustum&&!dismounting&&!walkingSameTop){
           const priorProjection=sculptSphereProjectionBlock(terrain,
             previousX,previousY,{cellWidth,cellHeight,projectionRise,radius});
           // A stranded player may retreat NORTH or sideways OUT of the
@@ -556,7 +560,7 @@ export function sculptNavigationRoute({
           sculptNorthCliffProjectionBlock(terrain,x,y,projectionConfig);
         const priorVisualBlock=visualBlock&&sculptNorthCliffProjectionBlock(
           terrain,previousX,previousY,projectionConfig);
-        if(!allowed&&!dismounting&&visualBlock&&
+        if(!allowed&&!dismounting&&visualBlock&&!(localHero&&heroOcclusionOrganic)&&
            (stepY>=-1e-7||!priorVisualBlock))
           return reject(visualBlock);
         if(!allowed&&sample.waterDepth>0&&!swimming&&!shorePermitted(x,y,sample))
