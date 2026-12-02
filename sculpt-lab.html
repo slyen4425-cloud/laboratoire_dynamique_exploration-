@@ -1741,10 +1741,11 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
    <label>Masquage <select data-passage="occlusion-mode"><option value="auto">Automatique (natif)</option><option value="painted">Personnalisé (bleu, même vide)</option></select></label>
    <small>Les hauteurs réelles des rives ou des niveaux restent automatiques. Si du vert est peint, le héros reste dans cette zone du passage natif. Le bleu masque seulement les pixels du sprite.</small>
    <div><button type="button" data-passage="undo">Annuler</button><button type="button" data-passage="redo">Rétablir</button><button type="button" data-passage="clear">Effacer les masques</button></div>
-   <button type="button" data-passage="save">Enregistrer le profil</button><button type="button" data-passage="cancel">Fermer sans enregistrer</button>
+   <button type="button" data-passage="save">Enregistrer sur cet objet</button><button type="button" data-passage="model-save" hidden>Enregistrer comme modèle</button><button type="button" data-passage="model-load" hidden>Charger le modèle</button><button type="button" data-passage="cancel">Fermer sans enregistrer</button>
    <output data-passage="status" role="status" aria-live="polite"></output>
   </section>
  </details>
+ <details id="object-passage-model-library" style="border:1px solid #559e88;border-radius:9px;padding:8px"><summary>Calibrages des modèles · <output data-passage-model="count">Non chargé</output></summary><p>Les nouveaux objets utilisent le calibrage enregistré pour leur modèle. Les objets déjà posés ne changent que sur demande.</p><button type="button" data-passage-model="export">Exporter les calibrages</button><label>Importer les calibrages <input type="file" accept=".json,application/json" data-passage-model="import"></label><label><input type="checkbox" data-passage-model="replace"> Autoriser le remplacement des calibrages locaux en conflit</label><button type="button" data-passage-model="apply">Appliquer les modèles à cette carte</button><label><input type="checkbox" data-passage-model="replace-placed"> Remplacer aussi les réglages personnalisés des objets déjà posés</label><button type="button" data-passage-model="reload">Recharger les calibrages</button><output data-passage-model="status" role="status" aria-live="polite"></output></details>
  <div id="object-depth-wrap" hidden>
   <label for="object-depth-z">Profondeur Z (ordre visuel) <output id="object-depth-value">0</output></label>
   <input id="object-depth-z" type="range" min="-224" max="224" step="1" value="0">
