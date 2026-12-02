@@ -64,3 +64,24 @@ test('new import persists contact; same ID is reused; old records migrate once a
  const passable=createSculptGraphicCatalog({objectRecords:[b.record]});
  try{assert.equal(passable.collisionCatalog.get(b.record.definitionId).collision.role,'passable');}finally{passable.dispose();}
 });
+
+test('personal import Auto follows the folder; explicit choice wins, masks need no manual authoring',async()=>{
+ const objects=store(),materials=store();
+ const i=createGraphicLibraryImporter({objectStore:objects,materialStore:materials,subtle:webcrypto.subtle,deriveContact:derived});
+ const save=(folderId,collisionRole)=>i.save(prepared(),{type:'object',folderId,label:'Modèle personnel',collisionRole});
+ const lamp=await save('decor/city/street','');
+ assert.equal(lamp.record.collisionRole,'obstacle');assert.ok(lamp.record.sculptContact?.profile);
+ const passable=await save('decor/city/street','passable');
+ assert.equal(passable.record.collisionRole,'passable');assert.equal(passable.record.sculptContact,undefined);
+ const flower=await save('vegetation/flowers-grass','');
+ assert.equal(flower.record.collisionRole,'passable');assert.equal(flower.record.sculptContact,undefined);
+ const flowerSolid=await save('vegetation/flowers-grass','obstacle');
+ assert.equal(flowerSolid.record.collisionRole,'obstacle');assert.ok(flowerSolid.record.sculptContact?.profile);
+ const house=await save('buildings/houses/temperate','');
+ const graphics=createSculptGraphicCatalog({objectRecords:[house.record]});
+ try{
+  const obj=resolveWorldObjectPlacement({id:'fixture',objectDefinitionId:house.record.definitionId,
+   transform:{x:200,y:200,scaleX:1,scaleY:1,rotationDeg:0},overrides:{}},graphics.collisionCatalog);
+  assert.equal(obj.transform.z,30);assert.ok(worldObjectObstacleRect(obj).contactMask);
+ }finally{graphics.dispose();}
+});
