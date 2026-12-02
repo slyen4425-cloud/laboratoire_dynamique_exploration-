@@ -26,7 +26,14 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){
    const bits=Number(draft.rows[y][x]),left=rect.x+x*rect.w/N,top=rect.y+y*rect.h/N;
    if(bits&3){ctx.fillStyle=bits&1?'rgba(45,220,123,.48)':'rgba(243,67,86,.50)';ctx.fillRect(left,top,rect.w/N,rect.h/N);}
-   if(bits&4){ctx.fillStyle='rgba(99,154,255,.55)';ctx.fillRect(left,top,rect.w/N,rect.h/N);}
+   if(bits&4){
+    const cw=rect.w/N,ch=rect.h/N;
+    ctx.fillStyle='rgba(99,154,255,.65)';
+    // Keep both authored meanings visible when occlusion shares a cell
+    // with walk/block. The split is visual only, never a partial mask.
+    if(bits&3){ctx.beginPath();ctx.moveTo(left+cw,top);ctx.lineTo(left+cw,top+ch);ctx.lineTo(left,top+ch);ctx.closePath();ctx.fill();}
+    else ctx.fillRect(left,top,cw,ch);
+   }
   }
   const dx=draft.b.x-draft.a.x,dy=draft.b.y-draft.a.y,len=Math.hypot(dx,dy)||1;
   const ox=-dy/len*draft.width/2,oy=dx/len*draft.width/2;
@@ -88,7 +95,7 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
   if(mine!==token)return;
   img=imageFor(o.visual.assetId);
   if(!img||(img instanceof Image&&!img.complete)||!(img.naturalWidth??img.width)){q('status').textContent='Image indisponible : aucun changement enregistré.';return;}
-  art=img;redraw();q('save').disabled=false;q('status').textContent='Peins les zones et place A/B sur les deux extrémités du passage.';
+  art=img;redraw();q('save').disabled=false;q('status').textContent='Place A/B au centre des deux extrémités du tablier, même en diagonale, puis peins les zones. Une case bicolore combine collision et occlusion.';
  });
  q('cancel').addEventListener('click',close);
  function commit(remove=false){
