@@ -7,7 +7,8 @@ import {createMaterialRegistry} from './materials/material-registry.js';
 import {materialPackV1} from './materials/material-pack-v1.js';
 import {resolveMaterialAsset} from './assets/material-asset-adapter.js';
 import {sculptNavigationWaterSupports,SCULPT_TERRAIN_MAX_LEVEL,createSculptTerrain,sculptDemo,applySculptStroke,applySculptWaterStroke,setSculptWaterAnimation,sculptBrushFootprint,applySculptNavigationBlockStroke,appendSculptNavigationAllowedCorridor,removeSculptNavigationAllowedCorridorAt,sculptWaterAt,serializeSculptTerrain,importSculptTerrain,sculptHeightAt,sculptFaces,appendSculptSphere,removeSculptSphereAt,sculptSphereAt,sculptSphereDisplacementAt,sculptTerrainRampProjections,appendSculptTerrainRamp,removeSculptTerrainRampAt} from './world/sculpt-height-model.js?rev=terrain-sixteen-author-maps-three-v1-repaired-20261115-living-water-author-atlas-v1-nav-brush-20261130';
-import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-foreground-water-c4-status-north-c5-depth-c6-plane-c7-multi-c8-core-boundary-c9-existing-maps-c10-organic-water-shore-20261130-editor-brush-perf-20261130-painted-snow-path-cache-base-ground-ux';
+import {clipSculptLocalHeroV1} from './render/sculpt-local-hero-occlusion-v1.js';
+import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-foreground-water-c4-status-north-c5-depth-c6-plane-c7-multi-c8-core-boundary-c9-existing-maps-c10-organic-water-shore-20261130-editor-brush-perf-20261130-painted-snow-path-cache-base-ground-ux-hero-occlusion-20261202';
 import {RELIEF_PRESETS,normalizeReliefSettings,normalizeWorldOrganicReliefV1} from './world/world-organic-relief-v1.js?rev=per-area-v1';
 import {loadAnimatedSurfaceAtlas,SURFACE_RENDER_FPS} from './render/animated-surface-sprites-v1.js';
 import {SCULPT_WATER_MATERIAL_IDS,DEFAULT_SCULPT_WATER_MATERIAL,sculptWaterMaterialCells} from './world/sculpt-water-materials-v1.js';
@@ -34,8 +35,8 @@ import {drawSculptSkyBackdrop,drawSculptInteriorBackdrop} from './render/sculpt-
 import {normalizeSculptBorderPreview,resolveSculptBorderBiome,
   drawSculptBorderExtension,drawSculptDistantBorders
 } from './render/sculpt-border-scenery-v1.js';
-import {stepMovement} from './core/movement.js?rev=bridge-grade-v69-deck-v70-rails-v71-north-r2-sphere-v76-stairs-v78-ramp-v77';
-import {SCULPT_NAVIGATION_PROBE_DEFAULTS,sculptNavigationSample,sculptNavigationCellAllowed,sculptNavigationBlockDetail,sculptSphereProjectionBlock,sculptBridgeDeckAt,sculptBridgeDeckHeight} from './core/sculpt-navigation-collision.js?rev=sculpt-stairs-dynamic-height-v78-ramp-v77-nav-brush-20261130';
+import {stepMovement} from './core/movement.js?rev=bridge-grade-v69-deck-v70-rails-v71-north-r2-sphere-v76-stairs-v78-ramp-v77-hero-occlusion-20261202';
+import {SCULPT_NAVIGATION_PROBE_DEFAULTS,sculptNavigationSample,sculptNavigationCellAllowed,sculptNavigationBlockDetail,sculptSphereProjectionBlock,sculptBridgeDeckAt,sculptBridgeDeckHeight} from './core/sculpt-navigation-collision.js?rev=sculpt-stairs-dynamic-height-v78-ramp-v77-nav-brush-20261130-hero-occlusion-20261202';
 import {sculptStairHeightAt,sculptStairCorridor} from './core/sculpt-stair-traversal.js?rev=natural-ramp-v77';
 import {sculptRampVisualMesh} from './render/sculpt-ramp-renderer.js?rev=terrain-native-v77-r2';
 import {normalizeWorldArea} from './world/world-area-model.js?rev=interior-r3c-wall-materials';
@@ -77,11 +78,12 @@ import {createSculptMaterialFrameCacheV1} from './render/sculpt-material-frame-c
 import {drawWorldObjectContactShadowV1} from './render/world-object-renderer.js';
 import {createSculptStaticVisualBoundsCacheV1,sculptStaticVisualOutsideV1} from './render/sculpt-static-visual-bounds-v1.js';
 import {createSculptStaticSpriteCacheV1} from './render/sculpt-static-sprite-cache-v1.js';
-import {createSculptDecorPortionCacheV1,sculptDecorPortionsActiveV1} from './render/sculpt-decor-portion-cache-v1.js';
+import {worldObjectDrawDepthV1} from './render/world-object-depth-v1.js';
+import {createSculptDecorPortionCacheV1,sculptDecorPortionsActiveV1} from './render/sculpt-decor-portion-cache-v1.js?rev=object-depth-20261202';
 import {normalizeWorldLightingV1,WORLD_LIGHTING_DEFAULT_V1,WORLD_FOG_DEFAULT_V1} from './world/world-lighting-v1.js';
 import {drawSculptWarmLightV1,drawSculptWorldCloudShadowsV1,drawSculptAtmosphericFogV1} from './render/sculpt-world-lighting-v1.js';
 import {normalizeWorldObjectShadowSettingsV1,WORLD_OBJECT_SHADOW_DEFAULT_V1,normalizeWorldObjectShadowProfilesV1,worldObjectShadowProfileForAssetV1,setWorldObjectShadowProfileV1} from './world/world-object-shadow-settings-v1.js?rev=shadow-model-profiles-20261115';
-import {createSculptPlayObjectDrawCacheV1,createSculptPlayVisualRectCacheV1,createSculptFringeObjectDrawCacheV1} from './render/sculpt-play-object-draw-cache-v1.js';
+import {createSculptPlayObjectDrawCacheV1,createSculptPlayVisualRectCacheV1,createSculptFringeObjectDrawCacheV1} from './render/sculpt-play-object-draw-cache-v1.js?rev=object-depth-20261202';
 import {prepareSculptBridgeImage} from './assets/sculpt-bridge-alpha.js?rev=sculpt-bridge-foot-clean-v58';
 import {objectDefinitionCatalogV1} from './objects/object-definition-catalog.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71-waterfalls-v3-ramp-v77';
 import {createObjectLibraryPicker} from './objects/object-library-picker-v1.js';
@@ -89,15 +91,15 @@ import {mountSculptGraphicImport} from './assets/sculpt-graphic-import-controls-
 import {loadSculptGraphicCatalog,assertSculptWorldGraphicsAvailableV1} from './assets/sculpt-graphic-catalog-v1.js?rev=contact-library-20261202';
 import {createObjectLibraryLayoutControls} from './objects/object-library-layout-controls-v1.js';
 import {resolveWorldObjectPlacements} from './world/world-object-placement-model.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71-waterfalls-v3-ramp-v77-contact-library-20261202';
-import {sculptObjectVisualRect,findSculptVisualObjectAtPoint,sculptObjectSurfaceLevel,sculptObjectSurfaceCellAtPoint} from './render/sculpt-object-picking.js?rev=sculpt-bridge-deck-anchor-v67-deck-v70-rails-v71-directions-v72-stairs-dynamic-v78-ramp-v77';
+import {sculptObjectVisualRect,findSculptVisualObjectAtPoint,sculptObjectSurfaceLevel,sculptObjectSurfaceCellAtPoint} from './render/sculpt-object-picking.js?rev=sculpt-bridge-deck-anchor-v67-deck-v70-rails-v71-directions-v72-stairs-dynamic-v78-ramp-v77-object-depth-20261202';
 import {sculptBridgeForegroundRegions,sculptBridgeVisualFootLift,sculptBridgeDeckArtShift} from './render/sculpt-bridge-deck-layers.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-vertical-v73';
-import {isBlocked,createWorldObjectCollisionCacheV1} from './core/collision.js?rev=sculpt-bridge-crossing-v60-deck-v70-rails-v71-north-r2-sphere-v76-stairs-v78-contact-library-20261202';
+import {isBlocked,createWorldObjectCollisionCacheV1} from './core/collision.js?rev=sculpt-bridge-crossing-v60-deck-v70-rails-v71-north-r2-sphere-v76-stairs-v78-hero-occlusion-20261202-contact-library-20261202';
 import {SCULPT_OBJECT_LIMIT,sculptObjectCanOccupyCell,listSculptPlaceableDefinitions,appendSculptPreviewObject,
   updateSculptPreviewObject,sculptPreviewVariants,
   removeSculptPreviewObject,findSculptPreviewObjectNear,serializeSculptPreviewScene,
   importSculptPreviewScene,createBlankSculptPreviewScene,
   appendSculptPreviewActor,removeSculptPreviewActorAt,
-  findSculptPreviewActorNear,updateSculptPreviewActor} from './world/sculpt-scene-preview.js?rev=sculpt-bridge-tactile-v64-deck-v70-rails-v71-axes-v72-waterfalls-v3-stairs-visible-r15-ramp-v77-dense-forest-20261115';
+  findSculptPreviewActorNear,updateSculptPreviewActor} from './world/sculpt-scene-preview.js?rev=sculpt-bridge-tactile-v64-deck-v70-rails-v71-axes-v72-waterfalls-v3-stairs-visible-r15-ramp-v77-dense-forest-20261115-object-depth-20261202';
 import {createRoadEditControls} from './builder/road-edit-controls-v1.js';
 import {ROAD_BORDER_ASSETS} from './render/road-border-renderer-v1.js';
 import {routeKnotsFromPoints} from './world/road-edit-geometry-v1.js';
@@ -1134,7 +1136,7 @@ function buildSculptGroundRaster(inputs){
      sphereWallImages,
     paintSurface:surface,paintImages:surfacePaintImages,
     ambientOcclusionPct:currentSculptLighting()?.ambientOcclusionPct??null,
-    waterMask:waterMaskContext,drawOuterSouthRim:false,organicReliefPreview});
+    waterMask:waterMaskContext,drawOuterSouthRim:false,organicReliefPreview,captureHeroOcclusion:true});
   // Pre-#468 paint order: cache one native terrain raster, then draw
   // objects/actors normally. Never build an extra cliff alpha overlay.
   return {terrain,texture:currentTexture,signature,
@@ -3249,12 +3251,17 @@ function activeSculptBridge(){
       Math.max(0,Number(navActor.radius)||0)))??null;
 }
 const sculptObjectCollisionCache=createWorldObjectCollisionCacheV1();
+function currentHeroReliefGeometry(){
+  return navigationTesting&&navTerrainCache?.terrain===terrain?navTerrainCache.result:null;
+}
 function navigationContext(){
-  const maxStep=navigationMaxStep();
+  const maxStep=navigationMaxStep(),relief=currentHeroReliefGeometry();
   return {objectCatalog:activeSculptCollisionCatalog(),objectCollisionCache:sculptObjectCollisionCache,
     sculptNavigation:{terrain,cellWidth:SCULPT_TILE.width,
       cellHeight:SCULPT_TILE.height,projectionRise:SCULPT_TILE.rise,
        maxStepUp:maxStep,maxStepDown:maxStep,
+      heroOcclusionActor:navActor,heroOcclusionOrganic:!!relief?.heroOcclusion,
+      heroOcclusionFrustums:relief?.sphereCount>0,
       shoreEntryFraction:.14,bridges:resolvedSculptBridges(),
       stairs:[...resolvedSculptStairs(),...resolvedSculptTerrainRamps()]}};
 }
@@ -3362,6 +3369,14 @@ function drawNavigationActor(){
   const matrix=ctx.getTransform();
   navHeroRenderTransform={a:matrix.a,b:matrix.b,c:matrix.c,d:matrix.d,
     e:matrix.e,f:matrix.f};
+  // Clip only this local hero, never terrain, objects, NPCs or peers.
+  const relief=currentHeroReliefGeometry();
+  ctx.save();
+  if(relief?.heroOcclusion||relief?.sphereCount>0)clipSculptLocalHeroV1(ctx,{
+    terrain,tile:SCULPT_TILE,organic:relief.heroOcclusion,actor:navActor,
+    level:navVisualLevel??navHeight(),view:cameraView(),
+    visualHeight:navigationActorVisual.targetHeight*sculptAltitudeVisualState(navVisualLevel??navHeight()).heroScale
+  });
   // The native Exploration actor renderer owns idle/walk motion, shadow,
   // visual anchor and direction; gameplay state is read-only.
   if(navigationActorPreparer.get(navigationActorVisual.assetId))
@@ -3393,6 +3408,7 @@ function drawNavigationActor(){
     ctx.fillStyle='#e9fff8';ctx.fillText(name,0,-3,320);
     ctx.restore();
   }
+  ctx.restore();
 }
 // Same canonical canvas/render space for the nickname, kept separate from
 // the position-only peer drawing contract and its historical regression guard.
@@ -4543,7 +4559,7 @@ function drawPreviewObjects(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipS
     }
   }
   for(const object of objects){
-    if(object.transform.y>maxY||object.transform.y<=minY||
+    if(worldObjectDrawDepthV1(object)>maxY||worldObjectDrawDepthV1(object)<=minY||
        object.id===skipBridgeId||object.id===skipStairId)continue;
     drawPreviewObject(object,{projection});
   }
@@ -4751,6 +4767,12 @@ function refreshSelectedObjectShadowControlsV1(selected){
 }
 function syncObjectSelectedControls(){
   const selected=placedObjects.find(o=>o.id===objectSelectedId);
+  const depthControl=$('object-depth-z');
+  if(depthControl){
+    $('object-depth-wrap').hidden=!selected;
+    depthControl.value=String(selected?.transform.z??0);
+    $('object-depth-value').textContent=depthControl.value;
+  }
   objectInteractionControls?.sync(selected);
   refreshSelectedObjectShadowControlsV1(selected);
   const stairSelected=!!selected&&
@@ -5936,6 +5958,11 @@ if($('object-flip-x'))$('object-flip-x').addEventListener('change',()=>{
 });
 // Native collapsed panel. Slider input redraws the preview with NO history;
 // each committed change enters the existing single undo/redo WorldObject path.
+if($('object-depth-z')){
+  $('object-depth-z').addEventListener('input',()=>{$('object-depth-value').textContent=$('object-depth-z').value;});
+  $('object-depth-z').addEventListener('change',()=>editSelectedObject({z:Number($('object-depth-z').value)}));
+  $('object-depth-reset').addEventListener('click',()=>editSelectedObject({z:0}));
+}
 if($('object-shadow-details')){
 $('object-shadow-scope').addEventListener('change',()=>{
   refreshSelectedObjectShadowControlsV1(placedObjects.find(o=>o.id===objectSelectedId));
@@ -6103,7 +6130,7 @@ window.__sculptObjectsProbe=()=>Object.freeze({
     const placement=resolveWorldObjectPlacements([o],activeSculptObjectCatalog())[0];
     const art=objectImage(placement?.visual?.assetId);
     return {id:o.id,definition:o.objectDefinitionId,
-      x:o.transform.x,y:o.transform.y,rotationDeg:o.transform.rotationDeg,
+      x:o.transform.x,y:o.transform.y,z:o.transform.z??0,rotationDeg:o.transform.rotationDeg,
       scaleX:o.transform.scaleX,scaleY:o.transform.scaleY,
       visualVariantId:o.overrides.visualVariantId,
       visualAssetReady:Boolean(art?.complete&&(art?.naturalWidth??art?.width)>0)};

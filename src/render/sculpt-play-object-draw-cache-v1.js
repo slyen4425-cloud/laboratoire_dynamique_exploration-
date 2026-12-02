@@ -1,3 +1,4 @@
+import {worldObjectDrawDepthV1} from './world-object-depth-v1.js';
 // Derived presentation cache ONLY. The placedObjects array remains owned by
 // the one WorldArea / Sculpt scene. Editor reads are always fresh; immutable
 // playback placements can keep the same sorted projections between frames.
@@ -5,7 +6,7 @@ export function createSculptPlayObjectDrawCacheV1(resolve){
  if(typeof resolve!=='function')throw new TypeError('WorldObject resolver required');
  let lastSource=null,lastSorted=null,immutableSources=new WeakMap();
  const sorted=placements=>resolve(placements).slice().sort(
-  (a,b)=>a.transform.y-b.transform.y);
+  (a,b)=>worldObjectDrawDepthV1(a)-worldObjectDrawDepthV1(b));
  return Object.freeze({
   get(placements,{playing=false}={}){
    if(!Array.isArray(placements))throw new TypeError('WorldObject placements required');
@@ -53,7 +54,7 @@ export function createSculptFringeObjectDrawCacheV1(resolve){
    if(!chunks.has(key))chunks.set(key,chunk);
   }
   const back=[],front=[];
-  for(const object of resolve(fringe.objects,catalog).slice().sort((a,b)=>a.transform.y-b.transform.y)){
+  for(const object of resolve(fringe.objects,catalog).slice().sort((a,b)=>worldObjectDrawDepthV1(a)-worldObjectDrawDepthV1(b))){
    const {x,y}=object.transform;
    if(x<0||x>=width||!(y<0||y>=height))continue;
    const col=Math.floor(x/tileWidth/8)*8,row=Math.floor(y/tileHeight/8)*8;

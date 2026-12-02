@@ -7,7 +7,7 @@ import {sculptHeightAt,sculptFaces,sculptBrushFootprint,applySculptStroke,applyS
 import {drawSquareSurfaceStrokePath} from '../world/surface-brush-geometry.js';
 import {paintSculptRockDetails} from './sculpt-rock-detail.js';
 import {drawSculptCliffAtlas,cliffAtlasTheme} from './sculpt-cliff-atlas.js?rev=cliff-depth-v48';
-import {drawOrganicPilot,organicReliefPreviewBlockReason,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall,organicComplexProtectionBounds,organicProjectedCellProtected,organicDryCornerPlan,organicWaterSeparated,organicWaterForegroundCompatible,organicWaterDepthGroups,organicWaterPlaneLevel,clipOrganicWaterPlane,organicWaterPlanes} from './sculpt-organic-relief-v1.js?rev=editor-r5-existing-maps-c10-20261128';
+import {organicHeroOcclusionGeometryV1,drawOrganicPilot,organicReliefPreviewBlockReason,normalizeReliefSettings,organicWetContactEdges,organicWetCornerPlan,organicWetCornerRoadProtected,drawOrganicWetCrest,drawOrganicWetWall,organicComplexProtectionBounds,organicProjectedCellProtected,organicDryCornerPlan,organicWaterSeparated,organicWaterForegroundCompatible,organicWaterDepthGroups,organicWaterPlaneLevel,clipOrganicWaterPlane,organicWaterPlanes} from './sculpt-organic-relief-v1.js?rev=editor-r5-existing-maps-c10-20261128-hero-occlusion-20261202';
 import {sculptOrganicWaterShorePlan,clipOrganicWaterShore,clipOrganicWaterRects,fillOrganicWaterRegion,drawOrganicWaterShore} from './sculpt-organic-water-shore-v1.js';
 import {sculptCliffHDLayers} from './sculpt-cliff-hd.js';
 import {sculptAltitudeVisualState} from './sculpt-altitude-visual.js?rev=hero-depth-v76-r13';
@@ -1024,7 +1024,7 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
   rockPalette='warm',cliffAtlas=null,cliffHD=null,cliffMoss=false,
   sphereWallImages=null,
   overlays={},paintSurface=null,paintImages=null,tile=SCULPT_TILE,
-  drawOuterSouthRim=true,ambientOcclusionPct=null,waterMask=null,organicReliefPreview=null}={}){
+  drawOuterSouthRim=true,ambientOcclusionPct=null,waterMask=null,organicReliefPreview=null,captureHeroOcclusion=false}={}){
   if(!terrain||!ctx)return {faceCount:0};
   const {width:w,height:h,rise}=tile;
   const colors=SCULPT_ROCK_PALETTES[rockPalette]??SCULPT_ROCK_PALETTES.warm;
@@ -1142,7 +1142,8 @@ export function drawSculptTerrain(ctx,{terrain,material,texture=null,
       const isolatedWaterCells=planeCount+behindCount+((separatedWater||foregroundWater||depthGroups)?drawWaterVolume(ctx,{terrain,overlay:overlays.water,tile,waterMask,organicWater,includeCells:depthGroups?.front??null}):0);
       return {faceCount:sculptFaces(terrain).length,faceRuns:0,outerCliffRuns:0,
         waterCells:isolatedWaterCells,roadCells:0,paintedCells:organicPaintedCells,sphereCount:0,terrainRampCount:0,
-        worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:true,organicReliefMode:'full',organicReliefSeparatedWater:separatedWater,organicReliefForegroundWater:foregroundWater,organicReliefDepthOrderedWater:!!depthGroups,organicReliefPlaneWater:waterPlane!==null,organicReliefMultiPlaneWater:multiPlane,organicWaterShore,organicReliefBlocked:''};
+        worldWidth:totalWidth,worldHeight:totalHeight,organicReliefActive:true,organicReliefMode:'full',organicReliefSeparatedWater:separatedWater,organicReliefForegroundWater:foregroundWater,organicReliefDepthOrderedWater:!!depthGroups,organicReliefPlaneWater:waterPlane!==null,organicReliefMultiPlaneWater:multiPlane,organicWaterShore,organicReliefBlocked:'',
+        ...(captureHeroOcclusion?{heroOcclusion:organicHeroOcclusionGeometryV1(organicPlan,{...organicReliefPreview,pinNorth})}:{})};
     }
   }
   // The outer cliff is deliberately disabled in the canonical 2.5D editor
