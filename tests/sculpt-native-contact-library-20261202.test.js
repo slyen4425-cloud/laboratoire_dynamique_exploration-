@@ -38,3 +38,17 @@ test('every solid native raster sprite and every selected view has its correspon
  for(const id of eligible)assert.ok(manifest.profiles[id]||fallback.has(id),id);
  assert.ok(seen.size>=200);
 });
+
+test('urban furniture and trunks use the true mask; flowers, shrubs, curbs and waterfalls stay traversable',()=>{
+ const resolve=id=>resolveWorldObjectPlacement({id:'fixture',objectDefinitionId:id,
+  transform:{x:200,y:200,scaleX:1,scaleY:1,rotationDeg:0},overrides:{}},sculptPreviewCollisionCatalog);
+ for(const id of ['lampadaire_courbe','lampadaire_cyan','lampadaire_droit','lampadaire_rond','banc','poubelle_bleue','fontaine','arbre_vert','jardiniere_fleurs','barriere_metal']){
+  const obj=resolve('objectdef.decor.city.'+id+'.01');
+  assert.equal(obj.collision.role,'obstacle',id);
+  const rect=worldObjectObstacleRect(obj);
+  assert.ok(rect?.contactMask,id);
+ }
+ for(const id of ['objectdef.decor.city.buisson_blanc.01','objectdef.decor.city.haie.01','objectdef.decor.city.bordure_droite_horizontale.01','objectdef.decor.genesis.flower_blue.01','objectdef.decor.genesis.bush_green.01','objectdef.waterfall.front_wide.01','objectdef.decor.genesis.hanging_plant.01']){
+  assert.equal(worldObjectObstacleRect(resolve(id)),null,id);
+ }
+});

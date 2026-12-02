@@ -59,15 +59,42 @@ function libraryMetadataForDefinition(definition) {
   });
 }
 
+// Native ground decoration defaults. Plants, surface trims and suspended
+// art do not occupy a ground footprint. Personal definitions keep their
+// explicit collision choice; structural traversal keeps its own contract.
+const PASSABLE_NATIVE_DECOR_FOLDERS_V1=new Set([
+  'vegetation/bushes','vegetation/flowers-grass','decor/city/curbs'
+]);
+const PASSABLE_NATIVE_DECOR_IDS_V1=new Set([
+  'objectdef.decor.city.buisson_blanc.01',
+  'objectdef.decor.city.buisson_blanc_02.01',
+  'objectdef.decor.city.haie.01',
+  'objectdef.decor.genesis.flower_vase.01',
+  'objectdef.decor.genesis.shop_wall_shelf.01',
+  'objectdef.decor.genesis.shop_window.01',
+  'objectdef.decor.genesis.hanging_plant.01',
+  'objectdef.relief.waterfall.blue.01'
+]);
+function nativeDecorNeedsObstacleV1(definition,library){
+  return definition.kind==='decor'&&String(definition.id).startsWith('objectdef.')&&
+    library.provenance!=='user-local'&&!definition.collision&&
+    definition.footprint?.enabled!==true&&
+    !PASSABLE_NATIVE_DECOR_FOLDERS_V1.has(library.folderId)&&
+    !PASSABLE_NATIVE_DECOR_IDS_V1.has(definition.id)&&
+    !definition.id.startsWith('objectdef.waterfall.');
+}
 function normalizeDefinition(definition) {
   if (!definition || typeof definition !== 'object') {
     return definition;
   }
-
+  const library=libraryMetadataForDefinition(definition);
   return {
-    ...definition,
-    library:
-      libraryMetadataForDefinition(definition)
+    ...definition,library,
+    // Source-derived alpha profiles replace this conservative contact box
+    // in the native Sculpt collision catalog. No per-frame pixel sampling.
+    ...(nativeDecorNeedsObstacleV1(definition,library)?{
+      collision:{role:'obstacle',shape:'box',widthRatio:.45,heightRatio:.18,offsetX:0,offsetY:-.09}
+    }:{})
   };
 }
 

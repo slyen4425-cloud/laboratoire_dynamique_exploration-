@@ -4,7 +4,7 @@ import {createUserWorldObjectRecord} from '../objects/user-object-library.js';
 import {createUserMaterialStore} from '../storage/user-material-store.js';
 import {createUserWorldObjectStore} from '../storage/user-world-object-store.js';
 import {normalizeGraphicAnimation} from './graphic-animation-v1.js';
-import {listObjectLibraryFolders,resolveObjectLibraryFolder} from '../objects/object-library-taxonomy.js';
+import {listObjectLibraryFolders,resolveObjectLibraryFolder,defaultObjectCollisionRoleForFolder} from '../objects/object-library-taxonomy.js';
 const hex=buffer=>Array.from(new Uint8Array(buffer),v=>v.toString(16).padStart(2,'0')).join('');
 const sameBytes=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 function semantic(r,type){
@@ -21,7 +21,10 @@ export function createGraphicLibraryImporter({materialStore=createUserMaterialSt
   const store=type==='object'?objectStore:materialStore,factory=type==='object'?createUserWorldObjectRecord:createUserMaterialRecord;
   const folder=type==='object'?resolveObjectLibraryFolder(folderId):null;
   if(type==='object'&&(!folder||folder.defaultKind==='bridge'))throw Error('Dossier technique non pris en charge.');
-  const input={...prepared,kind:folder?.defaultKind??kind,label,terrainFamilyId,collisionRole:collisionRole||(folder?.defaultKind==='building'?'obstacle':undefined),categoryId:folder?.categoryId,folderId:folder?.id,folderLabel:folder?.label};
+  // New personal imports use the same sensible folder defaults. Previously
+  // stored records and explicit passable/obstacle choices remain authoritative.
+  const defaultRole=folder?defaultObjectCollisionRoleForFolder(folder.id):undefined;
+  const input={...prepared,kind:folder?.defaultKind??kind,label,terrainFamilyId,collisionRole:collisionRole||defaultRole,categoryId:folder?.categoryId,folderId:folder?.id,folderLabel:folder?.label};
   const draft=factory({...input,idToken:'validation'});
   const signature=semantic(draft,type),data=new Uint8Array(await prepared.blob.arrayBuffer());
   const hash=hex(await subtle.digest('SHA-256',data));

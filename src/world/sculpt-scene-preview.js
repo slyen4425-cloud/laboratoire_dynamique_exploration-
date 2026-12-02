@@ -150,8 +150,9 @@ export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotati
       nextTransform.scaleY=scaleY;
     if(Number.isFinite(rotationDeg))nextTransform.rotationDeg=rotationDeg;
     if(typeof z==='number'&&Number.isFinite(z)){
-      if(z===0)delete nextTransform.z;
-      else nextTransform.z=Math.max(-224,Math.min(224,z));
+      // Keep zero for building exceptions; the canonical normalizer removes
+      // redundant zero for definitions whose default is already zero.
+      nextTransform.z=Math.max(-224,Math.min(224,z));
     }
     if(flipX===true)nextTransform.flipX=true;
     else if(flipX===false)delete nextTransform.flipX;
@@ -168,7 +169,7 @@ export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotati
        nextTransform.scaleY===item.transform.scaleY&&
        nextTransform.x===item.transform.x&&nextTransform.y===item.transform.y&&
        nextTransform.rotationDeg===item.transform.rotationDeg&&
-       (nextTransform.z??0)===(item.transform.z??0)&&
+       nextTransform.z===item.transform.z&&
        (nextTransform.flipX===true)===(item.transform.flipX===true)&&
        nextVariant===item.overrides.visualVariantId&&
        worldObjectShadowSettingsEqualV1(nextShadow,item.overrides.shadow)&&

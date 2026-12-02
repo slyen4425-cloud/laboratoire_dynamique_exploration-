@@ -41,3 +41,25 @@ test('native draw order, cached depth cuts and visual picking use the same offse
   const rect=sculptObjectVisualRect(resolveWorldObjectPlacement(edited[0]),terrain);
   assert.equal(findSculptVisualObjectAtPoint(edited,terrain,{x:rect.x,y:rect.y}).id,id);
 });
+
+test('building default +30 is visual only, explicit zero and custom depth survive save/import',()=>{
+ const definitionId=listSculptPlaceableDefinitions().find(d=>d.kind==='building').id;
+ const items=appendSculptPreviewObject([], {definitionId,x:160,y:160});
+ const id=items[0].id;
+ assert.equal(items[0].transform.z,undefined,'old documents keep absent Z; no persisted migration');
+ const auto=resolveWorldObjectPlacement(items[0]);
+ assert.equal(worldObjectDrawDepthV1(auto),190);
+ const zero=updateSculptPreviewObject(items,id,{z:0});
+ assert.equal(zero[0].transform.z,0);
+ const explicit=resolveWorldObjectPlacement(zero[0]);
+ assert.equal(worldObjectDrawDepthV1(explicit),160);
+ assert.deepEqual(worldObjectObstacleRect(auto),worldObjectObstacleRect(explicit));
+ assert.deepEqual(sculptObjectVisualRect(auto,terrain),sculptObjectVisualRect(explicit,terrain));
+ const restored=importSculptPreviewScene(serializeSculptPreviewScene(terrain,zero));
+ assert.equal(restored.objects[0].transform.z,0);
+ assert.equal(worldObjectDrawDepthV1(resolveWorldObjectPlacement(restored.objects[0])),160);
+ const custom=updateSculptPreviewObject(zero,id,{z:-22});
+ assert.equal(worldObjectDrawDepthV1(resolveWorldObjectPlacement(custom[0])),138);
+ const reset=updateSculptPreviewObject(custom,id,{z:30});
+ assert.equal(worldObjectDrawDepthV1(resolveWorldObjectPlacement(reset[0])),190);
+});
