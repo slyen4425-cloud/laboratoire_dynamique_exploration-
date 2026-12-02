@@ -75,7 +75,9 @@ function normalizeTransform(raw) {
       }
     ),
     // Legacy placements remain unchanged; only mirrored ones set this.
-    ...(source.flipX === true ? {flipX: true} : {})
+    ...(source.flipX === true ? {flipX: true} : {}),
+    ...(typeof source.z === 'number' && Number.isFinite(source.z) && source.z !== 0
+      ? {z: Math.max(-224, Math.min(224, source.z))} : {})
   });
 }
 
