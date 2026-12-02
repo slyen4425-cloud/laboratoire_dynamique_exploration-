@@ -3528,7 +3528,7 @@ function placeActiveNpcDialog(){
   placeNpcScreenUi(npcDialogueAnchor,document.querySelector('.npc-dialogue-panel'),{panel:true});
 }
 
-let npcDialogueTrainerNotice='',navTrainerArrivalPending=false;
+let npcDialogueTrainerNotice='',navTrainerArrivalPending=false,navTrainerReadinessPending=false;
 function closeNpcDialogue(){
   npcDialogueOpen=false;
   if($('npc-dialogue-overlay'))$('npc-dialogue-overlay').hidden=true;
@@ -3610,10 +3610,12 @@ function startSculptTrainerBattle(actor){
   return startSculptPlacedEncounter(snapshot);
 }
 function startNearbyAggressiveTrainer(previous){
-  if(sculptPortalLoading)return false;
-  // The first movement after a spawn can already be within the trainer's range.
-  const origin=navTrainerArrivalPending?null:previous;
+  if(sculptPortalLoading||sculptPendingEncounter)return false;
+  // First movement and an actual readiness change can both reveal an eligible
+  // trainer already within range. Ordinary walking still requires entry.
+  const origin=navTrainerArrivalPending||navTrainerReadinessPending?null:previous;
   navTrainerArrivalPending=false;
+  navTrainerReadinessPending=false;
   const trainer=nearestAggressiveTrainerV1(gameplayPlacedActors(),origin,navActor,canChallengeSculptTrainer);
   return trainer!==null&&startSculptTrainerBattle(trainer);
 }
@@ -4047,6 +4049,11 @@ function navigationTick(time){
       scheduleDraw();
     }
     if(npcStepped&&!navActor.moving&&!sculptPendingEncounter)startNearbyWildContact();
+    // A previously refused crossing is reconsidered once when its data
+    // becomes ready, even if the hero has stopped. No new clock or retry loop.
+    if(!navActor.moving&&navTrainerReadinessPending&&!sculptPendingEncounter&&
+       !sculptPortalLoading&&!document.documentElement.classList.contains('sculpt-play-booting'))
+      startNearbyAggressiveTrainer(null);
     if(sculptPlayActive&&sculptWorldDraft)
       sculptNeighborWarmup.pump(sculptNeighborContext());
     const previousVisualLevel=navVisualLevel;
@@ -4113,7 +4120,7 @@ function setNavigationTesting(on){
     syncSculptDecorPortionsControl();
     npcWanderRuntime.reset(npcActorsWithDefinitions());npcWanderElapsed=0;
     npcWanderAggressiveNearId=null;
-    navTrainerArrivalPending=true;
+    navTrainerArrivalPending=true;navTrainerReadinessPending=false;
     // The existing Tester tap is the trusted Android user gesture. The
     // browser may not start audio on page load, so do not add an audio button.
     explorationSoundtrack.start();
@@ -4183,7 +4190,7 @@ function setNavigationTesting(on){
     $('navigation-camera-zoom').min='100';
     $('navigation-camera-zoom').step='5';
     npcWanderRuntime.reset();npcWanderElapsed=0;
-    npcWanderAggressiveNearId=null;
+    npcWanderAggressiveNearId=null;navTrainerReadinessPending=false;
     closeNpcDialogue();
     if($('npc-talk'))$('npc-talk').hidden=true;
     if($('object-interact'))$('object-interact').hidden=true;
@@ -4287,7 +4294,7 @@ $('navigation-toggle').addEventListener('click',()=>{
 $('navigation-reset').addEventListener('click',()=>{
   if(!navigationTesting||sculptPendingEncounter)return;
   navActor=navigationSpawn();
-  navTrainerArrivalPending=true;
+  navTrainerArrivalPending=true;navTrainerReadinessPending=false;
   navVisualLevel=navHeight();
   const mode=$('navigation-locomotion').value;
   navActor.locomotion={modes:mode==='fly'?['fly']:mode==='swim'?['ground','swim']:['ground']};
@@ -5081,6 +5088,9 @@ async function loadCaptureActorCatalog(){
    }
    const prior={resolver:npcMediaResolver,loader:captureActorImageLoader,
      preparer:captureActorPreparer};
+   const definitionsArrived=placedActors.some(actor=>
+     !captureActorProvider?.resolveDefinition(actor.actorDefinitionId)&&
+     provider.resolveDefinition(actor.actorDefinitionId));
    captureActorProvider=provider;
    captureActorRenderer=createMapActorRenderer({preparedVisuals:newPreparer});
    captureActorImageLoader=newLoader;
@@ -5089,6 +5099,13 @@ async function loadCaptureActorCatalog(){
    authoredNpcRecords=Object.freeze(authored);
    newResolver=null;newLoader=null;newPreparer=null;
    prior.preparer?.dispose();prior.loader?.dispose();prior.resolver?.dispose();
+   if(navigationTesting){
+     // The first runtime reset may have occurred before the local NPC catalog
+     // existed. Sync also works with zero entries, preserving live NPC state.
+     npcWanderRuntime.sync(npcActorsWithDefinitions());
+     if(definitionsArrived&&!navTrainerArrivalPending)navTrainerReadinessPending=true;
+     updateNpcInteraction();
+   }
    // Selection is allowed to change while Capture/IndexedDB assets load.
    // Read the chosen definition at COMMIT time, not before the await chain:
    // otherwise a completed background refresh silently restores the generic
@@ -8233,7 +8250,10 @@ async function installSculptPlayMode(access=sculptWorldAccess){
     centerNavigationCamera();updateNavigationInfo(true);scheduleDraw();
     if(pending)await recoverScopedSculptEncounter(pending);
     if(scopedEncounter?.terminal)return;
-    if(scopedEncounter)scopedEncounter.armed=true;
+    if(scopedEncounter){
+      scopedEncounter.armed=true;
+      if(!navTrainerArrivalPending)navTrainerReadinessPending=true;
+    }
     // C4: only Exploration renders the guests. The Capture parent can
     // notify this same-origin window of RLS-verified visual positions.
     if(playOptions&&checkpoint.worldFingerprint){
@@ -8298,7 +8318,11 @@ async function installSculptPlayMode(access=sculptWorldAccess){
       else if(event.data.schema==='gensrpg.capture.v2.party-refresh.v1'&&
               scopedEncounter&&!sculptPendingEncounter){
         const latest=readScopedAdventurePlayingPartyV1(scopedEncounter.context);
-        if(latest)scopedEncounter.party=latest;
+        if(latest){
+          const recovered=scopedEncounter.party.active.hp===0&&latest.active.hp>0;
+          scopedEncounter.party=latest;
+          if(recovered&&!navTrainerArrivalPending)navTrainerReadinessPending=true;
+        }
       }
     });
     window.addEventListener('pagehide',persistPlayNavigationCheckpoint,{once:true});
