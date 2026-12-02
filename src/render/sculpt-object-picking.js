@@ -1,3 +1,4 @@
+import {worldObjectDrawDepthV1} from './world-object-depth-v1.js';
 // Visual-only hit testing for the SAME resolved WorldObject rectangles
 // used by the sculpt renderer. Never creates a gameplay collision shape.
 import {sculptHeightAt} from '../world/sculpt-height-model.js';
@@ -96,7 +97,7 @@ export function findSculptVisualObjectAtPoint(placements,terrain,{x,y},{
       deckShift>0?deckShift-rect.height*.5:0;
     if(Math.abs(localX-localCenterX)>rect.width/2+padding||
        Math.abs(localY-localCenterY)>rect.height/2+padding)continue;
-    if(object.transform.y>=depth){found=object;depth=object.transform.y;}
+    if(worldObjectDrawDepthV1(object)>=depth){found=object;depth=worldObjectDrawDepthV1(object);}
   }
   return found;
 }
