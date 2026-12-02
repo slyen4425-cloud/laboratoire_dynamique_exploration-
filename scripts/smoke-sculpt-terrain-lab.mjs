@@ -2135,13 +2135,18 @@ try{
     if(q('point-count').textContent!=='6 points')throw Error('Undo of drag removed a section');
     q('undo').click();
     if(q('point-count').textContent!=='4 points')throw Error('Undo of touch insertion failed');
-    q('redo').click();q('redo').click();
+    // There are two separate history entries: insertion and handle drag.
+    // Redo insertion restores the third section; redo drag keeps it.
+    q('redo').click();
+    if(q('point-count').textContent!=='6 points')throw Error('Redo of touch insertion failed');
+    q('redo').click();
+    if(q('point-count').textContent!=='6 points')throw Error('Redo of touch drag removed a section');
+    q('point-edit').click();
+    if(q('tool').value!=='walk'||!q('section-controls').hidden)throw Error('Return to paint-first interface failed');
+    q('point-edit').click();
+    if(q('tool').value!=='points')throw Error('Return to contour failed');
     q('expert-toggle').click();
     if(q('section-index').options.length!==3)throw Error('Third section missing');
-    q('undo').click();
-    if(q('section-index').options.length!==2)throw Error('Section undo failed');
-    q('redo').click();
-    if(q('section-index').options.length!==3)throw Error('Section redo failed');
     q('section-index').value='1';q('section-index').dispatchEvent(new Event('change',{bubbles:true}));
     q('section-position').value='45';q('section-position').dispatchEvent(new Event('change',{bubbles:true}));
     q('physical-enable').click();
