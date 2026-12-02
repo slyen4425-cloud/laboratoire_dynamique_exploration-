@@ -4799,6 +4799,7 @@ function syncObjectSelectedControls(){
     stairTraceMode=false;stairTraceStart=null;stairTraceGesture=null;
   }
   $('object-stair-path').hidden=!stairSelected;
+  if(!stairSelected)$('object-stair-path').open=false;
   if(stairSelected){
     $('object-stair-trace').textContent=stairTraceMode
       ?'✕ Annuler le tracé en cours':'✏️ Tracer pied → sommet sur la carte';
@@ -5987,7 +5988,8 @@ if($('object-flip-x'))$('object-flip-x').addEventListener('change',()=>{
 objectPassageControls=mountSculptObjectPassageControlsV1({root:$('object-passage-profile'),
  getSelected:()=>placedObjects.find(o=>o.id===objectSelectedId),
  resolve:placed=>resolveWorldObjectPlacements([placed],activeSculptObjectCatalog())[0],
- imageFor:objectImage,assetFor:sculptObjectAsset,onCommit:editSelectedObject});
+ imageFor:objectImage,assetFor:sculptObjectAsset,onCommit:editSelectedObject,
+ onTerrainAppuis:()=>{const panel=$('object-stair-path');if(panel){panel.open=true;panel.scrollIntoView({block:'nearest'});}}});
 // Native collapsed panel. Slider input redraws the preview with NO history;
 // each committed change enters the existing single undo/redo WorldObject path.
 if($('object-depth-z')){
