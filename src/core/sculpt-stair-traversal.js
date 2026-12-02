@@ -47,8 +47,8 @@ export function sculptStairArtFrame(stair){
     dx,dy,length:Math.hypot(dx,dy),authorHeight:height
   });
 }
-export function sculptStairCorridor(terrain,stair,{cellWidth=28,cellHeight=21}={}){
-  if(!terrain||!['stairs','ramp'].includes(stair?.kind)||
+export function sculptStairSupportGeometry(stair,{cellWidth=28,cellHeight=21}={}){
+  if(!['stairs','ramp'].includes(stair?.kind)||
     !stair.transform||!stair.baseSize)return null;
   const t=stair.transform,w=Number(cellWidth)||28,h=Number(cellHeight)||21;
   const artFrame=sculptStairArtFrame(stair);
@@ -71,6 +71,13 @@ export function sculptStairCorridor(terrain,stair,{cellWidth=28,cellHeight=21}={
     artFrame?artFrame.dy/length:-Math.cos(angle);
   const foot=authoredFoot??{x:t.x,y:t.y};
   const head=authoredHead??{x:foot.x+ux*length,y:foot.y+uy*length};
+  return Object.freeze({id:stair.id,kind:stair.kind,foot:Object.freeze(foot),head:Object.freeze(head),ux,uy,length,width,custom,artFrame});
+}
+export function sculptStairCorridor(terrain,stair,options={}){
+  if(!terrain)return null;
+  const geometry=sculptStairSupportGeometry(stair,options);if(!geometry)return null;
+  const {foot,head,ux,uy,length,width,custom,artFrame}=geometry;
+  const w=Number(options.cellWidth)||28,h=Number(options.cellHeight)||21;
   const endProbe=Math.max(3,Math.min(7,h*.24));
   const bottomLevel=readLevel(terrain,foot.x-ux*endProbe,foot.y-uy*endProbe,w,h);
   const topLevel=readLevel(terrain,head.x+ux*endProbe,head.y+uy*endProbe,w,h);
