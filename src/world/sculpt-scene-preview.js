@@ -9,7 +9,7 @@ import {createSculptSurface,normalizeSculptSurface} from './sculpt-surface-paint
 import {normalizeTerrainFamilyEncounterConfig} from '../encounters/terrain-family-encounter-config.js';
 import {TERRAIN_FAMILY_IDS} from './terrain-family-registry.js';
 import {normalizeWorldActorPlacement,normalizeWorldActorPlacements} from '../actors/world-actor-placement-model.js';
-import {normalizeWorldObjectPlacement,normalizeWorldObjectPlacements} from './world-object-placement-model.js?rev=waterfalls-v3-ramp-v77';
+import {normalizeWorldObjectPlacement,normalizeWorldObjectPlacements} from './world-object-placement-model.js?rev=waterfalls-v3-ramp-v77-object-depth-20261202';
 import {normalizeWorldObjectShadowSettingsV1,worldObjectShadowSettingsEqualV1,normalizeWorldObjectShadowProfilesV1} from './world-object-shadow-settings-v1.js';
 
 
