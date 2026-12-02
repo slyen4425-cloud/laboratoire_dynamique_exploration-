@@ -90,7 +90,7 @@ import {createObjectLibraryPicker} from './objects/object-library-picker-v1.js';
 import {mountSculptGraphicImport} from './assets/sculpt-graphic-import-controls-v1.js?rev=contact-library-20261202';
 import {loadSculptGraphicCatalog,assertSculptWorldGraphicsAvailableV1} from './assets/sculpt-graphic-catalog-v1.js?rev=contact-library-20261202';
 import {createObjectLibraryLayoutControls} from './objects/object-library-layout-controls-v1.js';
-import {resolveWorldObjectPlacements} from './world/world-object-placement-model.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71-waterfalls-v3-ramp-v77-contact-library-20261202';
+import {resolveWorldObjectPlacements,worldObjectDefaultDepthZV1} from './world/world-object-placement-model.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71-waterfalls-v3-ramp-v77-contact-library-20261202-object-defaults';
 import {sculptObjectVisualRect,findSculptVisualObjectAtPoint,sculptObjectSurfaceLevel,sculptObjectSurfaceCellAtPoint} from './render/sculpt-object-picking.js?rev=sculpt-bridge-deck-anchor-v67-deck-v70-rails-v71-directions-v72-stairs-dynamic-v78-ramp-v77-object-depth-20261202';
 import {sculptBridgeForegroundRegions,sculptBridgeVisualFootLift,sculptBridgeDeckArtShift} from './render/sculpt-bridge-deck-layers.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-vertical-v73';
 import {isBlocked,createWorldObjectCollisionCacheV1} from './core/collision.js?rev=sculpt-bridge-crossing-v60-deck-v70-rails-v71-north-r2-sphere-v76-stairs-v78-hero-occlusion-20261202-contact-library-20261202';
@@ -4777,8 +4777,10 @@ function syncObjectSelectedControls(){
   const depthControl=$('object-depth-z');
   if(depthControl){
     $('object-depth-wrap').hidden=!selected;
-    depthControl.value=String(selected?.transform.z??0);
+    const defaultZ=worldObjectDefaultDepthZV1(selected?activeSculptObjectCatalog().get(selected.objectDefinitionId):null);
+    depthControl.value=String(selected?.transform.z??defaultZ);
     $('object-depth-value').textContent=depthControl.value;
+    $('object-depth-reset').textContent='Rétablir Auto ('+defaultZ+')';
   }
   objectInteractionControls?.sync(selected);
   refreshSelectedObjectShadowControlsV1(selected);
@@ -5978,7 +5980,10 @@ if($('object-flip-x'))$('object-flip-x').addEventListener('change',()=>{
 if($('object-depth-z')){
   $('object-depth-z').addEventListener('input',()=>{$('object-depth-value').textContent=$('object-depth-z').value;});
   $('object-depth-z').addEventListener('change',()=>editSelectedObject({z:Number($('object-depth-z').value)}));
-  $('object-depth-reset').addEventListener('click',()=>editSelectedObject({z:0}));
+  $('object-depth-reset').addEventListener('click',()=>{
+    const selected=placedObjects.find(o=>o.id===objectSelectedId);
+    if(selected)editSelectedObject({z:worldObjectDefaultDepthZV1(activeSculptObjectCatalog().get(selected.objectDefinitionId))});
+  });
 }
 if($('object-shadow-details')){
 $('object-shadow-scope').addEventListener('change',()=>{
@@ -6147,7 +6152,7 @@ window.__sculptObjectsProbe=()=>Object.freeze({
     const placement=resolveWorldObjectPlacements([o],activeSculptObjectCatalog())[0];
     const art=objectImage(placement?.visual?.assetId);
     return {id:o.id,definition:o.objectDefinitionId,
-      x:o.transform.x,y:o.transform.y,z:o.transform.z??0,rotationDeg:o.transform.rotationDeg,
+      x:o.transform.x,y:o.transform.y,z:placement?.transform.z??0,rotationDeg:o.transform.rotationDeg,
       scaleX:o.transform.scaleX,scaleY:o.transform.scaleY,
       visualVariantId:o.overrides.visualVariantId,
       visualAssetReady:Boolean(art?.complete&&(art?.naturalWidth??art?.width)>0)};
@@ -8250,10 +8255,8 @@ async function installSculptPlayMode(access=sculptWorldAccess){
     centerNavigationCamera();updateNavigationInfo(true);scheduleDraw();
     if(pending)await recoverScopedSculptEncounter(pending);
     if(scopedEncounter?.terminal)return;
-    if(scopedEncounter){
-      scopedEncounter.armed=true;
-      if(!navTrainerArrivalPending)navTrainerReadinessPending=true;
-    }
+    if(scopedEncounter)scopedEncounter.armed=true;
+    if(scopedEncounter?.armed&&!navTrainerArrivalPending)navTrainerReadinessPending=true;
     // C4: only Exploration renders the guests. The Capture parent can
     // notify this same-origin window of RLS-verified visual positions.
     if(playOptions&&checkpoint.worldFingerprint){

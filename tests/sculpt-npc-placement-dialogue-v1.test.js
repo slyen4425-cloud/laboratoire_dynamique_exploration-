@@ -205,6 +205,6 @@ test('Sculpt consumes a readiness recheck once in the existing navigation loop',
  assert.match(handler,/navTrainerArrivalPending\|\|navTrainerReadinessPending\?null:previous/);
  assert.match(handler,/navTrainerReadinessPending=false;/);
  assert.match(js,/if\(!navActor\.moving&&navTrainerReadinessPending&&!sculptPendingEncounter&&[\s\S]*?startNearbyAggressiveTrainer\(null\);/);
- assert.match(js,/scopedEncounter\.armed=true;\s*if\(!navTrainerArrivalPending\)navTrainerReadinessPending=true;/);
+ assert.match(js,/if\(scopedEncounter\)scopedEncounter\.armed=true;\s*if\(scopedEncounter\?\.armed&&!navTrainerArrivalPending\)navTrainerReadinessPending=true;/);
  assert.match(js,/if\(definitionsArrived&&!navTrainerArrivalPending\)navTrainerReadinessPending=true;/);
 });

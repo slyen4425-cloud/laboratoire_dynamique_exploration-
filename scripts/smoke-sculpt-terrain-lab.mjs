@@ -1703,17 +1703,23 @@ try{
     const q=id=>document.querySelector('#'+id);
     const get=()=>window.__sculptObjectsProbe().objects.find(o=>o.id===window.__sculptObjectsProbe().selectedId);
     const before=get(),slider=q('object-depth-z'),visible=!q('object-depth-wrap').hidden;
+    const autoValue=Number(slider.value),autoLabel=q('object-depth-reset').textContent;
     slider.value='80';slider.dispatchEvent(new Event('input',{bubbles:true}));
     slider.dispatchEvent(new Event('change',{bubbles:true}));
     const moved=get();q('scene-export').click();
     const exported=JSON.parse(q('json').value).objects.find(o=>o.id===before.id);
     q('object-undo').click();const undo=get()?.z;
     q('object-redo').click();const redo=get()?.z;
+    slider.value='0';slider.dispatchEvent(new Event('input',{bubbles:true}));
+    slider.dispatchEvent(new Event('change',{bubbles:true}));
+    const zero=get()?.z;q('scene-export').click();
+    const exportedZero=JSON.parse(q('json').value).objects.find(o=>o.id===before.id)?.transform.z;
     q('object-depth-reset').click();const reset=get()?.z;
-    return {visible,before,moved,exported,undo,redo,reset};
+    return {visible,before,moved,exported,undo,redo,zero,exportedZero,reset,autoValue,autoLabel};
   })()`);
-  if(!depthEdit.visible||depthEdit.before.z!==0||depthEdit.moved.z!==80||
-    depthEdit.exported.transform.z!==80||depthEdit.undo!==0||depthEdit.redo!==80||depthEdit.reset!==0||
+  if(!depthEdit.visible||depthEdit.before.z!==30||depthEdit.autoValue!==30||!depthEdit.autoLabel.includes('(30)')||depthEdit.moved.z!==80||
+    depthEdit.exported.transform.z!==80||depthEdit.undo!==30||depthEdit.redo!==80||
+    depthEdit.zero!==0||depthEdit.exportedZero!==0||depthEdit.reset!==30||
     depthEdit.moved.x!==depthEdit.before.x||depthEdit.moved.y!==depthEdit.before.y)
     throw Error('Native object Z control / export / undo failed: '+JSON.stringify(depthEdit));
   console.log('Native object depth control + export + undo/redo GREEN');

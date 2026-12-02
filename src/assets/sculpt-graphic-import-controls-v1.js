@@ -1,11 +1,12 @@
 import {graphicImportMarkup,createGraphicImportControls} from './graphic-import-controls-v1.js';
 import {createGraphicLibraryImporter,graphicImportObjectFolders} from './graphic-library-import-v1.js';
+import {defaultObjectCollisionRoleForFolder} from '../objects/object-library-taxonomy.js';
 import {createGraphicLibraryBackup,GRAPHIC_LIBRARY_BACKUP_MAX_BYTES,GRAPHIC_LIBRARY_LAYOUT_MAX_BYTES} from './graphic-library-backup-v1.js';
 export function mountSculptGraphicImport({root,terrainFamilies=()=>[],importer=createGraphicLibraryImporter(),backup=createGraphicLibraryBackup(),onLibraryChanged=async()=>{},onLayoutRestored=async()=>{}}={}){
  if(!root)return null;
  root.innerHTML='<label>Utilisation <select data-import-type><option value="object">Objet / décor</option><option value="material">Texture</option></select></label>'+
  '<label>Nom <input data-import-label maxlength="100" required></label>'+
- '<div data-import-object><label>Dossier technique <select data-import-folder></select></label><label>Collision <select data-import-collision><option value="">Selon le type</option><option value="passable">Franchissable</option><option value="obstacle">Obstacle</option></select></label></div>'+
+ '<div data-import-object><label>Dossier technique <select data-import-folder></select></label><label>Collision <select data-import-collision><option value="">Auto</option><option value="passable">Franchissable</option><option value="obstacle">Obstacle</option></select></label><p data-import-collision-hint role="status" aria-live="polite"></p></div>'+
  '<div data-import-material hidden><label>Usage <select data-import-kind><option value="surface">Terrain</option><option value="path">Chemin</option><option value="water">Eau</option></select></label><label data-import-family-wrap>Famille <select data-import-family></select></label></div>'+
  '<p>Import local dans la bibliothèque existante. Les obstacles utilisent automatiquement une zone de contact issue de la transparence ; les décors franchissables restent franchissables. Pose d’objets et peinture de textures statiques ou animées dans Sculpt et les cartes extérieures World Builder. Restaure la bibliothèque locale avant de jouer sur un autre appareil.</p><div data-import-form></div>'+
  '<details><summary>Sauvegarder / restaurer mes ressources</summary><p>Images, animations et classement personnels, sans les cartes. Restauration additive sans écrasement (64 Mio d’images maximum).</p><button type="button" data-import-backup-export>Exporter mes ressources</button><label>Restaurer un fichier <input type="file" accept=".json,application/json" data-import-backup-file></label><output data-import-backup-status role="status" aria-live="polite"></output></details>';
@@ -18,6 +19,17 @@ export function mountSculptGraphicImport({root,terrainFamilies=()=>[],importer=c
   $('family').replaceChildren(opt('','Famille par défaut'),...terrainFamilies().map(f=>opt(f.id,f.label??f.id)));
   if([...$('family').options].some(o=>o.value===selected))$('family').value=selected;
  }
+ function updateCollisionHint(){
+  const auto=defaultObjectCollisionRoleForFolder($('folder').value);
+  $('collision').options[0].textContent='Auto — '+(auto==='obstacle'?'Obstacle':'Franchissable');
+  const role=$('collision').value||auto;
+  $('collision-hint').textContent=role==='obstacle'
+    ?'Le héros contourne le pied de l’objet. La collision est calculée automatiquement à partir de l’image.'
+    :'Le héros peut traverser cet objet.';
+ }
+ $('folder').addEventListener('change',updateCollisionHint);
+ $('collision').addEventListener('change',updateCollisionHint);
+ updateCollisionHint();
  $('type').addEventListener('change',update);$('kind').addEventListener('change',update);
  root.closest('details')?.addEventListener('toggle',update);
  $('form').innerHTML=graphicImportMarkup();update();
