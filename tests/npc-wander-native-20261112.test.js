@@ -253,3 +253,34 @@ test('Sculpt installs late actor definitions into the native runtime even when i
  assert.ok(load.indexOf('captureActorProvider=provider;')<load.indexOf('npcWanderRuntime.sync('));
  assert.doesNotMatch(load,/npcWanderRuntime\.reset\(/);
 });
+
+// Read the actual integration gate, not a separately reimplemented HP rule.
+// A null HP is the official new-game/full-heal sentinel, not a KO.
+function actualWildChallengeGate({sessionId='session',armed=true,hp=null,available=true,runtime}={}){
+ const js=readFileSync(new URL('../src/sculpt-lab-main.js',import.meta.url),'utf8');
+ const match=js.match(/function canChallengeSculptWild\(actor\)\{[\s\S]*?\n\}/);
+ assert.ok(match,'native wild challenge gate');
+ return new Function('sculptCombatSessionId','scopedEncounter','npcWanderRuntime','sculptEncounterCatalog',
+  match[0]+';return canChallengeSculptWild;')(sessionId,
+  {armed,party:{active:{hp}}},runtime,{resolveCreature:()=>available?{id:'gorice'}:null});
+}
+test('native aggressive wild chase allows a fresh or fully healed Adventure party with null HP',()=>{
+ const actor={...wildActor('aggressive',{detectionRadius:100,disengageRadius:180}),
+  npc:normalizeMapActorNpcSettingsV1({kind:'wild',name:'Gorille furieux',movement:{mode:'static',radius:90},
+   wildBehavior:{mode:'aggressive',detectionRadius:100,disengageRadius:180,returnHome:true,cooldownSeconds:8},
+   wildCreature:{creatureId:'gorice',level:10,npcInstance:{schema:'capture-npc-opponent-instance-v1',
+    statAllocations:{health:150,speed:20,glace:15,defense:50}}}})};
+ const player={x:220,y:100};
+ for(const row of [{hp:null,want:true},{hp:1,want:true},{hp:0,want:false},
+   {hp:null,armed:false,want:false},{hp:null,available:false,want:false}]){
+  const runtime=createNpcWanderRuntimeV1({move:stepMovement});runtime.reset([actor]);
+  const gate=actualWildChallengeGate({...row,runtime});
+  assert.equal(gate(actor),row.want);
+  for(let i=0;i<60;i++)runtime.step({actors:[actor],world,player,elapsedSeconds:.1,canEngageWild:()=>gate(actor)});
+  assert.equal(runtime.nearestWildContact({actors:[actor],world,player,canEngage:gate})?.id,row.want?actor.id:undefined);
+ }
+ const runtime=createNpcWanderRuntimeV1({move:stepMovement});runtime.reset([actor]);
+ assert.equal(actualWildChallengeGate({sessionId:null,hp:0,armed:false,runtime})(actor),false,'a scoped session still requires readiness');
+ const js=readFileSync(new URL('../src/sculpt-lab-main.js',import.meta.url),'utf8');
+ assert.match(js,/scopedEncounter\.party\.active\.hp===0&&latest\.active\.hp!==0/,'full-heal null also re-arms trainer proximity');
+});

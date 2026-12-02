@@ -3556,7 +3556,9 @@ function canChallengeSculptTrainer(actor){
 }
 function canChallengeSculptWild(actor){
   return actor?.npc?.kind==='wild'&&!!actor.npc.wildCreature&&
-    (sculptCombatSessionId===undefined||scopedEncounter?.armed&&scopedEncounter.party.active.hp>0)&&
+    // The verified Adventure party uses null for full HP (new game/heal).
+    // Only explicit zero is KO, just as for trainers and terrain encounters.
+    (sculptCombatSessionId===undefined||scopedEncounter?.armed&&scopedEncounter.party.active.hp!==0)&&
     npcWanderRuntime.wildReady(actor.id)&&
     !!sculptEncounterCatalog?.resolveCreature(actor.npc.wildCreature.creatureId);
 }
@@ -8322,7 +8324,7 @@ async function installSculptPlayMode(access=sculptWorldAccess){
               scopedEncounter&&!sculptPendingEncounter){
         const latest=readScopedAdventurePlayingPartyV1(scopedEncounter.context);
         if(latest){
-          const recovered=scopedEncounter.party.active.hp===0&&latest.active.hp>0;
+          const recovered=scopedEncounter.party.active.hp===0&&latest.active.hp!==0;
           scopedEncounter.party=latest;
           if(recovered&&!navTrainerArrivalPending)navTrainerReadinessPending=true;
         }
