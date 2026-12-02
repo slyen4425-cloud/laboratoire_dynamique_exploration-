@@ -1,13 +1,14 @@
+import {worldObjectDrawDepthV1} from './world-object-depth-v1.js';
 // Experimental display-only portions: contiguous runs of the native depth order.
 // Never group across an intervening dynamic/special object or a hero depth cut.
 import {paintSculptStaticObjectV1} from './sculpt-static-sprite-cache-v1.js';
 const union=(a,b)=>a?{minX:Math.min(a.minX,b.minX),minY:Math.min(a.minY,b.minY),maxX:Math.max(a.maxX,b.maxX),maxY:Math.max(a.maxY,b.maxY)}:{...b};
 export function planSculptDecorPortionsV1(objects,describe,{maxObjects=12,maxSpan=384}={}){
  const plan=[];let run=[],bounds=null;
- const flush=()=>{if(run.length){plan.push({items:run,bounds,minY:run[0].object.transform.y,maxY:run.at(-1).object.transform.y});run=[];bounds=null;}};
+ const flush=()=>{if(run.length){plan.push({items:run,bounds,minY:worldObjectDrawDepthV1(run[0].object),maxY:worldObjectDrawDepthV1(run.at(-1).object)});run=[];bounds=null;}};
  for(const object of objects){
   const d=describe(object);
-  if(!d){flush();plan.push({items:[{object}],bounds:null,minY:object.transform.y,maxY:object.transform.y});continue;}
+  if(!d){flush();plan.push({items:[{object}],bounds:null,minY:worldObjectDrawDepthV1(object),maxY:worldObjectDrawDepthV1(object)});continue;}
   const next=union(bounds,d.bounds);
   if(run.length&&(run.length>=maxObjects||next.maxX-next.minX>maxSpan||next.maxY-next.minY>maxSpan))flush();
   bounds=union(bounds,d.bounds);run.push({...d,object});
@@ -166,7 +167,7 @@ export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryB
      }
      if(entry){ctx.drawImage(entry.canvas,entry.x,entry.y,entry.width,entry.height);stats.objectsComposited+=group.items.length;continue;}
     }
-    for(const {object} of group.items)if(object.transform.y>minY&&object.transform.y<=maxY&&!skipIds.includes(object.id)){stats.fallback++;native(object);}
+    for(const {object} of group.items)if(worldObjectDrawDepthV1(object)>minY&&worldObjectDrawDepthV1(object)<=maxY&&!skipIds.includes(object.id)){stats.fallback++;native(object);}
    }
   },
   stats(){return {...stats,entries:entries.size,bytes,maxBytes,maxEntries,protectVisible,totalProtectedFallbacks,neighborBuilds,neighborAdoptions,neighborAdoptedEntries,returnAdoptions,returnAdoptedEntries,retainedDepartures,retainedEntries,standbyBytes:standbyBytes(),standbyScenes:standby.size,warmup:lastWarmup,planBuilds,totalBuilds,totalEvictions,totalHits,invalidations,invalidatedBytes,changedKeys:{...changedKeys}};},
