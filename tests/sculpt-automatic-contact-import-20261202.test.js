@@ -39,7 +39,7 @@ const store=()=>{const records=new Map();let writes=0;return {records,list:async
  attachSculptContact:async(id,sculptContact)=>{writes++;records.set(id,{...records.get(id),sculptContact});},writes:()=>writes};};
 const prepared=()=>{const blob=new Blob(['fixture'],{type:'image/png'});return {blob,mimeType:blob.type,bytes:blob.size,width:size,height:size,sourceName:'tree.png'};};
 const derived=async record=>deriveSculptContactRecordV1(record,{decode:async()=>({width:size,height:size,close(){}}),canvasFactory:()=>({getContext:()=>({clearRect(){},drawImage(){},getImageData:()=>({data:pixels()})})})});
-const options={type:'object',folderId:'trees/general',label:'Sapin importé',collisionRole:'obstacle'};
+const options={type:'object',folderId:'vegetation/trees',label:'Sapin importé',collisionRole:'obstacle'};
 test('new import persists contact; same ID is reused; old records migrate once and passable stays passable',async()=>{
  const objects=store(),materials=store(),i=createGraphicLibraryImporter({objectStore:objects,materialStore:materials,subtle:webcrypto.subtle,deriveContact:derived});
  const a=await i.save(prepared(),options);
