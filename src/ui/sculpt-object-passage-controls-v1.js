@@ -28,6 +28,13 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
    if(bits&3){ctx.fillStyle=bits&1?'rgba(45,220,123,.48)':'rgba(243,67,86,.50)';ctx.fillRect(left,top,rect.w/N,rect.h/N);}
    if(bits&4){ctx.fillStyle='rgba(99,154,255,.55)';ctx.fillRect(left,top,rect.w/N,rect.h/N);}
   }
+  const dx=draft.b.x-draft.a.x,dy=draft.b.y-draft.a.y,len=Math.hypot(dx,dy)||1;
+  const ox=-dy/len*draft.width/2,oy=dx/len*draft.width/2;
+  const corners=[{x:draft.a.x+ox,y:draft.a.y+oy},{x:draft.b.x+ox,y:draft.b.y+oy},
+   {x:draft.b.x-ox,y:draft.b.y-oy},{x:draft.a.x-ox,y:draft.a.y-oy}];
+  ctx.save();ctx.beginPath();ctx.rect(rect.x,rect.y,rect.w,rect.h);ctx.clip();
+  ctx.beginPath();for(let i=0;i<corners.length;i++){const p=corners[i];ctx[i?'lineTo':'moveTo'](rect.x+p.x*rect.w,rect.y+p.y*rect.h);}
+  ctx.closePath();ctx.strokeStyle='#ffe27a';ctx.lineWidth=1;ctx.setLineDash([5,4]);ctx.stroke();ctx.restore();
   ctx.strokeStyle='#ffe27a';ctx.lineWidth=2;ctx.beginPath();
   ctx.moveTo(rect.x+draft.a.x*rect.w,rect.y+draft.a.y*rect.h);
   ctx.lineTo(rect.x+draft.b.x*rect.w,rect.y+draft.b.y*rect.h);ctx.stroke();
@@ -74,7 +81,7 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
  q('open').addEventListener('click',async()=>{
   const o=current();if(!compatible(o))return;
   const mine=++token;selection=key(o);history=[];redo=[];rect=null;art=null;
-  draft=copy(o.passageProfile??blankObjectPassageProfileV1(o.visual.assetId,{vertical:o.visual.assetId.includes('.vertical.'),stairs:o.kind==='stairs'}));
+  draft=copy(o.passageProfile??blankObjectPassageProfileV1(o.visual.assetId,{vertical:o.visual.bridgeArtOrientation==='vertical'||o.visual.assetId.includes('.vertical.'),stairs:o.kind==='stairs'}));
   dialog.hidden=false;q('save').disabled=true;q('status').textContent='Chargement du sprite…';
   let img=imageFor(o.visual.assetId);
   try{if(img?.decode)await img.decode();}catch{}

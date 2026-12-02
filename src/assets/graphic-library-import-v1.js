@@ -20,7 +20,7 @@ export function createGraphicLibraryImporter({materialStore=createUserMaterialSt
   if(!subtle?.digest)throw Error('Empreinte sécurisée indisponible.');
   const store=type==='object'?objectStore:materialStore,factory=type==='object'?createUserWorldObjectRecord:createUserMaterialRecord;
   const folder=type==='object'?resolveObjectLibraryFolder(folderId):null;
-  if(type==='object'&&(!folder||folder.defaultKind==='bridge'))throw Error('Dossier technique non pris en charge.');
+  if(type==='object'&&!folder)throw Error('Dossier technique non pris en charge.');
   // New personal imports use the same sensible folder defaults. Previously
   // stored records and explicit passable/obstacle choices remain authoritative.
   const defaultRole=folder?defaultObjectCollisionRoleForFolder(folder.id):undefined;
@@ -48,4 +48,4 @@ export function createGraphicLibraryImporter({materialStore=createUserMaterialSt
   return Object.freeze({record:stored,reused:false});
  }});
 }
-export function graphicImportObjectFolders(){return listObjectLibraryFolders().filter(f=>f.defaultKind!=='bridge');}
+export function graphicImportObjectFolders(){return listObjectLibraryFolders();}

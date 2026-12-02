@@ -8,7 +8,7 @@ export const SCULPT_BRIDGE_VISUAL_DECK_LIFT=.35;
 // WorldObject/collision center. NO physics may depend on these art pixels.
 export const SCULPT_BRIDGE_DECK_ART_SHIFT_RATIO=.55;
 export function sculptBridgeUsesDeckArtAnchor(object){
-  return object?.kind==='bridge'&&object?.visual?.assetId?.includes('_2p5d.')===true;
+  return object?.kind==='bridge'&&(object?.visual?.bridgeDeckAnchor===true||object?.visual?.assetId?.includes('_2p5d.')===true);
 }
 export function sculptBridgeDeckArtShift(rect,object){
   return sculptBridgeUsesDeckArtAnchor(object)&&Number.isFinite(rect?.height)
@@ -43,7 +43,7 @@ export function sculptBridgeForegroundClip({width,height}={},artShift=0){
 export function sculptBridgeForegroundRegions(rect,artShift=0,object=null){
   const ordinary=sculptBridgeForegroundClip(rect,artShift);
   if(!sculptBridgeUsesDeckArtAnchor(object)||
-     !object?.visual?.assetId?.includes('_2p5d.vertical.'))
+     !(object?.visual?.bridgeArtOrientation==='vertical'||object?.visual?.assetId?.includes('_2p5d.vertical.')))
     return Object.freeze([ordinary]);
   const w=Math.max(0,Number(rect?.width)||0);
   const h=Math.max(0,Number(rect?.height)||0);

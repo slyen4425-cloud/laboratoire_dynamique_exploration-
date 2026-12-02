@@ -7,7 +7,7 @@ import {sculptBridgeDeckHeight} from '../core/sculpt-navigation-collision.js?rev
 import {sculptStairCorridor,sculptStairArtFrame} from '../core/sculpt-stair-traversal.js?rev=natural-ramp-v77';
 import {resolveWorldObjectPlacements} from '../world/world-object-placement-model.js?rev=deck-v70-rails-v71-ramp-v77';
 import {objectDefinitionCatalogV1} from '../objects/object-definition-catalog.js?rev=deck-v70-rails-v71-ramp-v77';
-import {sculptBridgeDeckArtShift} from './sculpt-bridge-deck-layers.js?rev=sculpt-bridge-deck-anchor-v67';
+import {sculptBridgeDeckArtShift,sculptBridgeUsesDeckArtAnchor} from './sculpt-bridge-deck-layers.js?rev=sculpt-bridge-deck-anchor-v67';
 
 // The projected surface is shared by ordinary object authoring and sprite feet.
 export function sculptObjectSurfaceLevel(terrain,col,row){
@@ -37,15 +37,14 @@ export function sculptObjectVisualRect(object,terrain,{tileWidth=28,tileHeight=2
   // the physical deck keeps length scaleX, width scaleY, and its 90° axis.
   // Horizontal / diagonals / historic bridge artwork stays unchanged.
   const verticalBridgeArt=object.kind==='bridge'&&
-    object.visual?.assetId?.includes('_2p5d.vertical.')===true;
+    (object.visual?.bridgeArtOrientation==='vertical'||object.visual?.assetId?.includes('_2p5d.vertical.')===true);
   const col=Math.floor(t.x/tileWidth),row=Math.floor(t.y/tileHeight);
   const groundLevel=terrain&&col>=0&&row>=0&&col<terrain.width&&row<terrain.height
     ?sculptHeightAt(terrain,col,row):0;
   // The anchor for the 2.5D bridge image is its DECK, not the riverbed below.
   // Its true walkable support altitude already belongs to canonical WorldObject
   // navigation; reuse it read-only. Other object types retain exact V44 anchor.
-  const bridgeDeck=terrain&&object.kind==='bridge'&&
-    object.visual?.assetId?.includes('_2p5d.')
+  const bridgeDeck=terrain&&sculptBridgeUsesDeckArtAnchor(object)
     ?sculptBridgeDeckHeight(terrain,[object],t.x,t.y,
       {cellWidth:tileWidth,cellHeight:tileHeight}):null;
   const structural=['bridge','stairs','ramp'].includes(object.kind);
