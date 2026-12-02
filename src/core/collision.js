@@ -6,7 +6,7 @@ import {
 } from '../world/world-object-model.js?rev=collision-boundary-worldobject-obstacles-v1-r2&bridge-axis-v55-deck-v70-rails-v71-contact-mask-20261202';
 import {
   resolveWorldObjectPlacements
-} from '../world/world-object-placement-model.js?rev=collision-boundary-worldobject-obstacles-v1-r2&bridge-axis-v55-deck-v70-rails-v71';
+} from '../world/world-object-placement-model.js?rev=collision-boundary-worldobject-obstacles-v1-r2&bridge-axis-v55-deck-v70-rails-v71-contact-library-20261202';
 import {
   clamp,
   circleFitsOrientedRect,
