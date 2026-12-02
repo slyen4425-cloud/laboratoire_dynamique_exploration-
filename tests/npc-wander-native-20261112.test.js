@@ -217,3 +217,39 @@ test('wild creatures use the same native route modes, speed, waiting and pause a
  for(let i=0;i<20;i++)runtime.step({actors:[actor],world,elapsedSeconds:.1,paused:true});
  assert.deepEqual(runtime.snapshot()[0],previous);assert.equal(JSON.stringify(actor),original);
 });
+
+
+test('late NPC definitions bootstrap an empty runtime without resetting already engaged actors',()=>{
+ const actor=wildActor('aggressive',{detectionRadius:100,disengageRadius:160,cooldownSeconds:5});
+ const unresolved={...actor};
+ delete unresolved.npc;
+ const runtime=createNpcWanderRuntimeV1({move:stepMovement});
+ runtime.reset([unresolved]);
+ assert.equal(runtime.count,0);
+ // Catalog arrival, not a second map start, makes the existing actor usable.
+ runtime.sync([actor]);
+ assert.equal(runtime.count,1);
+ const player={x:220,y:100};
+ for(let i=0;i<40;i++)runtime.step({actors:[actor],world,player,elapsedSeconds:.1,canEngageWild:()=>false});
+ assert.equal(runtime.project([actor])[0].x,actor.x);
+ for(let i=0;i<40;i++)runtime.step({actors:[actor],world,player,elapsedSeconds:.1,canEngageWild:()=>true});
+ assert.equal(runtime.nearestWildContact({actors:[actor],world,player})?.id,actor.id);
+ runtime.markWildEncounter(actor.id);
+ const before=runtime.snapshot()[0];
+ const other=npc('late-other','wander',300,250);
+ runtime.sync([{...actor},other]);
+ assert.equal(runtime.count,2);
+ assert.deepEqual(runtime.snapshot()[0],before,'catalog refresh preserves position, cooldown and exit latch');
+ assert.equal(runtime.nearestWildContact({actors:[actor,other],world,player}),null);
+ assert.equal(actor.x,150,'author coordinates are unchanged');
+});
+test('Sculpt installs late actor definitions into the native runtime even when it started empty',()=>{
+ const js=readFileSync(new URL('../src/sculpt-lab-main.js',import.meta.url),'utf8');
+ const start=js.indexOf('async function loadCaptureActorCatalog()');
+ const end=js.indexOf('function renderNpcLibraryGallery()',start);
+ const load=js.slice(start,end);
+ assert.match(load,/captureActorProvider=provider;/);
+ assert.match(load,/if\(navigationTesting\)\{[\s\S]*?npcWanderRuntime\.sync\(npcActorsWithDefinitions\(\)\)/);
+ assert.ok(load.indexOf('captureActorProvider=provider;')<load.indexOf('npcWanderRuntime.sync('));
+ assert.doesNotMatch(load,/npcWanderRuntime\.reset\(/);
+});

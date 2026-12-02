@@ -181,3 +181,30 @@ test('Trainer roster editor explains a missing official catalog and provides man
  assert.match(main,/const source=await loadCaptureShowcaseEncounterSourceV1\(\)/);
  assert.doesNotMatch(main,/npcBackupCatalog|legacyNpcSpeciesFallback/);
 });
+
+
+test('an aggressive trainer can be detected after Adventure readiness without crossing its radius again',()=>{
+ const hostile=normalizeWorldActorPlacement({
+  id:'hostile',x:85,y:20,actorDefinitionId:'actor.1',
+  npc:settings({kind:'trainer',trainerEngagement:'aggressive'})});
+ const outside={x:19,y:20},inside={x:20,y:20};
+ let allowed=false;
+ const gate=()=>allowed;
+ assert.equal(nearestAggressiveTrainerV1([hostile],outside,inside,gate),null);
+ allowed=true;
+ assert.equal(nearestAggressiveTrainerV1([hostile],inside,inside,gate),null);
+ assert.equal(nearestAggressiveTrainerV1([hostile],null,inside,gate),hostile);
+ allowed=false;
+ assert.equal(nearestAggressiveTrainerV1([hostile],null,inside,gate),null);
+});
+test('Sculpt consumes a readiness recheck once in the existing navigation loop',async()=>{
+ const js=await readFile(new URL('../src/sculpt-lab-main.js',import.meta.url),'utf8');
+ const start=js.indexOf('function startNearbyAggressiveTrainer(');
+ const end=js.indexOf('\n}',start);
+ const handler=js.slice(start,end);
+ assert.match(handler,/navTrainerArrivalPending\|\|navTrainerReadinessPending\?null:previous/);
+ assert.match(handler,/navTrainerReadinessPending=false;/);
+ assert.match(js,/if\(!navActor\.moving&&navTrainerReadinessPending&&!sculptPendingEncounter&&[\s\S]*?startNearbyAggressiveTrainer\(null\);/);
+ assert.match(js,/if\(scopedEncounter\)scopedEncounter\.armed=true;\s*if\(scopedEncounter\?\.armed&&!navTrainerArrivalPending\)navTrainerReadinessPending=true;/);
+ assert.match(js,/if\(definitionsArrived&&!navTrainerArrivalPending\)navTrainerReadinessPending=true;/);
+});

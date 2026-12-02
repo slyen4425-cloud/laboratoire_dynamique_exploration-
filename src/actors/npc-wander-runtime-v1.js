@@ -222,6 +222,6 @@ export function createNpcWanderRuntimeV1({move}={}){
       blocked:s.blocked
     })));
   }
-  return Object.freeze({reset,project,step,snapshot,wildReady,markWildEncounter,nearestWildContact,
+  return Object.freeze({reset,sync,project,step,snapshot,wildReady,markWildEncounter,nearestWildContact,
     get count(){return entries.size}});
 }
