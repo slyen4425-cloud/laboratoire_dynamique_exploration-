@@ -1,3 +1,4 @@
+import {compileWorldObjectContactMaskV1} from './world-object-contact-mask-v1.js';
 // Isolated pilot of object contact footprints for 2.5D sculpt preview.
 // Uses the official ObjectDefinition catalog and Collision World geometry.
 // NEVER changes canonical Builder, WorldDocument, or object asset definitions.
@@ -12,6 +13,10 @@ export const sculptPreviewCollisionCatalog=createObjectDefinitionCatalog(
   listNativeObjectDefinitions().map(def=>{
     const profile=PROFILES[def.kind];
     if(!profile||def.id.startsWith('objectdef.relief.'))return def;
+    // Keep an explicitly authored physical contact profile, including its
+    // dimensions and offset. Do not mix a mask with a generic kind box.
+    if(compileWorldObjectContactMaskV1(def.collision?.contactMask)||
+       compileWorldObjectContactMaskV1(def.footprint?.contactMask))return def;
     const base={...def};
     if(def.kind==='building')return {...base,footprint:{enabled:true,...profile}};
     return {...base,collision:{role:'obstacle',shape:'box',...profile}};
