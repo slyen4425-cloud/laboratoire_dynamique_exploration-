@@ -60,7 +60,7 @@ function normalizeTransform(raw,definition=null) {
 
   const defaultZ=worldObjectDefaultDepthZV1(definition);
   const explicitZ=typeof source.z==='number'&&Number.isFinite(source.z);
-  const z=explicitZ?Math.max(-224,Math.min(224,source.z)):defaultZ;
+  const z=explicitZ?Math.max(-224,Math.min(224,source.z)):0;
   return Object.freeze({
     x: finiteNumber(source.x, 0),
     y: finiteNumber(source.y, 0),
@@ -88,7 +88,7 @@ function normalizeTransform(raw,definition=null) {
     ...(source.flipX === true ? {flipX: true} : {}),
     // A building at explicit zero is a valid authored exception. Unknown
     // personal definitions may be resolved later, so keep their explicit zero.
-    ...(z!==0||(explicitZ&&(defaultZ!==0||!definition))?{z}:{})
+    ...(explicitZ&&(z!==0||defaultZ!==0||!definition)?{z}:{})
   });
 }
 

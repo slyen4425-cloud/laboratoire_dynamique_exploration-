@@ -169,7 +169,7 @@ export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotati
        nextTransform.scaleY===item.transform.scaleY&&
        nextTransform.x===item.transform.x&&nextTransform.y===item.transform.y&&
        nextTransform.rotationDeg===item.transform.rotationDeg&&
-       (nextTransform.z??0)===(item.transform.z??0)&&
+       nextTransform.z===item.transform.z&&
        (nextTransform.flipX===true)===(item.transform.flipX===true)&&
        nextVariant===item.overrides.visualVariantId&&
        worldObjectShadowSettingsEqualV1(nextShadow,item.overrides.shadow)&&

@@ -78,6 +78,18 @@ export function categoryIdFromFolderId(folderId) {
   return resolveObjectLibraryCategory(first)?.id ?? null;
 }
 
+// Default for NEW personal imports only. Existing records keep their own role.
+// Mixed vegetation/water folders use the permissive option; the author can
+// choose Obstacle for a potted tree or fountain, with the same alpha compiler.
+export function defaultObjectCollisionRoleForFolder(folderId){
+  const folder=resolveObjectLibraryFolder(folderId);
+  if(!folder)return 'passable';
+  if(['building','tree','rock'].includes(folder.defaultKind))return 'obstacle';
+  if(folder.defaultKind!=='decor')return 'passable';
+  return ['vegetation/bushes','vegetation/flowers-grass','vegetation/city','decor/city/curbs','decor/water'].includes(folder.id)
+    ?'passable':'obstacle';
+}
+
 export function defaultObjectKindForFolder(folderId) {
   return resolveObjectLibraryFolder(folderId)?.defaultKind ?? 'decor';
 }
