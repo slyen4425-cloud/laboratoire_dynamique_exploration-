@@ -78,7 +78,7 @@ test('real native GenSRPG Jouer only enables encounters after scope and Core han
 
 test('frozen Tester previews never import the scoped Adventure readers during module startup',()=>{
  const bridge=read('integration/combat-bridge/exploration-encounter.js');
- const readers=['world-document-release-access-v1.js','adventure-published-encounters-v1.js','adventure-playing-party-v1.js'];
+ const readers=['exploration-play-world-resolution-v1.js','exploration-universe-workspace-storage-v1.js','adventure-published-encounters-v1.js','adventure-playing-party-v1.js'];
  for(const reader of readers){
   const filename=reader.replaceAll('.','\\.');
   assert.doesNotMatch(bridge,new RegExp("from\\s*['\"][^'\"]*"+filename+"['\"]"));
@@ -87,12 +87,14 @@ test('frozen Tester previews never import the scoped Adventure readers during mo
  assert.match(bridge,/encounterSessionId===undefined\?undefined:\s*await readAdventureCombatParty\(handoff,authorBundle,universeId\)/);
 });
 
-test('Adventure combat reads only the scoped durable WorldDocument owner',()=>{
+test('Adventure combat reads the same immutable session revision as native Jouer, never the active editor draft',()=>{
  const bridge=read('integration/combat-bridge/exploration-encounter.js');
  const party=bridge.slice(bridge.indexOf('async function readAdventureCombatParty'),bridge.indexOf('async function launch()'));
- assert.match(party,/await openWorldDocumentReleaseAccessV1\(\{\s*storage:window\.localStorage,sessionStorage:window\.sessionStorage,universeId\s*\}\)/);
- assert.match(party,/if\(!access\.durable\)throw/);
- assert.match(party,/const world=await access\.readDraft\(\)/);
- assert.doesNotMatch(party,/readWorldAssemblerDraft|createExplorationUniverseWorkspaceStorageV1/);
+ assert.match(party,/const storage=universeId===null\?window\.localStorage:\s*createExplorationUniverseWorkspaceStorageV1\(window\.localStorage,universeId\)/);
+ assert.match(party,/const world=await resolveScopedPlayWorldV1\(\{\s*storage,legacyStorage:window\.localStorage,universeId,sessionId:encounterSessionId\s*\}\)/);
+ assert.doesNotMatch(party,/readDraft|readWorldAssemblerDraft|loadCandidates|openWorldDocumentReleaseAccessV1/);
  assert.match(party,/worldId:world\.id/);
+ assert.match(party,/const allowedCreatureIds=readScopedAdventurePublishedEncountersV1\(context\)/);
+ assert.match(party,/handoff\.snapshot\.opponents\.some\(member=>!allowedCreatureIds\.includes\(member\.creatureId\)\)/);
+ assert.match(party,/party\.partyRef!==handoff\.snapshot\.player\.partyRef\|\|party\.active\.hp===0/);
 });

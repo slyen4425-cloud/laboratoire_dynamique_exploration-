@@ -1,6 +1,6 @@
 import {PASSAGE_GRID_V1 as N,blankObjectPassageProfileV1,normalizeObjectPassageProfileV1} from '../world/world-object-passage-profile-v1.js';
 // No asset or world writer here: the parent commits the ONE selected placement.
-export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,imageFor,assetFor,onCommit,modelFor=()=>null,onSaveModel=null}){
+export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,imageFor,assetFor,onCommit,onTerrainAppuis=null,modelFor=()=>null,onSaveModel=null}){
  if(!root)return null;
  const q=id=>root.querySelector('[data-passage="'+id+'"]');
  const dialog=q('dialog'),canvas=q('canvas'),ctx=canvas.getContext('2d');
@@ -16,8 +16,10 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
   q('model-save').hidden=!onSaveModel;
   q('model-load').hidden=!onSaveModel;
   q('model-load').disabled=!o||!modelFor(o.objectDefinitionId,o.visual?.assetId);
+  q('terrain-appuis').hidden=!(onTerrainAppuis&&o?.kind==='stairs');
  }
- function close(){token++;dialog.hidden=true;draft=null;stroke=null;selection=null;}
+ function close(){token++;if(dialog.open&&dialog.close)dialog.close();dialog.hidden=true;draft=null;stroke=null;selection=null;}
+ dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
  function redraw(){
   if(!draft||!art)return;
   const w=canvas.width,h=canvas.height;
@@ -267,7 +269,7 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
   const mine=++token;selection=key(o);history=[];redo=[];rect=null;art=null;
   q('section-controls').hidden=true;q('expert-toggle').setAttribute('aria-expanded','false');q('contour-warning').hidden=true;
   sectionIndex=0;draft=copy(o.passageProfile??blankObjectPassageProfileV1(o.visual.assetId,{vertical:o.visual.bridgeArtOrientation==='vertical'||o.visual.assetId.includes('.vertical.'),stairs:o.kind==='stairs'}));
-  dialog.hidden=false;q('save').disabled=true;q('model-save').disabled=true;q('model-load').disabled=true;q('status').textContent='Chargement du sprite…';
+  dialog.hidden=false;if(dialog.showModal&&!dialog.open)dialog.showModal();q('save').disabled=true;q('model-save').disabled=true;q('model-load').disabled=true;q('status').textContent='Chargement du sprite…';
   let img=imageFor(o.visual.assetId);
   try{if(img?.decode)await img.decode();}catch{}
   if(mine!==token)return;
@@ -276,6 +278,7 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
   art=img;q('tool').value='walk';redraw();q('save').disabled=false;q('model-save').disabled=false;q('model-load').disabled=!modelFor(o.objectDefinitionId,o.visual.assetId);q('status').textContent='Peins les zones sur l’image. Pour modifier le contour, choisis les points multiples.';
  });
  q('cancel').addEventListener('click',close);
+ q('terrain-appuis').addEventListener('click',()=>{if(current()?.kind==='stairs'&&onTerrainAppuis){close();onTerrainAppuis();}});
  function commit(remove=false){
   const o=current(),placed=getSelected();if(!compatible(o)||!placed||(selection&&key(o)!==selection))return;
   const p=remove?null:normalizeObjectPassageProfileV1(draft);
@@ -283,7 +286,13 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
   const old=placed.overrides?.passageProfiles??[];
   const next=old.filter(v=>v.assetId!==o.visual.assetId);
   if(p&&next.length>=16){q('status').textContent='Limite de 16 variantes configurées.';return;}
-  if(p)next.push(p);onCommit({passageProfiles:next});close();sync();
+  if(p)next.push(p);
+  try{
+   onCommit({passageProfiles:next});
+   const saved=current()?.passageProfile??null;
+   if(JSON.stringify(saved)!==JSON.stringify(p))throw Error('Profil non appliqué à l’objet : aucun succès annoncé.');
+   close();sync();
+  }catch(error){q('status').textContent=error.message;}
  }
  q('model-save').addEventListener('click',async()=>{
   if(!onSaveModel||!draft||q('model-save').disabled)return;

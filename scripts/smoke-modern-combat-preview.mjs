@@ -161,7 +161,16 @@ const server = createServer(async(req,res)=>{
           }, 150);
         }, {once: true});
       </script>`;
-      content=Buffer.from(content.toString('utf8').replace('</head>',probe+playableProbe+layoutProbe+'</head>'));
+      let html=content.toString('utf8').replace('</head>',probe+playableProbe+layoutProbe+'</head>');
+      if(requestUrl.searchParams.get('adventureSession')===universeFixture.sessionId){
+        // Keep the real native module, but wait for the fixture's real async
+        // new-game binding. Independent module scripts can race top-level await.
+        const entry=/<script type="module" src="(\.\/exploration-encounter\.js[^"]*)"><\/script>/;
+        if(!entry.test(html))throw Error('Native Encounter entry missing');
+        html=html.replace(entry,(_,url)=>'<script type="module">'+universeFixture.browserBind()+
+          '\nawait import('+JSON.stringify(url)+');</script>');
+      }
+      content=Buffer.from(html);
     }
     res.writeHead(200,{'Content-Type':mime[extname(path)]||'application/octet-stream',
       'Cache-Control':'no-store'}).end(content);
@@ -303,6 +312,7 @@ try {
   if(!dom.includes('data-combat-hp-value="opponent-1"'))throw Error('Encounter enemy HUD absent');
   if(!dom.includes(opponentName))throw Error('Encounter does not show real selected creature '+opponentName);
   if(query.startsWith('&adventureSession=')){
+    if(!dom.includes('data-bound-combat-world-proof="OK"'))throw Error('Real immutable session and foreign draft fixture missing');
     const hp=dom.match(/data-combat-hp-value="local-1"[^>]*>([^<]*)</)?.[1]??'';
     if(!hp.includes('/ '+universeFixture.expectedHp+' PV'))throw Error('PV du projet absents du HUD : '+hp);
   }

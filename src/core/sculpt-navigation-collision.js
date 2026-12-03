@@ -6,7 +6,7 @@ import {SCULPT_TERRAIN_MAX_LEVEL,sculptHeightAt,sculptWaterAt,sculptSphereAt,
 import {bridgeTraversalRect} from '../world/world-object-model.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71';
 import {sculptPassageMaskBlocksV1,sculptBridgeSupportFitsV2,sculptBridgeHasPhysicalSectionsV2} from './sculpt-object-passage-mask-v1.js';
 import {orientedLocalPoint} from './geometry.js';
-import {sculptStairCorridor,sculptStairLocal,sculptStairAt} from './sculpt-stair-traversal.js?rev=natural-ramp-v77';
+import {sculptStairCorridor,sculptStairLocal,sculptStairAt,sculptStairSupportGeometry} from './sculpt-stair-traversal.js?rev=natural-ramp-v77';
 
 // V75: a heightfield cell boundary is a sheer CLIFF unless a later explicit
 // world-owned ramp/stair authoring contract permits it. Never guess a walkable
@@ -362,6 +362,23 @@ export function sculptNavigationRoute({
   // corridors; no collision or elevation is ever guessed from the image.
   const stairCorridors=flying?[]:stairs.map(stair=>sculptStairCorridor(terrain,stair,options)).filter(Boolean);
   let stairId=flying?null:(entity.sculptStairId??null);
+  // Explicit red restrictions must not disappear when a ground actor has
+  // not mounted the native support. Keep the existing support/height
+  // authority: a lower floor under an elevated bridge stays traversable.
+  const hasRed=o=>o?.passageProfile?.rows.some(row=>/[26]/.test(row));
+  const redBridges=flying?[]:bridges.filter(hasRed).map(object=>{
+   const corridor=bridgeTraversalRect(object);if(!corridor)return null;
+   const banks=sculptBridgeBankHeights(terrain,corridor,options);
+   const level=banks?Math.max(...banks):sculptNavigationSample(terrain,corridor.x,corridor.y,options)?.level;
+   return {object,corridor,level};
+  }).filter(Boolean);
+  const redStairs=flying?[]:stairs.filter(hasRed).map(object=>{
+   const corridor=stairCorridors.find(c=>c.id===object.id)??sculptStairSupportGeometry(object,options);
+   if(!corridor)return null;
+   const level=corridor.bottomLevel??sculptNavigationSample(terrain,corridor.foot.x,corridor.foot.y,options)?.level;
+   return {object,corridor,level};
+  }).filter(Boolean);
+  const redOpts={redOnly:true};
   // A hero may start on an actual dry bridgehead already *inside* a wide
   // corridor (V60). Bootstrap ONLY from a supported endpoint at bank height.
   let bridgeId=null;
@@ -406,6 +423,21 @@ export function sculptNavigationRoute({
         if(!retreating)return reject(Object.freeze({kind:'navigation-block',
           col:blocked.col,row:blocked.row}));
       }
+    }
+    // On the same support plane, red cells are barriers even for a
+    // lateral approach or a flat/invalid stair (which never grants ascent).
+    // Only the already existing native traversal can grant a deck or height.
+    if(!flying){
+     for(const {object,corridor,level} of redBridges){
+      if(bridgeId!==object.id&&(bridgeId||stairId||sample.waterDepth>0||level==null||sample.level<level))continue;
+      if(sculptPassageMaskBlocksV1(object,corridor,x,y,radius,previousX,previousY,redOpts))
+       return reject(Object.freeze({kind:'object-passage-mask',id:object.id}));
+     }
+     for(const {object,corridor,level} of redStairs){
+      if(stairId!==object.id&&(bridgeId||stairId||sample.waterDepth>0||level==null||sample.level<level))continue;
+      if(sculptPassageMaskBlocksV1(object,corridor,x,y,radius,previousX,previousY,redOpts))
+       return reject(Object.freeze({kind:'object-passage-mask',id:object.id}));
+     }
     }
     const allowed=sculptNavigationCellAllowed(terrain,sample.col,sample.row);
     const candidate=bridgeCarrierAt(bridges,x,y,radius);
