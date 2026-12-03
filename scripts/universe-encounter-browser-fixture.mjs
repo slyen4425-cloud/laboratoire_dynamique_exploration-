@@ -36,6 +36,10 @@ export async function createUniverseEncounterBrowserFixture(snapshot){
  const projects=createExplorationUniverseWorldProjectsV1({storage:local,makeId:randomUUID});
  const world=projects.createBlank(universeId,{width:1008,height:504});
  if(projects.load(universeId,world.id).id!==world.id)throw Error('Fixture world ownership missing');
+ // A different authored world is deliberately active when Combat starts.
+ // The real game must keep the original immutable session, not this draft.
+ const other=projects.addBlank(universeId,{width:1008,height:504});
+ if(other.id===world.id)throw Error('Fixture needs two distinct worlds');
  const scope={sessionId,worldId:world.id,combatSha:release.engineSha,version:1};
  const partyRef='adventure-party:'+sessionId,areaId=world.initialAreaId;
  session.set(adventurePublishedEncounterStorageKeyV1(sessionId),JSON.stringify({
@@ -52,5 +56,25 @@ export async function createUniverseEncounterBrowserFixture(snapshot){
   return 'for(const [k,v] of '+JSON.stringify([...items])+')localStorage.setItem(k,v);'+
          'for(const [k,v] of '+JSON.stringify([...session])+')sessionStorage.setItem(k,v);';
  }
- return {universeId,sessionId,speciesId,name,expectedHp,browserSeed,testerSeed};
+ function browserBind(){
+  // Executed in the browser, after legacy fixture data is seeded, BEFORE
+  // importing the real bridge. Use the actual durable owner and resolver.
+  return `
+    const {openWorldDocumentReleaseAccessV1}=await import('/src/storage/world-document-release-access-v1.js');
+    const {createExplorationUniverseWorkspaceStorageV1}=await import('/src/storage/exploration-universe-workspace-storage-v1.js');
+    const {resolveScopedPlayWorldV1}=await import('/src/play/exploration-play-world-resolution-v1.js');
+    const {createNewExplorationPlay}=await import('/src/play/exploration-play-session.js');
+    const universeId=${JSON.stringify(universeId)},sessionId=${JSON.stringify(sessionId)},worldId=${JSON.stringify(world.id)},otherId=${JSON.stringify(other.id)};
+    const access=await openWorldDocumentReleaseAccessV1({storage:localStorage,sessionStorage,universeId});
+    if(!access.durable)throw Error('Fixture requires durable author owner');
+    const active=await access.readDraft();
+    if(active?.id!==otherId)throw Error('Fixture foreign active world missing');
+    const storage=createExplorationUniverseWorkspaceStorageV1(localStorage,universeId);
+    const bound=await resolveScopedPlayWorldV1({storage,legacyStorage:localStorage,universeId,sessionId,worldId,mode:'new',loadCandidates:async()=>[await access.load(worldId)]});
+    createNewExplorationPlay(storage,bound,{sessionId});
+    if((await access.readDraft())?.id!==otherId)throw Error('Binding must not switch the author draft');
+    document.documentElement.dataset.boundCombatWorldProof='OK';
+  `;
+ }
+ return {universeId,sessionId,speciesId,name,expectedHp,browserSeed,browserBind,testerSeed};
 }
