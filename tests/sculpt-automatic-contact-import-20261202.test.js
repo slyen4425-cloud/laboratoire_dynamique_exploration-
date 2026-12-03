@@ -82,6 +82,6 @@ test('personal import Auto follows the folder; explicit choice wins, masks need 
  try{
   const obj=resolveWorldObjectPlacement({id:'fixture',objectDefinitionId:house.record.definitionId,
    transform:{x:200,y:200,scaleX:1,scaleY:1,rotationDeg:0},overrides:{}},graphics.collisionCatalog);
-  assert.equal(obj.transform.z,30);assert.ok(worldObjectObstacleRect(obj).contactMask);
+  assert.equal(obj.transform.z,-30);assert.ok(worldObjectObstacleRect(obj).contactMask);
  }finally{graphics.dispose();}
 });
