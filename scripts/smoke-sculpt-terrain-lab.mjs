@@ -1222,7 +1222,7 @@ try{
   // "starting". Assert playlist wiring only here. The separate native-CDP
   // gate dispatches a real pointer click and checks currentTime advancement.
   const explorationMusic=await run('window.__sculptExplorationSoundProbe()');
-  if(!/^exploration-[1-4]$/.test(explorationMusic.track)||
+  if(!/^exploration-[1-7]$/.test(explorationMusic.track)||
      !['starting','playing','blocked'].includes(explorationMusic.state))
     throw Error('Tester did not select an approved music track: '+JSON.stringify(explorationMusic));
   const musicMedia=await run(`(async()=>{
