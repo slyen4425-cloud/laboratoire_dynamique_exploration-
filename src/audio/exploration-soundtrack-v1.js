@@ -5,7 +5,39 @@ export const EXPLORATION_TRACKS_V1=Object.freeze([
   Object.freeze({id:'exploration-1',file:'exploration-01.mp3'}),
   Object.freeze({id:'exploration-2',file:'exploration-02.mp3'}),
   Object.freeze({id:'exploration-3',file:'exploration-03.mp3'}),
-  Object.freeze({id:'exploration-4',file:'exploration-04.mp3'})
+  Object.freeze({id:'exploration-4',file:'exploration-04.mp3'}),
+  ...[
+  {
+    "title": "Carte de l'Inconnu",
+    "defaultEnabled": true
+  },
+  {
+    "title": "Exploration Jungle",
+    "defaultEnabled": true
+  },
+  {
+    "title": "Exploration Silencieuse",
+    "defaultEnabled": true
+  },
+  {
+    "title": "Ancestral Prayer",
+    "defaultEnabled": false
+  },
+  {
+    "title": "Ancestral Prayer (1)",
+    "defaultEnabled": false
+  },
+  {
+    "title": "Guardians of the Forgotten",
+    "defaultEnabled": false
+  },
+  {
+    "title": "Hymn of the Mountain Guardians",
+    "defaultEnabled": false
+  }
+].map((track,i)=>Object.freeze({
+    id:'exploration-'+(i+5),file:'exploration-'+String(i+5).padStart(2,'0')+'.mp3',...track
+  }))
 ]);
 
 // Read-only adapter to the official Combat SoundtrackProjectV1 Map scene.

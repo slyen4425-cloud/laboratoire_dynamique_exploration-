@@ -8,10 +8,17 @@ const expected=[
   {file:'exploration-01.mp3',size:2601992,sha:'c3a0cfffa5f022c4f1c23b8eaa7673a61781669f400c7a38bbeb9572c64a3657'},
   {file:'exploration-02.mp3',size:2614951,sha:'5a10067b885ab5c1fa99ec9b8337679903bd294679b636991d9a1fd4e98868d7'},
   {file:'exploration-03.mp3',size:2367277,sha:'ec94c86e82861899dd1f6771794acfa6c0645a4e8d6f545338f3875f06ee8ad8'},
-  {file:'exploration-04.mp3',size:2199373,sha:'2b9374c98e41a2343fe01027101f48e3443b87ee0043d107f585be7ffe657ce6'}
+  {file:'exploration-04.mp3',size:2199373,sha:'2b9374c98e41a2343fe01027101f48e3443b87ee0043d107f585be7ffe657ce6'},
+  {file:'exploration-05.mp3',size:1531916,sha:'b76dee447f05d5a6c5fb6b2f1b52cecc4004ac3d6ecb0ab649044a1cd75b4360'},
+  {file:'exploration-06.mp3',size:2487212,sha:'160be860c34a63ecb6cee0f19c1182157ba8c5c008bcbb8592b101e9fc095c08'},
+  {file:'exploration-07.mp3',size:2386412,sha:'5f16eb51eef00104f9cf8e993810616eb390e8831578dc5d033419daa7dbaedf'},
+  {file:'exploration-08.mp3',size:2031020,sha:'fff9c93efeec3940a09472123e4295fa0ad074c8419710b29d9c6af0c6f3990f'},
+  {file:'exploration-09.mp3',size:1296620,sha:'20b39862dd768060928886c21135f0edda8236953a091ee85bb9f9a1a1d49d84'},
+  {file:'exploration-10.mp3',size:2280140,sha:'930410fb84fc1613d5336471d3ad67fb9908ea9102b78efa3e9a735f24967ef6'},
+  {file:'exploration-11.mp3',size:2444012,sha:'931fa2abd6fa5d5e37cd9df97cedf84fdd2afbfe3bc2af69de26a0dadc2e3931'}
 ];
 
-test('four distinct playable public listening copies, verified against the private transcode manifest',()=>{
+test('eleven distinct playable public listening copies, verified against the private transcode manifest',()=>{
   assert.deepEqual(EXPLORATION_TRACKS_V1.map(t=>t.file),expected.map(t=>t.file));
   for(const x of expected){
     const bytes=readFileSync(new URL('../assets/runtime/audio/exploration-v1/'+x.file,import.meta.url));
@@ -21,7 +28,7 @@ test('four distinct playable public listening copies, verified against the priva
   }
 });
 
-test('shuffle plays all four without an immediate repeat; pause and resume preserve current song',async()=>{
+test('shuffle plays all default adventure tracks without an immediate repeat; pause and resume preserve current song',async()=>{
   let player;
   class FakeAudio {
     constructor(){this.listeners=new Map();this.plays=[];this.currentTime=0;player=this;}
@@ -40,10 +47,10 @@ test('shuffle plays all four without an immediate repeat; pause and resume prese
   assert.equal(session.start(),true);
   assert.equal(session.start(),false);
   const heard=[session.currentTrackId];
-  for(let i=0;i<11;i++){player.fire('ended');heard.push(session.currentTrackId);}
-  assert.equal(new Set(heard.slice(0,4)).size,4);
-  assert.equal(new Set(heard.slice(4,8)).size,4);
-  assert.equal(new Set(heard.slice(8,12)).size,4);
+  const count=explorationSoundtrackSceneV1(null).tracks.length;
+  assert.equal(count,7);
+  for(let i=0;i<count*3-1;i++){player.fire('ended');heard.push(session.currentTrackId);}
+  for(let i=0;i<3;i++)assert.equal(new Set(heard.slice(i*count,(i+1)*count)).size,count);
   assert.ok(heard.every((id,i)=>!i||id!==heard[i-1]),'no adjacent repeated tracks');
   const before=session.currentTrackId;
   assert.equal(session.pause(),true);assert.equal(session.state,'paused');
@@ -111,7 +118,7 @@ test('Tester starts audio before native confirmation and first-paint module URLs
 });
 
 test('registry accepts additional app tracks while default adventure can exclude optional titles',()=>{
- const tracks=[...EXPLORATION_TRACKS_V1,
+ const tracks=[...EXPLORATION_TRACKS_V1.slice(0,4),
   {id:'exploration-5',file:'exploration-05.mp3'},
   {id:'exploration-6',file:'exploration-06.mp3',defaultEnabled:false}];
  const defaultScene=explorationSoundtrackSceneV1(null,tracks);
@@ -123,4 +130,12 @@ test('registry accepts additional app tracks while default adventure can exclude
  assert.throws(()=>explorationSoundtrackSceneV1({...selected,tracks:['gensrpg:music:exploration:99']},tracks),/Unknown/);
  assert.throws(()=>explorationSoundtrackSceneV1({...selected,tracks:[id,id]},tracks),/unique/);
  assert.throws(()=>explorationSoundtrackSceneV1(null,[...tracks,tracks[0]]),/duplicate/);
+});
+
+test('all seven new titles are selectable; only the three exploration titles join default adventure',()=>{
+ const newTracks=EXPLORATION_TRACKS_V1.slice(4);
+ assert.equal(newTracks.length,7);
+ assert.deepEqual(explorationSoundtrackSceneV1(null).tracks.map(x=>x.id),Array.from({length:7},(_,i)=>'exploration-'+(i+1)));
+ const ids=newTracks.map(explorationSoundtrackAssetIdV1);
+ assert.deepEqual(explorationSoundtrackSceneV1({tracks:ids,order:'sequence',volume:.45,fadeMs:0,repeat:true}).tracks,newTracks);
 });
