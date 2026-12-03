@@ -1,0 +1,30 @@
+name: Audit nine hero rework source packs
+on:
+  push:
+    branches:
+      - work/hero-rework-nine-packs-20261203
+permissions:
+  contents: write
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip install Pillow==11.3.0
+      - run: python3 scripts/audit-hero-rework-20261203.py
+      - run: python3 scripts/materialize-hero-rework-20261203.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hero-rework-source-audit
+          path: |
+            hero-rework-audit.json
+            artifacts/hero-rework-20261203/
+      - name: Commit only canonical approved runtime walk PNGs to isolated branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/exploration/actors/official/*/frames
+          if git diff --cached --quiet; then exit 0; fi
+          git diff --cached --stat
+          git commit -m "Raccord approved hero walk source packs to existing canonical library"
+          git push origin HEAD:refs/heads/work/hero-rework-nine-packs-20261203
