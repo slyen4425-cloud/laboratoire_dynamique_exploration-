@@ -19,9 +19,12 @@ function fakeAudio(){
  }
  return {AudioFake,voices};
 }
-test('native Explorer accepts only the four current official Combat catalog IDs',()=>{
+test('native Explorer accepts registered official IDs and preserves explicit legacy selections',()=>{
  const approved=explorationSoundtrackSceneV1(scene());
- assert.deepEqual(approved.tracks,EXPLORATION_TRACKS_V1);
+ assert.deepEqual(approved.tracks,EXPLORATION_TRACKS_V1.slice(0,4));
+ const allIds=EXPLORATION_TRACKS_V1.map(track=>'gensrpg:music:exploration:'+track.file.slice(12,14));
+ assert.deepEqual(explorationSoundtrackSceneV1(scene(allIds)).tracks,EXPLORATION_TRACKS_V1);
+ assert.deepEqual(explorationSoundtrackSceneV1(null).tracks,EXPLORATION_TRACKS_V1.slice(0,7));
  assert.throws(()=>explorationSoundtrackSceneV1(scene(['my-private-asset'])),/Unknown/);
  assert.throws(()=>explorationSoundtrackSceneV1(scene([ids[0],ids[0]])),/unique/);
  assert.throws(()=>explorationSoundtrackSceneV1(scene(ids,{volume:5})),/Invalid/);
