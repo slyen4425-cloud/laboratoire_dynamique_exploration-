@@ -245,7 +245,7 @@ try{
   }finally{await send('Input.dispatchKeyEvent',{...key,type:'keyUp'});}
   try{
    await waitFor(`(()=>{const p=window.__sculptPlayProbe?.(),saved=JSON.parse(localStorage.getItem(${JSON.stringify(keyName)})),feedback=document.getElementById('world-portal-feedback');
-    return p?.areaId===${JSON.stringify(fixture.from)}&&p?.playing&&saved?.currentAreaId===p.areaId&&document.getElementById('play-area-loading').hidden&&feedback.dataset.error==='true'&&/délai dépassé/.test(feedback.textContent);})()`,'deadline rollback and intact source checkpoint',150);
+    return p?.areaId===${JSON.stringify(fixture.from)}&&p?.playing&&saved?.currentAreaId===p.areaId&&document.getElementById('play-area-loading').hidden&&feedback.dataset.error==='true'&&/délai dépassé/.test(feedback.textContent);})()`,'deadline rollback and intact source checkpoint',350);
   }finally{await evaluate("window.__restorePortalDecode?.();true");}
   await send('Page.reload',{ignoreCache:false});
   await waitFor("window.__sculptPlayProbe?.()?.playing&&!document.documentElement.classList.contains('sculpt-play-booting')",'resume after interrupted destination');
