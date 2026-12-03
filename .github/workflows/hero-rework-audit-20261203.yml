@@ -1,0 +1,18 @@
+name: Audit nine hero rework source packs
+on:
+  push:
+    branches:
+      - work/hero-rework-nine-packs-20261203
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip install Pillow==11.3.0
+      - run: python3 scripts/audit-hero-rework-20261203.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hero-rework-source-audit
+          path: hero-rework-audit.json
