@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {createExplorationSoundtrackV1,EXPLORATION_TRACKS_V1} from '../src/audio/exploration-soundtrack-v1.js';
+import {createExplorationSoundtrackV1,EXPLORATION_TRACKS_V1,explorationSoundtrackSceneV1,explorationSoundtrackAssetIdV1} from '../src/audio/exploration-soundtrack-v1.js';
 
 const expected=[
   {file:'exploration-01.mp3',size:2601992,sha:'c3a0cfffa5f022c4f1c23b8eaa7673a61781669f400c7a38bbeb9572c64a3657'},
@@ -108,4 +108,19 @@ test('Tester starts audio before native confirmation and first-paint module URLs
   assert.match(code,/document.addEventListener\('pointerdown',retryExplorationAudioFromGesture/);
   const html=readFileSync(new URL('../sculpt-lab.html',import.meta.url),'utf8');
   assert.match(html,/exploration-mobile-real-play-r2/);
+});
+
+test('registry accepts additional app tracks while default adventure can exclude optional titles',()=>{
+ const tracks=[...EXPLORATION_TRACKS_V1,
+  {id:'exploration-5',file:'exploration-05.mp3'},
+  {id:'exploration-6',file:'exploration-06.mp3',defaultEnabled:false}];
+ const defaultScene=explorationSoundtrackSceneV1(null,tracks);
+ assert.equal(defaultScene.tracks.length,5);
+ assert.equal(defaultScene.tracks.at(-1).id,'exploration-5');
+ const id=explorationSoundtrackAssetIdV1(tracks.at(-1));
+ const selected={tracks:[id,'gensrpg:music:exploration:01'],order:'sequence',volume:.5,fadeMs:0,repeat:true};
+ assert.deepEqual(explorationSoundtrackSceneV1(selected,tracks).tracks.map(x=>x.id),['exploration-6','exploration-1']);
+ assert.throws(()=>explorationSoundtrackSceneV1({...selected,tracks:['gensrpg:music:exploration:99']},tracks),/Unknown/);
+ assert.throws(()=>explorationSoundtrackSceneV1({...selected,tracks:[id,id]},tracks),/unique/);
+ assert.throws(()=>explorationSoundtrackSceneV1(null,[...tracks,tracks[0]]),/duplicate/);
 });
