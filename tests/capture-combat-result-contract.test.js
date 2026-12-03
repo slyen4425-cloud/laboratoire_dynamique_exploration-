@@ -73,3 +73,21 @@ test('only the scoped hero roster can report Encourager uses even with one creat
     party,members:[{...members[0],encourageUses:1.5}],instanceIds
   }),/uses are invalid/);
 });
+
+test('native immediate mortality receipt survives the bridge without reroll or identity changes',()=>{
+  const active={instanceId:'owned-1',speciesId:'hero-creature'};
+  const reserve={instanceId:'owned-2',speciesId:'hero-creature'};
+  const party={active,reserve:[reserve],encourage:{reviveHpPercent:50,lossRiskPerUsePercent:10}};
+  const dead={id:'m1',creatureId:active.speciesId,hp:0,encourageUses:2,encourageRiskResolved:true,permanentLoss:{riskPercent:20}};
+  const alive={id:'m2',creatureId:reserve.speciesId,hp:50,encourageRiskResolved:true};
+  const instanceIds={m1:active.instanceId,m2:reserve.instanceId};
+  const project=members=>projectAdventureCombatMembersV1({party,members,instanceIds});
+  assert.deepEqual(project([dead,alive]),[
+    {...active,hp:0,encourageUses:2,encourageRiskResolved:true,permanentLoss:{riskPercent:20}},
+    {...reserve,hp:50,encourageRiskResolved:true}
+  ]);
+  assert.throws(()=>project([{...dead,hp:1},alive]),/permanent loss/);
+  assert.throws(()=>project([{...dead,encourageUses:0},alive]),/permanent loss/);
+  assert.throws(()=>project([dead,{...alive,encourageRiskResolved:false}]),/resolution mode/);
+  assert.throws(()=>project([{...dead,permanentLoss:{riskPercent:101}},alive]),/permanent loss/);
+});

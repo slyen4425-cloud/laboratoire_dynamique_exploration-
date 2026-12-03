@@ -29,6 +29,9 @@ export function projectAdventureCombatMembersV1({party,members,instanceIds}={}) 
   if (!Array.isArray(members) || members.length!==saved.size || !instanceIds)
     throw new Error('Native Combat reserve snapshot does not match the saved party');
   const seen = new Set();
+  const immediate = members.some(member=>Object.hasOwn(member,'encourageRiskResolved'));
+  if(immediate&&(!party.encourage||members.some(member=>member.encourageRiskResolved!==true)))
+    throw new RangeError('Native Combat Encourager resolution mode is inconsistent');
   return members.map(member=>{
     const instanceId=Object.hasOwn(instanceIds,member.id)?instanceIds[member.id]:null;
     if (!saved.has(instanceId) || saved.get(instanceId)!==member.creatureId || seen.has(instanceId))
@@ -37,8 +40,15 @@ export function projectAdventureCombatMembersV1({party,members,instanceIds}={}) 
     const uses=member.encourageUses??0;
     if (!Number.isSafeInteger(uses) || uses<0 || (uses>0&&!party.encourage))
       throw new RangeError('Native Combat Encourager uses are invalid for this party');
+    const loss=member.permanentLoss;
+    if(loss!==undefined&&(!immediate||!uses||member.hp!==0||
+      !loss||Object.keys(loss).length!==1||!Number.isInteger(loss.riskPercent)||
+      loss.riskPercent<1||loss.riskPercent>100))
+      throw new RangeError('Native Combat permanent loss receipt is invalid');
     return Object.freeze({instanceId,speciesId:member.creatureId,hp:member.hp,
-      ...(uses>0?{encourageUses:uses}:{})});
+      ...(uses>0?{encourageUses:uses}:{}),
+      ...(immediate?{encourageRiskResolved:true}:{}),
+      ...(loss!==undefined?{permanentLoss:Object.freeze({riskPercent:loss.riskPercent})}:{})});
   });
 }
 
