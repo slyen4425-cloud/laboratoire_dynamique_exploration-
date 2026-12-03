@@ -73,7 +73,7 @@ export function sculptBridgeSupportFitsV2(bridge,corridor,x,y,radius=0){
 // Clip an image-space triangle against a mask cell, then map its vertices
 // back into normalized support coordinates. The cache owns derived geometry,
 // not navigation state; the native corridor and radius remain authoritative.
-const sectionGeometryCache=new WeakMap(),physicalSectionGeometryCache=new WeakMap();
+const sectionGeometryCache=new WeakMap(),physicalSectionGeometryCache=new WeakMap(),redSectionGeometryCache=new WeakMap(),physicalRedSectionGeometryCache=new WeakMap();
 function clipCell(poly,axis,bound,sign){
  const out=[];
  for(let i=0;i<poly.length;i++){
@@ -83,23 +83,24 @@ function clipCell(poly,axis,bound,sign){
  }
  return out;
 }
-function sectionMaskPolygons(profile,compiled,physical){
- const cache=physical?physicalSectionGeometryCache:sectionGeometryCache;
+function sectionMaskPolygons(profile,compiled,physical,redOnly=false){
+ const cache=redOnly?(physical?physicalRedSectionGeometryCache:redSectionGeometryCache):(physical?physicalSectionGeometryCache:sectionGeometryCache);
  if(cache.has(profile))return cache.get(profile);
  const polygons=[];
- function triangle(image,local){
+ function triangle(image,local,domain=image){
   const [a,b,c]=image,det=cross(a,b,c);
   const inverse=p=>{
    const u=cross(a,p,c)/det,v=cross(a,b,p)/det;
    return {x:local[0].x+u*(local[1].x-local[0].x)+v*(local[2].x-local[0].x),
     y:local[0].y+u*(local[1].y-local[0].y)+v*(local[2].y-local[0].y)};
   };
-  const x0=clamp(Math.floor(Math.min(...image.map(p=>p.x))*N),0,N-1),x1=clamp(Math.floor(Math.max(...image.map(p=>p.x))*N),0,N-1);
-  const y0=clamp(Math.floor(Math.min(...image.map(p=>p.y))*N),0,N-1),y1=clamp(Math.floor(Math.max(...image.map(p=>p.y))*N),0,N-1);
+  if(domain.length<3)return;
+  const x0=clamp(Math.floor(Math.min(...domain.map(p=>p.x))*N),0,N-1),x1=clamp(Math.floor(Math.max(...domain.map(p=>p.x))*N),0,N-1);
+  const y0=clamp(Math.floor(Math.min(...domain.map(p=>p.y))*N),0,N-1),y1=clamp(Math.floor(Math.max(...domain.map(p=>p.y))*N),0,N-1);
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
    const bits=compiled.grid[y*N+x];
-   if(!(bits&2)&&(!compiled.hasWalk||(bits&1)))continue;
-   let p=image;
+   if(!(bits&2)&&(redOnly||!compiled.hasWalk||(bits&1)))continue;
+   let p=domain;
    for(const [axis,bound,sign] of [['x',x/N,1],['x',(x+1)/N,-1],['y',y/N,1],['y',(y+1)/N,-1]])p=clipCell(p,axis,bound,sign);
    if(p.length<3)continue;
    const q=p.map(inverse);
@@ -112,17 +113,37 @@ function sectionMaskPolygons(profile,compiled,physical){
   const a=profile.sections[i-1],b=profile.sections[i];
   const al={x:a.t,y:physical?a.support.left:-.5},ar={x:a.t,y:physical?a.support.right:.5},
    bl={x:b.t,y:physical?b.support.left:-.5},br={x:b.t,y:physical?b.support.right:.5};
-  triangle([a.left,b.left,b.right],[al,bl,br]);
-  triangle([a.left,b.right,a.right],[al,br,ar]);
+  if(!redOnly){
+   triangle([a.left,b.left,b.right],[al,bl,br]);
+   triangle([a.left,b.right,a.right],[al,br,ar]);
+  }else{
+   // A red brush is a prohibition, not a permission to mount the deck.
+   // Extend the *same* piecewise calibration across the adjacent image;
+   // section boundaries and diagonal select the affine triangle, including
+   // exterior pixels. No extra carrier, elevation, or visual collider.
+   let domain=[{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}];
+   const cut=(poly,u,v,reference)=>{
+    const sign=cross(u,v,reference)>=0?1:-1,out=[];
+    for(let k=0;k<poly.length;k++){
+     const p=poly[k],q=poly[(k+1)%poly.length],dp=sign*cross(u,v,p),dq=sign*cross(u,v,q);
+     if(dp>=-EPS)out.push(p);
+     if((dp< -EPS)!==(dq< -EPS)){const f=dp/(dp-dq);out.push({x:p.x+(q.x-p.x)*f,y:p.y+(q.y-p.y)*f});}
+    }return out;
+   };
+   if(i>1)domain=cut(domain,a.left,a.right,b.left);
+   if(i<profile.sections.length-1)domain=cut(domain,b.left,b.right,a.left);
+   triangle([a.left,b.left,b.right],[al,bl,br],cut(domain,a.left,b.right,b.left));
+   triangle([a.left,b.right,a.right],[al,br,ar],cut(domain,a.left,b.right,a.right));
+  }
  }
  if(Object.isFrozen(profile))cache.set(profile,polygons);
  return polygons;
 }
-function sectionMaskBlocks(profile,compiled,corridor,start,end,r,physical){
+function sectionMaskBlocks(profile,compiled,corridor,start,end,r,physical,redOnly=false){
  const length=corridor.length,width=corridor.width;
  const minX=(Math.min(start.x,end.x)-r)/length,maxX=(Math.max(start.x,end.x)+r)/length;
  const minY=(Math.min(start.y,end.y)-r)/width,maxY=(Math.max(start.y,end.y)+r)/width;
- for(const p of sectionMaskPolygons(profile,compiled,physical)){
+ for(const p of sectionMaskPolygons(profile,compiled,physical,redOnly)){
   if(p.maxX<minX-EPS||p.minX>maxX+EPS||p.maxY<minY-EPS||p.minY>maxY+EPS)continue;
   const q=p.q.map(v=>({x:v.x*length,y:v.y*width}));
   const inside=v=>q.every((a,i)=>cross(a,q[(i+1)%q.length],v)>=-EPS);
@@ -136,10 +157,10 @@ function sectionMaskBlocks(profile,compiled,corridor,start,end,r,physical){
  }
  return false;
 }
-export function sculptPassageMaskBlocksV1(object,corridor,x,y,radius,fromX=x,fromY=y){
+export function sculptPassageMaskBlocksV1(object,corridor,x,y,radius,fromX=x,fromY=y,{redOnly=false}={}){
  const p=object?.passageProfile,c=compileObjectPassageProfileV1(p);
  const physical=sculptBridgeHasPhysicalSectionsV2(object)&&!corridor?.foot;
- if(!c||(!physical&&!c.hasWalk&&!c.hasBlock)||!(corridor?.length>0)||!(corridor?.width>0))return false;
+ if(!c||(redOnly?!c.hasBlock:!physical&&!c.hasWalk&&!c.hasBlock)||!(corridor?.length>0)||!(corridor?.width>0))return false;
  const stair=!!corridor.foot,r=Math.max(0,Number(radius)||0);
  const dx=p.b.x-p.a.x,dy=p.b.y-p.a.y,len=Math.hypot(dx,dy),ux=dx/len,uy=dy/len;
  function local(x,y){
@@ -157,12 +178,12 @@ export function sculptPassageMaskBlocksV1(object,corridor,x,y,radius,fromX=x,fro
  // is avoided: the other bound contains both actual sampled endpoints.
  const from=local(fromX,fromY),to=local(x,y);
  const clipWidth=physical?2*(Math.max(Math.abs(from.y),Math.abs(to.y),corridor.width*1.5)+r+1):corridor.width;
- const clipped=clipCorridor(from,to,corridor.length,clipWidth,r);
+ const clipped=redOnly?[from,to]:clipCorridor(from,to,corridor.length,clipWidth,r);
  if(!clipped)return false;
  const [start,end]=clipped;
- if(physical&&!physicalSideClear(p,corridor,start,end,r))return true;
+ if(!redOnly&&physical&&!physicalSideClear(p,corridor,start,end,r))return true;
  if(!c.hasWalk&&!c.hasBlock)return false;
- if(p.version===2)return sectionMaskBlocks(p,c,corridor,start,end,r,physical);
+ if(p.version===2)return sectionMaskBlocks(p,c,corridor,start,end,r,physical,redOnly);
  const toImage=a=>({x:p.a.x+dx*a.x/corridor.length-uy*p.width*a.y/corridor.width,
   y:p.a.y+dy*a.x/corridor.length+ux*p.width*a.y/corridor.width});
  const toLocal=(u,v)=>{const a=u-p.a.x,b=v-p.a.y;
@@ -173,13 +194,13 @@ export function sculptPassageMaskBlocksV1(object,corridor,x,y,radius,fromX=x,fro
  const ry=r*Math.hypot(dy/corridor.length,ux*p.width/corridor.width);
  const minX=Math.min(sa.x,sb.x)-rx,maxX=Math.max(sa.x,sb.x)+rx;
  const minY=Math.min(sa.y,sb.y)-ry,maxY=Math.max(sa.y,sb.y)+ry;
- if(c.hasWalk&&(minX< -EPS||minY< -EPS||maxX>1+EPS||maxY>1+EPS))return true;
+ if(!redOnly&&c.hasWalk&&(minX< -EPS||minY< -EPS||maxX>1+EPS||maxY>1+EPS))return true;
  if(maxX<0||maxY<0||minX>1||minY>1)return false;
  const inCell=(a,col,row)=>a.x>=col/N-EPS&&a.x<=(col+1)/N+EPS&&a.y>=row/N-EPS&&a.y<=(row+1)/N+EPS;
  for(let row=clamp(Math.floor(minY*N),0,N-1);row<=clamp(Math.floor(maxY*N),0,N-1);row++)
  for(let col=clamp(Math.floor(minX*N),0,N-1);col<=clamp(Math.floor(maxX*N),0,N-1);col++){
   const bits=c.grid[row*N+col];
-  if(!(bits&2)&&(!c.hasWalk||(bits&1)))continue;
+  if(!(bits&2)&&(redOnly||!c.hasWalk||(bits&1)))continue;
   if(inCell(sa,col,row)||inCell(sb,col,row))return true;
   const corners=[toLocal(col/N,row/N),toLocal((col+1)/N,row/N),toLocal((col+1)/N,(row+1)/N),toLocal(col/N,(row+1)/N)];
   for(let i=0;i<4;i++){
