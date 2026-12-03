@@ -32,7 +32,7 @@ export async function waitForSculptVisualSetV1(images){
 
 // A single bounded readiness operation, never a global repair timer. Late
 // work receives an aborted signal and cannot commit or paint another area.
-export async function withSculptReadinessDeadlineV1(operation,{timeoutMs=15000}={}){
+export async function withSculptReadinessDeadlineV1(operation,{timeoutMs=60000}={}){
  const controller=new AbortController();
  let timer;
  const deadline=new Promise((_,reject)=>{
