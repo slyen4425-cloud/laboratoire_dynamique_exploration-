@@ -115,7 +115,7 @@ export function normalizeSculptPreviewObjects(raw=[],catalog=objectDefinitionCat
   return normalizeWorldObjectPlacements(valid,catalog);
 }
 export function appendSculptPreviewObject(objects,{
-  definitionId,x,y,scale=.38,scaleX=scale,scaleY=scale,rotationDeg=0,variantId=null,flipX=false
+  definitionId,x,y,scale=.38,scaleX=scale,scaleY=scale,rotationDeg=0,variantId=null,flipX=false,passageProfiles
 }={},catalog=objectDefinitionCatalogV1){
   const list=normalizeSculptPreviewObjects(objects,catalog);
   if(list.length>=SCULPT_OBJECT_LIMIT||!isAllowedDefinition(catalog.get(definitionId))||
@@ -126,7 +126,7 @@ export function appendSculptPreviewObject(objects,{
   const placement=normalizeWorldObjectPlacement({
     id:'sculpt-object-'+suffix,objectDefinitionId:definitionId,
     transform:{x,y,scaleX,scaleY,rotationDeg,...(flipX===true?{flipX:true}:{})},
-    overrides:{visualVariantId:validVariant(definitionId,variantId,catalog)}
+    overrides:{visualVariantId:validVariant(definitionId,variantId,catalog),...(passageProfiles?.length?{passageProfiles:normalizeObjectPassageProfilesV1(passageProfiles)}:{})}
   },list.length,catalog);
   return Object.freeze([...list,placement]);
 }

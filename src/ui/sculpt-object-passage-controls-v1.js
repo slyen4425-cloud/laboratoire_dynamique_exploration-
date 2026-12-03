@@ -1,6 +1,6 @@
 import {PASSAGE_GRID_V1 as N,blankObjectPassageProfileV1,normalizeObjectPassageProfileV1} from '../world/world-object-passage-profile-v1.js';
 // No asset or world writer here: the parent commits the ONE selected placement.
-export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,imageFor,assetFor,onCommit,onTerrainAppuis=null}){
+export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,imageFor,assetFor,onCommit,onTerrainAppuis=null,modelFor=()=>null,onSaveModel=null}){
  if(!root)return null;
  const q=id=>root.querySelector('[data-passage="'+id+'"]');
  const dialog=q('dialog'),canvas=q('canvas'),ctx=canvas.getContext('2d');
@@ -13,6 +13,9 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
   const o=current();root.hidden=!compatible(o);
   if(!dialog.hidden&&key(o)!==selection)close();
   q('summary').textContent=o?.passageProfile?'Personnalisé':'Automatique';
+  q('model-save').hidden=!onSaveModel;
+  q('model-load').hidden=!onSaveModel;
+  q('model-load').disabled=!o||!modelFor(o.objectDefinitionId,o.visual?.assetId);
   q('terrain-appuis').hidden=!(onTerrainAppuis&&o?.kind==='stairs');
  }
  function close(){token++;if(dialog.open&&dialog.close)dialog.close();dialog.hidden=true;draft=null;stroke=null;selection=null;}
@@ -266,13 +269,13 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
   const mine=++token;selection=key(o);history=[];redo=[];rect=null;art=null;
   q('section-controls').hidden=true;q('expert-toggle').setAttribute('aria-expanded','false');q('contour-warning').hidden=true;
   sectionIndex=0;draft=copy(o.passageProfile??blankObjectPassageProfileV1(o.visual.assetId,{vertical:o.visual.bridgeArtOrientation==='vertical'||o.visual.assetId.includes('.vertical.'),stairs:o.kind==='stairs'}));
-  dialog.hidden=false;if(dialog.showModal&&!dialog.open)dialog.showModal();q('save').disabled=true;q('status').textContent='Chargement du sprite…';
+  dialog.hidden=false;if(dialog.showModal&&!dialog.open)dialog.showModal();q('save').disabled=true;q('model-save').disabled=true;q('model-load').disabled=true;q('status').textContent='Chargement du sprite…';
   let img=imageFor(o.visual.assetId);
   try{if(img?.decode)await img.decode();}catch{}
   if(mine!==token)return;
   img=imageFor(o.visual.assetId);
   if(!img||(img instanceof Image&&!img.complete)||!(img.naturalWidth??img.width)){q('status').textContent='Image indisponible : aucun changement enregistré.';return;}
-  art=img;q('tool').value='walk';redraw();q('save').disabled=false;q('status').textContent='Peins les zones sur l’image. Pour modifier le contour, choisis les points multiples.';
+  art=img;q('tool').value='walk';redraw();q('save').disabled=false;q('model-save').disabled=false;q('model-load').disabled=!modelFor(o.objectDefinitionId,o.visual.assetId);q('status').textContent='Peins les zones sur l’image. Pour modifier le contour, choisis les points multiples.';
  });
  q('cancel').addEventListener('click',close);
  q('terrain-appuis').addEventListener('click',()=>{if(current()?.kind==='stairs'&&onTerrainAppuis){close();onTerrainAppuis();}});
@@ -291,6 +294,22 @@ export function mountSculptObjectPassageControlsV1({root,getSelected,resolve,ima
    close();sync();
   }catch(error){q('status').textContent=error.message;}
  }
+ q('model-save').addEventListener('click',async()=>{
+  if(!onSaveModel||!draft||q('model-save').disabled)return;
+  const o=current(),profile=normalizeObjectPassageProfileV1(draft);
+  if(!o||key(o)!==selection||!profile){q('status').textContent='Corrige le profil avant de l’enregistrer comme modèle.';return;}
+  const mine=token;q('model-save').disabled=true;
+  try{
+   await onSaveModel(o.objectDefinitionId,profile);
+   if(mine===token){q('status').textContent='Modèle enregistré dans la bibliothèque. Enregistre aussi cet objet si souhaité.';q('model-load').disabled=false;}
+  }catch(error){if(mine===token)q('status').textContent=error.message;}
+  finally{if(mine===token)q('model-save').disabled=false;}
+ });
+ q('model-load').addEventListener('click',()=>{
+  const o=current(),profile=o&&modelFor(o.objectDefinitionId,o.visual?.assetId);
+  if(!draft||!profile||key(o)!==selection)return;
+  checkpoint();draft=copy(profile);sectionIndex=0;redraw();q('status').textContent='Modèle chargé. Enregistre le profil pour appliquer à cet objet.';
+ });
  q('save').addEventListener('click',()=>commit());
  q('reset').addEventListener('click',()=>commit(true));
  return Object.freeze({sync,close});

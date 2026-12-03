@@ -79,6 +79,7 @@ import {drawWorldObjectContactShadowV1} from './render/world-object-renderer.js'
 import {createSculptStaticVisualBoundsCacheV1,sculptStaticVisualOutsideV1} from './render/sculpt-static-visual-bounds-v1.js';
 import {createSculptStaticSpriteCacheV1} from './render/sculpt-static-sprite-cache-v1.js';
 import {mountSculptObjectPassageControlsV1} from './ui/sculpt-object-passage-controls-v1.js';
+import {createPassageModelLibraryControls} from './objects/object-passage-model-library-controls-v1.js';
 import {sculptPassageForegroundRegionsV1} from './render/sculpt-object-passage-foreground-v1.js';
 import {worldObjectDrawDepthV1} from './render/world-object-depth-v1.js';
 import {createSculptDecorPortionCacheV1,sculptDecorPortionsActiveV1} from './render/sculpt-decor-portion-cache-v1.js?rev=object-depth-20261202';
@@ -92,7 +93,7 @@ import {createObjectLibraryPicker} from './objects/object-library-picker-v1.js';
 import {mountSculptGraphicImport} from './assets/sculpt-graphic-import-controls-v1.js?rev=contact-library-20261202';
 import {loadSculptGraphicCatalog,assertSculptWorldGraphicsAvailableV1} from './assets/sculpt-graphic-catalog-v1.js?rev=contact-library-20261202';
 import {createObjectLibraryLayoutControls} from './objects/object-library-layout-controls-v1.js';
-import {resolveWorldObjectPlacements,worldObjectDefaultDepthZV1} from './world/world-object-placement-model.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71-waterfalls-v3-ramp-v77-contact-library-20261202-object-defaults';
+import {resolveWorldObjectPlacements,worldObjectDefaultDepthZV1,normalizeWorldObjectPlacements} from './world/world-object-placement-model.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71-waterfalls-v3-ramp-v77-contact-library-20261202-object-defaults';
 import {sculptObjectVisualRect,findSculptVisualObjectAtPoint,sculptObjectSurfaceLevel,sculptObjectSurfaceCellAtPoint} from './render/sculpt-object-picking.js?rev=sculpt-bridge-deck-anchor-v67-deck-v70-rails-v71-directions-v72-stairs-dynamic-v78-ramp-v77-object-depth-20261202';
 import {sculptBridgeForegroundRegions,sculptBridgeVisualFootLift,sculptBridgeDeckArtShift} from './render/sculpt-bridge-deck-layers.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-vertical-v73';
 import {isBlocked,createWorldObjectCollisionCacheV1} from './core/collision.js?rev=sculpt-bridge-crossing-v60-deck-v70-rails-v71-north-r2-sphere-v76-stairs-v78-hero-occlusion-20261202-contact-library-20261202';
@@ -283,7 +284,7 @@ let spherePreviewDismissed=false;
 let editorKind='ground',lastGroundMode='dig',lastWaterMode='water-fill';
 let precisionCell=null,precisionDragging=false;
 let nativeFullscreenEntered=false;
-let objectPassageControls=null;
+let objectPassageControls=null,passageModelLibraryControls=null;
 let objectEditing=false,waypointsEditing=false,placedObjects=Object.freeze([]),objectHistory=[],objectRedo=[];
 let stairTraceMode=false,stairTraceOwnerId=null,stairTraceStart=null,stairTraceGesture=null;
  // A standalone Sculpt preview can export the same official profile format;
@@ -5969,6 +5970,7 @@ function applyObjectAtCell(cell){
       stairMode?Number($('object-bridge-length').value)/100:undefined,
     rotationDeg:Number($('object-rotation').value),
     flipX:$('object-flip-x')?.checked===true,
+    passageProfiles:passageModelLibraryControls?.modelsFor(definitionId),
     variantId:$('object-variant-wrap').hidden?null:$('object-variant').value},activeSculptObjectCatalog());
   if(objectCommit(next))status('Objet placé : '+activeSculptObjectCatalog().get(definitionId)?.label+
     ' · Exporter scène pour conserver le décor');
@@ -5985,10 +5987,17 @@ if($('object-flip-x'))$('object-flip-x').addEventListener('change',()=>{
   if(objectSelectedId)editSelectedObject({flipX:$('object-flip-x').checked});
   else scheduleDraw();
 });
+passageModelLibraryControls=$('object-passage-model-library')?createPassageModelLibraryControls({root:$('object-passage-model-library'),
+ getCatalog:activeSculptObjectCatalog,getPlaced:()=>placedObjects,onApply:next=>{
+  const changed=objectCommit(normalizeWorldObjectPlacements(next,activeSculptObjectCatalog()));
+  if(changed)syncObjectSelectedControls();return changed;
+ }}):null;
 objectPassageControls=mountSculptObjectPassageControlsV1({root:$('object-passage-profile'),
  getSelected:()=>placedObjects.find(o=>o.id===objectSelectedId),
  resolve:placed=>resolveWorldObjectPlacements([placed],activeSculptObjectCatalog())[0],
  imageFor:objectImage,assetFor:sculptObjectAsset,onCommit:editSelectedObject,
+ modelFor:(definitionId,assetId)=>passageModelLibraryControls?.modelsFor(definitionId).find(p=>p.assetId===assetId),
+ onSaveModel:passageModelLibraryControls?(definitionId,profile)=>passageModelLibraryControls.saveModel(definitionId,profile):null,
  onTerrainAppuis:()=>{const panel=$('object-stair-path');if(panel){panel.open=true;panel.scrollIntoView({block:'nearest'});}}});
 // Native collapsed panel. Slider input redraws the preview with NO history;
 // each committed change enters the existing single undo/redo WorldObject path.
@@ -8967,6 +8976,7 @@ if($('graphic-library-import-form')||sculptPlayRequested||new URLSearchParams(lo
   try{await refreshLocalSculptGraphics();}
   catch(error){status('Bibliothèque personnelle indisponible : '+error.message);}
 }
+if(passageModelLibraryControls){try{await passageModelLibraryControls.load();}catch(error){status('Calibrages de bibliothèque indisponibles : '+error.message);}}
 await installSculptWorldAreaEditing();
 if(document.documentElement.classList.contains('sculpt-world-editor-booting')){
   const finishEditorBoot=()=>document.documentElement.classList.remove('sculpt-world-editor-booting');
