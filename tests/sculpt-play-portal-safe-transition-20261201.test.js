@@ -11,6 +11,15 @@ test('unresolved image readiness releases the transition and aborts late work',a
  assert.equal(signal.aborted,true);
  assert.throws(()=>signal.throwIfAborted(),/délai dépassé/);
 });
+test('default readiness deadline is 60 seconds, not 15',async t=>{
+ const realSetTimeout=globalThis.setTimeout;
+ const delays=[];
+ t.mock.method(globalThis,'setTimeout',(fn,ms,...args)=>{
+  delays.push(ms);return realSetTimeout(fn,ms,...args);
+ });
+ assert.equal(await withSculptReadinessDeadlineV1(()=>42),42);
+ assert.deepEqual(delays,[60000]);
+});
 test('successful readiness returns the native result without aborting',async()=>{
  let signal;
  const result=await withSculptReadinessDeadlineV1(s=>{signal=s;return 42;});
