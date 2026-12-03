@@ -1717,9 +1717,9 @@ try{
     q('object-depth-reset').click();const reset=get()?.z;
     return {visible,before,moved,exported,undo,redo,zero,exportedZero,reset,autoValue,autoLabel};
   })()`);
-  if(!depthEdit.visible||depthEdit.before.z!==30||depthEdit.autoValue!==30||!depthEdit.autoLabel.includes('(30)')||depthEdit.moved.z!==80||
-    depthEdit.exported.transform.z!==80||depthEdit.undo!==30||depthEdit.redo!==80||
-    depthEdit.zero!==0||depthEdit.exportedZero!==0||depthEdit.reset!==30||
+  if(!depthEdit.visible||depthEdit.before.z!==-30||depthEdit.autoValue!==-30||!depthEdit.autoLabel.includes('(-30)')||depthEdit.moved.z!==80||
+    depthEdit.exported.transform.z!==80||depthEdit.undo!==-30||depthEdit.redo!==80||
+    depthEdit.zero!==0||depthEdit.exportedZero!==0||depthEdit.reset!==-30||
     depthEdit.moved.x!==depthEdit.before.x||depthEdit.moved.y!==depthEdit.before.y)
     throw Error('Native object Z control / export / undo failed: '+JSON.stringify(depthEdit));
   console.log('Native object depth control + export + undo/redo GREEN');
