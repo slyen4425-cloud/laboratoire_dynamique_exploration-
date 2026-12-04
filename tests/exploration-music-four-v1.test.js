@@ -181,3 +181,23 @@ test('one player retains unchanged playlist, loops local tracks, restores defaul
  s.setAreaMusic(undefined,{fadeMs:0});s.start();await Promise.resolve();
  assert.ok(s.currentTrackId);assert.notEqual(s.currentTrackId,'exploration-11');s.dispose();
 });
+
+test('transition fade cannot resurrect music during combat pause or disposal',async()=>{
+ class AudioStub{
+  constructor(){this.listeners={};this.currentTime=0;this.volume=1;this.calls=0;}
+  addEventListener(k,fn){this.listeners[k]=fn;}removeEventListener(k){delete this.listeners[k];}
+  play(){this.calls++;return Promise.resolve();}pause(){}removeAttribute(){}load(){}
+ }
+ let instance;class Audio extends AudioStub{constructor(){super();instance=this;}}
+ const s=createExplorationSoundtrackV1({AudioCtor:Audio});
+ const local=id=>({mode:'local',tracks:['gensrpg:music:exploration:'+id],order:'sequence'});
+ s.setAreaMusic(local('05'),{fadeMs:0});s.start();await Promise.resolve();
+ s.setAreaMusic(local('11'),{fadeMs:100});s.pause();
+ const calls=instance.calls;await new Promise(r=>setTimeout(r,150));
+ assert.equal(instance.calls,calls);assert.equal(s.state,'paused');
+ s.resume();await Promise.resolve();assert.equal(s.currentTrackId,'exploration-11');
+ s.setAreaMusic(local('05'),{fadeMs:100});
+ await new Promise(r=>setTimeout(r,150));assert.equal(s.currentTrackId,'exploration-5');assert.equal(instance.volume,.45);
+ s.setAreaMusic(local('11'),{fadeMs:100});s.dispose();
+ const disposedCalls=instance.calls;await new Promise(r=>setTimeout(r,150));assert.equal(instance.calls,disposedCalls);
+});
