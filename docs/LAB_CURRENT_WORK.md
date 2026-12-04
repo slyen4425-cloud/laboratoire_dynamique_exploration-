@@ -1,3 +1,9 @@
+# 2026-12-04 — Gestion des acteurs de la carte (NON GREEN)
+- START main 379df820be06b7f5ed63f72fc4fbc562f51e33c0; checkpoint checkpoint/exploration-before-actor-map-management-20261204; branche work/exploration-actor-map-management-20261204. Base CI 47296228108 et Pages 47279542482 success. PR ponts #632 et chantier arènes actifs : aucune fusion avant réconciliation.
+- Demande auteur : déplacer les acteurs/PNJ comme les décors, lister/classer et retirer les instances sur la carte active. Cause : begin/stroke/stop traitent les gestes des objets mais applyActorAtCell n'offre aucun déplacement; updateSculptPreviewActor ne permet pas x/y. Conserver WorldArea.actors et l'historique natif, les définitions partagées et les coordonnées absolues des trajets. Aucune suppression de la bibliothèque, aucun ID manuel ni nouveau store. Vérifier geste souris/tactile, annulation, déplacement sur relief, sélection et suppression locale, import/export et changements de carte.
+- À suivre dans un lot distinct : rencontres locales par type, texture et zones peintes, et fragments de récompense des dresseurs via catalogue/inventaire Capture. Pas de modification Combat/PWA dans ce lot.
+- Tests/CI du SHA exact et recette navigateur requis avant GREEN. Aucun déploiement automatique demandé.
+
 # 2026-12-03 — Transport du reçu Encourager immédiat (NON GREEN)
 - Base d5bcce33042d915cf443e1970ff9dbb5c446a104; checkpoint exploration-before-encourage-immediate-receipt-20261203; branche work/exploration-encourage-immediate-receipt-20261203. Combat possède le tirage au clic et l'état de mort définitive; Exploration transporte uniquement le reçu scoped de l'instance vers Adventure. Aucun tirage, aucun calcul de risque, aucun changement navigation, collision, PNJ, monde ou sauvegarde. Compatibilité des anciens reçus sans marqueur; refus des marqueurs incohérents/mélangés. Tester transport et refus, CI et Pages exacts avant raccord PWA.
 
