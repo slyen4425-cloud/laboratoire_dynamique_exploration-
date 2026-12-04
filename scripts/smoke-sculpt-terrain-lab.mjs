@@ -2029,187 +2029,15 @@ try{
     throw Error('V64 real wet bridge drag did not edit WorldObject center or lost scale: '+
       JSON.stringify({v64BridgeDrag,v64Moved}));
   console.log('V64 Chromium real 250% water bridge selected and dragged:',JSON.stringify(v64Moved));
-  // Author a profile through the actual selected-object inspector and mouse
-  // events on its sprite canvas, then verify the single native undo stack.
-  const passageOpen=await run(`(async()=>{
-    const root=document.querySelector('#object-passage-profile');
-    if(!root||root.hidden)throw Error('Missing selected bridge passage inspector');
-    root.open=true;root.querySelector('[data-passage="open"]').click();
-    const save=root.querySelector('[data-passage="save"]');
-    for(let i=0;i<60&&save.disabled;i++)await new Promise(ok=>setTimeout(ok,50));
-    if(save.disabled)throw Error('Passage editor image unavailable');
-    root.querySelector('[data-passage="tool"]').value='block';
-    const canvas=root.querySelector('[data-passage="canvas"]');
-    canvas.scrollIntoView({block:'center',inline:'nearest'});
-    await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));
-    const b=canvas.getBoundingClientRect();
-    const x=b.x+b.width/2,y=b.y+b.height/2;
-    return {x,y,hit:document.elementFromPoint(x,y)===canvas,
-      selected:window.__sculptObjectsProbe().selectedId};
+  // The retired image-paint workshop is not mounted. The selected native
+  // bridge is still editable through its standard depth/interaction tools.
+  const nativePassageDepth=await run(`(()=>{
+    const p=window.__sculptObjectsProbe(),o=p.objects.find(o=>o.id===p.selectedId);
+    return {selected:p.selectedId,z:o?.z,slider:Number(document.querySelector('#object-depth-z').value),
+      legacy:!!document.querySelector('#object-passage-profile,#object-passage-model-library')};
   })()`);
-  if(!passageOpen.hit||!passageOpen.selected)throw Error('Passage editor canvas is not reachable: '+JSON.stringify(passageOpen));
-  // Retain the actual authoring canvas from the existing Chromium gate.
-  // These artifacts are CI-only; never copied into the published site.
-  const capturePassageCanvas=async name=>{
-    const png=await run(`document.querySelector('[data-passage="canvas"]').toDataURL('image/png').split(',')[1]`);
-    if(typeof png!=='string'||png.length<100)throw Error('Missing real passage canvas PNG');
-    await mkdir('artifacts',{recursive:true});
-    await writeFile('artifacts/'+name,Buffer.from(png,'base64'));
-  };
-  await capturePassageCanvas('object-passage-before.png');
-  for(const tool of ['block','occlusion']){
-    await run(`document.querySelector('[data-passage="tool"]').value='${tool}';true`);
-    await send('Input.dispatchMouseEvent',{type:'mousePressed',x:passageOpen.x,y:passageOpen.y,button:'left',clickCount:1});
-    await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:passageOpen.x,y:passageOpen.y,button:'left',clickCount:1});
-  }
-  // Calibrate the real diagonal artwork using touch, not synthetic DOM clicks.
-  const touchAnchors=await run(`(()=>{
-    const canvas=document.querySelector('[data-passage="canvas"]'),b=canvas.getBoundingClientRect();
-    const points=[{x:b.x+b.width*.38,y:b.y+b.height*.38},{x:b.x+b.width*.62,y:b.y+b.height*.62}];
-    if(!points.every(p=>document.elementFromPoint(p.x,p.y)===canvas))throw Error('Passage anchors not reachable');
-    return points;
-  })()`);
-  await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
-  for(const [i,tool] of ['a','b'].entries()){
-    await run(`document.querySelector('[data-passage="tool"]').value='${tool}';true`);
-    await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...touchAnchors[i],id:1}]});
-    await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-  }
-  await send('Emulation.setTouchEmulationEnabled',{enabled:false});
-  await capturePassageCanvas('object-passage-painted.png');
-  const passageSaved=await run(`(()=>{
-    const root=document.querySelector('#object-passage-profile');
-    root.querySelector('[data-passage="save"]').click();
-    const read=()=>{document.querySelector('#scene-export').click();return JSON.parse(document.querySelector('#json').value).objects.find(o=>o.id===${JSON.stringify(passageOpen.selected)})?.overrides?.passageProfiles;};
-    const saved=read();document.querySelector('#object-undo').click();const undo=read();
-    document.querySelector('#object-redo').click();const redo=read();
-    document.querySelector('#object-undo').click();root.open=false;
-    return {saved,undo:undo??null,redo};
-  })()`);
-  if(passageSaved.saved?.length!==1||!passageSaved.saved[0].rows.some(row=>row.includes('6'))||
-    passageSaved.saved[0].occlusionMode!=='painted'||passageSaved.undo!==null||
-    !(passageSaved.saved[0].a.x<.5&&passageSaved.saved[0].a.y<.5&&
-      passageSaved.saved[0].b.x>.5&&passageSaved.saved[0].b.y>.5)||
-    JSON.stringify(passageSaved.redo)!==JSON.stringify(passageSaved.saved))
-    throw Error('Native passage painting/export/undo failed: '+JSON.stringify(passageSaved));
-  console.log('Native object passage painting / export / undo GREEN');
-  const contourTouch=await run(`(async()=>{
-    const root=document.querySelector('#object-passage-profile');
-    const q=id=>root.querySelector('[data-passage="'+id+'"]');
-    root.open=true;q('open').click();
-    for(let i=0;i<60&&q('save').disabled;i++)await new Promise(ok=>setTimeout(ok,50));
-    if(q('save').disabled)throw Error('Multipoint image unavailable');
-    if(q('tool').value!=='walk'||!q('point-tools').hidden)throw Error('Original paint-first opening changed');
-    q('mode').value='sections';q('mode').dispatchEvent(new Event('change',{bubbles:true}));
-    if(!q('section-controls').hidden||q('tool').value!=='points')throw Error('Multipoint interface must start simple');
-    const model=await import('./src/world/world-object-placement-model.js');
-    const assets=await import('./src/assets/world-object-asset-adapter.js');
-    document.querySelector('#scene-export').click();
-    const scene=JSON.parse(document.querySelector('#json').value);
-    const o=model.resolveWorldObjectPlacements([scene.objects.find(o=>o.id===${JSON.stringify(passageOpen.selected)})])[0];
-    const asset=assets.resolveWorldObjectAsset(o.visual.assetId),img=new Image();
-    img.src=asset.path;await img.decode();
-    const canvas=q('canvas');
-    canvas.scrollIntoView({block:'center',inline:'nearest'});
-    await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));
-    const box=canvas.getBoundingClientRect(),scale=Math.min(canvas.width/img.naturalWidth,canvas.height/img.naturalHeight);
-    const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
-    const vertical=o.visual.bridgeArtOrientation==='vertical'||o.visual.assetId.includes('.vertical.');
-    const at=(x,y)=>({x:box.x+(canvas.width/2+(x-.5)*w)*box.width/canvas.width,y:box.y+(canvas.height/2+(y-.5)*h)*box.height/canvas.height});
-    const plus=vertical?at(.675,.5):at(.5,.325);
-    const moved=vertical?at(.70,.5):at(.5,.30);
-    if(document.elementFromPoint(plus.x,plus.y)!==canvas||document.elementFromPoint(moved.x,moved.y)!==canvas)throw Error('Direct contour handles not reachable');
-    return {plus,moved,vertical};
-  })()`);
-  await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
-  await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...contourTouch.plus,id:1}]});
-  await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-  await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...contourTouch.plus,id:1}]});
-  await send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...contourTouch.moved,id:1}]});
-  await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-  await send('Emulation.setTouchEmulationEnabled',{enabled:false});
-  const multipoint=await run(`(async()=>{
-    const root=document.querySelector('#object-passage-profile'),q=id=>root.querySelector('[data-passage="'+id+'"]');
-    if(q('point-count').textContent!=='6 points')throw Error('Touch on + did not add two points');
-    q('undo').click();
-    if(q('point-count').textContent!=='6 points')throw Error('Undo of drag removed a section');
-    q('undo').click();
-    if(q('point-count').textContent!=='4 points')throw Error('Undo of touch insertion failed');
-    // There are two separate history entries: insertion and handle drag.
-    // Redo insertion restores the third section; redo drag keeps it.
-    q('redo').click();
-    if(q('point-count').textContent!=='6 points')throw Error('Redo of touch insertion failed');
-    q('redo').click();
-    if(q('point-count').textContent!=='6 points')throw Error('Redo of touch drag removed a section');
-    q('point-edit').click();
-    if(q('tool').value!=='walk'||!q('section-controls').hidden)throw Error('Return to paint-first interface failed');
-    q('point-edit').click();
-    if(q('tool').value!=='points')throw Error('Return to contour failed');
-    q('expert-toggle').click();
-    if(q('section-index').options.length!==3)throw Error('Third section missing');
-    q('section-index').value='1';q('section-index').dispatchEvent(new Event('change',{bubbles:true}));
-    q('section-position').value='45';q('section-position').dispatchEvent(new Event('change',{bubbles:true}));
-    q('physical-enable').click();
-    if(q('physical-settings').hidden)throw Error('Physical controls hidden');
-    q('physical-left').value='-100';q('physical-left').dispatchEvent(new Event('change',{bubbles:true}));
-    q('physical-right').value='80';q('physical-right').dispatchEvent(new Event('change',{bubbles:true}));
-    const physicalPng=q('physical-preview').toDataURL('image/png').split(',')[1];
-    const png=q('canvas').toDataURL('image/png').split(',')[1];
-    q('save').click();
-    const read=()=>{document.querySelector('#scene-export').click();return JSON.parse(document.querySelector('#json').value).objects.find(o=>o.id===${JSON.stringify(passageOpen.selected)})?.overrides?.passageProfiles;};
-    const saved=read();document.querySelector('#object-undo').click();const undo=read()??null;root.open=false;
-    return {saved,undo,png,physicalPng};
-  })()`);
-  if(multipoint.saved?.[0]?.version!==2||multipoint.saved[0].sections.length!==3||multipoint.undo!==null||
-    multipoint.saved[0].sections[1].t!==.45||multipoint.saved[0].sections[1].support?.left!==-1||
-    multipoint.saved[0].sections[1].support?.right!==.8||
-    !(contourTouch.vertical?multipoint.saved[0].sections[1].left.x>.685:multipoint.saved[0].sections[1].left.y<.315))
-    throw Error('Native multipoint export / undo failed: '+JSON.stringify({...multipoint,png:undefined,physicalPng:undefined}));
-  await writeFile('artifacts/object-passage-multipoint.png',Buffer.from(multipoint.png,'base64'));
-  await writeFile('artifacts/object-passage-physical.png',Buffer.from(multipoint.physicalPng,'base64'));
-  console.log('Native multipoint section insertion / undo / redo / export and physical width GREEN');
-  // Persist the actual calibrated profile as a reusable model via the same
-  // authoring controls, then reload the committed IDB record and apply to map.
-  const modelSaved=await run(`(async()=>{
-    const root=document.querySelector('#object-passage-profile'),q=id=>root.querySelector('[data-passage="'+id+'"]');
-    const library=document.querySelector('#object-passage-model-library'),l=id=>library.querySelector('[data-passage-model="'+id+'"]');
-    const until=async(fn,label)=>{for(let i=0;i<100&&!fn();i++)await new Promise(r=>setTimeout(r,50));if(!fn())throw Error(label);};
-    const store=(await import('./src/storage/object-library-layout-store-v1.js')).createObjectLibraryLayoutStore();
-    const contract=await import('./src/objects/object-passage-model-library-v1.js');
-    const catalog=(await import('./src/objects/object-definition-catalog.js')).objectDefinitionCatalogV1;
-    const read=()=>{document.querySelector('#scene-export').click();return JSON.parse(document.querySelector('#json').value).objects.find(o=>o.id===${JSON.stringify(passageOpen.selected)});};
-    const before=read();
-    if(before.overrides?.passageProfiles?.length)throw Error('Fixture must start without model snapshots');
-    root.open=true;q('open').click();await until(()=>!q('save').disabled,'Passage sprite unavailable');
-    q('width').value='41';q('width').dispatchEvent(new Event('change',{bubbles:true}));
-    q('model-save').click();await until(()=>q('status').textContent.includes('Modèle enregistré'),'Model save failed');
-    const saved=await store.loadPassageModels();
-    const entry=saved.models.entries.find(e=>e.definitionId===before.objectDefinitionId);
-    if(entry?.profile.width!==.41)throw Error('Persisted profile missing');
-    q('cancel').click();
-    if(JSON.stringify(read())!==JSON.stringify(before))throw Error('Saving a model changed an existing placement');
-    library.open=true;l('reload').click();await until(()=>!l('apply').disabled,'Model reload failed');
-    const exported=contract.exportPassageModelLibrary(saved.models);
-    const roundtrip=contract.importPassageModelLibrary(JSON.stringify(exported),catalog);
-    if(JSON.stringify(roundtrip)!==JSON.stringify(saved.models))throw Error('Model export roundtrip failed');
-    const transferred=new DataTransfer();
-    transferred.items.add(new File([JSON.stringify(exported)],'calibrages.json',{type:'application/json'}));
-    l('import').files=transferred.files;l('import').dispatchEvent(new Event('change',{bubbles:true}));
-    await until(()=>l('status').textContent.includes('importés')&&!l('apply').disabled,'Model import failed');
-    l('apply').click();await until(()=>l('status').textContent.includes('mis à jour')&&!l('apply').disabled,'Model application failed');
-    const applied=read();
-    document.querySelector('#object-undo').click();
-    const undone=read();library.open=false;root.open=false;
-    // Keep this fixture isolated from subsequent placement tests; restore
-    // previous metadata with the existing optimistic revision transaction.
-    const committed=await store.loadPassageModels();
-    const next={version:1,entries:committed.models.entries.filter(e=>e.definitionId!==before.objectDefinitionId)};
-    await store.savePassageModels(next,committed.revision);
-    l('reload').click();await until(()=>!l('apply').disabled,'Model fixture cleanup failed');
-    return {applied:applied.overrides?.passageProfiles?.find(p=>p.assetId===entry.profile.assetId)?.width,undone:JSON.stringify(undone)===JSON.stringify(before)};
-  })()`);
-  if(modelSaved.applied!==.41||!modelSaved.undone)throw Error('Native passage model library route failed: '+JSON.stringify(modelSaved));
-  console.log('Native passage model save / IndexedDB reload / JSON import / explicit map application / undo GREEN');
+  if(!nativePassageDepth.selected||nativePassageDepth.z!==-15||nativePassageDepth.slider!==-15||nativePassageDepth.legacy)
+    throw Error('Native bridge default depth / retired atelier: '+JSON.stringify(nativePassageDepth));
   // Any placement, even a bridge, owns its own interaction. Exercise the
   // actual inspector and export, then undo to preserve this regression fixture.
   const interaction=await run(`(()=>{
@@ -2765,6 +2593,19 @@ try{
     return JSON.parse(document.querySelector('#json').value).terrain.navigationBlockedCells?.length??0})()`);
   if(navClear!==0||(await navMasks()).green.length)throw Error('Normal action failed to restore original navigation');
   console.log('GREEN navigation brush red/green same footprint, local undo/redo and eraser');
+  await run("document.querySelector('#nav-zone-occlusion').click()");
+  await paintSurface(v27Ready.zone,v27Ready.zone);
+  const blue=()=>run(`(()=>{document.querySelector('#scene-export').click();return JSON.parse(document.querySelector('#json').value).terrain.occlusionCells??[]})()`);
+  const blueCells=await blue();
+  if(JSON.stringify(blueCells)!==JSON.stringify(navSaved.ids))throw Error('Blue brush footprint differs from red/green');
+  await run("document.querySelector('#nav-zone-undo').click()");
+  if((await blue()).length)throw Error('Blue undo failed');
+  await run("document.querySelector('#nav-zone-redo').click()");
+  if(JSON.stringify(await blue())!==JSON.stringify(blueCells))throw Error('Blue redo failed');
+  await run("document.querySelector('#nav-zone-occlusion-erase').click()");
+  await paintSurface(v27Ready.zone,v27Ready.zone);
+  if((await blue()).length)throw Error('Blue eraser failed');
+  console.log('GREEN map occlusion brush, canonical terrain export, undo/redo and eraser');
   await run("document.querySelector('#nav-zone-stop').click()");
   console.log('Navigation no-go native canvas paint/Undo/Redo/clear:',JSON.stringify(navSaved));
   const v27Clean=await run(`(()=>{

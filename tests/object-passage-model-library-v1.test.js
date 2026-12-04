@@ -25,15 +25,17 @@ test('explicit replacement only for conflicting portable model imports',()=>{
  assert.throws(()=>mergePassageModelLibraries(local,changed,catalog),/différent/);
  assert.equal(mergePassageModelLibraries(local,changed,catalog,{replace:true}).entries[0].profile.width,.61);
 });
-test('new placement stores a snapshot and applying models preserves local overrides unless asked',()=>{
+test('legacy model snapshots remain portable archives but are not consumed by live placements',()=>{
  const local=setPassageModel(empty,defId,profile,catalog),changed=setPassageModel(local,defId,{...profile,width:.61},catalog);
  const [placed]=appendSculptPreviewObject([],{definitionId:defId,x:100,y:100,passageProfiles:passageModelsForDefinition(local,defId)});
- assert.equal(resolveWorldObjectPlacement(placed).passageProfile.width,profile.width);
+ assert.equal(placed.overrides.passageProfiles[0].width,profile.width);
  assert.equal(resolveWorldObjectPlacement(first).passageProfile,undefined);
+ assert.equal(resolveWorldObjectPlacement(placed).passageProfile,undefined);
  assert.equal(applyPassageModelsToPlacement(placed,changed),placed);
  const updated=applyPassageModelsToPlacement(placed,changed,{replace:true});
- assert.equal(resolveWorldObjectPlacement(updated).passageProfile.width,.61);
- assert.equal(resolveWorldObjectPlacement(placed).passageProfile.width,profile.width);
+ assert.equal(updated.overrides.passageProfiles[0].width,.61);
+ assert.equal(resolveWorldObjectPlacement(updated).passageProfile,undefined);
+ assert.equal(placed.overrides.passageProfiles[0].width,profile.width);
  assert.equal(applyPassageModelsToPlacement({...placed,objectDefinitionId:'objectdef.other'},changed).objectDefinitionId,'objectdef.other');
  assert.equal(resolveWorldObjectPlacement(updateSculptPreviewObject([placed],placed.id,{passageProfiles:[]})[0]).passageProfile,undefined);
 });

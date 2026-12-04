@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createSculptTerrain,serializeSculptTerrain,importSculptTerrain,applySculptOcclusionStroke,applySculptNavigationBlockStroke} from '../src/world/sculpt-height-model.js';
+import {sculptWorldAreaScene} from '../src/builder/sculpt-world-area-link.js';
+import {sculptHeroOcclusionPolygonsV1,clipSculptLocalHeroV1} from '../src/render/sculpt-local-hero-occlusion-v1.js';
+import {sculptNavigationRoute} from '../src/core/sculpt-navigation-collision.js';
+import {worldObjectDefaultDepthZV1} from '../src/world/world-object-placement-model.js';
+
+const terrain=createSculptTerrain({width:18,height:12});
+const brush={points:[{x:6.5,y:5.5}],radius:.5,shape:'square'};
+const id=5*18+6;
+const tile={width:28,height:21,rise:18};
+test('blue brush is an independent optional terrain mask, roundtrips through WorldArea and erases without changing collision',()=>{
+ const red=applySculptNavigationBlockStroke(terrain,{...brush,action:'block'});
+ const blue=applySculptOcclusionStroke(red,brush);
+ assert.deepEqual(blue.occlusionCells,[id]);assert.deepEqual(blue.navigationBlockedCells,[id]);
+ assert.equal(blue.levels,red.levels);assert.equal(blue.waterLevels,red.waterLevels);
+ assert.equal(applySculptOcclusionStroke(blue,brush),blue);
+ const serialized=serializeSculptTerrain(blue);
+ assert.deepEqual(importSculptTerrain(serialized).occlusionCells,[id]);
+ assert.deepEqual(sculptWorldAreaScene({width:18*28,height:12*21,sculptTerrain:JSON.parse(serialized),surface:null,objects:[],actors:[]}).terrain.occlusionCells,[id]);
+ const restored=applySculptOcclusionStroke(blue,{...brush,erase:true});
+ assert.equal(serializeSculptTerrain(restored),serializeSculptTerrain(red));
+ assert.equal(JSON.parse(serializeSculptTerrain(terrain)).occlusionCells,undefined);
+ assert.throws(()=>importSculptTerrain({...JSON.parse(serialized),occlusionCells:[-1]}),/Carte sculptable invalide/);
+ assert.throws(()=>importSculptTerrain({...JSON.parse(serialized),occlusionCells:[id,id]}),/Carte sculptable invalide/);
+ const painted=applySculptOcclusionStroke(terrain,brush);
+ const actor={x:5.5*28,y:5.5*21,radius:5,locomotion:{modes:['ground']}};
+ const cfg=t=>({terrain:t,cellWidth:28,cellHeight:21,projectionRise:18,maxStepUp:0,maxStepDown:0,stairs:[],bridges:[]});
+ assert.deepEqual(sculptNavigationRoute(cfg(painted),actor,7.5*28,actor.y),sculptNavigationRoute(cfg(terrain),actor,7.5*28,actor.y));
+});
+test('blue visual mask uses the projected cell surface and remains available during native bridge and stair traversal',()=>{
+ const painted=applySculptOcclusionStroke(terrain,brush);
+ const actor={x:6.5*28,y:5.5*21,sculptStairId:'native-stair'};
+ const expected=[[[[168,69],[196,69],[196,90],[168,90]]]];
+ assert.deepEqual(sculptHeroOcclusionPolygonsV1({terrain:painted,tile,actor,level:2}),expected);
+ assert.deepEqual(sculptHeroOcclusionPolygonsV1({terrain:painted,tile,actor:{...actor,sculptStairId:null,sculptBridgeId:'native-bridge'},level:2}),expected);
+ assert.deepEqual(sculptHeroOcclusionPolygonsV1({terrain,tile,actor,level:2}),[]);
+ const calls=[];
+ const ctx={getTransform:()=>({}),transform:(...args)=>calls.push(args),beginPath(){},rect(){},moveTo(){},lineTo(){},closePath(){},clip:rule=>calls.push(rule),setTransform(){}};
+ assert.equal(clipSculptLocalHeroV1(ctx,{terrain:painted,tile,actor,level:2,view:{pitch:.7,shear:-.1},visualHeight:80}),true);
+ assert.deepEqual(calls,[[1,-.1,0,.7,0,0],'evenodd']);
+});
+test('default depth stays centralized and blue controls sit inside the existing navigation panel',()=>{
+ assert.equal(worldObjectDefaultDepthZV1({kind:'building'}),-30);
+ for(const kind of ['bridge','stairs'])assert.equal(worldObjectDefaultDepthZV1({kind}),-15);
+ assert.equal(worldObjectDefaultDepthZV1({kind:'tree'}),0);
+ assert.equal(worldObjectDefaultDepthZV1({kind:'bridge',defaultDepthZ:0}),0);
+ const html=readFileSync(new URL('../sculpt-lab.html',import.meta.url),'utf8');
+ const start=html.indexOf('id="navigation-zones-tools"'),end=html.indexOf('</details>',start);
+ assert.ok(start>=0&&end>start);
+ for(const id of ['nav-zone-block','nav-zone-allow','nav-zone-occlusion','nav-zone-occlusion-erase'])assert.ok(html.slice(start,end).includes('id="'+id+'"'),id);
+ assert.doesNotMatch(html,/id="object-passage-(profile|model-library)"/);
+});

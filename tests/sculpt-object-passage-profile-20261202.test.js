@@ -18,7 +18,7 @@ const rows=fn=>Array.from({length:N},(_,y)=>Array.from({length:N},(_,x)=>String(
 const profile=(assetId,fn,extra={})=>normalizeObjectPassageProfileV1({...blankObjectPassageProfileV1(assetId),rows:rows(fn),...extra});
 const bridgeId='objectdef.bridge.wood_rustic_2p5d.01';
 
-test('profile is optional, strict, bounded and immutable; selected variant only is active',()=>{
+test('legacy profile is optional, strict, bounded, immutable and archived without runtime activation',()=>{
  const terrain=createSculptTerrain({width:20,height:12});
  const base=appendSculptPreviewObject([],{definitionId:bridgeId,x:182,y:90,scale:1,variantId:'horizontal'});
  const a=resolveWorldObjectPlacement(base[0]);
@@ -32,7 +32,8 @@ test('profile is optional, strict, bounded and immutable; selected variant only 
  const vertical=updateSculptPreviewObject(edited,edited[0].id,{variantId:'vertical'});
  assert.equal(resolveWorldObjectPlacement(vertical[0]).passageProfile,undefined);
  const back=updateSculptPreviewObject(vertical,vertical[0].id,{variantId:'horizontal'});
- assert.deepEqual(resolveWorldObjectPlacement(back[0]).passageProfile,p);
+ assert.equal(resolveWorldObjectPlacement(back[0]).passageProfile,undefined);
+ assert.deepEqual(back[0].overrides.passageProfiles,[p]);
  const reset=updateSculptPreviewObject(back,back[0].id,{passageProfiles:[]});
  assert.equal(reset[0].overrides.passageProfiles,undefined);
  assert.throws(()=>normalizeObjectPassageProfilesV1([{...p,rows:['3']}]),/invalide/);
@@ -73,7 +74,7 @@ test('native bridge keeps safe bank transitions; painted mask changes only actua
  assert.equal(serializeSculptTerrain(terrain),before);
 });
 
-test('native stairs keep real endpoint levels and painted constraints are consumed by the climbing route',()=>{
+test('native stairs keep real endpoint levels; legacy sprite constraints no longer affect the climbing route',()=>{
  const width=18,height=22,terrain=createSculptTerrain({width,height,
   levels:Array.from({length:width*height},(_,i)=>Math.floor(i/width)<8?5:2)});
  const placed=appendSculptPreviewObject([],{definitionId:'objectdef.stairs.stone_rustic_2p5d.01',x:8.5*28,y:12.5*21,scaleX:.4,scaleY:1,variantId:'front'});
@@ -85,7 +86,8 @@ test('native stairs keep real endpoint levels and painted constraints are consum
  const p=profile(stair.visual.assetId,(x,y)=>y===16?2:0,{a:{x:.5,y:.9},b:{x:.5,y:.1}});
  const custom=resolveWorldObjectPlacement(updateSculptPreviewObject(placed,placed[0].id,{passageProfiles:[p]})[0]);
  assert.deepEqual(sculptStairCorridor(terrain,custom),c);
- assert.equal(sculptNavigationRoute({...config,stairs:[custom]},actor,c.foot.x,c.foot.y-130).reason?.kind,'object-passage-mask');
+ assert.equal(custom.passageProfile,undefined);
+ assert.equal(sculptNavigationRoute({...config,stairs:[custom]},actor,c.foot.x,c.foot.y-130).reason,null);
  assert.equal(sculptStairHeightAt(terrain,[custom],custom.id,c.foot.x,c.foot.y-c.length/2),3.5);
 });
 
@@ -120,7 +122,9 @@ test('personal static bridge is a canonical bridge, including vertical image dim
    const p=profile(record.assetId,()=>4,{occlusionMode:'painted'});
    const edited=updateSculptPreviewObject(placed,placed[0].id,{passageProfiles:[p]},graphics.catalog);
    const resolved=resolveWorldObjectPlacement(edited[0],graphics.collisionCatalog);
-   assert.deepEqual(resolved.passageProfile,p);
+   assert.equal(resolved.passageProfile,undefined);
+   assert.deepEqual(edited[0].overrides.passageProfiles,[p]);
+   assert.equal(resolved.transform.z,-15);
   }finally{graphics.dispose();}
  }
 });

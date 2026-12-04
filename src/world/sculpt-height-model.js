@@ -70,7 +70,7 @@ export function removeSculptSphereAt(terrain,x,y){
 
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const int=(v,f)=>Number.isInteger(v)?v:f;
-export function createSculptTerrain({width=36,height=24,levels=null,waterLevels=null,roundness=null,spheres=null,ramps=null,navigationBlockedCells=null,navigationAllowedCells=null,waterMaterialRuns=null,waterAnimationFps=8,waterFoamPct=60}={}){
+export function createSculptTerrain({width=36,height=24,levels=null,waterLevels=null,roundness=null,spheres=null,ramps=null,navigationBlockedCells=null,navigationAllowedCells=null,occlusionCells=null,waterMaterialRuns=null,waterAnimationFps=8,waterFoamPct=60}={}){
   const w=clamp(int(width,36),8,80),h=clamp(int(height,24),8,64);
   const data=Array.from({length:w*h},(_,i)=>clamp(int(levels?.[i],2),0,16));
   const water=Array.from({length:w*h},(_,i)=>clamp(int(waterLevels?.[i],-1),-1,10));
@@ -83,6 +83,8 @@ export function createSculptTerrain({width=36,height=24,levels=null,waterLevels=
   const allowed=Array.isArray(navigationAllowedCells)
     ?[...new Set(navigationAllowedCells.filter(i=>Number.isInteger(i)&&i>=0&&i<w*h&&!blocks.includes(i)))].sort((a,b)=>a-b)
     :[];
+  const occlusion=Array.isArray(occlusionCells)
+    ?[...new Set(occlusionCells.filter(i=>Number.isInteger(i)&&i>=0&&i<w*h))].sort((a,b)=>a-b):[];
   const waterMaterials=normalizeSculptWaterMaterialRuns(waterMaterialRuns,w*h);
   return Object.freeze({schemaVersion:SCULPT_SCHEMA_VERSION,width:w,height:h,
     ...(waterMaterials.length?{waterMaterialRuns:waterMaterials}:{}),
@@ -92,7 +94,8 @@ export function createSculptTerrain({width=36,height=24,levels=null,waterLevels=
     spheres:Object.freeze((Array.isArray(spheres)?spheres:[]).map(f=>Object.freeze({...f}))),
     ramps:Object.freeze((Array.isArray(ramps)?ramps:[]).map(f=>Object.freeze({...f}))),
     ...(blocks.length?{navigationBlockedCells:Object.freeze(blocks)}:{}),
-    ...(allowed.length?{navigationAllowedCells:Object.freeze(allowed)}:{})});
+    ...(allowed.length?{navigationAllowedCells:Object.freeze(allowed)}:{}),
+    ...(occlusion.length?{occlusionCells:Object.freeze(occlusion)}:{})});
 }
 // Native terrain incline, not a placed WorldObject. Kept alongside spheres
 // in the sculpt height model, so Undo and Export heights share one authority.
@@ -325,6 +328,20 @@ export function applySculptNavigationBlockStroke(terrain,{
     ?{navigationAllowedCells:Object.freeze(sortedAllowed)}:{})});
 }
 
+// A visual-only mask uses the same canonical terrain brush and history.
+export function applySculptOcclusionStroke(terrain,{points=[],radius=3,shape='circle',erase=false}={}){
+  if(!terrain||!Array.isArray(points)||!points.length)return terrain;
+  const old=terrain.occlusionCells??[],next=new Set(old);
+  for(const cell of sculptBrushFootprint(terrain,{points,radius,shape,allowUnderwaterTerrainEdit:true})){
+    const id=cell.y*terrain.width+cell.x;
+    if(erase)next.delete(id);else next.add(id);
+  }
+  const sorted=[...next].sort((a,b)=>a-b);
+  if(sorted.length===old.length&&sorted.every((v,i)=>v===old[i]))return terrain;
+  const {occlusionCells:unused,...rest}=terrain;
+  return Object.freeze({...rest,...(sorted.length?{occlusionCells:Object.freeze(sorted)}:{})});
+}
+
 export function applySculptStroke(terrain,{
   points=[],radius=3,strength=1,mode='raise',target=null,edgeSoftness=0,rockRoundness=null,
   allowUnderwaterTerrainEdit=false,shape='circle'
@@ -497,7 +514,8 @@ export function serializeSculptTerrain(terrain){
     ramps:(terrain.ramps??[]).map(f=>({...f})),
     ...(terrain.navigationBlockedCells?.length
       ?{navigationBlockedCells:[...terrain.navigationBlockedCells]}:{}),
-    ...(terrain.navigationAllowedCells?.length?{navigationAllowedCells:[...terrain.navigationAllowedCells]}:{})});
+    ...(terrain.navigationAllowedCells?.length?{navigationAllowedCells:[...terrain.navigationAllowedCells]}:{}),
+    ...(terrain.occlusionCells?.length?{occlusionCells:[...terrain.occlusionCells]}:{})});
 }
 export function importSculptTerrain(serialized){
   const input=typeof serialized==='string'?JSON.parse(serialized):serialized;
@@ -528,6 +546,10 @@ export function importSculptTerrain(serialized){
          input.navigationBlockedCells.length>input.width*input.height||
          input.navigationBlockedCells.some(i=>!Number.isInteger(i)||i<0||i>=input.width*input.height)||
          new Set(input.navigationBlockedCells).size!==input.navigationBlockedCells.length))||
+      (input.occlusionCells!==undefined&&(!Array.isArray(input.occlusionCells)||
+         input.occlusionCells.length>input.width*input.height||
+         input.occlusionCells.some(i=>!Number.isInteger(i)||i<0||i>=input.width*input.height)||
+         new Set(input.occlusionCells).size!==input.occlusionCells.length))||
       (input.navigationAllowedCells!==undefined&&
         (!Array.isArray(input.navigationAllowedCells)||input.navigationAllowedCells.length>input.width*input.height||
          input.navigationAllowedCells.some(i=>!Number.isInteger(i)||i<0||i>=input.width*input.height||input.navigationBlockedCells?.includes(i))||

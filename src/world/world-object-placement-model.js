@@ -1,4 +1,4 @@
-import {normalizeObjectPassageProfilesV1,normalizeObjectPassageProfileV1} from './world-object-passage-profile-v1.js';
+import {normalizeObjectPassageProfilesV1} from './world-object-passage-profile-v1.js';
 import {normalizeWorldObjectInteractionV1} from './world-object-interaction-v1.js';
 import {
   objectDefinitionCatalogV1
@@ -51,7 +51,7 @@ function normalizeRotationDegrees(value) {
 export function worldObjectDefaultDepthZV1(definition){
   const value=definition?.defaultDepthZ;
   return typeof value==='number'&&Number.isFinite(value)
-    ?Math.max(-224,Math.min(224,value)):definition?.kind==='building'?-30:0;
+    ?Math.max(-224,Math.min(224,value)):definition?.kind==='building'?-30:['bridge','stairs'].includes(definition?.kind)?-15:0;
 }
 function normalizeTransform(raw,definition=null) {
   const source =
@@ -287,7 +287,8 @@ export function resolveWorldObjectPlacement(
 
   const resolvedVisual=resolveDefinitionVisual(definition,placement);
   const variantCollision=definition.collisionByAsset?.[resolvedVisual?.assetId];
-  const passageProfile=normalizeObjectPassageProfileV1(placement.overrides?.passageProfiles?.find(p=>p.assetId===resolvedVisual?.assetId));
+  // Legacy image-painted passage profiles remain serialized for compatibility.
+  // They are intentionally not resolved into the native runtime.
   const common = {
     schemaVersion:
       definition.schemaVersion,
@@ -299,7 +300,6 @@ export function resolveWorldObjectPlacement(
       ?placement.transform:worldObjectDefaultDepthZV1(definition)!==0
         ?Object.freeze({...placement.transform,z:worldObjectDefaultDepthZV1(definition)}):placement.transform,
     visual:resolvedVisual,
-    ...(passageProfile?{passageProfile}:{}),
     baseSize: definition.baseSize,
     collision:
       variantCollision ?? definition.collision ?? null,
