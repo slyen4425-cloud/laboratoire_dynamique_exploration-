@@ -29,11 +29,38 @@ function wallSouth(a,b,cut){
   }
   return [a,b];
 }
+const zoneSets=new WeakMap();
+function paintedZonePolygons(terrain,tile,range){
+  const ids=terrain.occlusionCells;if(!ids?.length)return [];
+  let set=zoneSets.get(ids);if(!set){set=new Set(ids);zoneSets.set(ids,set);}
+  const groups=[];
+  const minCol=Math.max(0,Math.floor(range.minX/tile.width));
+  const maxCol=Math.min(terrain.width-1,Math.floor(range.maxX/tile.width));
+  const minRow=Math.max(0,Math.floor(range.minY/tile.height)-1);
+  const maxRow=Math.min(terrain.height-1,Math.floor((range.maxY+16*tile.rise)/tile.height)+1);
+  for(let row=minRow;row<=maxRow;row++){
+    let run=null;
+    const flush=()=>{if(run){const {left,right,top}=run;groups.push([[[left,top],[right,top],[right,top+tile.height],[left,top+tile.height]]]);run=null;}};
+    for(let col=minCol;col<=maxCol;col++){
+      const id=row*terrain.width+col;
+      if(!set.has(id)){flush();continue;}
+      const top=row*tile.height-Math.max(terrain.levels[id]??0,terrain.waterLevels?.[id]??-1)*tile.rise;
+      if(top>range.maxY||top+tile.height<range.minY){flush();continue;}
+      if(run?.top===top)run.right=(col+1)*tile.width;
+      else{flush();run={left:col*tile.width,right:(col+1)*tile.width,top};}
+    }
+    flush();
+  }
+  return groups;
+}
 export function sculptHeroOcclusionPolygonsV1({terrain,tile,organic,actor,level,reach=160}){
-  if(!actor||!Number.isFinite(level)||actor.sculptBridgeId||actor.sculptStairId)return [];
+  if(!actor||!Number.isFinite(level))return [];
   const {x,y}=actor,footY=y-level*tile.rise;
   const range={minX:x-reach,maxX:x+reach,minY:footY-reach,maxY:footY+reach};
-  const groups=[];
+  const groups=paintedZonePolygons(terrain,tile,range);
+  // Manual map occlusion also works on bridges and stairs; automatic relief
+  // clipping retains its existing traversal exclusions.
+  if(actor.sculptBridgeId||actor.sculptStairId)return groups;
   if(organic){
     for(const t of organic.terraces){
       if(t.level<=level)continue;
