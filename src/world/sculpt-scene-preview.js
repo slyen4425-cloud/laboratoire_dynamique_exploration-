@@ -1,3 +1,4 @@
+import {normalizeObjectOcclusionMasksV1} from './world-object-occlusion-mask-v1.js';
 import {normalizeObjectPassageProfilesV1} from './world-object-passage-profile-v1.js';
 import {normalizeWorldObjectInteractionV1} from './world-object-interaction-v1.js';
 import {normalizeWorldOrganicReliefV1} from './world-organic-relief-v1.js';
@@ -116,7 +117,7 @@ export function normalizeSculptPreviewObjects(raw=[],catalog=objectDefinitionCat
   return normalizeWorldObjectPlacements(valid,catalog);
 }
 export function appendSculptPreviewObject(objects,{
-  definitionId,x,y,scale=.38,scaleX=scale,scaleY=scale,rotationDeg=0,variantId=null,flipX=false,passageProfiles
+  definitionId,x,y,scale=.38,scaleX=scale,scaleY=scale,rotationDeg=0,variantId=null,flipX=false,passageProfiles,occlusionMasks
 }={},catalog=objectDefinitionCatalogV1){
   const list=normalizeSculptPreviewObjects(objects,catalog);
   if(list.length>=SCULPT_OBJECT_LIMIT||!isAllowedDefinition(catalog.get(definitionId))||
@@ -127,11 +128,11 @@ export function appendSculptPreviewObject(objects,{
   const placement=normalizeWorldObjectPlacement({
     id:'sculpt-object-'+suffix,objectDefinitionId:definitionId,
     transform:{x,y,scaleX,scaleY,rotationDeg,...(flipX===true?{flipX:true}:{})},
-    overrides:{visualVariantId:validVariant(definitionId,variantId,catalog),...(passageProfiles?.length?{passageProfiles:normalizeObjectPassageProfilesV1(passageProfiles)}:{})}
+    overrides:{visualVariantId:validVariant(definitionId,variantId,catalog),...(passageProfiles?.length?{passageProfiles:normalizeObjectPassageProfilesV1(passageProfiles)}:{}),...(occlusionMasks?.length?{occlusionMasks:normalizeObjectOcclusionMasksV1(occlusionMasks)}:{})}
   },list.length,catalog);
   return Object.freeze([...list,placement]);
 }
-export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotationDeg,variantId,x,y,shadow,flipX,stairTraversal,interaction,z,passageProfiles,championArena}={},catalog=objectDefinitionCatalogV1){
+export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotationDeg,variantId,x,y,shadow,flipX,stairTraversal,interaction,z,passageProfiles,championArena,occlusionMasks}={},catalog=objectDefinitionCatalogV1){
   const items=normalizeSculptPreviewObjects(objects,catalog);
   if(!items.some(o=>o.id===id))return items;
   return Object.freeze(items.map((item,i)=>{
@@ -165,6 +166,7 @@ export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotati
     // The authored path follows this WorldObject when the stair is moved;
     // it is an offset from the original object's anchor, not a second ramp.
     const nextInteraction=interaction===undefined?item.overrides.interaction??null:normalizeWorldObjectInteractionV1(interaction);
+    const nextOcclusionMasks=occlusionMasks===undefined?item.overrides.occlusionMasks??[]:normalizeObjectOcclusionMasksV1(occlusionMasks);
     const nextPassageProfiles=passageProfiles===undefined?item.overrides.passageProfiles??[]:normalizeObjectPassageProfilesV1(passageProfiles);
     const nextStairTraversal=stairTraversal===undefined
       ?item.overrides.stairTraversal??null:stairTraversal;
@@ -179,10 +181,11 @@ export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotati
        JSON.stringify(nextStairTraversal)===JSON.stringify(item.overrides.stairTraversal??null)&&
        (championArena===undefined || JSON.stringify(championArena)===JSON.stringify(item.overrides.championArena??null))&&
        JSON.stringify(nextInteraction)===JSON.stringify(item.overrides.interaction??null)&&
-       JSON.stringify(nextPassageProfiles)===JSON.stringify(item.overrides.passageProfiles??[]))return item;
+       JSON.stringify(nextPassageProfiles)===JSON.stringify(item.overrides.passageProfiles??[])&&
+       JSON.stringify(nextOcclusionMasks)===JSON.stringify(item.overrides.occlusionMasks??[]))return item;
     return normalizeWorldObjectPlacement({...item,transform:nextTransform,
       overrides:{...item.overrides,...(championArena!==undefined?{championArena}:{}),visualVariantId:nextVariant,shadow:nextShadow,
-        stairTraversal:nextStairTraversal,interaction:nextInteraction,passageProfiles:nextPassageProfiles}},
+        stairTraversal:nextStairTraversal,interaction:nextInteraction,passageProfiles:nextPassageProfiles,occlusionMasks:nextOcclusionMasks}},
       i,catalog);
   }));
 }
