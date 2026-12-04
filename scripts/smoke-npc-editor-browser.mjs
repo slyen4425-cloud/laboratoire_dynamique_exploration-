@@ -204,6 +204,79 @@ try{
   }
   if(!restored)throw Error('Les réglages sauvages ne survivent pas à la réouverture du vrai éditeur');
  }
+
+ if(process.env.NPC_ANIMAL_AUTHORING==='1'){
+  const animal=await evaluate(`(async()=>{
+   const $=s=>document.querySelector(s),delay=ms=>new Promise(ok=>setTimeout(ok,ms));
+   $('#npc-new').click();
+   for(let i=0;i<80&&$('#npc-name').value;i++)await delay(100);
+   $('#npc-visual-library').open=true;
+   $('[data-npc-visual-tab="animal"]').click();
+   let button;
+   for(let i=0;i<100;i++){
+    button=[...document.querySelectorAll('#npc-visual-cards .npc-visual-card')].find(c=>c.querySelector('strong')?.textContent==='Poule')?.querySelector('button');
+    if(button)break;await delay(100);
+   }
+   if(!button)throw Error('Poule absente du vrai catalogue Animaux');
+   button.click();
+   for(let i=0;i<160;i++){
+    if($('#npc-visual-library-status').textContent.includes('Visuel chargé'))break;
+    await delay(120);
+   }
+   if($('#npc-mode').value!=='directions'||$('#npc-fps').value!=='8'||
+      !$('#npc-visual-library-status').textContent.includes('Visuel chargé'))
+    throw Error('Les huit animations de la poule ne sont pas chargées : '+$('#npc-visual-library-status').textContent);
+   $('#npc-name').value='Poule CI';
+   $('#npc-movement').value='wander';
+   $('#npc-save').click();
+   const {createUserNpcStoreV1}=await import('./src/storage/user-npc-store-v1.js');
+   const store=createUserNpcStoreV1();
+   let record;
+   for(let i=0;i<120;i++){
+    record=(await store.list()).find(r=>r.name==='Poule CI');
+    if(record&&!$('#npc-save').disabled&&$('#npc-status').textContent.includes('enregistré'))break;
+    await delay(100);
+   }
+   const expected={N:6,NE:6,E:6,SE:5,S:6,SW:5,W:6,NW:6};
+   if(!record||record.assets.length!==47||record.mapVisual.animation.framesPerSecond!==8||
+     Object.entries(expected).some(([d,n])=>record.mapVisual.animation.directions[d].length!==n))
+    throw Error('Enregistrement incomplet des 46 PNG');
+   const catalog=(await(await fetch('assets/exploration/actors/animals/catalog.json')).json()).animals.find(x=>x.slug==='poule');
+   const actual=new Map(record.assets.map(a=>[a.id,a]));
+   for(const [d,refs] of Object.entries(record.mapVisual.animation.directions)){
+    for(let i=0;i<refs.length;i++){
+     const bytes=await actual.get(refs[i]).blob.arrayBuffer();
+     const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).map(x=>x.toString(16).padStart(2,'0')).join('');
+     if(hash!==catalog.hashes[catalog.directions[d][i]])throw Error('Sprite enregistré altéré '+d+'/'+i);
+    }
+   }
+   return {id:record.id,expected};
+  })()`);
+  await evaluate(`location.search='?edit='+encodeURIComponent(${JSON.stringify(animal.id)});true`);
+  let loaded=false;
+  for(let i=0;i<120;i++){
+   try{loaded=await evaluate(`document.querySelector('#npc-saved')?.value===${JSON.stringify(animal.id)}&&document.querySelector('#npc-name')?.value==='Poule CI'&&document.querySelector('#npc-mode')?.value==='directions'`);}catch{}
+   if(loaded)break;await sleep(150);
+  }
+  if(!loaded)throw Error('La poule ne survit pas à la réouverture');
+  const played=await evaluate(`(async()=>{
+   const $=s=>document.querySelector(s);
+   $('#npc-preview-direction').value='SE';
+   $('#npc-preview-direction').dispatchEvent(new Event('change'));
+   $('#npc-preview-walk').click();
+   const seen=new Set(),c=$('#npc-canvas'),ctx=c.getContext('2d');
+   for(let i=0;i<12;i++){
+    await new Promise(ok=>setTimeout(ok,100));
+    const a=ctx.getImageData(0,0,c.width,c.height).data;
+    let h=2166136261;
+    for(let k=0;k<a.length;k++)h=Math.imul(h^a[k],16777619);
+    seen.add(h>>>0);
+   }
+   return seen.size;
+  })()`);
+  if(played<2)throw Error('Aucun changement de pixels pendant la marche SE');
+  console.log('PNJ ANIMAL GREEN: 46 PNG authentiques, 8 directions, IndexedDB et vraie boucle SE',played);
+ }
  // Screenshot is captured from the REAL Chromium page, never rendered by a mock.
  await mkdir('artifacts',{recursive:true});
  const shot=await new Promise((done,fail)=>{
