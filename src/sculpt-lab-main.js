@@ -91,7 +91,9 @@ import {createObjectLibraryPicker} from './objects/object-library-picker-v1.js';
 import {mountSculptGraphicImport} from './assets/sculpt-graphic-import-controls-v1.js?rev=contact-library-20261202';
 import {loadSculptGraphicCatalog,assertSculptWorldGraphicsAvailableV1} from './assets/sculpt-graphic-catalog-v1.js?rev=contact-library-20261202';
 import {createObjectLibraryLayoutControls} from './objects/object-library-layout-controls-v1.js';
-import {resolveWorldObjectPlacements,worldObjectDefaultDepthZV1,normalizeWorldObjectPlacements} from './world/world-object-placement-model.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71-waterfalls-v3-ramp-v77-contact-library-20261202-object-defaults-map-occlusion-20261204';
+import {mountSculptObjectOcclusionControlsV1} from './ui/sculpt-object-occlusion-controls-v1.js';
+import {replaceObjectOcclusionMaskV1,objectOcclusionMaskRegionsV1} from './world/world-object-occlusion-mask-v1.js';
+import {resolveWorldObjectPlacement,resolveWorldObjectPlacements,worldObjectDefaultDepthZV1,normalizeWorldObjectPlacements,normalizeWorldObjectPlacement} from './world/world-object-placement-model.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71-waterfalls-v3-ramp-v77-contact-library-20261202-object-defaults-map-occlusion-20261204-sprite-atelier';
 import {sculptObjectVisualRect,findSculptVisualObjectAtPoint,sculptObjectSurfaceLevel,sculptObjectSurfaceCellAtPoint} from './render/sculpt-object-picking.js?rev=sculpt-bridge-deck-anchor-v67-deck-v70-rails-v71-directions-v72-stairs-dynamic-v78-ramp-v77-object-depth-20261202';
 import {sculptBridgeForegroundRegions,sculptBridgeDiagonalForegroundPolygon,sculptBridgeVisualFootLift,sculptBridgeDeckArtShift} from './render/sculpt-bridge-deck-layers.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-vertical-v73-diagonal-20261204';
 import {isBlocked,createWorldObjectCollisionCacheV1} from './core/collision.js?rev=sculpt-bridge-crossing-v60-deck-v70-rails-v71-north-r2-sphere-v76-stairs-v78-hero-occlusion-20261202-contact-library-20261202';
@@ -100,7 +102,7 @@ import {SCULPT_OBJECT_LIMIT,sculptObjectCanOccupyCell,listSculptPlaceableDefinit
   removeSculptPreviewObject,findSculptPreviewObjectNear,serializeSculptPreviewScene,
   importSculptPreviewScene,createBlankSculptPreviewScene,
   appendSculptPreviewActor,removeSculptPreviewActorAt,
-  findSculptPreviewActorNear,updateSculptPreviewActor} from './world/sculpt-scene-preview.js?rev=sculpt-bridge-tactile-v64-deck-v70-rails-v71-axes-v72-waterfalls-v3-stairs-visible-r15-ramp-v77-dense-forest-20261115-object-depth-20261202';
+  findSculptPreviewActorNear,updateSculptPreviewActor} from './world/sculpt-scene-preview.js?rev=sculpt-bridge-tactile-v64-deck-v70-rails-v71-axes-v72-waterfalls-v3-stairs-visible-r15-ramp-v77-dense-forest-20261115-object-depth-20261202-sprite-atelier';
 import {createRoadEditControls} from './builder/road-edit-controls-v1.js';
 import {ROAD_BORDER_ASSETS} from './render/road-border-renderer-v1.js';
 import {routeKnotsFromPoints} from './world/road-edit-geometry-v1.js';
@@ -375,7 +377,7 @@ const surfacePaintImages=new Map();
 let objectSelectedId=null,objectDrag=null;
 let shadowControlsOwnerId=null; // UI identity only; WorldObject owns the settings.
 const objectImages=new Map(),availableObjects=[...listSculptPlaceableDefinitions()];
-let objectLibraryPicker=null,objectLibraryLayoutControls=null;
+let objectLibraryPicker=null,objectLibraryLayoutControls=null,objectOcclusionControls=null;
 // Frame state is owned once before image callbacks register. Decoding can
 // finish while this ES module is suspended at top-level await; never queue a
 // draw until all canvas/WorldArea/camera dependencies have initialized.
@@ -1877,18 +1879,27 @@ function draw(){
     // would cover the climbing actor. Draw the ONE active stair behind them.
     const activeStair=navActor?.sculptStairId?resolvedSculptStairs().find(
       stair=>stair.id===navActor.sculptStairId):null;
+    const heroDepth=navActor?.y??Infinity;
+    const painted=localPaintedOcclusionObjects(view,[layeredBridge?.id,activeStair?.id]);
+    const frontPainted=painted.filter(o=>worldObjectDrawDepthV1(o)>heroDepth);
+    const frontPaintedIds=new Set(frontPainted.map(o=>o.id));
     drawPreviewObjects(navActor?.y??Infinity,-Infinity,layeredBridge?.id,activeStair?.id);
-    drawPlacedActors(navActor?.y??Infinity);
+    // Native foreground objects with custom masks are first painted behind
+    // the hero; their normal foreground pass will contain only blue pixels.
+    for(const object of frontPainted)drawPreviewObject(object);
+    drawPlacedActors(heroDepth);
     drawExplorationPeerActors(navActor?.y??Infinity);
     if(activeStair)drawPreviewObject(activeStair);
     if(deckBridge)drawPreviewObject(deckBridge);
     drawNavigationActor();
     if(deckBridge)drawPreviewObject(deckBridge,{foregroundRailOnly:true});
+    for(const object of painted)if(!frontPaintedIds.has(object.id))drawPreviewObject(object,{foregroundRailOnly:true});
+    if(activeStair?.occlusionMask)drawPreviewObject(activeStair,{foregroundRailOnly:true});
     // Ground-level traffic is physically BELOW the entire bridge, not just
     // behind its low front rail. Do not promote it to the deck in the renderer.
     if(underBridge)drawPreviewObject(underBridge);
     if($('navigation-show-bridge-corridor')?.checked)drawNavigationBridgeCorridors();
-    drawPreviewObjects(Infinity,navActor?.y??Infinity,layeredBridge?.id,activeStair?.id);
+    drawPreviewObjects(Infinity,navActor?.y??Infinity,layeredBridge?.id,activeStair?.id,frontPaintedIds);
     drawPlacedActors(Infinity,navActor?.y??Infinity);
     drawExplorationPeerActors(Infinity,navActor?.y??Infinity);
   }else{
@@ -4687,10 +4698,13 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
   if(perspectiveStairArt)ctx.translate(-rect.stairArtFootOffsetX,
     rect.stairArtFootOffsetY);
   if(foregroundRailOnly){
-    if(object.kind!=='bridge'){ctx.restore();return;}
-    const corridor=sculptBridgeDeckAt([object],object.transform.x,object.transform.y);
-    const diagonal=sculptBridgeDiagonalForegroundPolygon(rect,artShift,object,corridor,projection);
-    const regions=diagonal===null?sculptBridgeForegroundRegions(rect,artShift,object):null;
+    // Only the authored blue mask overrides foreground pixels. No painted
+    // path, height or collision is consulted here, including legacy data.
+    const custom=objectOcclusionMaskRegionsV1(object.occlusionMask,rect,artShift);
+    if(custom===null&&object.kind!=='bridge'){ctx.restore();return;}
+    const corridor=custom===null?sculptBridgeDeckAt([object],object.transform.x,object.transform.y):null;
+    const diagonal=custom===null?sculptBridgeDiagonalForegroundPolygon(rect,artShift,object,corridor,projection):null;
+    const regions=custom??(diagonal===null?sculptBridgeForegroundRegions(rect,artShift,object):null);
     if(diagonal!==null?diagonal.length<3:!regions.length){ctx.restore();return;}
     ctx.beginPath();
     if(diagonal!==null){
@@ -4743,7 +4757,7 @@ function sculptDecorPlanInputs(visualTerrain,projection,scale){
  const lighting=currentSculptLighting(),profiles=currentWorldShadowProfiles();
  const keys=[visualTerrain,activeSculptObjectCatalog(),lighting,profiles,projection.pitch,projection.shear,scale];
  const describe=object=>{
-        if(object.navigationOnly||!['tree','rock','decor','building'].includes(object.kind))return null;
+        if(object.navigationOnly||object.occlusionMask||!['tree','rock','decor','building'].includes(object.kind))return null;
         const asset=sculptObjectAsset(object.visual?.assetId);
         if(!asset||asset.animation)return null;
         const {rect,artShift}=sculptPlayVisualRectCache.get(object,visualTerrain,{playing:true});
@@ -4778,7 +4792,25 @@ async function prewarmSculptActiveArea(signal){
   yieldFrame:()=>new Promise(resolve=>requestAnimationFrame(resolve))});
  if(!signal?.aborted)sculptAreaPreloadStatus={areaId:area,ms:performance.now()-started,...result};
 }
-function drawPreviewObjects(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipStairId=null){
+// The list of painted objects is derived once per immutable sorted scene.
+// Only candidates near the local hero split their normal sprite draw.
+const paintedOcclusionObjects=new WeakMap();
+function localPaintedOcclusionObjects(view,excluded=[]){
+ if(!navActor)return [];
+ const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:true});
+ let painted=paintedOcclusionObjects.get(objects);
+ if(!painted){painted=objects.filter(o=>o.occlusionMask&&!o.navigationOnly);paintedOcclusionObjects.set(objects,painted);}
+ const foot=sculptCameraProject(view,navActor.x,navActor.y-(navVisualLevel??navHeight())*SCULPT_TILE.rise);
+ const heroSize=(navigationActorVisual.targetHeight??48)*sculptAltitudeVisualState(navVisualLevel??navHeight()).heroScale;
+ return painted.filter(o=>{
+  if(excluded.includes(o.id))return false;
+  const {rect,artShift}=sculptPlayVisualRectCache.get(o,terrain,{playing:true});
+  const p=sculptCameraProject(view,rect.x,rect.y);
+  const reach=Math.hypot(rect.width,rect.height)*(1+Math.abs(view.shear))+Math.abs(artShift)+heroSize*2;
+  return Math.abs(p.x-foot.x)<=reach&&Math.abs(p.y-foot.y)<=reach;
+ });
+}
+function drawPreviewObjects(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipStairId=null,foregroundMaskIds=null){
   const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:navigationTesting});
   const projection=cameraView();
   if(sculptDecorPortionsEnabled()){
@@ -4790,14 +4822,14 @@ function drawPreviewObjects(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipS
     if(close(matrix.a)&&close(matrix.d)&&scale>0&&matrix.b===0&&matrix.c===0&&Object.isFrozen(terrain)){
       const groups=planSculptDecorForView(objects,projection,scale);
       sculptDecorPortions.draw(ctx,groups,{minY,maxY,skipIds:[skipBridgeId,skipStairId],viewport:previewObjectViewport,scale,padding:4/Math.max(.32,zoom),
-        native:object=>drawPreviewObject(object,{projection}),resolveImage:resolveSculptDecorArt});
+        native:object=>drawPreviewObject(object,{projection,foregroundRailOnly:foregroundMaskIds?.has(object.id)===true}),resolveImage:resolveSculptDecorArt});
       return;
     }
   }
   for(const object of objects){
     if(worldObjectDrawDepthV1(object)>maxY||worldObjectDrawDepthV1(object)<=minY||
        object.id===skipBridgeId||object.id===skipStairId)continue;
-    drawPreviewObject(object,{projection});
+    drawPreviewObject(object,{projection,foregroundRailOnly:foregroundMaskIds?.has(object.id)===true});
   }
 }
 function refreshObjectOptions(){
@@ -5012,6 +5044,7 @@ function syncObjectSelectedControls(){
     $('object-depth-reset').textContent='Rétablir Auto ('+defaultZ+')';
   }
   objectInteractionControls?.sync(selected);
+  objectOcclusionControls?.sync();
   championArenaControls?.refresh();
   refreshSelectedObjectShadowControlsV1(selected);
   const stairSelected=!!selected&&
@@ -6261,7 +6294,8 @@ function applyObjectAtCell(cell){
       stairMode?Number($('object-bridge-length').value)/100:undefined,
     rotationDeg:Number($('object-rotation').value),
     flipX:$('object-flip-x')?.checked===true,
-    variantId:$('object-variant-wrap').hidden?null:$('object-variant').value},activeSculptObjectCatalog());
+    variantId:$('object-variant-wrap').hidden?null:$('object-variant').value,
+    occlusionMasks:objectOcclusionControls?.modelsFor(definitionId)},activeSculptObjectCatalog());
   if(objectCommit(next))status('Objet placé : '+activeSculptObjectCatalog().get(definitionId)?.label+
     ' · Exporter scène pour conserver le décor');
   else status('Limite de '+SCULPT_OBJECT_LIMIT+' objets atteinte');
@@ -6270,6 +6304,29 @@ $('object-category').addEventListener('change',()=>{objectSelectedId=null;
   syncObjectSelectedControls();refreshObjectOptions();});
 $('object-definition').addEventListener('change',()=>{objectSelectedId=null;
   syncObjectSelectedControls();refreshObjectVariants();});
+objectOcclusionControls=mountSculptObjectOcclusionControlsV1({
+ root:$('object-occlusion-atelier'),getSelected:()=>placedObjects.find(o=>o.id===objectSelectedId),
+ resolve:p=>resolveWorldObjectPlacement(p,activeSculptObjectCatalog()),imageFor:objectImage,assetFor:sculptObjectAsset,
+ getCatalog:activeSculptObjectCatalog,
+ onCommit:(assetId,mask)=>{
+  const selected=placedObjects.find(o=>o.id===objectSelectedId);
+  if(!selected)throw Error('Objet sélectionné indisponible.');
+  editSelectedObject({occlusionMasks:replaceObjectOcclusionMaskV1(selected.overrides.occlusionMasks,assetId,mask)});
+  status(mask?'Occlusion visuelle enregistrée sur cet objet.':'Occlusion automatique restaurée.');
+ },
+ onApplyModel:(definitionId,mask)=>{
+  const catalog=activeSculptObjectCatalog();
+  let count=0;
+  const next=placedObjects.map((p,i)=>{
+   if(p.objectDefinitionId!==definitionId||resolveWorldObjectPlacement(p,catalog)?.visual?.assetId!==mask.assetId)return p;
+   const occlusionMasks=replaceObjectOcclusionMaskV1(p.overrides.occlusionMasks,mask.assetId,mask);
+   if(JSON.stringify(occlusionMasks)===JSON.stringify(p.overrides.occlusionMasks??[]))return p;
+   count++;return normalizeWorldObjectPlacement({...p,overrides:{...p.overrides,occlusionMasks}},i,catalog);
+  });
+  if(count&&!objectCommit(Object.freeze(next)))throw Error('Modification de carte refusée.');
+  syncObjectSelectedControls();return count;
+ }
+});
 $('object-variant').addEventListener('change',()=>editSelectedObject({
   variantId:$('object-variant').value
 }));
