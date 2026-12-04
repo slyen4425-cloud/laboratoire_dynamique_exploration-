@@ -1,4 +1,5 @@
 import {normalizeChampionArena} from './champion-arena.js';
+import {normalizeObjectOcclusionMasksV1} from './world-object-occlusion-mask-v1.js';
 import {normalizeObjectPassageProfilesV1} from './world-object-passage-profile-v1.js';
 import {normalizeWorldObjectInteractionV1} from './world-object-interaction-v1.js';
 import {
@@ -134,6 +135,7 @@ function normalizeOverrides(raw,kind) {
   const championArena=kind==='building'?normalizeChampionArena(source.championArena):null;
   const interaction=normalizeWorldObjectInteractionV1(source.interaction);
   const passageProfiles=normalizeObjectPassageProfilesV1(source.passageProfiles);
+  const occlusionMasks=normalizeObjectOcclusionMasksV1(source.occlusionMasks);
   return Object.freeze({
     traversalSurfaceFeatureIds:
       normalizeIds(
@@ -147,6 +149,7 @@ function normalizeOverrides(raw,kind) {
     ...(interaction ? {interaction} : {}),
     ...(championArena ? {championArena} : {}),
     ...(passageProfiles.length?{passageProfiles}:{}),
+    ...(occlusionMasks.length?{occlusionMasks}:{}),
     // Absent by default: older WorldDocuments keep their exact save shape.
     ...(normalizeWorldObjectShadowSettingsV1(source.shadow)
       ? {shadow:normalizeWorldObjectShadowSettingsV1(source.shadow)} : {}),
@@ -290,6 +293,7 @@ export function resolveWorldObjectPlacement(
 
   const resolvedVisual=resolveDefinitionVisual(definition,placement);
   const variantCollision=definition.collisionByAsset?.[resolvedVisual?.assetId];
+  const occlusionMask=placement.overrides?.occlusionMasks?.find(mask=>mask.assetId===resolvedVisual?.assetId);
   // Legacy image-painted passage profiles remain serialized for compatibility.
   // They are intentionally not resolved into the native runtime.
   const common = {
@@ -303,6 +307,7 @@ export function resolveWorldObjectPlacement(
       ?placement.transform:worldObjectDefaultDepthZV1(definition)!==0
         ?Object.freeze({...placement.transform,z:worldObjectDefaultDepthZV1(definition)}):placement.transform,
     visual:resolvedVisual,
+    ...(occlusionMask?{occlusionMask}:{}),
     baseSize: definition.baseSize,
     collision:
       variantCollision ?? definition.collision ?? null,

@@ -201,3 +201,30 @@ test('transition fade cannot resurrect music during combat pause or disposal',as
  s.setAreaMusic(local('11'),{fadeMs:100});s.dispose();
  const disposedCalls=instance.calls;await new Promise(r=>setTimeout(r,150));assert.equal(instance.calls,disposedCalls);
 });
+
+test('portal loading keeps source low until arrival, resumes same song or fades in destination',async()=>{
+ class AudioStub{
+  constructor(){this.listeners={};this.currentTime=0;this.volume=1;this.calls=0;}
+  addEventListener(k,fn){this.listeners[k]=fn;}removeEventListener(k){delete this.listeners[k];}
+  play(){this.calls++;return Promise.resolve();}pause(){}removeAttribute(){}load(){}
+ }
+ let instance;class Audio extends AudioStub{constructor(){super();instance=this;}}
+ const s=createExplorationSoundtrackV1({AudioCtor:Audio});
+ const local=id=>({mode:'local',tracks:['gensrpg:music:exploration:'+id],order:'sequence'});
+ s.setAreaMusic(local('05'),{fadeMs:0});s.start();await Promise.resolve();
+ instance.currentTime=15;const calls=instance.calls;
+ s.beginAreaTransition({fadeMs:0});
+ assert.equal(s.areaTransition,true);assert.ok(instance.volume<.11&&instance.volume>0);
+ assert.equal(s.currentTrackId,'exploration-5');assert.equal(s.start(),false);
+ s.finishAreaTransition(local('05'),{fadeMs:0});
+ assert.equal(s.areaTransition,false);assert.equal(instance.currentTime,15);assert.equal(instance.calls,calls);assert.equal(instance.volume,.45);
+ s.beginAreaTransition({fadeMs:0});s.finishAreaTransition(local('11'),{fadeMs:0});await Promise.resolve();
+ assert.equal(s.currentTrackId,'exploration-11');assert.equal(instance.volume,.45);
+ s.beginAreaTransition({fadeMs:0});s.finishAreaTransition({mode:'silent'},{fadeMs:0});
+ assert.equal(s.currentTrackId,null);assert.equal(s.start(),false);
+ s.beginAreaTransition({fadeMs:0});s.finishAreaTransition(local('05'),{fadeMs:0,allowPlayback:false});
+ assert.equal(s.state,'paused');assert.equal(s.currentTrackId,null);
+ s.resume();await Promise.resolve();assert.equal(s.currentTrackId,'exploration-5');
+ s.beginAreaTransition({fadeMs:100});s.stop();await new Promise(r=>setTimeout(r,150));
+ assert.equal(s.areaTransition,false);assert.equal(instance.volume,.45);assert.equal(s.state,'stopped');s.dispose();
+});

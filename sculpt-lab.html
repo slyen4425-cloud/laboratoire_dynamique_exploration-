@@ -1092,6 +1092,17 @@ body.world-area-unavailable #interior-area-bar{display:none!important}
 .interior-tool-fields>label{display:grid;gap:4px;min-width:0}
 .interior-tool-group:has(>section[hidden]){display:none!important}
 body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground-shortcut,body.sculpt-interior-area #base-ground-shortcut{display:none!important}
+
+.object-occlusion-dialog{width:min(1000px,96vw);max-height:92dvh;overflow:auto;box-sizing:border-box;padding:12px;background:#172b30;color:#e5fff7;border:1px solid #6da995;border-radius:12px}
+.object-occlusion-dialog[hidden]{display:none}
+.object-occlusion-dialog::backdrop{background:#000a}
+.object-occlusion-heading,.object-occlusion-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
+.object-occlusion-heading{justify-content:space-between}
+.object-occlusion-toolbar label{display:flex;align-items:center;gap:6px}
+.object-occlusion-toolbar input[type=range]{width:120px}
+.object-occlusion-dialog canvas{display:block;width:100%;height:auto;touch-action:none;background:repeating-conic-gradient(#2c3f43 0% 25%,#354b4e 0% 50%) 0 0/24px 24px;outline:1px solid #557d78;box-sizing:border-box}
+.object-occlusion-dialog output[data-occlusion=status]{display:block;padding:6px;color:#c9ffe3}
+
 </style>
 <script>
  // Play-mode cover is activated before module imports and before the first
@@ -1751,6 +1762,36 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
   <button type="button" id="object-interaction-save">Enregistrer l'interaction</button>
   <output id="object-interaction-status" role="status" aria-live="polite"></output>
  </details>
+
+ <details id="object-occlusion-atelier" hidden>
+  <summary>🖌 Occlusion du sprite <small data-occlusion="summary">Automatique</small></summary>
+  <p>Peins précisément les parties qui doivent passer devant le héros. Aucun effet sur les collisions, les passages ou la profondeur Z.</p>
+  <button type="button" data-occlusion="open">Ouvrir l’atelier d’occlusion</button>
+  <dialog data-occlusion="dialog" class="object-occlusion-dialog" hidden>
+   <div class="object-occlusion-heading"><strong data-occlusion="title">Occlusion</strong><button type="button" data-occlusion="close">Fermer</button></div>
+   <div class="object-occlusion-toolbar">
+    <label>Outil <select data-occlusion="tool"><option value="paint">Bleu · occlusion</option><option value="erase">Gomme</option></select></label>
+    <label>Taille <output data-occlusion="size-value">4</output><input data-occlusion="size" type="range" min="1" max="40" value="4"></label>
+    <button type="button" data-occlusion="undo" disabled>Annuler</button><button type="button" data-occlusion="redo" disabled>Rétablir</button>
+    <button type="button" data-occlusion="clear">Effacer le masque</button>
+   </div>
+   <canvas data-occlusion="canvas" width="1000" height="760" aria-label="Peinture d’occlusion sur le sprite"></canvas>
+   <p>Bleu = devant le héros. Les parties non peintes restent derrière lorsque le héros chevauche le sprite. Un masque vide est volontaire ; « Auto » restaure le rendu natif.</p>
+   <div class="object-occlusion-toolbar">
+    <button type="button" data-occlusion="save">Enregistrer cet objet</button>
+    <button type="button" data-occlusion="auto">Rétablir Auto</button>
+    <button type="button" data-occlusion="save-model">Enregistrer objet + modèle</button>
+    <button type="button" data-occlusion="apply-model">Appliquer aussi aux objets identiques de cette carte</button>
+    <button type="button" data-occlusion="load-model">Charger le modèle</button>
+   </div>
+   <details><summary>Importer / exporter les masques de modèles</summary>
+    <button type="button" data-occlusion="export">Exporter les modèles JSON</button>
+    <label><input type="checkbox" data-occlusion="replace"> Autoriser le remplacement des modèles existants</label>
+    <label>Importer JSON <input type="file" data-occlusion="import" accept=".json,application/json"></label>
+   </details>
+   <output data-occlusion="status" role="status" aria-live="polite"></output>
+  </dialog>
+ </details>
  <div id="object-depth-wrap" hidden>
   <label for="object-depth-z">Profondeur Z (ordre visuel) <output id="object-depth-value">0</output></label>
   <input id="object-depth-z" type="range" min="-224" max="224" step="1" value="0">
@@ -1902,6 +1943,11 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
      <label>Quantité <input id="npc-reward-quantity" type="number" min="1" max="9999" step="1" value="1"></label>
      <button id="npc-reward-add" type="button" disabled>＋ Ajouter cet objet en récompense</button>
      <button id="npc-reward-reload" type="button">↻ Actualiser les objets officiels</button>
+     <h4>Fragments de créatures</h4>
+     <label>Créature publiée <select id="npc-fragment-item"><option value="">Bestiaire indisponible…</option></select></label>
+     <label>Nombre de fragments <input id="npc-fragment-quantity" type="number" min="1" max="9999" step="1" value="1"></label>
+     <button id="npc-fragment-add" type="button" disabled>＋ Ajouter les fragments</button>
+     <small>Récompense fixe après victoire si les fragments sont activés dans l’univers.</small>
      <small id="npc-reward-status" role="status">Les objets et la monnaie sont fournis en lecture seule par Monster Capture. Aucun identifiant manuel.</small>
     </section>
    </section>
@@ -2272,6 +2318,6 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
 <footer><span id="notice" role="status">Choisissez un pinceau et peignez sur le terrain.</span><span id="stats"></span></footer>
 
 </main>
-<script type="module" src="./src/sculpt-lab-main.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-grade-v69-deck-v70-rails-v71-directions-v72-vertical-v73-assets-v74-waterfalls-v3-cliff-lock-v75-north-r2-sphere-v76-volume-r2-plateau-textures-r3-smooth-r4-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-stairs-visible-r15-stairs-dynamic-v78-stairs-depth-perspective-r2-natural-ramp-v77-ground-sculpt-v77-r2-touch-ux-r3-interior-v79-r2-interior-r3e-polygon-camera-balance-no-stair-arrow-encounter-editor-v1-world-portal-v1-compact-ux-v1-markers-v2-map-presets-v3-house-interiors-v1-test-hud-edge-gates-v1-legacy-return-v1-playable-routes-v1-preset-travel-encounters-v2-exploration-mobile-real-play-r2-navigation-raf-pacing-v1-author-maps-three-v1-npc-visual-v2-npc-catalog-retry-v1-combat-arena-v1-trainer-encounters-v1-trainer-engagement-v1-trainer-test-paths-v1-relief-16-dense-forest-depth-20261115-shadow-model-profiles-world-interior-tools-20261115-hero-cliff-mixed-depth-c3-20261116-library-ux-20261118-world-lighting-20261125-interior-inspector-20261126-living-water-author-atlas-20261126-object-library-tree-v1-personal-layout-v1-graphic-import-storage-v1-local-object-runtime-v1-local-texture-runtime-v1-surface-fluidity-36-v1-seamless-20261128-organic-preview-r5-separated-water-c3c-foreground-water-c4-status-world-editor-boot-v1-north-c5-unavailable-return-v2-depth-c6-plane-c7-multi-c8-core-boundary-c9-decor-cache-real-world-r1-existing-maps-c10-native-play-c11-navigation-brush-20261130-organic-water-shore-object-interaction-v1-play-ground-readiness-20261201-painted-snow-base-ground-ux-editor-base-material-parity-object-depth-20261202-hero-occlusion-20261202-contact-library-20261202-map-occlusion-20261204-bridge-rails-20261204-local-encounters-20261204-area-music-v1"></script>
+<script type="module" src="./src/sculpt-lab-main.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-grade-v69-deck-v70-rails-v71-directions-v72-vertical-v73-assets-v74-waterfalls-v3-cliff-lock-v75-north-r2-sphere-v76-volume-r2-plateau-textures-r3-smooth-r4-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-stairs-visible-r15-stairs-dynamic-v78-stairs-depth-perspective-r2-natural-ramp-v77-ground-sculpt-v77-r2-touch-ux-r3-interior-v79-r2-interior-r3e-polygon-camera-balance-no-stair-arrow-encounter-editor-v1-world-portal-v1-compact-ux-v1-markers-v2-map-presets-v3-house-interiors-v1-test-hud-edge-gates-v1-legacy-return-v1-playable-routes-v1-preset-travel-encounters-v2-exploration-mobile-real-play-r2-navigation-raf-pacing-v1-author-maps-three-v1-npc-visual-v2-npc-catalog-retry-v1-combat-arena-v1-trainer-encounters-v1-trainer-engagement-v1-trainer-test-paths-v1-relief-16-dense-forest-depth-20261115-shadow-model-profiles-world-interior-tools-20261115-hero-cliff-mixed-depth-c3-20261116-library-ux-20261118-world-lighting-20261125-interior-inspector-20261126-living-water-author-atlas-20261126-object-library-tree-v1-personal-layout-v1-graphic-import-storage-v1-local-object-runtime-v1-local-texture-runtime-v1-surface-fluidity-36-v1-seamless-20261128-organic-preview-r5-separated-water-c3c-foreground-water-c4-status-world-editor-boot-v1-north-c5-unavailable-return-v2-depth-c6-plane-c7-multi-c8-core-boundary-c9-decor-cache-real-world-r1-existing-maps-c10-native-play-c11-navigation-brush-20261130-organic-water-shore-object-interaction-v1-play-ground-readiness-20261201-painted-snow-base-ground-ux-editor-base-material-parity-object-depth-20261202-hero-occlusion-20261202-contact-library-20261202-map-occlusion-20261204-bridge-rails-20261204-local-encounters-20261204-trainer-fragments-20261204-occlusion-atelier-20261204-area-music-portal-v1"></script>
 </body>
 </html>

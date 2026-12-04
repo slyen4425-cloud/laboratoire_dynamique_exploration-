@@ -23,9 +23,12 @@ test('V78 R2 the climbing hero is painted AFTER the stair and the active stair i
   assert.ok(beginning>0,'active stair is resolved from official movement carrier');
   const behind=main.indexOf('if(activeStair)drawPreviewObject(activeStair);',beginning);
   const actor=main.indexOf('drawNavigationActor();',beginning);
-  const front=main.indexOf('drawPreviewObjects(Infinity,navActor?.y??Infinity,layeredBridge?.id,activeStair?.id)',beginning);
+  const front=main.indexOf('drawPreviewObjects(Infinity,navActor?.y??Infinity,layeredBridge?.id,activeStair?.id,frontPaintedIds)',beginning);
   assert.ok(behind>beginning&&actor>behind&&front>actor,
     'active stair must be drawn only before actor, not over the avatar');
+  const after=main.slice(actor,front);
+  assert.match(after,/if\(activeStair\?\.occlusionMask\)drawPreviewObject\(activeStair,\{foregroundRailOnly:true\}\)/);
+  assert.doesNotMatch(after,/if\(activeStair\)drawPreviewObject\(activeStair\)/);
   const before=main.slice(beginning,behind);
   assert.match(before,/drawPreviewObjects\(navActor\?\.y\?\?Infinity,-Infinity,layeredBridge\?\.id,activeStair\?\.id\)/);
   assert.match(main,/object\.id===skipBridgeId\|\|object\.id===skipStairId/);

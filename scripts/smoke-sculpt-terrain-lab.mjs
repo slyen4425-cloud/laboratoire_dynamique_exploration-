@@ -2038,6 +2038,43 @@ try{
   })()`);
   if(!nativePassageDepth.selected||nativePassageDepth.z!==-15||nativePassageDepth.slider!==-15||nativePassageDepth.legacy)
     throw Error('Native bridge default depth / retired atelier: '+JSON.stringify(nativePassageDepth));
+  // Actual sprite-only atelier: paint, undo/redo, commit, world export and
+  // Auto reset without resurrecting the retired physical passage controls.
+  const atelier=await run(`(async()=>{
+    const root=document.querySelector('#object-occlusion-atelier'),q=k=>root.querySelector('[data-occlusion="'+k+'"]');
+    if(root.hidden)throw Error('Selected bridge missing visual occlusion inspector');
+    root.open=true;q('open').click();
+    for(let i=0;i<80&&q('save').disabled;i++)await new Promise(ok=>setTimeout(ok,100));
+    if(q('save').disabled||!q('dialog').open)throw Error('Sprite atelier not ready: '+q('status').textContent);
+    q('size').value='5';q('tool').value='paint';q('canvas').scrollIntoView({block:'center'});
+    const r=q('canvas').getBoundingClientRect();
+    return {x:r.x+r.width*.5,y:r.y+r.height*.5};
+  })()`);
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:atelier.x,y:atelier.y});
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',x:atelier.x,y:atelier.y,button:'left',clickCount:1});
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:atelier.x+12,y:atelier.y,button:'left',buttons:1});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:atelier.x+12,y:atelier.y,button:'left',clickCount:1});
+  const paintedObject=await run(`(()=>{
+    const root=document.querySelector('#object-occlusion-atelier'),q=k=>root.querySelector('[data-occlusion="'+k+'"]');
+    if(q('undo').disabled)throw Error('Real sprite pointer stroke was not received');
+    q('undo').click();if(q('redo').disabled)throw Error('Atelier undo did not expose redo');
+    q('redo').click();q('save').click();
+    if(q('dialog').open)throw Error('Atelier did not save: '+q('status').textContent);
+    document.querySelector('#scene-export').click();
+    const o=JSON.parse(document.querySelector('#json').value).objects.find(o=>o.id===window.__sculptObjectsProbe().selectedId);
+    return {mask:o?.overrides?.occlusionMasks?.[0],legacy:o?.overrides?.passageProfiles??null,z:window.__sculptObjectsProbe().objects.find(x=>x.id===o?.id)?.z};
+  })()`);
+  if(!paintedObject.mask?.rows?.length||paintedObject.legacy!==null||paintedObject.z!==-15)
+    throw Error('Sprite occlusion failed canonical export: '+JSON.stringify(paintedObject));
+  const atelierAuto=await run(`(async()=>{
+    const root=document.querySelector('#object-occlusion-atelier'),q=k=>root.querySelector('[data-occlusion="'+k+'"]');
+    q('open').click();for(let i=0;i<80&&q('auto').disabled;i++)await new Promise(ok=>setTimeout(ok,100));
+    q('auto').click();document.querySelector('#scene-export').click();
+    const o=JSON.parse(document.querySelector('#json').value).objects.find(o=>o.id===window.__sculptObjectsProbe().selectedId);
+    root.open=false;return !o?.overrides?.occlusionMasks;
+  })()`);
+  if(!atelierAuto)throw Error('Auto did not restore native rendering without modifying the bridge');
+  console.log('GREEN sprite-only occlusion atelier paint, undo, redo, export, Auto');
   // Any placement, even a bridge, owns its own interaction. Exercise the
   // actual inspector and export, then undo to preserve this regression fixture.
   const interaction=await run(`(()=>{

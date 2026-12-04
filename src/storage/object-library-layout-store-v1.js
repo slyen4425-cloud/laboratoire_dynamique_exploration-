@@ -1,4 +1,5 @@
 import {normalizeObjectLibraryLayout} from '../objects/object-library-layout-v1.js';
+import {normalizeOcclusionModelLibrary} from '../objects/object-occlusion-model-library-v1.js';
 import {normalizePassageModelLibrary} from '../objects/object-passage-model-library-v1.js';
 // Metadata-only authority; do not upgrade the old V80 asset databases or
 // store a second copy of any image. World backup can export this exact record.
@@ -40,6 +41,13 @@ export function createObjectLibraryLayoutStore({indexedDBFactory=globalThis.inde
    const next={revision:current.revision+1,layout:normalizeObjectLibraryLayout(layout)};
    store.put(next,'objects');return next;
   }),
+  // Same metadata database, no image copies or database upgrade.
+  loadOcclusionModels:()=>transact('readonly',current=>current,{key:'occlusion-models',field:'models',normalize:normalizeOcclusionModelLibrary}),
+  saveOcclusionModels:(models,expectedRevision)=>transact('readwrite',(current,store)=>{
+   if(current.revision!==expectedRevision)throw Error('Modèles d’occlusion modifiés dans un autre onglet : recharge avant de modifier.');
+   const next={revision:current.revision+1,models:normalizeOcclusionModelLibrary(models)};
+   store.put(next,'occlusion-models');return next;
+  },{key:'occlusion-models',field:'models',normalize:normalizeOcclusionModelLibrary}),
   // Same authoring metadata database; independent key, not category layout.
   loadPassageModels:()=>transact('readonly',current=>current,{key:'passage-models',field:'models',normalize:normalizePassageModelLibrary}),
   savePassageModels:(models,expectedRevision)=>transact('readwrite',(current,store)=>{
