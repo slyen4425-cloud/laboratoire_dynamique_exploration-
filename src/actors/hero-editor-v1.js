@@ -380,7 +380,7 @@ async function installPresetGallery(){
    const card=document.createElement('div');card.className='hero-preset';
    const image=document.createElement('img');
    image.loading='lazy';image.alt='Modèle '+hero.name;
-   image.src=new URL(hero.thumbnail,document.baseURI).href;
+   image.src=new URL(hero.directions.S[0],document.baseURI).href;
    const label=document.createElement('strong');label.textContent=hero.name;
    const button=document.createElement('button');button.type='button';
    button.textContent='Utiliser ce modèle';
