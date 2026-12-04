@@ -1442,7 +1442,7 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
 </section>
 <section id="sculpt-encounter-editor" aria-label="Régler les rencontres de créatures" hidden>
  <div class="sculpt-encounter-editor__header">
-  <strong>🐾 Rencontres par famille</strong>
+  <strong>🐾 Rencontres · carte active</strong>
   <button type="button" id="sculpt-encounter-close" aria-label="Fermer les réglages de rencontres">✕</button>
  </div>
  <label class="sculpt-encounter-editor__toggle">
@@ -1450,6 +1450,25 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
   Rencontres aléatoires autorisées dans cette zone
  </label>
  <output id="sculpt-encounter-area-status" aria-live="polite"></output>
+ <fieldset class="sculpt-encounter-editor__elements">
+  <legend>Réglages locaux — cette carte uniquement</legend>
+  <label>Appliquer à <select id="local-encounter-scope"><option value="map">Toute la carte</option><option value="texture">Une texture</option><option value="zone">Zone peinte</option></select></label>
+  <label id="local-encounter-texture-row" hidden>Texture <select id="local-encounter-texture"></select></label>
+  <label><input id="local-encounter-chance-override" type="checkbox"> Définir une chance locale</label>
+  <label>Chance (%) <input id="local-encounter-chance" type="number" min="0" max="100" step="1" value="25"></label>
+  <label><input id="local-encounter-elements-override" type="checkbox"> Choisir les types localement</label>
+  <div id="local-encounter-elements"></div>
+  <div id="local-encounter-zone-tools" hidden>
+   <label>Outil <select id="local-encounter-brush"><option value="paint">Peindre</option><option value="erase">Effacer les tracés touchés</option></select></label>
+   <label>Largeur <input id="local-encounter-width" type="range" min="10" max="480" step="10" value="80"></label>
+   <small>Glisse sur la carte. Violet : zone de rencontre ; rouge : 0 %. La gomme retire les tracés touchés, sans modifier le décor.</small>
+  </div>
+  <div class="object-actions"><button type="button" id="local-encounter-undo">↶ Annuler</button><button type="button" id="local-encounter-redo">↷ Rétablir</button></div>
+  <output id="local-encounter-zone-count"></output>
+  <small>Case décochée = héritage. 0 % = aucune rencontre. Priorité : zone, texture, carte, famille du monde.</small>
+ </fieldset>
+ <strong>Paramètres globaux du monde</strong>
+ <small>Attention : les réglages ci-dessous s'appliquent aux familles de toutes les cartes qui héritent du monde.</small>
  <label>Famille de terrain à configurer
   <select id="sculpt-encounter-family" aria-label="Famille de terrain pour les rencontres"></select>
  </label>
@@ -1478,7 +1497,7 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
  </fieldset>
  <output id="sculpt-encounter-authoring-status" aria-live="polite"></output>
  <small id="sculpt-encounter-catalog-summary"></small>
- <small>Comme dans le Builder 2D : une chance par famille, un choix d'éléments et la rareté propre des créatures Capture. Les rencontres se vérifient après déplacement, environ tous les 160 points (80 en mode test rapide). La texture ne modifie jamais ces règles. « Exporter scène » conserve tous les réglages.</small>
+ <small>Comme dans le Builder 2D : une chance par famille, un choix d'éléments et la rareté propre des créatures Capture. Les rencontres se vérifient après déplacement, environ tous les 160 points (80 en mode test rapide). Les règles locales ci-dessus ont priorité. « Exporter scène » conserve les réglages.</small>
 </section>
 <section id="surface-palette" aria-label="Peindre des routes et des zones" hidden>
  <strong>🎨 Textures du terrain</strong>
@@ -2253,6 +2272,6 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
 <footer><span id="notice" role="status">Choisissez un pinceau et peignez sur le terrain.</span><span id="stats"></span></footer>
 
 </main>
-<script type="module" src="./src/sculpt-lab-main.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-grade-v69-deck-v70-rails-v71-directions-v72-vertical-v73-assets-v74-waterfalls-v3-cliff-lock-v75-north-r2-sphere-v76-volume-r2-plateau-textures-r3-smooth-r4-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-stairs-visible-r15-stairs-dynamic-v78-stairs-depth-perspective-r2-natural-ramp-v77-ground-sculpt-v77-r2-touch-ux-r3-interior-v79-r2-interior-r3e-polygon-camera-balance-no-stair-arrow-encounter-editor-v1-world-portal-v1-compact-ux-v1-markers-v2-map-presets-v3-house-interiors-v1-test-hud-edge-gates-v1-legacy-return-v1-playable-routes-v1-preset-travel-encounters-v2-exploration-mobile-real-play-r2-navigation-raf-pacing-v1-author-maps-three-v1-npc-visual-v2-npc-catalog-retry-v1-combat-arena-v1-trainer-encounters-v1-trainer-engagement-v1-trainer-test-paths-v1-relief-16-dense-forest-depth-20261115-shadow-model-profiles-world-interior-tools-20261115-hero-cliff-mixed-depth-c3-20261116-library-ux-20261118-world-lighting-20261125-interior-inspector-20261126-living-water-author-atlas-20261126-object-library-tree-v1-personal-layout-v1-graphic-import-storage-v1-local-object-runtime-v1-local-texture-runtime-v1-surface-fluidity-36-v1-seamless-20261128-organic-preview-r5-separated-water-c3c-foreground-water-c4-status-world-editor-boot-v1-north-c5-unavailable-return-v2-depth-c6-plane-c7-multi-c8-core-boundary-c9-decor-cache-real-world-r1-existing-maps-c10-native-play-c11-navigation-brush-20261130-organic-water-shore-object-interaction-v1-play-ground-readiness-20261201-painted-snow-base-ground-ux-editor-base-material-parity-object-depth-20261202-hero-occlusion-20261202-contact-library-20261202-map-occlusion-20261204"></script>
+<script type="module" src="./src/sculpt-lab-main.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-grade-v69-deck-v70-rails-v71-directions-v72-vertical-v73-assets-v74-waterfalls-v3-cliff-lock-v75-north-r2-sphere-v76-volume-r2-plateau-textures-r3-smooth-r4-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-stairs-visible-r15-stairs-dynamic-v78-stairs-depth-perspective-r2-natural-ramp-v77-ground-sculpt-v77-r2-touch-ux-r3-interior-v79-r2-interior-r3e-polygon-camera-balance-no-stair-arrow-encounter-editor-v1-world-portal-v1-compact-ux-v1-markers-v2-map-presets-v3-house-interiors-v1-test-hud-edge-gates-v1-legacy-return-v1-playable-routes-v1-preset-travel-encounters-v2-exploration-mobile-real-play-r2-navigation-raf-pacing-v1-author-maps-three-v1-npc-visual-v2-npc-catalog-retry-v1-combat-arena-v1-trainer-encounters-v1-trainer-engagement-v1-trainer-test-paths-v1-relief-16-dense-forest-depth-20261115-shadow-model-profiles-world-interior-tools-20261115-hero-cliff-mixed-depth-c3-20261116-library-ux-20261118-world-lighting-20261125-interior-inspector-20261126-living-water-author-atlas-20261126-object-library-tree-v1-personal-layout-v1-graphic-import-storage-v1-local-object-runtime-v1-local-texture-runtime-v1-surface-fluidity-36-v1-seamless-20261128-organic-preview-r5-separated-water-c3c-foreground-water-c4-status-world-editor-boot-v1-north-c5-unavailable-return-v2-depth-c6-plane-c7-multi-c8-core-boundary-c9-decor-cache-real-world-r1-existing-maps-c10-native-play-c11-navigation-brush-20261130-organic-water-shore-object-interaction-v1-play-ground-readiness-20261201-painted-snow-base-ground-ux-editor-base-material-parity-object-depth-20261202-hero-occlusion-20261202-contact-library-20261202-map-occlusion-20261204-bridge-rails-20261204-local-encounters-20261204"></script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 import {normalizeObjectPassageProfilesV1} from './world-object-passage-profile-v1.js';
 import {normalizeWorldObjectInteractionV1} from './world-object-interaction-v1.js';
 import {normalizeWorldOrganicReliefV1} from './world-organic-relief-v1.js';
+import {normalizeWorldAreaEncounters} from './world-area-model.js';
 import {normalizeWorldLightingV1} from './world-lighting-v1.js';
 // Prototype-only composition of a canonical sculpt heightfield with standard
 // WorldObject placements. It is NOT a WorldDocument nor a runtime save.
@@ -58,7 +59,7 @@ function sculptEncounterSceneSettings(source = {}) {
     throw Error('Scène sculptable : rencontres de l\'Area extérieure invalides');
   return Object.freeze({
     encounterConfig:config,
-    exteriorEncounters:Object.freeze({randomEnabled:rawArea?.randomEnabled??true})
+    exteriorEncounters:normalizeWorldAreaEncounters(rawArea,'exterior')
   });
 }
 
