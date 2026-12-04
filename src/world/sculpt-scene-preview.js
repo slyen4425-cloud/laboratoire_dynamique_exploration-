@@ -259,8 +259,8 @@ export function updateSculptPreviewActor(raw,id,{
       ...actor,
       x:x===undefined?actor.x:x,y:y===undefined?actor.y:y,
       facingX:facingX===undefined?actor.facingX:facingX,
-      visualScale:visualScale===undefined?(actor.visualScale??1):visualScale,
-      visualView:visualView===undefined?(actor.visualView??'front'):visualView,
+      ...(visualScale===undefined?{}:{visualScale}),
+      ...(visualView===undefined?{}:{visualView}),
       ...(npc===undefined?{}:{npc}),
       ...(movementOverride===undefined?{}:{movementOverride})
     },index);

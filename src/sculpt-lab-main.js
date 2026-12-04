@@ -5726,6 +5726,41 @@ async function loadNpcOfficialCreatureChoices(){
     npcRoleEditorRefresh();
   }
 }
+function syncActorSelectedControls(){
+  const selected=npcSelectedActor();
+  refreshActorMapList();
+  syncNpcRoute(selected);
+  $('actor-selected').textContent=selected?
+    'PNJ sélectionné : '+(selected.npc?.name||
+      captureActorProvider?.resolveDefinition(selected.actorDefinitionId)?.displayName||
+      'sans nom'):'Aucun acteur sélectionné';
+  if($('npc-authoring-open'))$('npc-authoring-open').disabled=!selected;
+  if(!selected){closeNpcAuthoringDialog();
+    if($('actor-npc-edit-definition'))$('actor-npc-edit-definition').hidden=true;
+    npcRoleEditorRefresh();return;
+  }
+  const linkedNpc=selected.actorDefinitionId.startsWith('npc.user.');
+  $('npc-authoring-open').disabled=linkedNpc;
+  if($('actor-npc-edit-definition')){
+    $('actor-npc-edit-definition').hidden=!linkedNpc;
+    $('actor-npc-edit-definition').href='./npc-editor.html?edit='+encodeURIComponent(selected.actorDefinitionId);
+  }
+  const npc=selected.npc??captureActorProvider?.resolveDefinition(selected.actorDefinitionId)?.npc;
+  if($('actor-npc-kind')){
+    $('actor-npc-kind').value=npc?.kind??'dialogue';
+    $('actor-npc-name').value=npc?.name??'';
+    $('actor-npc-dialogue').value=npc?.dialogue??'';
+  }
+  $('actor-definition').value=selected.actorDefinitionId;
+  syncActorViewAvailability();
+  $('actor-facing').value=String(selected.facingX);
+  $('actor-view').value=selected.visualView==='back'&&
+    !!captureActorProvider?.resolveDefinition(selected.actorDefinitionId)?.mapVisualByView?.back
+    ?'back':'front';
+  $('actor-scale').value=String(Math.round((selected.visualScale??1)*100));
+  $('actor-scale-value').textContent=$('actor-scale').value+' %';
+  npcRoleEditorRefresh();
+}
 function actorProjectedAnchor(actor){
   return {x:actor.x,y:actor.y-sculptHeightAt(terrain,Math.floor(actor.x/SCULPT_TILE.width),
     Math.floor(actor.y/SCULPT_TILE.height))*SCULPT_TILE.rise+3};
@@ -5767,41 +5802,6 @@ function refreshActorMapList(){
   picker.value=placedActors.some(actor=>actor.id===actorSelectedId)?actorSelectedId:'';
   picker.disabled=!placedActors.length;
   $('actor-map-remove').disabled=!picker.value;
-}
-function syncActorSelectedControls(){
-  const selected=npcSelectedActor();
-  refreshActorMapList();
-  syncNpcRoute(selected);
-  $('actor-selected').textContent=selected?
-    'PNJ sélectionné : '+(selected.npc?.name||
-      captureActorProvider?.resolveDefinition(selected.actorDefinitionId)?.displayName||
-      'sans nom'):'Aucun acteur sélectionné';
-  if($('npc-authoring-open'))$('npc-authoring-open').disabled=!selected;
-  if(!selected){closeNpcAuthoringDialog();
-    if($('actor-npc-edit-definition'))$('actor-npc-edit-definition').hidden=true;
-    npcRoleEditorRefresh();return;
-  }
-  const linkedNpc=selected.actorDefinitionId.startsWith('npc.user.');
-  $('npc-authoring-open').disabled=linkedNpc;
-  if($('actor-npc-edit-definition')){
-    $('actor-npc-edit-definition').hidden=!linkedNpc;
-    $('actor-npc-edit-definition').href='./npc-editor.html?edit='+encodeURIComponent(selected.actorDefinitionId);
-  }
-  const npc=selected.npc??captureActorProvider?.resolveDefinition(selected.actorDefinitionId)?.npc;
-  if($('actor-npc-kind')){
-    $('actor-npc-kind').value=npc?.kind??'dialogue';
-    $('actor-npc-name').value=npc?.name??'';
-    $('actor-npc-dialogue').value=npc?.dialogue??'';
-  }
-  $('actor-definition').value=selected.actorDefinitionId;
-  syncActorViewAvailability();
-  $('actor-facing').value=String(selected.facingX);
-  $('actor-view').value=selected.visualView==='back'&&
-    !!captureActorProvider?.resolveDefinition(selected.actorDefinitionId)?.mapVisualByView?.back
-    ?'back':'front';
-  $('actor-scale').value=String(Math.round((selected.visualScale??1)*100));
-  $('actor-scale-value').textContent=$('actor-scale').value+' %';
-  npcRoleEditorRefresh();
 }
 function editSelectedActor(patch){
   if(!actorSelectedId||$('actor-action').value!=='select')return;
