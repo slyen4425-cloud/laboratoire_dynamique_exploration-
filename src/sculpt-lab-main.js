@@ -5947,6 +5947,7 @@ $('actor-map-remove')?.addEventListener('click',()=>{
   if(actorSelectedId)removeActorFromActiveMap(actorSelectedId);
 });
 $('actor-action').addEventListener('change',()=>{
+  actorDrag=null;canvas.classList.remove('object-dragging');
   if($('actor-action').value!=='select')actorSelectedId=null;
   syncActorSelectedControls();scheduleDraw();
 });
@@ -5994,6 +5995,7 @@ loadNpcOfficialCreatureChoices();
 $('npc-catalog-retry')?.addEventListener('click',()=>{void loadNpcOfficialCreatureChoices();});
 requestNpcRewardCatalog();
 function setObjectEditing(active,{waypoints=false}={}){
+  if(!active||waypoints){actorDrag=null;canvas.classList.remove('object-dragging');}
   if(active&&navigationMaskEditing)setNavigationMaskEditing(null);
   if(active&&sculptSettingsPanel)sculptSettingsPanel.open=false;
   if(active&&interiorConnectorMode)setInteriorConnectorMode(false);
