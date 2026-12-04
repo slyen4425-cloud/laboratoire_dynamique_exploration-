@@ -59,13 +59,17 @@ test('V60 no unsupported floating bridgehead or side entrance can bypass cliff',
  assert.equal(sculptBridgeBankHeights(unsupported,across,{cellWidth,cellHeight}),null);
  assert.equal(sculptNavigationBlockDetail(context(unsupported,objects).sculptNavigation,
   actor(),at(7,4).x,at(7,4).y)?.kind,'height-down');
- // A side approach enters the corridor far from its end; cannot jump a 6-level cliff.
+ // A side approach cannot jump a 6-level cliff. The native rail now
+ // stops the actor earlier, before entering the unsupported corridor.
  const sideLevels=Array(W*H).fill(6);
  for(const row of [4,5])sideLevels[row*W+5]=0;
  const side=createSculptTerrain({width:W,height:H,levels:sideLevels});
- const sideActor=actor(5,2); 
- assert.equal(sculptNavigationBlockDetail(context(side,objects).sculptNavigation,
+ const sideActor=actor(5,2);
+ assert.equal(sculptNavigationBlockDetail(context(side,[]).sculptNavigation,
    sideActor,at(5,4).x,at(5,4).y)?.kind,'height-down');
+ assert.equal(sculptNavigationBlockDetail(context(side,objects).sculptNavigation,
+   sideActor,at(5,4).x,at(5,4).y)?.kind,'bridge-edge');
+ assert.equal(isBlocked(world([]),sideActor,at(5,4).x,at(5,4).y,undefined,context(side,objects)),true);
 });
 test('V60 native movement/terrain permissions remain in Collision World, not UI pixels',()=>{
  const main=readFileSync(new URL('../src/sculpt-lab-main.js',import.meta.url),'utf8');
