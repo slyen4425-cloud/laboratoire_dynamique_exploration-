@@ -51,7 +51,7 @@ function normalizeRotationDegrees(value) {
 export function worldObjectDefaultDepthZV1(definition){
   const value=definition?.defaultDepthZ;
   return typeof value==='number'&&Number.isFinite(value)
-    ?Math.max(-224,Math.min(224,value)):definition?.kind==='building'?30:0;
+    ?Math.max(-224,Math.min(224,value)):definition?.kind==='building'?-30:0;
 }
 function normalizeTransform(raw,definition=null) {
   const source =
