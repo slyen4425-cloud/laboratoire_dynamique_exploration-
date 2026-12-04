@@ -1,0 +1,134 @@
+{
+  "schema": "exploration-official-animal-catalog-v1",
+  "version": 1,
+  "animals": [
+    {
+      "slug": "poule",
+      "name": "Poule",
+      "category": "Volatiles",
+      "fps": 8,
+      "targetHeight": 24,
+      "frameSize": [
+        512,
+        512
+      ],
+      "directions": {
+        "N": [
+          "assets/exploration/actors/animals/poule/N/01.png",
+          "assets/exploration/actors/animals/poule/N/02.png",
+          "assets/exploration/actors/animals/poule/N/03.png",
+          "assets/exploration/actors/animals/poule/N/04.png",
+          "assets/exploration/actors/animals/poule/N/05.png",
+          "assets/exploration/actors/animals/poule/N/06.png"
+        ],
+        "NE": [
+          "assets/exploration/actors/animals/poule/NE/01.png",
+          "assets/exploration/actors/animals/poule/NE/02.png",
+          "assets/exploration/actors/animals/poule/NE/03.png",
+          "assets/exploration/actors/animals/poule/NE/04.png",
+          "assets/exploration/actors/animals/poule/NE/05.png",
+          "assets/exploration/actors/animals/poule/NE/06.png"
+        ],
+        "E": [
+          "assets/exploration/actors/animals/poule/E/01.png",
+          "assets/exploration/actors/animals/poule/E/02.png",
+          "assets/exploration/actors/animals/poule/E/03.png",
+          "assets/exploration/actors/animals/poule/E/04.png",
+          "assets/exploration/actors/animals/poule/E/05.png",
+          "assets/exploration/actors/animals/poule/E/06.png"
+        ],
+        "SE": [
+          "assets/exploration/actors/animals/poule/SE/01.png",
+          "assets/exploration/actors/animals/poule/SE/02.png",
+          "assets/exploration/actors/animals/poule/SE/03.png",
+          "assets/exploration/actors/animals/poule/SE/04.png",
+          "assets/exploration/actors/animals/poule/SE/05.png"
+        ],
+        "S": [
+          "assets/exploration/actors/animals/poule/S/01.png",
+          "assets/exploration/actors/animals/poule/S/02.png",
+          "assets/exploration/actors/animals/poule/S/03.png",
+          "assets/exploration/actors/animals/poule/S/04.png",
+          "assets/exploration/actors/animals/poule/S/05.png",
+          "assets/exploration/actors/animals/poule/S/06.png"
+        ],
+        "SW": [
+          "assets/exploration/actors/animals/poule/SW/01.png",
+          "assets/exploration/actors/animals/poule/SW/02.png",
+          "assets/exploration/actors/animals/poule/SW/03.png",
+          "assets/exploration/actors/animals/poule/SW/04.png",
+          "assets/exploration/actors/animals/poule/SW/05.png"
+        ],
+        "W": [
+          "assets/exploration/actors/animals/poule/W/01.png",
+          "assets/exploration/actors/animals/poule/W/02.png",
+          "assets/exploration/actors/animals/poule/W/03.png",
+          "assets/exploration/actors/animals/poule/W/04.png",
+          "assets/exploration/actors/animals/poule/W/05.png",
+          "assets/exploration/actors/animals/poule/W/06.png"
+        ],
+        "NW": [
+          "assets/exploration/actors/animals/poule/NW/01.png",
+          "assets/exploration/actors/animals/poule/NW/02.png",
+          "assets/exploration/actors/animals/poule/NW/03.png",
+          "assets/exploration/actors/animals/poule/NW/04.png",
+          "assets/exploration/actors/animals/poule/NW/05.png",
+          "assets/exploration/actors/animals/poule/NW/06.png"
+        ]
+      },
+      "hashes": {
+        "assets/exploration/actors/animals/poule/N/01.png": "143cac8328f9d4dda12b5958440e735a643d2c65577c96eb0d6bb0e55257c0f4",
+        "assets/exploration/actors/animals/poule/N/02.png": "7a848c6f7a5bab0a12e67d7ab96d5c2faa25e376eb8a23c131ed2b8f4cb126bb",
+        "assets/exploration/actors/animals/poule/N/03.png": "e025845b7599f8c8c636ae1e3a7a64836228220f32f5da9aa6832a9814e7015e",
+        "assets/exploration/actors/animals/poule/N/04.png": "261a6c25fe7f581e538658524da6302642fad4ed797244084ba9543b123788dd",
+        "assets/exploration/actors/animals/poule/N/05.png": "6a830440f60b180086913cef756e80df1943d348e9e97d0f9f92ed2cce49648d",
+        "assets/exploration/actors/animals/poule/N/06.png": "acee83589432c51d36d1bd85c3f640708efd32424ffd104527e1328ae8210603",
+        "assets/exploration/actors/animals/poule/NE/01.png": "92ff80a26721b207524c3518a8f05d3307b74780f941766ee803c0ac2efe78e0",
+        "assets/exploration/actors/animals/poule/NE/02.png": "e8cb0fb20e4020b99ec3152110533b9f080b6f91914980c0102f3cd91cd412de",
+        "assets/exploration/actors/animals/poule/NE/03.png": "483da9d2602d9908b5e1bbb61d03b25b739aa62e3afb679e180cd87dc0b36e13",
+        "assets/exploration/actors/animals/poule/NE/04.png": "06fec317394a5b7fe8fa7ad2250cff4c664908207bcc441929797b8594654587",
+        "assets/exploration/actors/animals/poule/NE/05.png": "3a9ab17cbe1e0e310df8aea8d897c19e947270298a9587a5146ab331b055d78e",
+        "assets/exploration/actors/animals/poule/NE/06.png": "c15fe4c88aa50590d03336c30116b452cbec1f4e3a309d107e3cefa049e40f30",
+        "assets/exploration/actors/animals/poule/E/01.png": "17f1233c20f2cded1394b942ef69e6ecb50b98b5c03d71ab2c7a390de3dec596",
+        "assets/exploration/actors/animals/poule/E/02.png": "d62842b7a1c5cccc14b995cc0786a6fd6bed062e535a947a213deab923ba9286",
+        "assets/exploration/actors/animals/poule/E/03.png": "eee5143da80607f5ea4015b02c7d5e84424eb90d35ecbdac56d053610c949b64",
+        "assets/exploration/actors/animals/poule/E/04.png": "589b465a9772b797c8feb1bde9c65fef05328b9e50dc5d5d0d29a8eedcae899d",
+        "assets/exploration/actors/animals/poule/E/05.png": "0ba81f4b56a1d07f7d0c8488a48f3cc99ca5934c657d7e5e2ff0aaa85dbb6b13",
+        "assets/exploration/actors/animals/poule/E/06.png": "3e7af5d071cfd9458e769c374395e245a53b773689f0ba16222ad8bda91c69c0",
+        "assets/exploration/actors/animals/poule/SE/01.png": "4adee721a44cf9509728235b12e746a6f886b54db35203145e5dd626fb605bf5",
+        "assets/exploration/actors/animals/poule/SE/02.png": "d8653fb91906d5fa418ec82ff64d7ff6ccedc334bb6ea1dca91b72a01acf6d43",
+        "assets/exploration/actors/animals/poule/SE/03.png": "d269b60142b1f7848e4660c4bfad86246ab7cf6b34343a8b6be0066fd4349eb1",
+        "assets/exploration/actors/animals/poule/SE/04.png": "807dc954415c97d3e4de7a6832f98e29c53436c785d8a2cd91e9123f75f961bd",
+        "assets/exploration/actors/animals/poule/SE/05.png": "e72368e19b93dc338fe00b83339eaf209139dd33864a96d79d40e588dfb79c63",
+        "assets/exploration/actors/animals/poule/S/01.png": "c2e5d5b1b217bfb29226e47c4545e0ec3d8fe410c36c4a395391e81ff1fb4aca",
+        "assets/exploration/actors/animals/poule/S/02.png": "bbb06275631fc6253a1cd3e274ea1f7a0d15efe1d03e82d2c6e0fbfd96c536e9",
+        "assets/exploration/actors/animals/poule/S/03.png": "480adafc625e0b187cce74a8ccbbbb7aee1e68bb7cca84d260d324dbc475b6fb",
+        "assets/exploration/actors/animals/poule/S/04.png": "21e8e811ce76f92597f60a9e86e973c1cdf6a57da23ff0d4accd8154aee79fc9",
+        "assets/exploration/actors/animals/poule/S/05.png": "f8fad8b6d62a5ef17d54bbc08a47ae5bbba8125de731aa4d4f7f5950fcd6f8a9",
+        "assets/exploration/actors/animals/poule/S/06.png": "d59d971fa309a7e485ddeafc7a6d07b290899cb7f24af3bc55d2b1f35f97f5cb",
+        "assets/exploration/actors/animals/poule/SW/01.png": "ce862e9b94090b36cf054ee7b47855d96aec7cd6805b18c4e5963f946570d888",
+        "assets/exploration/actors/animals/poule/SW/02.png": "e1aee9942221f3ebff9d3f3213b6a5383caa073e7ffcf142c53c380d9afd378d",
+        "assets/exploration/actors/animals/poule/SW/03.png": "605efcd3c721d56c4273dd7fae2be3acb547763a245060b6e558819e820b6ad4",
+        "assets/exploration/actors/animals/poule/SW/04.png": "b59f2c502300662a89a85679bd35bd4ef4f0d2936608cbc303ed435343242158",
+        "assets/exploration/actors/animals/poule/SW/05.png": "d3e61bc90953de2fd263c736782d4cb33fd5e0217d4a294c735473a6f6df9320",
+        "assets/exploration/actors/animals/poule/W/01.png": "ba61b75f8c5f457b7fc34c8a40b861dfbc6fdfe06c83c61ddec60758bf1047e6",
+        "assets/exploration/actors/animals/poule/W/02.png": "dcb32bf13d76f7feac91ac77b1f39c16b5cd9c54f740a15f9b2982d019e10ed3",
+        "assets/exploration/actors/animals/poule/W/03.png": "6c9f281571647bc0de462e62ddcf9e6a869dc20d327cbd1f754fecc741555e22",
+        "assets/exploration/actors/animals/poule/W/04.png": "5b2182aa6ae7039a23ddac4728c4d9a7d30908f4db3c2f2b72fa7af5ed4b0a38",
+        "assets/exploration/actors/animals/poule/W/05.png": "e11037741265a845752ed686923426c66d7f369bc6fdf5a712dfb7f7f00b574a",
+        "assets/exploration/actors/animals/poule/W/06.png": "36d73482e566c0e55bba1b2711c2d511dbf56dd526ece36cb6f84099d170aefe",
+        "assets/exploration/actors/animals/poule/NW/01.png": "36a0b5a47254ae0b6f602ddf64c3ef5106aeb37420598f90b7c13fac96d6f5e1",
+        "assets/exploration/actors/animals/poule/NW/02.png": "a93ef75e2bbdb0adac3589e3baface3827decb54d7cfe1957091ba608305ac35",
+        "assets/exploration/actors/animals/poule/NW/03.png": "a1b94aa7f8a4953c6e9915b40183781deade8f7f8c3e12c6ea677e4a6b9369d4",
+        "assets/exploration/actors/animals/poule/NW/04.png": "221720ac14d9b6fb098474fe0e2f5d162ba57090f8cda3fd5b4cb78b6f6a7e95",
+        "assets/exploration/actors/animals/poule/NW/05.png": "d4ffc2cbae637d14fec18ba500981f02ca18f738937d7c7c6e06691839befb2a",
+        "assets/exploration/actors/animals/poule/NW/06.png": "1960ef86f23d221f6244f29ea082157d3ece8b9005ddb91fb6d927083c8b569a"
+      },
+      "source": {
+        "url": "https://raw.githubusercontent.com/slyen4425-cloud/GenSrpg_labo_combat_dynamique/547b7ffe62966f3f86cb6e17c4558b5e5b8fe1a9/atelier-animations/styles/volatile/GensRPG_reference_volatile_poule.zip",
+        "sha256": "d1d1995d1a7b9a89e4a1aee24a620c1bd72993016f31d8f7e033258b5abb4a60",
+        "approval": "2026-12-04"
+      }
+    }
+  ]
+}

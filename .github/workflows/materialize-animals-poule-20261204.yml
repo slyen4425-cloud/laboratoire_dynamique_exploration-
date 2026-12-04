@@ -1,0 +1,49 @@
+name: Materialise approved Poule PNJ assets
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'assets/exploration/actors/animals/**'
+      - 'src/actors/**'
+      - 'npc-editor.html'
+      - 'tests/official-animal-presets-v1.test.js'
+      - 'scripts/smoke-npc-editor-browser.mjs'
+      - 'scripts/materialize-official-animal-poule-20261204.py'
+      - '.github/workflows/materialize-animals-poule-20261204.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'assets/exploration/actors/animals/**'
+      - 'src/actors/**'
+      - 'npc-editor.html'
+      - 'tests/official-animal-presets-v1.test.js'
+      - 'scripts/smoke-npc-editor-browser.mjs'
+      - 'scripts/materialize-official-animal-poule-20261204.py'
+      - '.github/workflows/materialize-animals-poule-20261204.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'Pillow>=11,<13'
+      - run: python scripts/materialize-official-animal-poule-20261204.py --verify-only
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/official-animal-presets-v1.test.js tests/npc-definition-editor-v1.test.js tests/npc-visual-library-v1.test.js tests/actor-animation-zip-import-v1.test.js tests/hero-visual-modes-v1.test.js
+      - name: Real editor with approved 46 PNG and native saved NPC
+        env:
+          NPC_ANIMAL_AUTHORING: '1'
+        run: node scripts/smoke-npc-editor-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: poule-npc-real-preview
+          path: artifacts/npc-editor-real-preview.png
+          if-no-files-found: warn

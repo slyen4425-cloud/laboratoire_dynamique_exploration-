@@ -54,11 +54,11 @@ async function uncompress(input,expectedSize){
  * Supports ordinary stored/deflated ZIP archives, with strict size, CRC and path checks.
  * Returns real File objects: the existing Hero/NPC image validators remain authoritative.
  */
-export async function readActorAnimationZipV1(file,{exactFrames=6}={}){
+export async function readActorAnimationZipV1(file,{exactFrames=6,allowedFrames=[exactFrames]}={}){
  if(!(file instanceof Blob)||file.size<22||file.size>MAX_ZIP_BYTES||
     !/\.zip$/i.test(file.name??''))
   throw new RangeError('Choisis un ZIP valide de 64 Mo maximum');
- if(!Number.isInteger(exactFrames)||exactFrames<1||exactFrames>32)
+ if(!Array.isArray(allowedFrames)||!allowedFrames.length||allowedFrames.some(n=>!Number.isInteger(n)||n<1||n>32))
   throw new RangeError('Nombre de frames attendu invalide');
  const raw=new Uint8Array(await file.arrayBuffer()),view=new DataView(raw.buffer);
  let end=-1;
@@ -94,8 +94,8 @@ export async function readActorAnimationZipV1(file,{exactFrames=6}={}){
   entries.push({name,flags,method,crc,packed,unpacked,localOffset});
  }
  if(cursor!==centralOffset+centralSize)throw new Error('Catalogue ZIP incomplet');
- if(entries.length!==exactFrames)
-  throw new RangeError('Il faut exactement '+exactFrames+' images PNG/WebP par animation (ZIP : '+entries.length+')');
+ if(!allowedFrames.includes(entries.length))
+  throw new RangeError('Il faut exactement '+allowedFrames.join(' ou ')+' images PNG/WebP par animation (ZIP : '+entries.length+')');
  entries.sort((a,b)=>a.name.localeCompare(b.name,'fr',{numeric:true,sensitivity:'base'}));
  const files=[];
  for(const entry of entries){

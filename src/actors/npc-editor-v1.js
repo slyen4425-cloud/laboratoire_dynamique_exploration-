@@ -4,7 +4,7 @@ import {createUserNpcDefinitionV1,createUserNpcAssetResolverV1,
  exportUserNpcBundleV1,importUserNpcBundleV1,mintUserNpcIdV1} from './user-npc-definition-v1.js';
 import {createUserNpcStoreV1} from '../storage/user-npc-store-v1.js';
 import {mountNpcVisualLibraryV1} from './npc-visual-library-v1.js';
-import {MAP_ACTOR_COMPASS_DIRECTIONS_V1} from './map-actor-visual-model.js';
+import {MAP_ACTOR_COMPASS_DIRECTIONS_V1,NPC_DIRECTIONAL_FRAME_COUNTS_V1} from './map-actor-visual-model.js';
 import {readActorAnimationZipV1} from './actor-animation-zip-import-v1.js';
 import {createImageAssetLoader} from '../assets/image-asset-loader.js';
 import {createMapActorVisualPreparer} from '../assets/map-actor-visual-preparer.js';
@@ -20,7 +20,7 @@ const wildBehaviorControls=mountNpcWildBehaviorControlsV1($('npc-wild-behavior')
 const canvas=$('npc-canvas'),ctx=canvas.getContext('2d');
 let selected=null,preview=null,epoch=0,disposed=false;
 let previewMoving=false,previewDirection='S',busy=false,dirty=false;
-let chosenLibraryImage=null;
+let chosenLibraryImage=null,chosenLibraryDirections=null;
 let portraitUrl=null,galleryUrls=[];
 let officialCreatures=Object.freeze([]),rewardChoices=Object.freeze([]);
 let trainerRosterDraft=[],rewardItemsDraft=[],merchantIdDraft='',wildCreatureDraft=null;
@@ -51,7 +51,7 @@ function syncMode(){
 }
 for(const dir of MAP_ACTOR_COMPASS_DIRECTIONS_V1){
  const label=document.createElement('label');
- label.textContent=dir+' · 6 images ordonnées';
+ label.textContent=dir+' · 5 ou 6 images ordonnées';
  const input=document.createElement('input');
  input.id='npc-dir-'+dir;input.type='file';input.multiple=true;
  input.accept='image/png,image/webp';
@@ -59,13 +59,13 @@ for(const dir of MAP_ACTOR_COMPASS_DIRECTIONS_V1){
  zip.id='npc-zip-'+dir;zip.type='file';zip.accept='.zip,application/zip';
  zip.setAttribute('aria-label','ZIP de la direction '+dir);
  const caption=document.createElement('small');
- caption.textContent='Ou ZIP : 6 images PNG/WebP numérotées';
+ caption.textContent='Ou ZIP : 5 ou 6 images PNG/WebP numérotées';
  const status=document.createElement('output');status.id='npc-zip-status-'+dir;
  zip.addEventListener('change',()=>{
   markDirty();
   if(!zip.files[0]){status.textContent='';return;}
   input.value='';
-  readActorAnimationZipV1(zip.files[0]).then(frames=>{
+  readActorAnimationZipV1(zip.files[0],{allowedFrames:NPC_DIRECTIONAL_FRAME_COUNTS_V1}).then(frames=>{
    if(zip.files[0])status.textContent=frames.length+' images vérifiées · '+dir;
   }).catch(error=>{status.textContent=error.message;notify(error.message,true);});
  });
@@ -433,7 +433,7 @@ $('npc-reward-reload').addEventListener('click',()=>requestNativeCatalog('reward
 
 
 function clearInputs(){
- chosenLibraryImage=null;
+ chosenLibraryImage=null;chosenLibraryDirections=null;
  for(const id of ['npc-image','npc-portrait','npc-idle','npc-walk',
   ...MAP_ACTOR_COMPASS_DIRECTIONS_V1.map(d=>'npc-dir-'+d),
   ...MAP_ACTOR_COMPASS_DIRECTIONS_V1.map(d=>'npc-zip-'+d)])$(id).value='';
@@ -508,11 +508,11 @@ async function draftFromForm({newId=false}={}){
   MAP_ACTOR_COMPASS_DIRECTIONS_V1.map(async d=>{
    const files=[...$('npc-dir-'+d).files];
    const archive=$('npc-zip-'+d).files[0];
-   if(archive)return [d,await Promise.all((await readActorAnimationZipV1(archive)).map(uploaded))];
-   if(files.length&&files.length!==6)
-    throw new RangeError(d+' : exactement 6 images par direction');
+   if(archive)return [d,await Promise.all((await readActorAnimationZipV1(archive,{allowedFrames:NPC_DIRECTIONAL_FRAME_COUNTS_V1})).map(uploaded))];
+   if(files.length&&!NPC_DIRECTIONAL_FRAME_COUNTS_V1.includes(files.length))
+    throw new RangeError(d+' : exactement 5 ou 6 images par direction');
    return [d,files.length?await Promise.all(files.map(uploaded)):
-    prev?.animation.mode==='directions'?prev.animation.directions[d].map(oldAsset):[]];
+    chosenLibraryDirections?.[d]??(prev?.animation.mode==='directions'?prev.animation.directions[d].map(oldAsset):[])];
   }))):null;
  const base=mode==='directions'?dirs.S[0]:
   await uploaded($('npc-image').files[0])||
@@ -538,7 +538,8 @@ async function draftFromForm({newId=false}={}){
   ...(role==='wild'&&wildCreatureDraft?{wildCreature:{...wildCreatureDraft}}:{})
  };
  const shadow={...(prev?.shadow??{}),enabled:$('npc-shadow').value==='yes'};
- const motion={...(prev?.motion??{}),idleAmplitude:number('npc-idle-amplitude')};
+ const motion={...(prev?.motion??{}),idleAmplitude:number('npc-idle-amplitude'),
+  ...(chosenLibraryDirections&&mode==='directions'?{walkAmplitude:0}:{})};
  return createUserNpcDefinitionV1({
   id,name:$('npc-name').value,role:$('npc-role').value,base,portrait,mode,
   idle:mode==='frames'?await listFrames('npc-idle',prev?.animation.mode==='frames'?prev.animation.idle:[]):[],
@@ -652,16 +653,30 @@ async function run(fn){
 mountNpcVisualLibraryV1({
  root:$('npc-visual-library'),npcStore:store,
  onChoose:async (file,source)=>{
-  chosenLibraryImage=file;
+  let loadedDirections=null;
+  if(source.directions){
+   loadedDirections={};
+   for(const d of MAP_ACTOR_COMPASS_DIRECTIONS_V1)
+    loadedDirections[d]=await Promise.all(source.directions[d].map(uploaded));
+  }
+  chosenLibraryImage=file;chosenLibraryDirections=loadedDirections;
   $('npc-image').value='';
-  $('npc-mode').value='image';
+  if(loadedDirections){
+   for(const d of MAP_ACTOR_COMPASS_DIRECTIONS_V1){
+    $('npc-dir-'+d).value='';$('npc-zip-'+d).value='';
+    $('npc-zip-status-'+d).textContent=loadedDirections[d].length+' images du modèle officiel';
+   }
+   $('npc-mode').value='directions';$('npc-fps').value=String(source.fps);
+   $('npc-idle-amplitude').value='0';
+   if(!selected)$('npc-height').value=String(source.targetHeight);
+  }else $('npc-mode').value='image';
   if(!$('npc-name').value.trim())$('npc-name').value=source.name;
   syncMode();markDirty();
   await showPreview(await draftFromForm());
  }
 });
 $('npc-image').addEventListener('change',()=>{
- if($('npc-image').files.length)chosenLibraryImage=null;
+ if($('npc-image').files.length){chosenLibraryImage=null;chosenLibraryDirections=null;}
 });
 $('npc-saved').addEventListener('change',()=>run(()=>refresh($('npc-saved').value)));
 $('npc-new').addEventListener('click',()=>run(()=>refresh()));

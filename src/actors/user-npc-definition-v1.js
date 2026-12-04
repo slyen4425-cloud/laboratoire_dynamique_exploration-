@@ -68,7 +68,7 @@ export function createUserNpcDefinitionV1({
  const walks=mode==='frames'?frames(walk,basic,'Marche',{required:true}):[];
  const directional=mode==='directions'?Object.fromEntries(
   MAP_ACTOR_COMPASS_DIRECTIONS_V1.map(dir=>[dir,frames(directions?.[dir],
-   basic,dir,{required:true,exact:6})])):{};
+   basic,dir,{required:true})])):{};
  const assets=[{id:id+'.base',...basic},
   ...(face?[{id:id+'.portrait',...face}]:[]),
   ...idles.map((a,i)=>({id:id+'.idle.'+i,...a})),

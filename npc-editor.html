@@ -125,11 +125,12 @@ details{border:1px solid #466c62;padding:10px;border-radius:9px}
 </details>
 <details id="npc-visual-library" class="wide">
 <summary>🖼 Bibliothèque de visuels · Créatures / Héros / PNJ</summary>
-<p class="hint">Choisis une apparence existante. Le modèle original ne sera pas modifié : ton PNJ garde son nom, son rôle, ses dialogues et ses récompenses. L'image choisie est une image fixe ; pour des animations complètes, utilise l'import directionnel.</p>
+<p class="hint">Choisis une apparence existante. Le modèle original ne sera pas modifié : ton PNJ garde son nom, son rôle, ses dialogues et ses récompenses. Les animaux officiels chargent directement leurs animations dans les huit directions ; les autres visuels restent des images fixes.</p>
 <div class="npc-visual-tabs" role="tablist" aria-label="Origine des visuels">
 <button type="button" data-npc-visual-tab="creature" role="tab" aria-selected="true">Créatures</button>
 <button type="button" data-npc-visual-tab="hero" role="tab" aria-selected="false">Héros officiels</button>
 <button type="button" data-npc-visual-tab="personalHero" role="tab" aria-selected="false">Héros personnels</button>
+<button type="button" data-npc-visual-tab="animal" role="tab" aria-selected="false">Animaux</button>
 <button type="button" data-npc-visual-tab="npc" role="tab" aria-selected="false">PNJ</button>
 </div>
 <div class="fields">
@@ -143,7 +144,7 @@ details{border:1px solid #466c62;padding:10px;border-radius:9px}
 <label class="wide">Portrait indépendant PNG / WebP <input id="npc-portrait" type="file" accept="image/png,image/webp">
 <img id="npc-portrait-preview" hidden alt="Portrait du PNJ"></label>
 <label>Animation <select id="npc-mode"><option value="image">Image fixe</option>
-<option value="frames">Repos et marche animés</option><option value="directions">8 directions, 6 frames chacune</option></select></label>
+<option value="frames">Repos et marche animés</option><option value="directions">8 directions, 5 ou 6 frames chacune</option></select></label>
 <label id="npc-fps-label">Images/seconde <input id="npc-fps" type="number" min="1" max="30" value="16"></label>
 <label>Orientation d'origine <select id="npc-facing"><option value="1">Droite</option><option value="-1">Gauche</option></select></label>
 <label>Symétrie automatique <select id="npc-mirror"><option value="yes">Activée</option><option value="no">Désactivée</option></select></label>
@@ -155,7 +156,7 @@ details{border:1px solid #466c62;padding:10px;border-radius:9px}
 <input type="file" multiple accept="image/png,image/webp" id="npc-idle"></label>
 <label id="npc-walk-label" class="wide">Marche (1 à 32 frames)
 <input type="file" multiple accept="image/png,image/webp" id="npc-walk"></label>
-<div id="npc-direction-inputs" class="wide" hidden><p class="hint">8 directions : un ZIP de 6 PNG/WebP numérotés par direction, ou les 6 images directement. Une direction importée ne remplace pas les autres. Tous les canevas doivent avoir la même taille.</p><div id="npc-direction-files"></div></div>
+<div id="npc-direction-inputs" class="wide" hidden><p class="hint">8 directions : un ZIP de 5 ou 6 PNG/WebP numérotés par direction, ou les images directement. Une direction importée ne remplace pas les autres. Tous les canevas doivent avoir la même taille.</p><div id="npc-direction-files"></div></div>
 </div></details>
 </div>
 <p id="npc-editor-hint" class="hint">Les équipes, objets et boutiques ne sont que des références aux catalogues officiels. Le combat et les récompenses restent gérés par Monster Capture. Les scénarios avancés adversaire/boss ne sont pas encore actifs.</p>
