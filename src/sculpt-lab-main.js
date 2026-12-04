@@ -305,7 +305,7 @@ function gameplayPlacedActors(){
   const actors=npcActorsWithDefinitions();
   return navigationTesting?npcWanderRuntime.project(actors):actors;
 }
-let actorSelectedId=null,npcRouteDraft=null,npcRouteGesture=null;
+let actorSelectedId=null,npcRouteDraft=null,npcRouteGesture=null,actorDrag=null;
 let captureActorProvider=null,captureActorRenderer=null,captureActorImageLoader=null;
 let captureActorPreparer=null,npcMediaResolver=null;
 const authoredNpcStore=createUserNpcStoreV1();
@@ -2180,9 +2180,11 @@ function pickNavigationCell(event){
   }
   return screenToCell(event);
 }
-function screenToCell(event,{objectSurface=false}={}){
+function screenToCell(event,options={}){
+  return sculptWorldPointToCell(screenToWorldPoint(event),options);
+}
+function sculptWorldPointToCell({x,y},{objectSurface=false}={}){
   // Exact inverse of the same affine camera used to draw terrain/preview.
-  const {x,y}=screenToWorldPoint(event);
   const col=Math.floor(x/SCULPT_TILE.width);
   if(col<0||col>=terrain.width)return null;
   const area=sculptInteriors.find(e=>e.area.id===activeInteriorId)?.area;
@@ -2648,6 +2650,31 @@ function begin(event){
     interiorWallStart=first;interiorWallPreview=point;
     updateInteriorWallControls();scheduleDraw();return;
   }
+  if(objectEditing&&actorSubmode){
+    const at=screenToWorldPoint(event);
+    // Hit the displayed anchor, including the native height projection.
+    const hit=actorAtProjectedPoint(at);
+    const action=$('actor-action').value;
+    if(hit||action!=='place'){
+      if(actorDrag)return;
+      event.preventDefault();canvas.setPointerCapture(event.pointerId);
+      if(action==='remove'){
+        if(hit)removeActorFromActiveMap(hit.id);
+        else status('Aucun acteur sous le doigt');
+        return;
+      }
+      actorSelectedId=hit?.id??null;
+      $('actor-action').value='select';
+      syncActorSelectedControls();scheduleDraw();
+      if(hit){
+        actorDrag={pointerId:event.pointerId,id:hit.id,start:at,
+          origin:actorProjectedAnchor(hit),client:{x:event.clientX,y:event.clientY},
+          before:placedActors,preview:null,active:false};
+        status('Acteur sélectionné : glisse pour le déplacer, touche pour sa fiche');
+      }else status('Aucun acteur sous le doigt');
+      return;
+    }
+  }
   if(objectEditing&&!actorSubmode&&$('object-action').value!=='place'){
     // Aim at what the finger SEES: elevated, rotated visible object artwork.
     // A touch never needs to hit the invisible ground cell/center.
@@ -2714,6 +2741,24 @@ function begin(event){
   stroke(event);
 }
 function stroke(event){
+  if(actorDrag){
+    const drag=actorDrag;
+    if(drag.pointerId!==event.pointerId)return;
+    if(event.pointerType==='mouse'&&event.buttons===0)return;
+    if(!drag.active&&Math.hypot(event.clientX-drag.client.x,event.clientY-drag.client.y)<4)return;
+    drag.active=true;
+    const p=screenToWorldPoint(event);
+    const anchor={x:drag.origin.x+p.x-drag.start.x,y:drag.origin.y+p.y-drag.start.y};
+    const cell=sculptWorldPointToCell({x:anchor.x,y:anchor.y-3});
+    if(!cell)return;
+    const w=SCULPT_TILE.width,h=SCULPT_TILE.height;
+    const x=Math.max(cell.x*w,Math.min((cell.x+1)*w-.001,anchor.x));
+    const y=Math.max(cell.y*h,Math.min((cell.y+1)*h-.001,anchor.y-3+sculptHeightAt(terrain,cell.x,cell.y)*SCULPT_TILE.rise));
+    const area=currentInteriorAreaForActorDrag();
+    if(area&&!pointInWorldAreaBoundary(area,x,y))return;
+    drag.preview=updateSculptPreviewActor(drag.before,drag.id,{x,y});
+    canvas.classList.add('object-dragging');scheduleDraw();return;
+  }
   if(npcRouteGesture?.id===event.pointerId){
     const point=npcRoutePoint(event);
     if(point&&
@@ -2967,6 +3012,25 @@ function stroke(event){
   scheduleDraw();
 }
 function stop(event){
+  if(actorDrag){
+    const drag=actorDrag;
+    if(drag.pointerId!==event.pointerId)return;
+    actorDrag=null;canvas.classList.remove('object-dragging');
+    const cancelled=event.type==='pointercancel'||event.type==='lostpointercapture';
+    if(cancelled){scheduleDraw();status('Déplacement du PNJ annulé');return;}
+    if(drag.before!==placedActors){scheduleDraw();return;}
+    if(drag.active){
+      const a=drag.before.find(p=>p.id===drag.id),b=drag.preview?.find(p=>p.id===drag.id);
+      if(a&&b&&(a.x!==b.x||a.y!==b.y)){
+        actorCommit(drag.preview);status('Acteur déplacé · Annuler disponible');
+      }else scheduleDraw();
+    }else{
+      const selected=npcSelectedActor();
+      if(selected&&!selected.actorDefinitionId.startsWith('npc.user.'))openNpcAuthoringDialog();
+      scheduleDraw();
+    }
+    return;
+  }
   if(npcRouteGesture?.id===event.pointerId){
     npcRouteGesture=null;if(canvas.hasPointerCapture(event.pointerId))canvas.releasePointerCapture(event.pointerId);
     return;
@@ -4363,7 +4427,8 @@ window.__sculptNavProbe=()=>Object.freeze({
    dimensions and collision semantics. Sculpt remains geometry-only. */
 function drawPlacedActors(maxY=Infinity,minY=-Infinity){
   if(!captureActorProvider||!captureActorRenderer||!placedActors.length)return;
-  const renderActors=gameplayPlacedActors().filter(p=>p.y<maxY&&p.y>=minY)
+  const source=!navigationTesting&&actorDrag?.preview?actorDrag.preview:gameplayPlacedActors();
+  const renderActors=source.filter(p=>p.y<maxY&&p.y>=minY)
     .map(p=>{
       const view=createPlacedMapActorView(p,captureActorProvider.resolveDefinition);
       return view?{...view,moving:p.moving===true}:null;
@@ -5112,6 +5177,7 @@ async function loadCaptureActorCatalog(){
      !captureActorProvider?.resolveDefinition(actor.actorDefinitionId)&&
      provider.resolveDefinition(actor.actorDefinitionId));
    captureActorProvider=provider;
+   refreshActorMapList();
    captureActorRenderer=createMapActorRenderer({preparedVisuals:newPreparer});
    captureActorImageLoader=newLoader;
    captureActorPreparer=newPreparer;
@@ -5671,6 +5737,7 @@ async function loadNpcOfficialCreatureChoices(){
 }
 function syncActorSelectedControls(){
   const selected=npcSelectedActor();
+  refreshActorMapList();
   syncNpcRoute(selected);
   $('actor-selected').textContent=selected?
     'PNJ sélectionné : '+(selected.npc?.name||
@@ -5703,6 +5770,48 @@ function syncActorSelectedControls(){
   $('actor-scale-value').textContent=$('actor-scale').value+' %';
   npcRoleEditorRefresh();
 }
+function actorProjectedAnchor(actor){
+  return {x:actor.x,y:actor.y-sculptHeightAt(terrain,Math.floor(actor.x/SCULPT_TILE.width),
+    Math.floor(actor.y/SCULPT_TILE.height))*SCULPT_TILE.rise+3};
+}
+function actorAtProjectedPoint(point){
+  if(!Number.isFinite(point.x)||!Number.isFinite(point.y))return null;
+  const projected=placedActors.map(actor=>({...actor,...actorProjectedAnchor(actor)}));
+  const hit=findSculptPreviewActorNear(projected,point.x,point.y);
+  return placedActors.find(actor=>actor.id===hit?.id)??null;
+}
+function currentInteriorAreaForActorDrag(){
+  return activeInteriorId||sculptWorldCurrentInterior()?currentInteriorArea():null;
+}
+function removeActorFromActiveMap(id){
+  if(!placedActors.some(actor=>actor.id===id))return;
+  if(actorSelectedId===id){actorSelectedId=null;closeNpcAuthoringDialog();}
+  if(actorCommit(Object.freeze(placedActors.filter(actor=>actor.id!==id))))
+    status('Acteur retiré de cette carte · bibliothèque conservée · Annuler disponible');
+}
+function refreshActorMapList(){
+  const picker=$('actor-map-list');if(!picker)return;
+  const groups=new Map();
+  const labels={dialogue:'Dialogue',quest:'Quête',trainer:'Dresseur',wild:'Monstre errant',merchant:'Marchand',other:'Autres acteurs'};
+  for(const actor of placedActors){
+    const def=captureActorProvider?.resolveDefinition(actor.actorDefinitionId);
+    const npc=actor.npc??def?.npc;
+    const role=Object.hasOwn(labels,npc?.kind)?npc.kind:'other';
+    if(!groups.has(role))groups.set(role,[]);
+    groups.get(role).push({actor,name:npc?.name||def?.displayName||actor.actorDefinitionId});
+  }
+  picker.replaceChildren(new Option('Choisir un acteur de cette carte…',''));
+  for(const [role,label] of Object.entries(labels)){
+    const entries=groups.get(role);if(!entries?.length)continue;
+    const group=document.createElement('optgroup');group.label=label;
+    entries.sort((a,b)=>a.name.localeCompare(b.name,'fr')).forEach(({actor,name})=>
+      group.append(new Option(name+' · '+Math.round(actor.x)+', '+Math.round(actor.y),actor.id)));
+    picker.append(group);
+  }
+  picker.value=placedActors.some(actor=>actor.id===actorSelectedId)?actorSelectedId:'';
+  picker.disabled=!placedActors.length;
+  $('actor-map-remove').disabled=!picker.value;
+}
 function editSelectedActor(patch){
   if(!actorSelectedId||$('actor-action').value!=='select')return;
   if(actorCommit(updateSculptPreviewActor(placedActors,actorSelectedId,patch)))
@@ -5710,6 +5819,7 @@ function editSelectedActor(patch){
 }
 function updateActorCount(){
   $('actor-count').textContent=placedActors.length+' acteur(s) placés';
+  refreshActorMapList();
   $('actor-undo').disabled=!actorHistory.length;
   $('actor-redo').disabled=!actorRedo.length;
   scheduleDraw();
@@ -5722,6 +5832,7 @@ function actorCommit(next){
   return true;
 }
 function setActorSubmode(active){
+  actorDrag=null;canvas.classList.remove('object-dragging');
   actorSubmode=!!active;
   if(!actorSubmode){closeNpcAuthoringDialog();actorSelectedId=null;syncNpcRoute(null);}
   $('object-controls').hidden=actorSubmode;
@@ -5837,7 +5948,15 @@ $('npc-team-copy')?.addEventListener('click',()=>{
     creatureId:slot.creatureId,level:slot.level
   }))});
 });
+$('actor-map-list')?.addEventListener('change',()=>{
+  actorSelectedId=placedActors.find(actor=>actor.id===$('actor-map-list').value)?.id??null;
+  $('actor-action').value='select';syncActorSelectedControls();scheduleDraw();
+});
+$('actor-map-remove')?.addEventListener('click',()=>{
+  if(actorSelectedId)removeActorFromActiveMap(actorSelectedId);
+});
 $('actor-action').addEventListener('change',()=>{
+  actorDrag=null;canvas.classList.remove('object-dragging');
   if($('actor-action').value!=='select')actorSelectedId=null;
   syncActorSelectedControls();scheduleDraw();
 });
@@ -5885,6 +6004,7 @@ loadNpcOfficialCreatureChoices();
 $('npc-catalog-retry')?.addEventListener('click',()=>{void loadNpcOfficialCreatureChoices();});
 requestNpcRewardCatalog();
 function setObjectEditing(active,{waypoints=false}={}){
+  if(!active||waypoints){actorDrag=null;canvas.classList.remove('object-dragging');}
   if(active&&navigationMaskEditing)setNavigationMaskEditing(null);
   if(active&&sculptSettingsPanel)sculptSettingsPanel.open=false;
   if(active&&interiorConnectorMode)setInteriorConnectorMode(false);
@@ -6757,7 +6877,8 @@ function mountSculptArea(snapshot,{preserveSharedLighting=false}={}){
   if($('scenery-fringe-toggle'))$('scenery-fringe-toggle').checked=false;
   history=[];redoHistory=[];objectHistory=[];objectRedo=[];
   actorHistory=[];actorRedo=[];surfaceHistory=[];surfaceRedo=[];
-  objectSelectedId=null;actorSelectedId=null;
+  objectSelectedId=null;actorSelectedId=null;actorDrag=null;
+  canvas.classList.remove('object-dragging');
   rampStart=null;rampEnd=null;rampGesture=null;hoverCell=null;precisionCell=null;
   navTerrainCache=null;navBridgePlacements=null;navStairProjection=null;
   exampleRoadEnabled=false;$('show-road').checked=false;$('show-road').disabled=true;
