@@ -275,15 +275,6 @@ body.sculpt-immersive #sphere-profile-wrap{background:#193b43eb;box-shadow:inset
  border-radius:7px;background:#204a48;color:#e4fff3}
 
 #object-stair-path[hidden]{display:none!important}
-#object-passage-profile dialog[data-passage="dialog"]{box-sizing:border-box;width:min(940px,94vw);max-width:94vw;max-height:92dvh;overflow:auto;background:#142b31;color:#f0fffa;border:1px solid #7bbdad;border-radius:12px;padding:12px;font-size:clamp(.82rem,1.5vw,1rem);z-index:100}
-#object-passage-profile dialog[data-passage="dialog"]::backdrop{background:#07171bd9}
-#object-passage-profile dialog[data-passage="dialog"][hidden]{display:none!important}
-#object-passage-profile dialog[data-passage="dialog"] canvas[data-passage="canvas"]{display:block;width:auto!important;max-width:100%;height:auto;max-height:56dvh;aspect-ratio:640/420;object-fit:contain;margin:6px auto}
-#object-passage-profile dialog[data-passage="dialog"] button{min-height:40px;margin:3px}
-#object-passage-profile dialog[data-passage="dialog"] select{min-height:40px}
-#object-passage-profile .passage-main-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;align-items:end}
-#object-passage-profile .passage-main-tools select{min-width:0}
-@media(max-width:540px) and (orientation:portrait){#object-passage-profile .passage-main-tools{grid-template-columns:1fr}}
 
 #object-stair-path{border:1px solid #559e88;border-radius:9px;padding:7px}
 #object-stair-path summary{font-size:.8rem;font-weight:750;cursor:pointer;min-height:34px}
@@ -1733,31 +1724,6 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
   <button type="button" id="object-interaction-save">Enregistrer l'interaction</button>
   <output id="object-interaction-status" role="status" aria-live="polite"></output>
  </details>
- <details id="object-passage-profile" hidden style="border:1px solid #559e88;border-radius:9px;padding:8px">
-  <summary>Passage / occlusion · <output data-passage="summary">Automatique</output></summary>
-  <p>Mode simple : comportement natif, échelle et profondeur habituelles. Mode avancé : personnaliser le passage de cette variante.</p>
-  <button type="button" data-passage="open">Éditer le passage sur l’image</button>
-  <button type="button" data-passage="reset">Rétablir le passage automatique</button>
-  <dialog data-passage="dialog" aria-label="Atelier de passage et occlusion" hidden>
-   <strong>Atelier de passage et occlusion</strong><div class="passage-main-tools">
-   <label>Calibration <select data-passage="mode"><option value="simple">Simple — A/B</option><option value="sections">Contour à points multiples</option></select></label>
-   <label>Pinceau <select data-passage="tool"><option value="walk">Vert — Passage autorisé</option><option value="block">Rouge — Blocage</option><option value="occlusion">Bleu — Masque devant le héros</option><option value="erase">Gomme</option><option value="a">Point A — entrée</option><option value="b">Point B — sortie</option><option value="points" disabled hidden>Déplacer / ajouter des points</option></select></label>
-   <label>Taille <input type="range" min="1" max="6" step="1" value="2" data-passage="brush"></label></div>
-   <canvas width="640" height="420" data-passage="canvas" style="width:100%;height:auto;touch-action:none;background:#142b31;border:1px solid #69958e"></canvas>
-   <label data-passage="simple-width">Largeur du passage sur l’image (%) <input type="range" min="5" max="100" step="1" value="35" data-passage="width"></label>
-   <small data-passage="point-help" hidden>Glisse les points jaunes. Touche un + sur un bord pour ajouter deux points. Reprends le pinceau vert, rouge ou bleu pour peindre.</small>
-   <div data-passage="point-tools" hidden><button type="button" data-passage="point-edit" aria-pressed="false">Modifier le contour</button><output data-passage="point-count"></output><button type="button" data-passage="remove-point">Supprimer la paire sélectionnée</button><button type="button" data-passage="expert-toggle" aria-expanded="false">Réglages experts</button></div>
-   <small data-passage="contour-warning" hidden style="color:#ff8794">Le contour se croise ou est trop étroit. Déplace un point jaune ou utilise Annuler.</small>
-   <div data-passage="section-controls" hidden><label>Section <select data-passage="section-index"></select></label><button type="button" data-passage="section-add">Insérer une section</button><button type="button" data-passage="section-remove">Supprimer la section</button><label>Position le long du passage (%) <input data-passage="section-position" type="number" min="0" max="100" step="1"></label><div data-passage="physical-controls" hidden><label><input type="checkbox" data-passage="physical-enable"> Adapter la largeur physique du pont</label><div data-passage="physical-settings" hidden><canvas data-passage="physical-preview" width="320" height="120" style="width:100%;height:auto;background:#142b31"></canvas><small>Vue du dessus : pointillés = ancien corridor, vert = nouveau tablier. Les extrémités restent fixes. 50 % = demi-largeur d'origine.</small><label>Bord G (%) <input data-passage="physical-left" type="number" min="-150" max="-5" step="5"></label><label>Bord D (%) <input data-passage="physical-right" type="number" min="5" max="150" step="5"></label></div></div><small>Réglages techniques facultatifs. Les rives et hauteurs restent natives.</small></div>
-   <label>Masquage <select data-passage="occlusion-mode"><option value="auto">Automatique (natif)</option><option value="painted">Personnalisé (bleu, même vide)</option></select></label>
-   <small>Les hauteurs réelles des rives ou des niveaux restent automatiques. Le rouge bloque sur le plan du support, même à son approche ; le vert limite le passage natif, sans créer de hauteur. Le bleu masque seulement les pixels du sprite.</small>
-   <div><button type="button" data-passage="undo">Annuler</button><button type="button" data-passage="redo">Rétablir</button><button type="button" data-passage="clear">Effacer les masques</button></div>
-   <button type="button" data-passage="save">Enregistrer sur cet objet</button><button type="button" data-passage="model-save" hidden>Enregistrer comme modèle</button><button type="button" data-passage="model-load" hidden>Charger le modèle</button><button type="button" data-passage="cancel">Fermer sans enregistrer</button>
-   <button type="button" data-passage="terrain-appuis" hidden>Appuis physiques sur la carte…</button>
-   <output data-passage="status" role="status" aria-live="polite"></output>
-  </dialog>
- </details>
- <details id="object-passage-model-library" style="border:1px solid #559e88;border-radius:9px;padding:8px"><summary>Calibrages des modèles · <output data-passage-model="count">Non chargé</output></summary><p>Les nouveaux objets utilisent le calibrage enregistré pour leur modèle. Les objets déjà posés ne changent que sur demande.</p><button type="button" data-passage-model="export">Exporter les calibrages</button><label>Importer les calibrages <input type="file" accept=".json,application/json" data-passage-model="import"></label><label><input type="checkbox" data-passage-model="replace"> Autoriser le remplacement des calibrages locaux en conflit</label><button type="button" data-passage-model="apply">Appliquer les modèles à cette carte</button><label><input type="checkbox" data-passage-model="replace-placed"> Remplacer aussi les réglages personnalisés des objets déjà posés</label><button type="button" data-passage-model="reload">Recharger les calibrages</button><output data-passage-model="status" role="status" aria-live="polite"></output></details>
  <div id="object-depth-wrap" hidden>
   <label for="object-depth-z">Profondeur Z (ordre visuel) <output id="object-depth-value">0</output></label>
   <input id="object-depth-z" type="range" min="-224" max="224" step="1" value="0">
@@ -2155,6 +2121,9 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
   </select></label>
   <label id="nav-zone-visibility" hidden><input type="checkbox" id="nav-zone-visible"> Afficher le tablier en jeu</label>
   <button id="nav-zone-allow" type="button">✅ Autoriser · peindre / tracer</button>
+  <button id="nav-zone-occlusion" type="button">🟦 Occlusion · masquer le héros dans la zone</button>
+  <button id="nav-zone-occlusion-erase" type="button">⌫ Gomme bleue · effacer l’occlusion</button>
+  <small>Le bleu masque seulement la partie du héros qui recouvre une case peinte ; ne modifie pas le passage ni la collision.</small>
   <button id="nav-zone-normal" type="button">⌫ Gomme — Normal · restaurer le passage naturel</button>
   <button id="nav-zone-allow-ramp" type="button">↗ Réglages avancés · pente native</button>
   <div class="controls"><button id="nav-zone-undo" type="button" disabled>↶ Annuler</button><button id="nav-zone-redo" type="button" disabled>↷ Rétablir</button></div>
@@ -2274,6 +2243,6 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
 <footer><span id="notice" role="status">Choisissez un pinceau et peignez sur le terrain.</span><span id="stats"></span></footer>
 
 </main>
-<script type="module" src="./src/sculpt-lab-main.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-grade-v69-deck-v70-rails-v71-directions-v72-vertical-v73-assets-v74-waterfalls-v3-cliff-lock-v75-north-r2-sphere-v76-volume-r2-plateau-textures-r3-smooth-r4-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-stairs-visible-r15-stairs-dynamic-v78-stairs-depth-perspective-r2-natural-ramp-v77-ground-sculpt-v77-r2-touch-ux-r3-interior-v79-r2-interior-r3e-polygon-camera-balance-no-stair-arrow-encounter-editor-v1-world-portal-v1-compact-ux-v1-markers-v2-map-presets-v3-house-interiors-v1-test-hud-edge-gates-v1-legacy-return-v1-playable-routes-v1-preset-travel-encounters-v2-exploration-mobile-real-play-r2-navigation-raf-pacing-v1-author-maps-three-v1-npc-visual-v2-npc-catalog-retry-v1-combat-arena-v1-trainer-encounters-v1-trainer-engagement-v1-trainer-test-paths-v1-relief-16-dense-forest-depth-20261115-shadow-model-profiles-world-interior-tools-20261115-hero-cliff-mixed-depth-c3-20261116-library-ux-20261118-world-lighting-20261125-interior-inspector-20261126-living-water-author-atlas-20261126-object-library-tree-v1-personal-layout-v1-graphic-import-storage-v1-local-object-runtime-v1-local-texture-runtime-v1-surface-fluidity-36-v1-seamless-20261128-organic-preview-r5-separated-water-c3c-foreground-water-c4-status-world-editor-boot-v1-north-c5-unavailable-return-v2-depth-c6-plane-c7-multi-c8-core-boundary-c9-decor-cache-real-world-r1-existing-maps-c10-native-play-c11-navigation-brush-20261130-organic-water-shore-object-interaction-v1-play-ground-readiness-20261201-painted-snow-base-ground-ux-editor-base-material-parity-object-depth-20261202-hero-occlusion-20261202-contact-library-20261202"></script>
+<script type="module" src="./src/sculpt-lab-main.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-grade-v69-deck-v70-rails-v71-directions-v72-vertical-v73-assets-v74-waterfalls-v3-cliff-lock-v75-north-r2-sphere-v76-volume-r2-plateau-textures-r3-smooth-r4-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-stairs-visible-r15-stairs-dynamic-v78-stairs-depth-perspective-r2-natural-ramp-v77-ground-sculpt-v77-r2-touch-ux-r3-interior-v79-r2-interior-r3e-polygon-camera-balance-no-stair-arrow-encounter-editor-v1-world-portal-v1-compact-ux-v1-markers-v2-map-presets-v3-house-interiors-v1-test-hud-edge-gates-v1-legacy-return-v1-playable-routes-v1-preset-travel-encounters-v2-exploration-mobile-real-play-r2-navigation-raf-pacing-v1-author-maps-three-v1-npc-visual-v2-npc-catalog-retry-v1-combat-arena-v1-trainer-encounters-v1-trainer-engagement-v1-trainer-test-paths-v1-relief-16-dense-forest-depth-20261115-shadow-model-profiles-world-interior-tools-20261115-hero-cliff-mixed-depth-c3-20261116-library-ux-20261118-world-lighting-20261125-interior-inspector-20261126-living-water-author-atlas-20261126-object-library-tree-v1-personal-layout-v1-graphic-import-storage-v1-local-object-runtime-v1-local-texture-runtime-v1-surface-fluidity-36-v1-seamless-20261128-organic-preview-r5-separated-water-c3c-foreground-water-c4-status-world-editor-boot-v1-north-c5-unavailable-return-v2-depth-c6-plane-c7-multi-c8-core-boundary-c9-decor-cache-real-world-r1-existing-maps-c10-native-play-c11-navigation-brush-20261130-organic-water-shore-object-interaction-v1-play-ground-readiness-20261201-painted-snow-base-ground-ux-editor-base-material-parity-object-depth-20261202-hero-occlusion-20261202-contact-library-20261202-map-occlusion-20261204"></script>
 </body>
 </html>
