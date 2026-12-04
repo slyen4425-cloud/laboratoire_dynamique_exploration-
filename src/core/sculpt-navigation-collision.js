@@ -333,19 +333,24 @@ function nativeBridgeRails(terrain,bridges,options){
       if(!banks)return null;
       const half=corridor.width/2;
       const thickness=Math.min(corridor.width*.5,(corridor.width/bridge.traversal.widthRatio-corridor.width)/2);
-      return {bridge,corridor,banks,half,thickness};
+      // End access belongs to the land, not to the rectangular rail strip.
+      // Keep rail guards in the central span; do not extend the collision
+      // radius beyond the physical approach gates.
+      const railHalfLength=Math.max(0,corridor.length/2-Math.max(options.cellHeight,corridor.width*.5));
+      return {bridge,corridor,banks,half,thickness,railHalfLength};
     }).filter(Boolean);
 }
 function bridgeRailPenetration(p,rail,radius){
-  if(Math.abs(p.x)>rail.corridor.length/2+radius)return 0;
+  if(Math.abs(p.x)>rail.railHalfLength+radius)return 0;
   const side=Math.abs(p.y),lo=rail.half-radius,hi=rail.half+rail.thickness+radius;
-  return side>lo+1e-6&&side<hi-1e-6?Math.min(side-lo,hi-side,rail.corridor.length/2+radius-Math.abs(p.x)):0;
+  return side>lo+1e-6&&side<hi-1e-6?Math.min(side-lo,hi-side,rail.railHalfLength+radius-Math.abs(p.x)):0;
 }
 function nativeBridgeRailBlocked(rail,from,to,previous,sample,radius,maxStepUp){
   const a=orientedLocalPoint(from.x,from.y,rail.corridor);
   const b=orientedLocalPoint(to.x,to.y,rail.corridor);
   const bank=rail.banks[b.x<0?0:1];
   if(Math.max(previous.level,sample.level)<bank-maxStepUp)return false;
+  if(rail.railHalfLength<=0)return false;
   const prior=bridgeRailPenetration(a,rail,radius),next=bridgeRailPenetration(b,rail,radius);
   // An old save that starts intersecting a rail can retreat, but cannot
   // cross it from one side to the other.
@@ -360,7 +365,7 @@ function nativeBridgeRailBlocked(rail,from,to,previous,sample,radius,maxStepUp){
     let lo=0,hi=1;
     const minSide=sign>0?rail.half-radius:-rail.half-rail.thickness-radius;
     const maxSide=sign>0?rail.half+rail.thickness+radius:-rail.half+radius;
-    const halfLength=rail.corridor.length/2+radius;
+    const halfLength=rail.railHalfLength+radius;
     for(const [k,min,max] of [['x',-halfLength,halfLength],['y',minSide,maxSide]]){
       const d=b[k]-a[k];
       if(Math.abs(d)<1e-8){if(a[k]<=min+1e-6||a[k]>=max-1e-6){lo=1;hi=0;break;}continue;}
