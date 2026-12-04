@@ -1442,7 +1442,7 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
 </section>
 <section id="sculpt-encounter-editor" aria-label="Régler les rencontres de créatures" hidden>
  <div class="sculpt-encounter-editor__header">
-  <strong>🐾 Rencontres par famille</strong>
+  <strong>🐾 Rencontres · carte active</strong>
   <button type="button" id="sculpt-encounter-close" aria-label="Fermer les réglages de rencontres">✕</button>
  </div>
  <label class="sculpt-encounter-editor__toggle">
@@ -1450,6 +1450,25 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
   Rencontres aléatoires autorisées dans cette zone
  </label>
  <output id="sculpt-encounter-area-status" aria-live="polite"></output>
+ <fieldset class="sculpt-encounter-editor__elements">
+  <legend>Réglages locaux — cette carte uniquement</legend>
+  <label>Appliquer à <select id="local-encounter-scope"><option value="map">Toute la carte</option><option value="texture">Une texture</option><option value="zone">Zone peinte</option></select></label>
+  <label id="local-encounter-texture-row" hidden>Texture <select id="local-encounter-texture"></select></label>
+  <label><input id="local-encounter-chance-override" type="checkbox"> Définir une chance locale</label>
+  <label>Chance (%) <input id="local-encounter-chance" type="number" min="0" max="100" step="1" value="25"></label>
+  <label><input id="local-encounter-elements-override" type="checkbox"> Choisir les types localement</label>
+  <div id="local-encounter-elements"></div>
+  <div id="local-encounter-zone-tools" hidden>
+   <label>Outil <select id="local-encounter-brush"><option value="paint">Peindre</option><option value="erase">Effacer les tracés touchés</option></select></label>
+   <label>Largeur <input id="local-encounter-width" type="range" min="10" max="480" step="10" value="80"></label>
+   <small>Glisse sur la carte. Violet : zone de rencontre ; rouge : 0 %. La gomme retire les tracés touchés, sans modifier le décor.</small>
+  </div>
+  <div class="object-actions"><button type="button" id="local-encounter-undo">↶ Annuler</button><button type="button" id="local-encounter-redo">↷ Rétablir</button></div>
+  <output id="local-encounter-zone-count"></output>
+  <small>Case décochée = héritage. 0 % = aucune rencontre. Priorité : zone, texture, carte, famille du monde.</small>
+ </fieldset>
+ <strong>Paramètres globaux du monde</strong>
+ <small>Attention : les réglages ci-dessous s'appliquent aux familles de toutes les cartes qui héritent du monde.</small>
  <label>Famille de terrain à configurer
   <select id="sculpt-encounter-family" aria-label="Famille de terrain pour les rencontres"></select>
  </label>
@@ -1478,7 +1497,7 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
  </fieldset>
  <output id="sculpt-encounter-authoring-status" aria-live="polite"></output>
  <small id="sculpt-encounter-catalog-summary"></small>
- <small>Comme dans le Builder 2D : une chance par famille, un choix d'éléments et la rareté propre des créatures Capture. Les rencontres se vérifient après déplacement, environ tous les 160 points (80 en mode test rapide). La texture ne modifie jamais ces règles. « Exporter scène » conserve tous les réglages.</small>
+ <small>Comme dans le Builder 2D : une chance par famille, un choix d'éléments et la rareté propre des créatures Capture. Les rencontres se vérifient après déplacement, environ tous les 160 points (80 en mode test rapide). Les règles locales ci-dessus ont priorité. « Exporter scène » conserve les réglages.</small>
 </section>
 <section id="surface-palette" aria-label="Peindre des routes et des zones" hidden>
  <strong>🎨 Textures du terrain</strong>

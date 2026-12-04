@@ -36,8 +36,8 @@ export function createSculptEncounterArea({
   return Object.freeze({
     ...area,
     surface,
-    encounters: area.kind==='exterior' && exteriorEncounters!==undefined
-      ? normalizeWorldAreaEncounters({...area.encounters,...exteriorEncounters},'exterior')
+    encounters: exteriorEncounters!==undefined
+      ? normalizeWorldAreaEncounters({...area.encounters,...exteriorEncounters},area.kind)
       : area.encounters
   });
 }
