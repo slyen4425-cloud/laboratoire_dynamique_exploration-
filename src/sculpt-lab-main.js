@@ -1,3 +1,4 @@
+import {mountChampionArenaControls} from './ui/champion-arena-controls.js';
 import {createSculptObjectInteractionControlsV1} from './ui/sculpt-object-interaction-controls-v1.js';
 import {nearestSculptObjectInteractionV1,objectInteractionPreviewV1,objectInteractionKeyV1,createObjectInteractionStateQueryV1,EXPLORATION_OBJECT_INTERACTION_COMMITTED_V1} from './play/sculpt-object-interaction-runtime-v1.js';
 import {mountNpcWildBehaviorControlsV1} from './actors/npc-wild-behavior-controls-v1.js';
@@ -4791,6 +4792,7 @@ function syncObjectSelectedControls(){
     $('object-depth-reset').textContent='Rétablir Auto ('+defaultZ+')';
   }
   objectInteractionControls?.sync(selected);
+  championArenaControls.refresh();
   refreshSelectedObjectShadowControlsV1(selected);
   const stairSelected=!!selected&&
     activeSculptObjectCatalog().get(selected.objectDefinitionId)?.kind==='stairs';
@@ -5312,6 +5314,13 @@ window.addEventListener('message',event=>{
   if(actor?.id!==context.actorId||actor.npc?.merchantId!==context.merchantId)return;
   $('npc-merchant-status').textContent='Articles et tarifs enregistrés. Enregistre la carte comme d’habitude.';
   status('Marchand configuré dans sa fiche, sans association de boutique séparée.');
+});
+const championArenaControls=mountChampionArenaControls({
+ get:$,context:()=>{
+  const selected=placedObjects.find(o=>o.id===objectSelectedId);
+  const building=selected && !activeInteriorId && activeSculptObjectCatalog().get(selected.objectDefinitionId)?.kind==='building'?selected:null;
+  return {world:sculptWorldDraft,areaId:sculptWorldAreaId,building};
+ },commit:championArena=>editSelectedObject({championArena})
 });
 const objectInteractionControls=createSculptObjectInteractionControlsV1({
  get:$,selected:()=>placedObjects.find(o=>o.id===objectSelectedId),scope:()=>activeInteriorId??sculptWorldAreaId??'standalone',
