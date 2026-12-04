@@ -1,7 +1,8 @@
+import {EXPLORATION_TRACKS_V1,explorationSoundtrackAssetIdV1} from '../audio/exploration-soundtrack-v1.js';
 import {
   addWorldArea,removeWorldArea,connectWorldAreas,setWorldInitialArea,
   deletePortal,createBlankWorldBuilderDraft,createWorldBuilderDraft,
-  initializeWorldPresetEncounters,setAreaEncounterLevelRange,setAreaEncounterWildStatProfile,
+  initializeWorldPresetEncounters,setAreaEncounterLevelRange,setAreaEncounterWildStatProfile,setAreaMusicV1,
   setWorldCombatArena,createBuildingInteriorLink,
   setWorldAssemblerNodePosition,resetWorldAssemblerNodePositions,
   serializeWorldBuilderDraft,importWorldBuilderDocument
@@ -178,6 +179,24 @@ export async function installWorldAssembler({owner=null,store=null}={}){
       return access.archive(snapshot,{replace:true});
     }
   }
+  const musicList=byId('area-music-tracks'),musicMode=byId('area-music-mode'),musicOrder=byId('area-music-order');
+  for(const track of EXPLORATION_TRACKS_V1){
+   const label=document.createElement('label'),box=document.createElement('input');
+   box.type='checkbox';box.value=explorationSoundtrackAssetIdV1(track);
+   label.append(box,document.createTextNode(' '+(track.title??'Exploration '+track.id.split('-').at(-1))));
+   musicList.append(label);
+  }
+  const musicBoxes=()=>[...musicList.querySelectorAll('input[type=checkbox]')];
+  function syncMusicMode(){byId('area-music-selection').hidden=musicMode.value!=='local';}
+  on(musicMode,'change',syncMusicMode);
+  on(byId('world-area-music'),'submit',event=>{
+    event.preventDefault();
+    const area=getSelected();if(!area)return;
+    const mode=musicMode.value;
+    const music=mode==='local'?{mode,tracks:musicBoxes().filter(b=>b.checked).map(b=>b.value),order:musicOrder.value}:{mode};
+    if(mode==='local'&&!music.tracks.length){byId('area-music-status').textContent='Sélectionne au moins une musique.';return;}
+    apply(()=>setAreaMusicV1(draft,area.id,music),'Ambiance musicale de '+areaLabel(area)+' enregistrée.');
+  });
   on(byId('world-area-encounter-levels'),'submit',event=>{
     event.preventDefault();
     const minLevel=Number(byId('area-encounter-min-level').value);
@@ -671,6 +690,12 @@ export async function installWorldAssembler({owner=null,store=null}={}){
     renderAreaContents(area);
     renderAreaEvents(area);
     renderCombatArenas(area);
+    musicMode.value=area.music?.mode??'default';musicOrder.value=area.music?.order??'shuffle';
+    for(const box of musicBoxes())box.checked=area.music?.tracks?.includes(box.value)??false;
+    syncMusicMode();
+    byId('area-music-status').textContent=area.music?.mode==='local'
+      ?area.music.tracks.length+' musique(s) enregistrée(s) pour cette carte.'
+      :area.music?.mode==='silent'?'Silence configuré pour cette carte.':'Playlist générale héritée.';
     byId('area-encounter-min-level').value=String(area.encounters?.minLevel??1);
     byId('area-encounter-max-level').value=String(area.encounters?.maxLevel??5);
     const wildProfile=area.encounters?.wildStatProfile??DEFAULT_WORLD_ENCOUNTER_STAT_PROFILE_V1;

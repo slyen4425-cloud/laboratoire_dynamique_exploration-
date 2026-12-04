@@ -166,6 +166,19 @@
      <p class="help-note terrain-chance-owner">Les chances de rencontre restent définies <strong>par texture de terrain</strong> dans l’éditeur : route sûre à 0 %, herbe et hautes herbes configurables indépendamment. Ces niveaux ne modifient pas les probabilités.</p>
     </details>
     <details class="area-editor-group">
+      <summary>♫ Ambiance musicale de cette carte</summary>
+      <form id="world-area-music" class="add-panel" aria-label="Ambiance musicale de cette carte">
+       <p class="help-note">Par défaut, la playlist générale reste inchangée. Une sélection locale remplace uniquement la musique d’exploration de cette carte.</p>
+       <label class="field">Ambiance<select id="area-music-mode"><option value="default">Playlist générale</option><option value="local">Musiques spécifiques</option><option value="silent">Aucune musique</option></select></label>
+       <fieldset id="area-music-selection" hidden style="min-width:0"><legend>Musiques officielles</legend><div id="area-music-tracks" style="display:grid;gap:6px"></div>
+        <label class="field">Lecture<select id="area-music-order"><option value="shuffle">Aléatoire</option><option value="sequence">Dans l’ordre de la liste</option></select></label>
+        <p class="help-note">La sélection est jouée en boucle, même avec un seul titre.</p>
+       </fieldset>
+       <button class="accent block" type="submit">Enregistrer la musique de la carte</button>
+       <output id="area-music-status" role="status" aria-live="polite"></output>
+      </form>
+     </details>
+     <details class="area-editor-group">
       <summary>⚖️ Répartition des statistiques des créatures sauvages</summary>
       <form id="world-area-wild-stat-profile" class="add-panel" aria-label="Profil des statistiques des rencontres">
        <p class="help-note">Les points gagnés après le niveau 1 renforcent les spécialités de la créature, avec un minimum garanti en PV, défense et vitesse. Définis aussi les niveaux de la zone ci-dessus.</p>
@@ -284,6 +297,6 @@
    </div>
   </form>
  </dialog>
- <script type="module" src="./src/builder/world-assembler-main.js?rev=map-preset-export-20261119-world-2p5d-only-20261111-world-assembler-2p5d-portal-compact-ux-v1-markers-v2-map-presets-v3-house-interiors-v1-edge-gates-v1-legacy-return-v1-playable-routes-v1-preset-travel-encounters-v2-author-maps-three-v1-area-modal-20261109-combat-arena-v1-region-only-20261115-library-ux-20261118"></script>
+ <script type="module" src="./src/builder/world-assembler-main.js?rev=map-preset-export-20261119-world-2p5d-only-20261111-world-assembler-2p5d-portal-compact-ux-v1-markers-v2-map-presets-v3-house-interiors-v1-edge-gates-v1-legacy-return-v1-playable-routes-v1-preset-travel-encounters-v2-author-maps-three-v1-area-modal-20261109-combat-arena-v1-region-only-20261115-library-ux-20261118-area-music-v1"></script>
 </body>
 </html>

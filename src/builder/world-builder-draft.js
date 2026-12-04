@@ -1,3 +1,4 @@
+import {normalizeAreaMusicV1} from '../audio/exploration-soundtrack-v1.js';
 import {isUserWorldObjectDefinitionId} from '../objects/user-object-library.js';
 import {buildingDoorCounterpart} from '../world/portal-model.js';
 import {normalizeWorldEncounterStatProfileV1} from '../encounters/wild-stat-profile-contract-v1.js';
@@ -807,6 +808,14 @@ export function setAreaEncounterLevelRange(draft,areaId,{minLevel,maxLevel}={}){
  area.encounters ??= {};
  area.encounters.minLevel=minLevel;
  area.encounters.maxLevel=maxLevel;
+ return next;
+}
+
+/** WorldArea owns its optional soundtrack choice. */
+export function setAreaMusicV1(draft,areaId,raw){
+ const music=normalizeAreaMusicV1(raw),next=clone(draft),area=findArea(next,areaId);
+ if(!area)throw new RangeError('Carte introuvable pour la musique');
+ if(music)area.music=music;else delete area.music;
  return next;
 }
 

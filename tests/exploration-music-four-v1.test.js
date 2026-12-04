@@ -139,3 +139,45 @@ test('all seven new titles are selectable; only the three exploration titles joi
  const ids=newTracks.map(explorationSoundtrackAssetIdV1);
  assert.deepEqual(explorationSoundtrackSceneV1({tracks:ids,order:'sequence',volume:.45,fadeMs:0,repeat:true}).tracks,newTracks);
 });
+
+import {normalizeAreaMusicV1,resolveAreaMusicSceneV1} from '../src/audio/exploration-soundtrack-v1.js';
+import {normalizeWorldArea} from '../src/world/world-area-model.js';
+import {setAreaMusicV1} from '../src/builder/world-builder-draft.js';
+test('WorldArea music is additive, scoped and uses only approved IDs',()=>{
+ const one='gensrpg:music:exploration:05',two='gensrpg:music:exploration:11';
+ const music={mode:'local',tracks:[one,two],order:'sequence'};
+ const raw={id:'area-a',kind:'exterior',width:1200,height:800};
+ const draft={areas:[raw,{...raw,id:'area-b'}]};
+ const next=setAreaMusicV1(draft,'area-a',music);
+ assert.deepEqual(normalizeWorldArea(next.areas[0]).music,music);
+ assert.equal(normalizeWorldArea(next.areas[1]).music,undefined);
+ assert.equal(draft.areas[0].music,undefined);
+ assert.deepEqual(normalizeWorldArea(JSON.parse(JSON.stringify(next.areas[0]))).music,music);
+ assert.equal(setAreaMusicV1(next,'area-a',{mode:'default'}).areas[0].music,undefined);
+ assert.deepEqual(resolveAreaMusicSceneV1(music,null).tracks.map(t=>t.id),['exploration-5','exploration-11']);
+ assert.equal(resolveAreaMusicSceneV1({mode:'silent'},null).tracks.length,0);
+ assert.throws(()=>normalizeAreaMusicV1({...music,tracks:[one,one]}));
+ assert.throws(()=>normalizeAreaMusicV1({...music,tracks:['https://example.org/a.mp3']}));
+ assert.throws(()=>normalizeAreaMusicV1({...music,tracks:[]}));
+});
+test('one player retains unchanged playlist, loops local tracks, restores default and silence',async()=>{
+ class AudioStub{
+  constructor(){this.listeners={};this.currentTime=0;this.volume=1;this.calls=0;}
+  addEventListener(k,fn){this.listeners[k]=fn;}removeEventListener(k){delete this.listeners[k];}
+  play(){this.calls++;return Promise.resolve();}pause(){}removeAttribute(){}load(){}
+ }
+ let instance;class Audio extends AudioStub{constructor(){super();instance=this;}}
+ const s=createExplorationSoundtrackV1({AudioCtor:Audio,random:()=>0});
+ const a={mode:'local',tracks:['gensrpg:music:exploration:05','gensrpg:music:exploration:11'],order:'sequence'};
+ s.setAreaMusic(a,{fadeMs:0});s.start();await Promise.resolve();
+ assert.equal(s.currentTrackId,'exploration-5');
+ instance.currentTime=12;const calls=instance.calls;
+ assert.equal(s.setAreaMusic({...a,tracks:[...a.tracks]},{fadeMs:0}),false);
+ assert.equal(instance.calls,calls);assert.equal(instance.currentTime,12);
+ instance.listeners.ended();await Promise.resolve();assert.equal(s.currentTrackId,'exploration-11');
+ s.pause();s.resume();await Promise.resolve();assert.equal(s.currentTrackId,'exploration-11');
+ instance.listeners.ended();await Promise.resolve();assert.equal(s.currentTrackId,'exploration-5');
+ s.setAreaMusic({mode:'silent'},{fadeMs:0});assert.equal(s.currentTrackId,null);assert.equal(s.start(),false);
+ s.setAreaMusic(undefined,{fadeMs:0});s.start();await Promise.resolve();
+ assert.ok(s.currentTrackId);assert.notEqual(s.currentTrackId,'exploration-11');s.dispose();
+});
