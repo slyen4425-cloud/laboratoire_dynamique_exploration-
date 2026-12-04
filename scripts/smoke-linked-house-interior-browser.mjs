@@ -37,7 +37,12 @@ world=addWorldObject(world,outside.id,{
 });
 const linked=linkSculptWorldBuildingInteriorV1(world,{
  sourceAreaId:outside.id,buildingId:'browser-real-house'});
-world=linked.document;
+world=structuredClone(linked.document);
+world.areas.find(area=>area.id===linked.targetAreaId).actors.push({
+ id:'arena-guardian',actorDefinitionId:'exploration:npc:generic-v1',
+ x:80,y:80,facingX:1,npc:{kind:'trainer',name:'Léa',trainerEngagement:'offer',
+ trainerRoster:[{creatureId:'veldra',level:5}]}
+});
 const ground=linked.targetAreaId,exterior=outside.id;
 const serialized=serializeWorldBuilderDraft(world);
 await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0.1',ok);});
@@ -210,6 +215,48 @@ try{
  })()`);
  if(!home.hasHouse||home.interior?.walls.length<1||home.floor?.interiorFloor?.level!==1)
   throw Error('Return to house lost authored map '+JSON.stringify(home));
+ await run(`(()=>{
+  document.querySelector('#mode-objects').click();
+  const action=document.querySelector('#object-action');
+  action.value='select';action.dispatchEvent(new Event('change'));
+ })()`);
+ const point=await run(`(async()=>{
+  const canvas=document.querySelector('#sculpt-canvas'),bounds=canvas.getBoundingClientRect();
+  const projection=await import('./src/render/sculpt-camera-projection.js');
+  const picking=await import('./src/render/sculpt-object-picking.js');
+  const model=await import('./src/world/world-object-placement-model.js');
+  const storage=await (await import('./src/storage/world-document-release-access-v1.js')).openWorldDocumentReleaseAccessV1();
+  const area=(await storage.readDraft()).areas.find(a=>a.id===${JSON.stringify(exterior)});
+  const house=area.objects.find(o=>o.id==='browser-real-house');
+  const rect=picking.sculptObjectVisualRect(model.resolveWorldObjectPlacement(house),area.sculptTerrain);
+  const pos=projection.sculptCameraProject(projection.sculptCameraView(document.querySelector('#camera-view').value),rect.x,rect.y-rect.height*.25);
+  const {cameraPan,zoom}=window.__sculptLabProbe();
+  return {x:bounds.left+cameraPan.x+pos.x*zoom,y:bounds.top+cameraPan.y+pos.y*zoom};
+ })()`);
+ await call('Input.dispatchMouseEvent',{type:'mousePressed',...point,button:'left',clickCount:1});
+ await call('Input.dispatchMouseEvent',{type:'mouseReleased',...point,button:'left',clickCount:1});
+ await until("window.__sculptObjectsProbe?.().selectedId==='browser-real-house'",'sélection du bâtiment');
+ await run(`(()=>{
+  const panel=document.querySelector('#champion-arena');
+  if(panel.hidden)throw Error('Panneau arène absent');
+  panel.open=true;
+  const guardian=panel.querySelector('select');
+  const option=[...guardian.options].find(o=>o.textContent.includes('Léa'));
+  if(!option)throw Error('Gardien du bâtiment absent du sélecteur');
+  guardian.value=option.value;
+  document.querySelector('#champion-arena-minutes').value='90';
+  document.querySelector('#champion-arena-save').click();
+  if(!document.querySelector('#champion-arena-status').textContent.includes('enregistrée'))throw Error('Déclaration refusée');
+  document.querySelector('#world-area-return').click();
+ })()`);
+ await until("location.pathname.endsWith('/world-assembler.html')",'enregistrement du monde');
+ const persisted=await run(`(async()=>{
+  const storage=await (await import('./src/storage/world-document-release-access-v1.js')).openWorldDocumentReleaseAccessV1();
+  const area=(await storage.readDraft()).areas.find(a=>a.id===${JSON.stringify(exterior)});
+  return area.objects.find(o=>o.id==='browser-real-house').overrides.championArena;
+ })()`);
+ if(persisted?.guardianId!=='arena-guardian'||persisted.interiorId!==ground||persisted.protectionMinutes!==90)
+  throw Error('Déclaration perdue après sauvegarde '+JSON.stringify(persisted));
  console.log('GREEN Chromium: linked house inspector + actual wall drag + stone material + upper floor + return exterior + canonical reload-safe state');
 }finally{
  try{socket?.close();}catch{}

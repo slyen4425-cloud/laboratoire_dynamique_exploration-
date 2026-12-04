@@ -22,7 +22,7 @@ export function buildingGuardianChoices(world, areaId, buildingId) {
     for (const actor of area.actors ?? []) {
       if (actor.npc?.kind !== 'trainer' || actor.npc.trainerEngagement === 'aggressive' ||
           !actor.npc.trainerRoster?.length) continue;
-      choices.push({interiorId:area.id, guardianId:actor.id, label:(area.name || area.id)+' · '+(actor.name || actor.id)});
+      choices.push({interiorId:area.id, guardianId:actor.id, label:(area.name || area.id)+' · '+(actor.npc.name || actor.id)});
     }
   }
   return choices;
