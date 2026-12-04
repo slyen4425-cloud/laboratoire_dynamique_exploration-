@@ -5,6 +5,8 @@ import {
   resolveTerrainFamilyEncounter
 } from './terrain-family-encounter-resolver.js?rev=encounter-selected-elements-v1';
 
+import {resolveAreaEncounterProfile} from './area-encounter-local-rules.js';
+
 function positiveDistance(value, fallback) {
   const number = Number(value);
   return Number.isFinite(number) && number > 0
@@ -128,6 +130,7 @@ export function createEncounterController({
     const resolved = resolveTerrainFamilyEncounter({
       terrainFamilyId: family.terrainFamilyId,
       config: encounterConfig,
+      profileOverride: resolveAreaEncounterProfile(area,family,current.x,current.y,encounterConfig),
       captureCatalog,
       random
     });

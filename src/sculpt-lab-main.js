@@ -119,6 +119,8 @@ import {consumeCombatResult,readCombatHandoff} from './encounters/combat-handoff
 import {readScopedAdventurePublishedEncountersV1} from './encounters/adventure-published-encounters-v1.js';
 import {createEncounterController} from './encounters/encounter-controller.js';
 import {resolveTerrainFamilyAtPoint} from './encounters/terrain-family-resolver.js';
+import {normalizeAreaEncounterLocalRules} from './encounters/area-encounter-local-rules.js';
+import {terrainEncounterStrokeContainsPoint} from './encounters/terrain-family-resolver.js';
 import {normalizeTerrainFamilyEncounterConfig} from './encounters/terrain-family-encounter-config.js';
 import {setAreaEncounterRandomEnabled,updateTerrainFamilyEncounterProfile,
   setTerrainFamilyEncounterElementEnabled} from './builder/world-builder-draft.js?rev=preset-travel-encounters-v2';
@@ -509,6 +511,114 @@ let sculptEncounterConfig=sculptPreviewEncounterConfig;
 let sculptExteriorEncounters=Object.freeze({randomEnabled:true});
 const sculptEncounterEditor=$('sculpt-encounter-editor');
 let selectedSculptEncounterFamilyId=surface.baseTerrainFamilyId;
+
+let localEncounterGesture=null,localEncounterDraft={encounterChancePercent:25};
+let localEncounterUndo=[],localEncounterRedo=[],localEncounterHistoryOwner=null;
+const emptyLocalEncounterRules=()=>({version:1,textures:[],zones:[]});
+function currentLocalEncounterSettings(){
+ return activeInteriorId?sculptInteriors.find(e=>e.area.id===activeInteriorId)?.area.encounters:sculptExteriorEncounters;
+}
+function currentLocalEncounterRules(){return currentLocalEncounterSettings()?.localRules??emptyLocalEncounterRules();}
+function localEncounterScope(){return $('local-encounter-scope')?.value??'map';}
+function localEncounterTexture(){return $('local-encounter-texture').value;}
+function localEncounterProfile(){
+ const rules=currentLocalEncounterRules();
+ return localEncounterScope()==='zone'?localEncounterDraft:
+  localEncounterScope()==='texture'?rules.textures.find(t=>t.materialId===localEncounterTexture())?.profile??{}:rules.map??{};
+}
+function syncLocalEncounterHistory(){
+ const owner=currentLocalEncounterSettings();
+ if(localEncounterHistoryOwner!==owner){localEncounterUndo=[];localEncounterRedo=[];localEncounterHistoryOwner=owner;}
+}
+function setLocalEncounterRules(raw,{record=true}={}){
+ syncLocalEncounterHistory();
+ const before=currentLocalEncounterRules(),rules=normalizeAreaEncounterLocalRules(raw);
+ if(JSON.stringify(before)===JSON.stringify(rules))return;
+ const next={...currentLocalEncounterSettings(),localRules:rules};
+ if(activeInteriorId){
+  const entry=sculptInteriors.find(e=>e.area.id===activeInteriorId);
+  if(!entry)return;
+  const area=normalizeWorldArea({...entry.area,encounters:next});
+  sculptInteriors=Object.freeze(sculptInteriors.map(e=>e===entry?updateSculptInterior(e,{area}):e));
+ }else sculptExteriorEncounters=Object.freeze(next);
+ if(record){localEncounterUndo.push(before);if(localEncounterUndo.length>40)localEncounterUndo.shift();localEncounterRedo=[];}
+ localEncounterHistoryOwner=currentLocalEncounterSettings();
+ sculptEncounterAreaCache=null;
+ refreshLocalEncounterControls();scheduleDraw();
+}
+function editLocalEncounterProfile(patch){
+ const next={...localEncounterProfile(),...patch};
+ for(const key of Object.keys(next))if(next[key]===undefined)delete next[key];
+ const scope=localEncounterScope(),rules=currentLocalEncounterRules();
+ if(scope==='zone'){localEncounterDraft=next;refreshLocalEncounterControls();scheduleDraw();return;}
+ if(scope==='map'){setLocalEncounterRules({...rules,map:next});return;}
+ const materialId=localEncounterTexture();if(!materialId)return;
+ const textures=rules.textures.filter(t=>t.materialId!==materialId);
+ if(Object.keys(next).length)textures.push({materialId,profile:next});
+ setLocalEncounterRules({...rules,textures});
+}
+function refreshLocalEncounterControls(){
+ if(!$('local-encounter-scope'))return;
+ syncLocalEncounterHistory();
+ const scope=localEncounterScope(),rules=currentLocalEncounterRules();
+ const select=$('local-encounter-texture'),old=select.value;
+ const ids=new Set([surface.baseMaterialId,...surface.routes.map(x=>x.materialId),...surface.zones.map(x=>x.materialId),...rules.textures.map(x=>x.materialId),...SCULPT_SURFACE_MATERIALS.map(x=>x.id),...personalSurfaceChoices().map(x=>x.id)]);
+ select.replaceChildren(...[...ids].filter(Boolean).map(id=>new Option(resolveSculptSurfaceMaterial(id,activeSculptMaterialRegistry())?.label??id,id)));
+ select.value=ids.has(old)?old:surface.baseMaterialId;
+ $('local-encounter-texture-row').hidden=scope!=='texture';
+ $('local-encounter-zone-tools').hidden=scope!=='zone';
+ const profile=localEncounterProfile();
+ $('local-encounter-chance-override').checked=Object.hasOwn(profile,'encounterChancePercent');
+ $('local-encounter-chance').disabled=!Object.hasOwn(profile,'encounterChancePercent');
+ $('local-encounter-chance').value=String(profile.encounterChancePercent??25);
+ $('local-encounter-elements-override').checked=Object.hasOwn(profile,'elementIds');
+ const elements=$('local-encounter-elements');elements.replaceChildren();
+ for(const e of sculptEncounterCatalog?.listElements()??[]){
+  const label=document.createElement('label'),input=document.createElement('input');
+  input.type='checkbox';input.checked=profile.elementIds?.includes(e.id)??false;
+  input.disabled=!Object.hasOwn(profile,'elementIds');
+  input.addEventListener('change',()=>{
+   const ids=new Set(localEncounterProfile().elementIds??[]);
+   if(input.checked)ids.add(e.id);else ids.delete(e.id);
+   editLocalEncounterProfile({elementIds:[...ids]});
+  });
+  label.append(input,document.createTextNode(e.label));elements.append(label);
+ }
+ $('local-encounter-undo').disabled=!localEncounterUndo.length;
+ $('local-encounter-redo').disabled=!localEncounterRedo.length;
+ $('local-encounter-zone-count').textContent=rules.zones.length+' tracé(s) · '+rules.textures.length+' texture(s) configurée(s)';
+}
+function localEncounterBrushActive(){return sculptEncounterEditor&&!sculptEncounterEditor.hidden&&localEncounterScope()==='zone'&&!navigationTesting;}
+function localEncounterBrushPoint(event){
+ const cell=screenToCell(event);return cell?surfacePointFromEvent(event,cell):null;
+}
+function drawLocalEncounterZones(){
+ if(!localEncounterBrushActive())return;
+ const zones=[...currentLocalEncounterRules().zones];
+ const g=localEncounterGesture;
+ if(g&&!g.erase&&g.points.length)zones.push({points:g.points,width:g.width,profile:g.profile});
+ ctx.save();
+ for(const z of zones){
+  const points=z.points.map(projectSurfacePoint);if(!points.length)continue;
+  ctx.strokeStyle=z.profile.encounterChancePercent===0?'rgba(246,90,90,.5)':'rgba(173,115,255,.48)';
+  ctx.lineWidth=z.width;ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
+  for(const p of points.slice(1))ctx.lineTo(p.x,p.y);
+  if(points.length===1)ctx.lineTo(points[0].x+.01,points[0].y+.01);
+  ctx.stroke();
+ }
+ ctx.restore();
+}
+function bindLocalEncounterControls(){
+ $('local-encounter-scope').addEventListener('change',()=>{localEncounterGesture=null;refreshLocalEncounterControls();scheduleDraw();});
+ $('local-encounter-texture').addEventListener('change',refreshLocalEncounterControls);
+ $('local-encounter-chance-override').addEventListener('change',e=>editLocalEncounterProfile({encounterChancePercent:e.target.checked?Number($('local-encounter-chance').value):undefined}));
+ $('local-encounter-chance').addEventListener('change',e=>editLocalEncounterProfile({encounterChancePercent:Math.max(0,Math.min(100,Number(e.target.value)||0))}));
+ $('local-encounter-elements-override').addEventListener('change',e=>editLocalEncounterProfile({elementIds:e.target.checked?(sculptEncounterCatalog?.listElements()??[]).map(x=>x.id):undefined}));
+ $('local-encounter-undo').addEventListener('click',()=>{syncLocalEncounterHistory();if(!localEncounterUndo.length)return;localEncounterRedo.push(currentLocalEncounterRules());setLocalEncounterRules(localEncounterUndo.pop(),{record:false});});
+ $('local-encounter-redo').addEventListener('click',()=>{syncLocalEncounterHistory();if(!localEncounterRedo.length)return;localEncounterUndo.push(currentLocalEncounterRules());setLocalEncounterRules(localEncounterRedo.pop(),{record:false});});
+}
+
 function sculptEncounterProfile(){
   return sculptEncounterConfig.families.find(
     f=>f.terrainFamilyId===selectedSculptEncounterFamilyId)??null;
@@ -533,6 +643,7 @@ function refreshSculptEncounterAuthoringStatus(){
 }
 function refreshSculptEncounterEditor(){
   if(!sculptEncounterEditor)return;
+  refreshLocalEncounterControls();
   const families=sculptTerrainFamilies();
   const ids=new Set(families.map(x=>x.id));
   if(!ids.has(selectedSculptEncounterFamilyId))
@@ -623,9 +734,11 @@ function setSculptEncounterEditorOpen(on){
   document.body.classList.toggle('sculpt-encounter-editing',on);
   $('mode-encounters').classList.toggle('active',on);
   $('mode-encounters').setAttribute('aria-pressed',String(on));
-  if(on)refreshSculptEncounterEditor();
+  if(on)refreshSculptEncounterEditor();else localEncounterGesture=null;
+  scheduleDraw();
 }
 if(sculptEncounterEditor){
+  bindLocalEncounterControls();
   $('sculpt-family-create')?.addEventListener('click',()=>{
     if(!sculptWorldDraft||!sculptWorldAreaMounted){
       status('Ouvre d’abord une carte 2,5D dans le World Builder.');return;
@@ -745,7 +858,7 @@ function navigationEncounterArea(){
     return sculptEncounterAreaCache.projected;
   const projected=createSculptEncounterArea({
     areaId,existingArea:interior?.area??worldArea??null,surface,
-    exteriorEncounters:sculptExteriorEncounters,
+    exteriorEncounters:activeInteriorId?undefined:sculptExteriorEncounters,
     width:terrain.width*SCULPT_TILE.width,height:terrain.height*SCULPT_TILE.height
   });
   sculptEncounterAreaCache={
@@ -1803,6 +1916,7 @@ function draw(){
   // Keep the original object/actor Y-order above it (before PR #468).
   // No later cliff-mask replay may cut a tree, building or the hero.
   if(!navigationTesting&&objectEditing&&actorSubmode&&npcRouteDraft)drawNpcRoute();
+  drawLocalEncounterZones();
   // A temporary stroke preview is visual only; WorldSurface is committed on
   // pointerup. No hidden draft geometry is persisted by the renderer.
   if(surfaceEditing){
@@ -1964,7 +2078,7 @@ function draw(){
     for(const cell of cells)ctx.strokeRect(cell.x*SCULPT_TILE.width+1,navigationCellTop(cell.x,cell.y)+1,SCULPT_TILE.width-2,SCULPT_TILE.height-2);
     ctx.restore();
   }
-  if(!navigationTesting&&!navigationMaskEditing&&!objectEditing&&!surfaceEditing&&displayCell&&hasFootprint&&
+  if(!navigationTesting&&!localEncounterBrushActive()&&!navigationMaskEditing&&!objectEditing&&!surfaceEditing&&displayCell&&hasFootprint&&
      (!selectedMode.startsWith('sphere-')||!spherePreviewDismissed)){
     const points=precisionOn?[{x:displayCell.x+.5,y:displayCell.y+.5}]
       :drawing&&strokePoints.length?strokePoints:[{x:displayCell.x+.5,y:displayCell.y+.5}];
@@ -2543,6 +2657,14 @@ function redo(){
 function begin(event){
   if(navigationTesting)return;
   if(event.button!==undefined&&event.button!==0)return;
+  if(sculptEncounterEditor&&!sculptEncounterEditor.hidden){
+    if(!localEncounterBrushActive()||localEncounterGesture)return;
+    const point=localEncounterBrushPoint(event);if(!point)return;
+    event.preventDefault();canvas.setPointerCapture(event.pointerId);
+    localEncounterGesture={pointerId:event.pointerId,owner:currentLocalEncounterSettings(),points:[point],
+      width:Number($('local-encounter-width').value),erase:$('local-encounter-brush').value==='erase',profile:{...localEncounterDraft}};
+    scheduleDraw();return;
+  }
   if(npcRouteDraft?.drawing&&actorSubmode&&objectEditing){
     const point=npcRoutePoint(event);if(!point||npcRouteGesture)return;
     event.preventDefault();canvas.setPointerCapture(event.pointerId);
@@ -2741,6 +2863,14 @@ function begin(event){
   stroke(event);
 }
 function stroke(event){
+  if(localEncounterGesture){
+    const g=localEncounterGesture;
+    if(g.pointerId!==event.pointerId)return;
+    const p=localEncounterBrushPoint(event),last=g.points.at(-1);
+    if(p&&Math.hypot(p.x-last.x,p.y-last.y)>=3){g.points.push(p);g.points=compactSurfacePoints(g.points);scheduleDraw();}
+    return;
+  }
+  if(sculptEncounterEditor&&!sculptEncounterEditor.hidden)return;
   if(actorDrag){
     const drag=actorDrag;
     if(drag.pointerId!==event.pointerId)return;
@@ -3012,6 +3142,22 @@ function stroke(event){
   scheduleDraw();
 }
 function stop(event){
+  if(localEncounterGesture){
+    const g=localEncounterGesture;if(g.pointerId!==event.pointerId)return;
+    localEncounterGesture=null;
+    if(event.type==='pointercancel'||event.type==='lostpointercapture'||g.owner!==currentLocalEncounterSettings()){scheduleDraw();return;}
+    const end=localEncounterBrushPoint(event);if(end)g.points.push(end);
+    const rules=currentLocalEncounterRules();
+    if(g.erase){
+      const samples=[g.points[0]];
+      for(let i=1;i<g.points.length;i++){const a=g.points[i-1],b=g.points[i],n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/8));for(let j=1;j<=n;j++)samples.push({x:a.x+(b.x-a.x)*j/n,y:a.y+(b.y-a.y)*j/n});}
+      setLocalEncounterRules({...rules,zones:rules.zones.filter(z=>!samples.some(p=>terrainEncounterStrokeContainsPoint(z,p.x,p.y)))});
+    }else if(Object.keys(g.profile).length&&rules.zones.length<1024){
+      if(g.points.length===1)g.points.push({...g.points[0]});
+      setLocalEncounterRules({...rules,zones:[...rules.zones,{points:compactSurfacePoints(g.points),width:g.width,profile:g.profile}]});
+    }
+    scheduleDraw();return;
+  }
   if(actorDrag){
     const drag=actorDrag;
     if(drag.pointerId!==event.pointerId)return;
