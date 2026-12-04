@@ -173,7 +173,8 @@ export function bridgeTraversalRect(bridge) {
     x: visual.x,
     y: visual.y,
     rotation: visual.rotation +
-      (Number(bridge.traversal.axisOffsetDeg) || 0) * Math.PI / 180,
+      (Number(bridge.traversal.axisOffsetDeg) || 0) *
+      (bridge.transform.flipX===true?-1:1) * Math.PI / 180,
     length:
       visual.length *
       bridge.traversal.lengthRatio,
