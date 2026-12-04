@@ -1,4 +1,4 @@
-import { normalizeWorldArea } from '../world/world-area-model.js';
+import { normalizeWorldArea, normalizeWorldAreaEncounters } from '../world/world-area-model.js';
 import { SCULPT_EXTERIOR_AREA_ID } from '../world/sculpt-interior-area-link.js';
 import { demoWorldDocument } from '../world/demo-world.js';
 
@@ -11,7 +11,7 @@ export const sculptPreviewEncounterConfig = demoWorldDocument.encounterConfig;
 // world, movement position, encounter configuration or creature roster.
 export function createSculptEncounterArea({
   areaId, existingArea = null, surface, width, height,
-  exteriorEncounters = Object.freeze({randomEnabled:true})
+  exteriorEncounters
 } = {}) {
   if (typeof areaId !== 'string' || !areaId.trim() ||
       !surface || !Number.isFinite(width) || !Number.isFinite(height) ||
@@ -36,6 +36,8 @@ export function createSculptEncounterArea({
   return Object.freeze({
     ...area,
     surface,
-    encounters: area.encounters
+    encounters: area.kind==='exterior' && exteriorEncounters!==undefined
+      ? normalizeWorldAreaEncounters({...area.encounters,...exteriorEncounters},'exterior')
+      : area.encounters
   });
 }

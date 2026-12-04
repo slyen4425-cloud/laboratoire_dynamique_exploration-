@@ -3,7 +3,7 @@ import {
 } from '../core/geometry.js?rev=surface-traversal-replay-v1';
 import {squareSurfaceStrokeContainsPoint} from '../world/surface-brush-geometry.js';
 
-function contains(feature, x, y) {
+export function terrainEncounterStrokeContainsPoint(feature, x, y) {
   if (
     !feature ||
     !Array.isArray(feature.points) ||
@@ -50,7 +50,7 @@ export function resolveTerrainFamilyAtPoint(
   }
 
   for (const route of surface.routes ?? []) {
-    if (contains(route, x, y)) {
+    if (terrainEncounterStrokeContainsPoint(route, x, y)) {
       return result(
         'route',
         route.id,
@@ -60,7 +60,7 @@ export function resolveTerrainFamilyAtPoint(
   }
 
   for (const river of surface.rivers ?? []) {
-    if (contains(river, x, y)) {
+    if (terrainEncounterStrokeContainsPoint(river, x, y)) {
       return result(
         'river',
         river.id,
@@ -75,7 +75,7 @@ export function resolveTerrainFamilyAtPoint(
 
   for (let index = zones.length - 1; index >= 0; index -= 1) {
     const zone = zones[index];
-    if (contains(zone, x, y)) {
+    if (terrainEncounterStrokeContainsPoint(zone, x, y)) {
       return result(
         'zone',
         zone.id,
