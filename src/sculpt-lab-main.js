@@ -60,7 +60,7 @@ import {resolveMapActorAsset,createMapActorAssetResolver} from './assets/map-act
 import {createImageAssetLoader} from './assets/image-asset-loader.js';
 import {createCaptureActorPreviewProviderV1} from './capture/capture-actor-preview-loader-v1.js';
 import {createPlacedMapActorView} from './actors/placed-map-actor-view.js';
-import {nearestAggressiveTrainerV1,nearestDialogNpcV1,NPC_TRAINER_ROSTER_LIMIT_V1,NPC_PATROL_MODES_V1,normalizeNpcMovementV1} from './actors/map-actor-npc-settings-v1.js?rev=trainer-test-paths-v1';
+import {nearestAggressiveTrainerV1,nearestDialogNpcV1,NPC_TRAINER_ROSTER_LIMIT_V1,NPC_PATROL_MODES_V1,normalizeNpcMovementV1,npcFragmentRewardChoicesV1} from './actors/map-actor-npc-settings-v1.js?rev=trainer-test-paths-v1-fragments-20261204';
 import {createNpcWanderRuntimeV1} from './actors/npc-wander-runtime-v1.js';
 import {loadCaptureShowcaseEncounterSourceV1} from './capture/capture-showcase-encounter-source-v1.js';
 import {createMapActorVisualPreparer} from './assets/map-actor-visual-preparer.js';
@@ -5589,6 +5589,12 @@ function npcRewardCatalogRefresh(){
  const selected=npcSelectedActor();
  const reward=selected?.npc?.trainerReward??{currency:0,items:[]};
  const kind=$('actor-npc-kind')?.value;
+ const fragments=npcFragmentRewardChoicesV1(npcOfficialCreatures);
+ const fragmentPicker=$('npc-fragment-item'),oldFragment=fragmentPicker.value;
+ fragmentPicker.replaceChildren(new Option('Choisir une créature publiée…',''),...fragments.map(item=>new Option(item.name,item.id)));
+ if(fragments.some(item=>item.id===oldFragment))fragmentPicker.value=oldFragment;
+ fragmentPicker.disabled=!selected||kind!=='trainer'||!fragments.length;
+ $('npc-fragment-add').disabled=fragmentPicker.disabled;
  const former=picker.value;
  picker.replaceChildren(new Option('Choisir un objet publié…',''),
   ...npcRewardChoices.map(item=>new Option(item.name,item.id)));
@@ -5600,10 +5606,10 @@ function npcRewardCatalogRefresh(){
  const list=$('npc-reward-list');
  list.replaceChildren();
  for(const entry of reward.items){
-  const found=npcRewardChoices.find(item=>item.id===entry.itemId);
+  const found=[...npcRewardChoices,...fragments].find(item=>item.id===entry.itemId);
   const row=document.createElement('div');row.className='npc-reward-row';
   const label=document.createElement('span');
-  label.textContent=(found?.name??'Objet indisponible — référence conservée')+' ×'+entry.quantity;
+  label.textContent=(found?.name??'Récompense indisponible — référence conservée')+' ×'+entry.quantity;
   const remove=document.createElement('button');remove.type='button';
   remove.textContent='✕';remove.setAttribute('aria-label','Retirer la récompense objet');
   remove.disabled=!selected||kind!=='trainer';
@@ -5613,7 +5619,7 @@ function npcRewardCatalogRefresh(){
   row.append(label,remove);list.append(row);
  }
  if(!reward.items.length){
-  const note=document.createElement('small');note.textContent='Aucun objet offert par ce PNJ.';
+  const note=document.createElement('small');note.textContent='Aucun objet ni fragment offert par ce PNJ.';
   list.append(note);
  }
 }
@@ -6105,18 +6111,20 @@ $('npc-reward-currency')?.addEventListener('change',()=>{
  const previous=npcSelectedActor()?.npc?.trainerReward??{currency:0,items:[]};
  npcApplyAuthoringPatch({trainerReward:{currency:amount,items:previous.items}});
 });
-$('npc-reward-add')?.addEventListener('click',()=>{
- const itemId=$('npc-reward-item').value;
- if(!npcRewardChoices.some(item=>item.id===itemId)){
-  status('Choisis un objet du catalogue officiel GenSRPG.');return;
+function npcAddRewardChoice(itemId,quantity,choices){
+ if(!choices.some(item=>item.id===itemId)){
+  status('Choisis une récompense du catalogue officiel GenSRPG.');return;
  }
- const quantity=Number($('npc-reward-quantity').value);
+ if(!Number.isSafeInteger(quantity)||quantity<1||quantity>9999){status('Quantité entière de 1 à 9999 requise.');return;}
  const previous=npcSelectedActor()?.npc?.trainerReward??{currency:0,items:[]};
  const matched=previous.items.find(item=>item.itemId===itemId);
  const items=matched?previous.items.map(item=>
   item.itemId===itemId?{itemId,quantity}:item):[...previous.items,{itemId,quantity}];
+ if(items.length>24){status('Limite de 24 récompenses.');return;}
  npcApplyAuthoringPatch({trainerReward:{currency:previous.currency,items}});
-});
+}
+$('npc-reward-add')?.addEventListener('click',()=>npcAddRewardChoice($('npc-reward-item').value,Number($('npc-reward-quantity').value),npcRewardChoices));
+$('npc-fragment-add')?.addEventListener('click',()=>npcAddRewardChoice($('npc-fragment-item').value,Number($('npc-fragment-quantity').value),npcFragmentRewardChoicesV1(npcOfficialCreatures)));
 $('npc-team-add')?.addEventListener('click',()=>{
   const species=$('npc-team-creature').value;
   const level=Number($('npc-team-level').value);

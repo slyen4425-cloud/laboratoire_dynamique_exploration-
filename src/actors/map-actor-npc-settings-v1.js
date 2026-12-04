@@ -167,3 +167,11 @@ export function nearestAggressiveTrainerV1(actors,previous,position,canChallenge
   }
   return closest;
 }
+
+// Read-only projection of the published Combat species already loaded by
+// both native NPC editors. Capture owns and validates the fragment balance.
+export function npcFragmentRewardChoicesV1(creatures=[]){
+ return Object.freeze(creatures.filter(c=>typeof c?.id==='string'&&
+  /^[a-z0-9][a-z0-9_:.-]{0,120}$/i.test(c.id)&&typeof c.name==='string'&&c.name.trim())
+  .map(c=>Object.freeze({id:'fragment:'+c.id,name:'Fragment de '+c.name})));
+}

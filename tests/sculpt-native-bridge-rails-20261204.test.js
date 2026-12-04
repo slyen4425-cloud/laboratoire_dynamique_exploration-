@@ -48,3 +48,19 @@ test('diagonal foreground excludes the entire projected walkable centerline at a
   }
  }
 });
+
+test('bridgeheads leave lateral land approaches free, even on mirrored diagonals and enlarged bridges',()=>{
+ for(const [axis,flip] of [[0,false],[-45,false],[-45,true],[90,false]])for(const scale of [1,1.5]){
+  const b=makeBridge(0,axis,flip);b.transform.scaleX=scale;b.transform.scaleY=scale;
+  const c=bridgeTraversalRect(b),p=(x,y)=>orientedWorldPoint(x,y,c);
+  for(const sign of [-1,1]){
+   const end=sign*(c.length/2-5);
+   const from=p(end,c.width*1.6),to=p(end,c.width*.55);
+   assert.equal(route(b,terrain,actor(from),to).reason,null,'bank-side approach '+[axis,flip,scale,sign]);
+   assert.equal(route(b,terrain,actor(to),from).reason,null,'bank-side retreat');
+   const outside=sign*(c.length/2+8);
+   assert.equal(route(b,terrain,actor(p(outside,-c.width*1.5)),p(outside,c.width*1.5)).reason,null,'cross bank outside deck');
+  }
+  assert.equal(route(b,terrain,actor(p(0,c.width*1.7)),p(0,0)).reason?.kind,'bridge-edge');
+ }
+});
