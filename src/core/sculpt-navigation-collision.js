@@ -320,6 +320,57 @@ function bridgeLongitudinal(corridor,dx,dy){
   const side=Math.abs(dy*Math.cos(corridor.rotation)-dx*Math.sin(corridor.rotation));
   return along>1e-8&&along>=side*.85;
 }
+// Native 2.5D rail geometry is tied to the SAME traversal rectangle, not
+// Z sorting or sprite paint. It also guards approaches before boarding.
+// A genuinely lower floor remains a separate walkable layer.
+function nativeBridgeRails(terrain,bridges,options){
+  return bridges.filter(b=>!b.navigationOnly&&!b.passageProfile&&
+    (b.visual?.bridgeDeckAnchor===true||b.visual?.assetId?.includes('_2p5d.'))&&
+    b.traversal?.widthRatio>0&&b.traversal.widthRatio<.8).map(bridge=>{
+      const corridor=bridgeTraversalRect(bridge);
+      if(!corridor)return null;
+      const banks=sculptBridgeBankHeights(terrain,corridor,options);
+      if(!banks)return null;
+      const half=corridor.width/2;
+      const thickness=Math.min(corridor.width*.5,(corridor.width/bridge.traversal.widthRatio-corridor.width)/2);
+      return {bridge,corridor,banks,half,thickness};
+    }).filter(Boolean);
+}
+function bridgeRailPenetration(p,rail,radius){
+  if(Math.abs(p.x)>rail.corridor.length/2+radius)return 0;
+  const side=Math.abs(p.y),lo=rail.half-radius,hi=rail.half+rail.thickness+radius;
+  return side>lo+1e-6&&side<hi-1e-6?Math.min(side-lo,hi-side,rail.corridor.length/2+radius-Math.abs(p.x)):0;
+}
+function nativeBridgeRailBlocked(rail,from,to,previous,sample,radius,maxStepUp){
+  const a=orientedLocalPoint(from.x,from.y,rail.corridor);
+  const b=orientedLocalPoint(to.x,to.y,rail.corridor);
+  const bank=rail.banks[b.x<0?0:1];
+  if(Math.max(previous.level,sample.level)<bank-maxStepUp)return false;
+  const prior=bridgeRailPenetration(a,rail,radius),next=bridgeRailPenetration(b,rail,radius);
+  // An old save that starts intersecting a rail can retreat, but cannot
+  // cross it from one side to the other.
+  if(prior>0&&next<prior-1e-6&&Math.sign(a.y)===Math.sign(b.y)){
+    const middle=rail.half+rail.thickness/2;
+    if((Math.abs(a.y)-middle)*(Math.abs(b.y)-middle)>=0)return false;
+  }
+  if(next>0)return true;
+  // Sweep against each radius-expanded rail strip; catches fast crossing
+  // even when both sampled endpoints lie outside it.
+  for(const sign of [-1,1]){
+    let lo=0,hi=1;
+    const minSide=sign>0?rail.half-radius:-rail.half-rail.thickness-radius;
+    const maxSide=sign>0?rail.half+rail.thickness+radius:-rail.half+radius;
+    const halfLength=rail.corridor.length/2+radius;
+    for(const [k,min,max] of [['x',-halfLength,halfLength],['y',minSide,maxSide]]){
+      const d=b[k]-a[k];
+      if(Math.abs(d)<1e-8){if(a[k]<=min+1e-6||a[k]>=max-1e-6){lo=1;hi=0;break;}continue;}
+      const t0=(min-a[k])/d,t1=(max-a[k])/d;
+      lo=Math.max(lo,Math.min(t0,t1));hi=Math.min(hi,Math.max(t0,t1));
+    }
+    if(hi-lo>1e-6)return true;
+  }
+  return false;
+}
 function bridgeHeightReason(previous,sample,limit=0){
   return Object.freeze({kind:'height-up',col:sample.col,row:sample.row,
     from:previous.level,to:sample.level,delta:Math.max(0,sample.level-previous.level),limit});
@@ -356,6 +407,7 @@ export function sculptNavigationRoute({
       (dry(cx,cy-1)&&localY<=cellHeight*fraction)||
       (dry(cx,cy+1)&&localY>=cellHeight*(1-fraction));
   };
+  const nativeRails=flying?[]:nativeBridgeRails(terrain,bridges,options);
   let previous=origin,previousX=entity.x,previousY=entity.y;
   let previousCarrier=bridgeCarrierAt(bridges,previousX,previousY,radius);
   // Authoring metadata and the canonical height grid define the only stair
@@ -438,6 +490,12 @@ export function sculptNavigationRoute({
       if(sculptPassageMaskBlocksV1(object,corridor,x,y,radius,previousX,previousY,redOpts))
        return reject(Object.freeze({kind:'object-passage-mask',id:object.id}));
      }
+    }
+    // Prevent walking through railings on the banks before a bridge has
+    // claimed the actor. A carried actor continues to use its native deck gate.
+    if(!flying&&!bridgeId&&!stairId)for(const rail of nativeRails){
+      if(nativeBridgeRailBlocked(rail,{x:previousX,y:previousY},{x,y},previous,sample,radius,maxStepUp))
+        return reject(Object.freeze({kind:'bridge-edge',id:rail.bridge.id}));
     }
     const allowed=sculptNavigationCellAllowed(terrain,sample.col,sample.row);
     const candidate=bridgeCarrierAt(bridges,x,y,radius);

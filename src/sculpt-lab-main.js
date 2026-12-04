@@ -36,7 +36,7 @@ import {normalizeSculptBorderPreview,resolveSculptBorderBiome,
   drawSculptBorderExtension,drawSculptDistantBorders
 } from './render/sculpt-border-scenery-v1.js';
 import {stepMovement} from './core/movement.js?rev=bridge-grade-v69-deck-v70-rails-v71-north-r2-sphere-v76-stairs-v78-ramp-v77-hero-occlusion-20261202';
-import {SCULPT_NAVIGATION_PROBE_DEFAULTS,sculptNavigationSample,sculptNavigationCellAllowed,sculptNavigationBlockDetail,sculptSphereProjectionBlock,sculptBridgeDeckAt,sculptBridgeDeckHeight} from './core/sculpt-navigation-collision.js?rev=sculpt-stairs-dynamic-height-v78-ramp-v77-nav-brush-20261130-hero-occlusion-20261202';
+import {SCULPT_NAVIGATION_PROBE_DEFAULTS,sculptNavigationSample,sculptNavigationCellAllowed,sculptNavigationBlockDetail,sculptSphereProjectionBlock,sculptBridgeDeckAt,sculptBridgeDeckHeight} from './core/sculpt-navigation-collision.js?rev=sculpt-stairs-dynamic-height-v78-ramp-v77-nav-brush-20261130-hero-occlusion-20261202-bridge-rails-20261204';
 import {sculptStairHeightAt,sculptStairCorridor} from './core/sculpt-stair-traversal.js?rev=natural-ramp-v77';
 import {sculptRampVisualMesh} from './render/sculpt-ramp-renderer.js?rev=terrain-native-v77-r2';
 import {normalizeWorldArea} from './world/world-area-model.js?rev=interior-r3c-wall-materials';
@@ -92,7 +92,7 @@ import {loadSculptGraphicCatalog,assertSculptWorldGraphicsAvailableV1} from './a
 import {createObjectLibraryLayoutControls} from './objects/object-library-layout-controls-v1.js';
 import {resolveWorldObjectPlacements,worldObjectDefaultDepthZV1,normalizeWorldObjectPlacements} from './world/world-object-placement-model.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71-waterfalls-v3-ramp-v77-contact-library-20261202-object-defaults-map-occlusion-20261204';
 import {sculptObjectVisualRect,findSculptVisualObjectAtPoint,sculptObjectSurfaceLevel,sculptObjectSurfaceCellAtPoint} from './render/sculpt-object-picking.js?rev=sculpt-bridge-deck-anchor-v67-deck-v70-rails-v71-directions-v72-stairs-dynamic-v78-ramp-v77-object-depth-20261202';
-import {sculptBridgeForegroundRegions,sculptBridgeVisualFootLift,sculptBridgeDeckArtShift} from './render/sculpt-bridge-deck-layers.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-vertical-v73';
+import {sculptBridgeForegroundRegions,sculptBridgeDiagonalForegroundPolygon,sculptBridgeVisualFootLift,sculptBridgeDeckArtShift} from './render/sculpt-bridge-deck-layers.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-vertical-v73-diagonal-20261204';
 import {isBlocked,createWorldObjectCollisionCacheV1} from './core/collision.js?rev=sculpt-bridge-crossing-v60-deck-v70-rails-v71-north-r2-sphere-v76-stairs-v78-hero-occlusion-20261202-contact-library-20261202';
 import {SCULPT_OBJECT_LIMIT,sculptObjectCanOccupyCell,listSculptPlaceableDefinitions,appendSculptPreviewObject,
   updateSculptPreviewObject,sculptPreviewVariants,
@@ -1749,9 +1749,14 @@ function draw(){
     // V57: the collision-owned deck identifies which bridge actually carries
     // the hero. One bridge sprite is split into backdrop and near-rail pass.
     const deckBridge=activeSculptBridge();
-    const underBridge=navActor&&!deckBridge?resolvedSculptBridges().find(bridge=>
-      sculptBridgeDeckAt([bridge],navActor.x,navActor.y,
-        Math.max(0,Number(navActor.radius)||0))):null;
+    const underBridge=navActor&&!deckBridge?resolvedSculptBridges().find(bridge=>{
+      // Being inside the horizontal corridor does not prove that the hero
+      // is underneath it. Only a genuinely higher deck may cover the actor.
+      const level=sculptBridgeDeckHeight(terrain,[bridge],navActor.x,navActor.y,
+        {cellWidth:SCULPT_TILE.width,cellHeight:SCULPT_TILE.height});
+      return level!==null&&level>navHeight()+1e-6&&sculptBridgeDeckAt([bridge],navActor.x,navActor.y,
+        Math.max(0,Number(navActor.radius)||0));
+    }):null;
     const layeredBridge=deckBridge??underBridge;
     // V78 R2: a stair is anchored at its LOW foot (large Y), not at the
     // player's changing standing height. Painting it by anchor Y alone
@@ -4536,12 +4541,16 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
     rect.stairArtFootOffsetY);
   if(foregroundRailOnly){
     if(object.kind!=='bridge'){ctx.restore();return;}
-    const regions=sculptBridgeForegroundRegions(rect,artShift,object);
-    // One foreground path: vertical variants expose only their lateral
-    // handrails; never repaint centre planks over a bridge-mounted actor.
-    if(!regions.length){ctx.restore();return;}
+    const corridor=sculptBridgeDeckAt([object],object.transform.x,object.transform.y);
+    const diagonal=sculptBridgeDiagonalForegroundPolygon(rect,artShift,object,corridor,projection);
+    const regions=diagonal===null?sculptBridgeForegroundRegions(rect,artShift,object):null;
+    if(diagonal!==null?diagonal.length<3:!regions.length){ctx.restore();return;}
     ctx.beginPath();
-    for(const rail of regions)ctx.rect(rail.x,rail.y,rail.width,rail.height);
+    if(diagonal!==null){
+      ctx.moveTo(diagonal[0].x,diagonal[0].y);
+      for(const p of diagonal.slice(1))ctx.lineTo(p.x,p.y);
+      ctx.closePath();
+    }else for(const rail of regions)ctx.rect(rail.x,rail.y,rail.width,rail.height);
     ctx.clip();
   }
   // Contact shadows are drawn at the grounded WorldObject foot by the same

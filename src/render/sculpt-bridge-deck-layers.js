@@ -65,3 +65,29 @@ export function sculptBridgeVisualFootLift(rect,object=null){
   return rect&&Number.isFinite(rect.height)&&rect.height>0
     ?rect.height*SCULPT_BRIDGE_VISUAL_DECK_LIFT:0;
 }
+
+// A diagonal bitmap already contains perspective. A horizontal lower strip
+// repaints the near entrance's planks over the actor. Clip the foreground
+// to the actual projected near edge of the native deck instead.
+export function sculptBridgeDiagonalForegroundPolygon(rect,artShift,object,corridor,view){
+  if(!sculptBridgeUsesDeckArtAnchor(object)||!object?.visual?.assetId?.includes('_2p5d.diagonal_')||
+     !corridor||!view||!(rect?.width>0)||!(rect?.height>0))return null;
+  const cos=Math.cos(corridor.rotation),sin=Math.sin(corridor.rotation);
+  const c=Math.cos(rect.angle),s=Math.sin(rect.angle),flip=object.transform?.flipX===true?-1:1;
+  const project=(x,y)=>{const py=view.pitch*y+view.shear*x;return {x:flip*(x*c+py*s),y:-x*s+py*c};};
+  const u=project(cos,sin),v=project(-sin,cos);
+  // Pick the screen-near rail, not the far rail. Cross-axis sign remains
+  // correct through mirroring, independent scale, and camera inclination.
+  // The actual screen Y of the world transverse vector is the near sign.
+  const nearSign=Math.sign(view.pitch*cos-view.shear*sin)||1;
+  const edge={x:v.x*corridor.width/2*nearSign,y:v.y*corridor.width/2*nearSign};
+  const cross=p=>(u.x*(p.y-edge.y)-u.y*(p.x-edge.x))*Math.sign(u.x*v.y-u.y*v.x)*nearSign;
+  const w=rect.width/2,top=artShift-rect.height,bottom=artShift;
+  const corners=[{x:-w,y:top},{x:w,y:top},{x:w,y:bottom},{x:-w,y:bottom}],out=[];
+  for(let i=0;i<corners.length;i++){
+    const a=corners[i],b=corners[(i+1)%corners.length],da=cross(a),db=cross(b);
+    if(da>=0)out.push(a);
+    if((da>=0)!==(db>=0)){const t=da/(da-db);out.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});}
+  }
+  return out;
+}
