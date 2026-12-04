@@ -1,4 +1,6 @@
 export const MAP_ACTOR_VISUAL_SCHEMA_VERSION = 1;
+// NPC animals can have an authored five-pose loop; hero contracts remain six.
+export const NPC_DIRECTIONAL_FRAME_COUNTS_V1=Object.freeze([5,6]);
 export const MAP_ACTOR_COMPASS_DIRECTIONS_V1=Object.freeze(['N','NE','E','SE','S','SW','W','NW']);
 
 // One canonical authoring baseline for NEW heroes, without migrating saved models.
@@ -41,7 +43,7 @@ function animationAssetIds(value,field,{required=false}={}){
  return Object.freeze([...ids]);
 }
 
-function normalizeActorAnimation(raw){
+function normalizeActorAnimation(raw,role){
  if(raw===undefined)return Object.freeze({mode:'image'});
  if(!raw||typeof raw!=='object'||Array.isArray(raw))
   throw new TypeError('Map Actor animation must be a configuration object');
@@ -63,7 +65,8 @@ function normalizeActorAnimation(raw){
    const directions={};
    for(const direction of MAP_ACTOR_COMPASS_DIRECTIONS_V1){
      const frames=animationAssetIds(source[direction],direction,{required:true});
-     if(frames.length!==6)throw new RangeError(direction+' needs exactly six animation frames');
+     if(role==='npc'?!NPC_DIRECTIONAL_FRAME_COUNTS_V1.includes(frames.length):frames.length!==6)
+       throw new RangeError(direction+(role==='npc'?' needs five or six animation frames':' needs exactly six animation frames'));
      directions[direction]=frames;
    }
    return Object.freeze({mode:'directions',framesPerSecond:raw.framesPerSecond,
@@ -94,7 +97,7 @@ export function normalizeMapActorVisual(raw = {}) {
         ? source.assetId.trim()
         : null,
     role,
-    animation:normalizeActorAnimation(source.animation),
+    animation:normalizeActorAnimation(source.animation,role),
     targetHeight: finiteNumber(
       source.targetHeight,
       defaults.targetHeight,

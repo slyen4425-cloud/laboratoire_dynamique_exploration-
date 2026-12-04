@@ -4,9 +4,10 @@
 import {createCaptureActorLibraryProviderV1} from '../capture/capture-actor-preview-loader-v1.js';
 import {loadCaptureShowcaseEncounterSourceV1} from '../capture/capture-showcase-encounter-source-v1.js';
 import {loadOfficialHeroCatalogV1} from './official-hero-presets-v1.js';
+import {loadOfficialAnimalCatalogV1,loadOfficialAnimalFramesV1} from './official-animal-presets-v1.js';
 import {createUserHeroStoreV1} from '../storage/user-hero-store-v1.js';
 
-const KINDS=Object.freeze(['creature','hero','personalHero','npc']);
+const KINDS=Object.freeze(['creature','hero','personalHero','animal','npc']);
 const $=(root,selector)=>root.querySelector(selector);
 const unique=items=>[...new Set(items)].filter(Boolean).sort((a,b)=>a.localeCompare(b,'fr'));
 export function filterNpcVisualEntriesV1(entries,{search='',category=''}={}){
@@ -46,6 +47,7 @@ export function projectNpcOfficialHeroVisualsV1(catalog,resolveUrl){
 export function mountNpcVisualLibraryV1({
  root,npcStore,onChoose,fetchImpl=fetch,
  loadHeroCatalog=loadOfficialHeroCatalogV1,
+ loadAnimalCatalog=loadOfficialAnimalCatalogV1,
  loadCreatureCatalog=loadCaptureShowcaseEncounterSourceV1,
  loadCreatureProvider=createCaptureActorLibraryProviderV1,
  userHeroStore=createUserHeroStoreV1()
@@ -61,7 +63,7 @@ export function mountNpcVisualLibraryV1({
   for(const url of objectUrls)URL.revokeObjectURL(url);
   objectUrls=[];
  }
- function labelFor(kind){return {creature:'Créatures',hero:'Héros officiels',personalHero:'Héros personnels',npc:'PNJ'}[kind];}
+ function labelFor(kind){return {creature:'Créatures',hero:'Héros officiels',personalHero:'Héros personnels',animal:'Animaux',npc:'PNJ'}[kind];}
  async function sourceRows(kind){
   if(kind==='creature'){
    const [provider,catalog]=await Promise.all([
@@ -78,6 +80,10 @@ export function mountNpcVisualLibraryV1({
   }
   if(kind==='hero'){
    return projectNpcOfficialHeroVisualsV1(await loadHeroCatalog(),officialUrl);
+  }
+  if(kind==='animal'){
+   const catalog=await loadAnimalCatalog({fetchImpl});
+   return catalog.animals.map(animal=>({...animal,id:'animal.official.'+animal.slug,kind,tags:[animal.category],thumbUrl:officialUrl(animal.directions.S[0])}));
   }
   if(kind==='personalHero'){
    return (await userHeroStore.list()).map(hero=>({id:hero.id,name:hero.name,
@@ -109,11 +115,17 @@ export function mountNpcVisualLibraryV1({
    const name=document.createElement('strong');name.textContent=item.name;
    const tag=document.createElement('small');tag.textContent=item.tags.join(' · ')||labelFor(tab);
    const button=document.createElement('button');button.type='button';
-   button.textContent='Utiliser ce visuel';
+   button.textContent=item.kind==='animal'?'Utiliser les 8 animations':'Utiliser ce visuel';
    button.addEventListener('click',async()=>{
     button.disabled=true;
     status.textContent='Chargement du modèle officiel…';
     try{
+     if(item.kind==='animal'){
+      const directions=await loadOfficialAnimalFramesV1(item,{fetchImpl,resolveUrl:officialUrl});
+      await onChoose(directions.S[0],{name:item.name,kind:item.kind,sourceId:item.id,directions,fps:item.fps,targetHeight:item.targetHeight});
+      status.textContent='Visuel chargé : '+item.name+' · 8 directions · Enregistrer pour créer le PNJ';
+      return;
+     }
      let blob=item.sourceBlob;
      if(!blob){
       const response=await fetchImpl(item.sourceUrl,{cache:'no-cache'});
