@@ -2,6 +2,7 @@ import {buildingGuardianChoices,normalizeChampionArena} from '../world/champion-
 
 export function mountChampionArenaControls({get,context,commit}) {
   const panel=get('champion-arena');
+  if (!panel) return null;
   const picker=get('champion-arena-guardian');
   const minutes=get('champion-arena-minutes');
   const status=get('champion-arena-status');

@@ -4792,7 +4792,7 @@ function syncObjectSelectedControls(){
     $('object-depth-reset').textContent='Rétablir Auto ('+defaultZ+')';
   }
   objectInteractionControls?.sync(selected);
-  championArenaControls.refresh();
+  championArenaControls?.refresh();
   refreshSelectedObjectShadowControlsV1(selected);
   const stairSelected=!!selected&&
     activeSculptObjectCatalog().get(selected.objectDefinitionId)?.kind==='stairs';
