@@ -247,14 +247,17 @@ export function findSculptPreviewActorNear(raw,x,y,threshold=28){
   return best;
 }
 export function updateSculptPreviewActor(raw,id,{
-  facingX,visualScale,visualView,npc,movementOverride
+  x,y,facingX,visualScale,visualView,npc,movementOverride
 }={}){
+  if((x!==undefined&&!Number.isFinite(x))||(y!==undefined&&!Number.isFinite(y)))
+    throw new TypeError('Actor coordinates must be finite');
   const actors=normalizeSculptPreviewActors(raw);
   if(!actors.some(actor=>actor.id===id))return actors;
   return Object.freeze(actors.map((actor,index)=>{
     if(actor.id!==id)return actor;
     const next=normalizeWorldActorPlacement({
       ...actor,
+      x:x===undefined?actor.x:x,y:y===undefined?actor.y:y,
       facingX:facingX===undefined?actor.facingX:facingX,
       visualScale:visualScale===undefined?(actor.visualScale??1):visualScale,
       visualView:visualView===undefined?(actor.visualView??'front'):visualView,
