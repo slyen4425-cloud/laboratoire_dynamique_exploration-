@@ -1883,7 +1883,7 @@ function draw(){
     const painted=localPaintedOcclusionObjects(view,[layeredBridge?.id,activeStair?.id]);
     const frontPainted=painted.filter(o=>worldObjectDrawDepthV1(o)>heroDepth);
     const frontPaintedIds=new Set(frontPainted.map(o=>o.id));
-    drawPreviewObjects(heroDepth,-Infinity,layeredBridge?.id,activeStair?.id);
+    drawPreviewObjects(navActor?.y??Infinity,-Infinity,layeredBridge?.id,activeStair?.id);
     // Native foreground objects with custom masks are first painted behind
     // the hero; their normal foreground pass will contain only blue pixels.
     for(const object of frontPainted)drawPreviewObject(object);
@@ -1892,14 +1892,14 @@ function draw(){
     if(activeStair)drawPreviewObject(activeStair);
     if(deckBridge)drawPreviewObject(deckBridge);
     drawNavigationActor();
+    if(deckBridge)drawPreviewObject(deckBridge,{foregroundRailOnly:true});
     for(const object of painted)if(!frontPaintedIds.has(object.id))drawPreviewObject(object,{foregroundRailOnly:true});
     if(activeStair?.occlusionMask)drawPreviewObject(activeStair,{foregroundRailOnly:true});
-    if(deckBridge)drawPreviewObject(deckBridge,{foregroundRailOnly:true});
     // Ground-level traffic is physically BELOW the entire bridge, not just
     // behind its low front rail. Do not promote it to the deck in the renderer.
     if(underBridge)drawPreviewObject(underBridge);
     if($('navigation-show-bridge-corridor')?.checked)drawNavigationBridgeCorridors();
-    drawPreviewObjects(Infinity,heroDepth,layeredBridge?.id,activeStair?.id,frontPaintedIds);
+    drawPreviewObjects(Infinity,navActor?.y??Infinity,layeredBridge?.id,activeStair?.id,frontPaintedIds);
     drawPlacedActors(Infinity,navActor?.y??Infinity);
     drawExplorationPeerActors(Infinity,navActor?.y??Infinity);
   }else{
