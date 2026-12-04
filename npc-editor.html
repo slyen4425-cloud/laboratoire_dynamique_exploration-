@@ -102,6 +102,13 @@ details{border:1px solid #466c62;padding:10px;border-radius:9px}
 <label>Quantité <input id="npc-reward-quantity" type="number" min="1" max="9999" value="1"></label>
 <button type="button" id="npc-reward-add" disabled>＋ Ajouter la récompense</button>
 <button type="button" id="npc-reward-reload">↻ Actualiser les objets</button>
+</div>
+<h3>Fragments de créatures</h3>
+<p class="hint">Récompense fixe après victoire, indépendante des chances de drop. Le système de fragments doit être activé dans l’univers.</p>
+<div class="fields">
+<label>Créature publiée <select id="npc-fragment-choice"><option value="">Bestiaire en cours de chargement</option></select></label>
+<label>Nombre de fragments <input id="npc-fragment-quantity" type="number" min="1" max="9999" step="1" value="1"></label>
+<button type="button" id="npc-fragment-add" disabled>＋ Ajouter les fragments</button>
 </div><div id="npc-reward-rows" aria-live="polite"></div>
 </details>
 <details id="npc-merchant-config" class="wide" hidden>
