@@ -12,7 +12,7 @@ import {createMapActorRenderer} from '../render/map-actor-renderer.js';
 import {loadCaptureShowcaseEncounterSourceV1,loadCaptureAuthorEncounterBundleV1} from '../capture/capture-showcase-encounter-source-v1.js';
 import {normalizeNpcCombatInstanceTransportV1} from './npc-combat-instance-transport-v1.js';
 import {projectNpcCombatAuthoringCatalogV1} from './npc-combat-authoring-catalog-v1.js';
-import {NPC_TRAINER_ROSTER_LIMIT_V1} from './map-actor-npc-settings-v1.js';
+import {NPC_TRAINER_ROSTER_LIMIT_V1,npcFragmentRewardChoicesV1} from './map-actor-npc-settings-v1.js';
 
 import {mountNpcWildBehaviorControlsV1} from './npc-wild-behavior-controls-v1.js';
 const $=id=>document.getElementById(id),store=createUserNpcStoreV1();
@@ -104,7 +104,7 @@ function renderCreatureChoices(){
   {empty:'Choisir une créature officielle…'});
  $('npc-creature-add').disabled=!officialCreatures.length||
   trainerRosterDraft.length>=NPC_TRAINER_ROSTER_LIMIT_V1;
- renderWildChoices();renderTrainerRows();
+ renderWildChoices();renderTrainerRows();renderRewardChoices();
 }
 async function loadNpcCombatCatalog(){
  if(combatCatalogLoading)return;
@@ -242,6 +242,11 @@ function renderTrainerRows(){
    trainerRosterDraft.length>=NPC_TRAINER_ROSTER_LIMIT_V1;
 }
 function renderRewardChoices(){
+ const fragments=npcFragmentRewardChoicesV1(officialCreatures);
+ const fragmentPicker=$('npc-fragment-choice');
+ const former=fragmentPicker.value;
+ officialSelect(fragmentPicker,fragments,{empty:'Choisir une créature…',selectedId:fragments.some(x=>x.id===former)?former:''});
+ $('npc-fragment-add').disabled=!fragments.length;
  officialSelect($('npc-reward-choice'),rewardChoices,
   {empty:'Choisir un objet officiel…'});
  $('npc-reward-add').disabled=!rewardChoices.length;
@@ -249,8 +254,8 @@ function renderRewardChoices(){
  for(const [index,item] of rewardItemsDraft.entries()){
   const row=document.createElement('div');row.className='npc-reference-row';
   const label=document.createElement('span');
-  label.textContent=(rewardChoices.find(x=>x.id===item.itemId)?.name??
-    'Objet officiel non disponible — référence conservée')+' ×'+item.quantity;
+  label.textContent=([...rewardChoices,...fragments].find(x=>x.id===item.itemId)?.name??
+    'Récompense officielle non disponible — référence conservée')+' ×'+item.quantity;
   const del=document.createElement('button');
   del.textContent='✕';del.type='button';del.setAttribute('aria-label','Retirer cette récompense');
   del.addEventListener('click',()=>{
@@ -259,7 +264,7 @@ function renderRewardChoices(){
   });
   row.append(label,del);panel.append(row);
  }
- if(!rewardItemsDraft.length)panel.textContent='Aucun objet en récompense.';
+ if(!rewardItemsDraft.length)panel.textContent='Aucun objet ni fragment en récompense.';
 }
 function renderMerchantStatus(){
  $('npc-merchant-status').textContent=merchantIdDraft?
@@ -420,15 +425,17 @@ $('npc-wild-level').addEventListener('change',()=>{
  if(wildCreatureDraft)wildCreatureDraft.level=number('npc-wild-level');
  markDirty();
 });
-$('npc-reward-add').addEventListener('click',()=>{
- const itemId=$('npc-reward-choice').value,quantity=number('npc-reward-quantity');
- if(!rewardChoices.some(entry=>entry.id===itemId))return;
+function addRewardChoice(itemId,quantity,choices){
+ if(!choices.some(entry=>entry.id===itemId))return;
+ if(!Number.isSafeInteger(quantity)||quantity<1||quantity>9999)return notify('Quantité entière de 1 à 9999 requise.',true);
  const existing=rewardItemsDraft.find(entry=>entry.itemId===itemId);
  if(existing)existing.quantity=quantity;
  else if(rewardItemsDraft.length<24)rewardItemsDraft.push({itemId,quantity});
- else return notify('Limite de 24 récompenses objet.',true);
+ else return notify('Limite de 24 récompenses.',true);
  renderRewardChoices();markDirty();
-});
+}
+$('npc-reward-add').addEventListener('click',()=>addRewardChoice($('npc-reward-choice').value,number('npc-reward-quantity'),rewardChoices));
+$('npc-fragment-add').addEventListener('click',()=>addRewardChoice($('npc-fragment-choice').value,number('npc-fragment-quantity'),npcFragmentRewardChoicesV1(officialCreatures)));
 $('npc-reward-reload').addEventListener('click',()=>requestNativeCatalog('reward'));
 
 
