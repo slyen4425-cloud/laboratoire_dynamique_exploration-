@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {filterNpcVisualEntriesV1,npcVisualHeroStyleV1}
+import {filterNpcVisualEntriesV1,npcVisualHeroStyleV1,projectNpcOfficialHeroVisualsV1}
  from '../src/actors/npc-visual-library-v1.js';
 import {createCaptureActorLibraryProviderV1}
  from '../src/capture/capture-actor-preview-loader-v1.js';
@@ -43,4 +43,15 @@ test('full creature gallery uses original Combat transfer IDs and the canonical 
   /capture-assets\/assets\/library\/capture\/creatures\/loup\/runtime\/front\.webp$/);
  assert.equal(urls.length,2);
  assert.equal(provider.listDefinitions().length,1);
+});
+
+ test('official NPC hero gallery projects current S/0 for both preview and import, never old portraits or local snapshots',()=>{
+ const catalog={heroes:[{id:'hero.official.01_heros_bleu',name:'Heros bleu',thumbnail:'old.png',directions:{S:['new.png']}},{id:'hero.official.02_heros_vert',name:'Heros vert',thumbnail:'old2.png',directions:{S:['new2.png']}}]};
+ const result=projectNpcOfficialHeroVisualsV1(catalog,p=>'https://game.example/'+p);
+ assert.equal(result.length,2);
+ assert.equal(result[0].thumbUrl,'https://game.example/new.png');
+ assert.equal(result[0].sourceUrl,result[0].thumbUrl);
+ assert.equal(result[1].sourceUrl,'https://game.example/new2.png');
+ catalog.heroes.push({id:'hero.official.03_new',name:'Heros nouveau',directions:{S:['next.png']}});
+ assert.equal(projectNpcOfficialHeroVisualsV1(catalog,p=>p).length,3);
 });

@@ -6,7 +6,7 @@ import {loadCaptureShowcaseEncounterSourceV1} from '../capture/capture-showcase-
 import {loadOfficialHeroCatalogV1} from './official-hero-presets-v1.js';
 import {createUserHeroStoreV1} from '../storage/user-hero-store-v1.js';
 
-const KINDS=Object.freeze(['creature','hero','npc']);
+const KINDS=Object.freeze(['creature','hero','personalHero','npc']);
 const $=(root,selector)=>root.querySelector(selector);
 const unique=items=>[...new Set(items)].filter(Boolean).sort((a,b)=>a.localeCompare(b,'fr'));
 export function filterNpcVisualEntriesV1(entries,{search='',category=''}={}){
@@ -33,6 +33,16 @@ function localImage(record){
  if(!(asset?.blob instanceof Blob))throw new Error('Image locale manquante : '+record.name);
  return asset.blob;
 }
+// The official view is a projection of the current catalog, never of installed
+// IndexedDB snapshots. Personal records remain accessible separately, including
+// renamed or customized copies; no heuristic deletion by display name.
+export function projectNpcOfficialHeroVisualsV1(catalog,resolveUrl){
+ return catalog.heroes.map(hero=>{
+  const url=resolveUrl(hero.directions.S[0]);
+  return {id:hero.id,name:hero.name,tags:[npcVisualHeroStyleV1(hero.name)],
+   kind:'hero',thumbUrl:url,sourceUrl:url};
+ });
+}
 export function mountNpcVisualLibraryV1({
  root,npcStore,onChoose,fetchImpl=fetch,
  loadHeroCatalog=loadOfficialHeroCatalogV1,
@@ -51,7 +61,7 @@ export function mountNpcVisualLibraryV1({
   for(const url of objectUrls)URL.revokeObjectURL(url);
   objectUrls=[];
  }
- function labelFor(kind){return {creature:'Créatures',hero:'Héros',npc:'PNJ'}[kind];}
+ function labelFor(kind){return {creature:'Créatures',hero:'Héros officiels',personalHero:'Héros personnels',npc:'PNJ'}[kind];}
  async function sourceRows(kind){
   if(kind==='creature'){
    const [provider,catalog]=await Promise.all([
@@ -67,16 +77,11 @@ export function mountNpcVisualLibraryV1({
    });
   }
   if(kind==='hero'){
-   const [catalog,saved]=await Promise.all([loadHeroCatalog(),userHeroStore.list()]);
-   return [
-    ...catalog.heroes.map(hero=>{
-     const file=hero.directions.S[0];
-     return {id:hero.id,name:hero.name,tags:[npcVisualHeroStyleV1(hero.name)],
-      kind,thumbUrl:officialUrl(hero.thumbnail),sourceUrl:officialUrl(file)};
-    }),
-    ...saved.map(hero=>({id:hero.id,name:hero.name,kind,
-      tags:['Créations personnelles'],sourceBlob:localImage(hero)}))
-   ];
+   return projectNpcOfficialHeroVisualsV1(await loadHeroCatalog(),officialUrl);
+  }
+  if(kind==='personalHero'){
+   return (await userHeroStore.list()).map(hero=>({id:hero.id,name:hero.name,
+    kind:'hero',tags:['Créations personnelles'],sourceBlob:localImage(hero)}));
   }
   return (await npcStore.list()).map(npc=>({id:npc.id,name:npc.name,kind,
    tags:[npc.role??'PNJ'],sourceBlob:localImage(npc)}));
@@ -111,7 +116,7 @@ export function mountNpcVisualLibraryV1({
     try{
      let blob=item.sourceBlob;
      if(!blob){
-      const response=await fetchImpl(item.sourceUrl,{cache:'force-cache'});
+      const response=await fetchImpl(item.sourceUrl,{cache:'no-cache'});
       if(!response?.ok)throw new Error('Image officielle indisponible');
       blob=await response.blob();
      }
@@ -137,7 +142,7 @@ export function mountNpcVisualLibraryV1({
    const active=button.dataset.npcVisualTab===tab;
    button.setAttribute('aria-selected',String(active));
   }
-  clear();status.textContent='Chargement du catalogue '+labelFor(tab)+'…';
+  rows=[];clear();status.textContent='Chargement du catalogue '+labelFor(tab)+'…';
   try{
    // Refresh local libraries on each tab opening; official entries may stay cached
    // only for the current picker session, never a second persistent authority.
