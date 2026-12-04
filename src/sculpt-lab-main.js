@@ -6,8 +6,8 @@ import {projectDefeatedPlacedWildV1} from './actors/npc-wild-defeat-projection-v
 import {createMaterialRegistry} from './materials/material-registry.js';
 import {materialPackV1} from './materials/material-pack-v1.js';
 import {resolveMaterialAsset} from './assets/material-asset-adapter.js';
-import {sculptNavigationWaterSupports,SCULPT_TERRAIN_MAX_LEVEL,createSculptTerrain,sculptDemo,applySculptStroke,applySculptWaterStroke,setSculptWaterAnimation,sculptBrushFootprint,applySculptNavigationBlockStroke,appendSculptNavigationAllowedCorridor,removeSculptNavigationAllowedCorridorAt,sculptWaterAt,serializeSculptTerrain,importSculptTerrain,sculptHeightAt,sculptFaces,appendSculptSphere,removeSculptSphereAt,sculptSphereAt,sculptSphereDisplacementAt,sculptTerrainRampProjections,appendSculptTerrainRamp,removeSculptTerrainRampAt} from './world/sculpt-height-model.js?rev=terrain-sixteen-author-maps-three-v1-repaired-20261115-living-water-author-atlas-v1-nav-brush-20261130';
-import {clipSculptLocalHeroV1} from './render/sculpt-local-hero-occlusion-v1.js';
+import {sculptNavigationWaterSupports,SCULPT_TERRAIN_MAX_LEVEL,createSculptTerrain,sculptDemo,applySculptStroke,applySculptWaterStroke,setSculptWaterAnimation,sculptBrushFootprint,applySculptNavigationBlockStroke,applySculptOcclusionStroke,appendSculptNavigationAllowedCorridor,removeSculptNavigationAllowedCorridorAt,sculptWaterAt,serializeSculptTerrain,importSculptTerrain,sculptHeightAt,sculptFaces,appendSculptSphere,removeSculptSphereAt,sculptSphereAt,sculptSphereDisplacementAt,sculptTerrainRampProjections,appendSculptTerrainRamp,removeSculptTerrainRampAt} from './world/sculpt-height-model.js?rev=terrain-sixteen-author-maps-three-v1-repaired-20261115-living-water-author-atlas-v1-nav-brush-20261130-map-occlusion-20261204';
+import {clipSculptLocalHeroV1} from './render/sculpt-local-hero-occlusion-v1.js?rev=map-occlusion-20261204';
 import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-foreground-water-c4-status-north-c5-depth-c6-plane-c7-multi-c8-core-boundary-c9-existing-maps-c10-organic-water-shore-20261130-editor-brush-perf-20261130-painted-snow-path-cache-base-ground-ux-hero-occlusion-20261202';
 import {RELIEF_PRESETS,normalizeReliefSettings,normalizeWorldOrganicReliefV1} from './world/world-organic-relief-v1.js?rev=per-area-v1';
 import {loadAnimatedSurfaceAtlas,SURFACE_RENDER_FPS} from './render/animated-surface-sprites-v1.js';
@@ -78,9 +78,6 @@ import {createSculptMaterialFrameCacheV1} from './render/sculpt-material-frame-c
 import {drawWorldObjectContactShadowV1} from './render/world-object-renderer.js';
 import {createSculptStaticVisualBoundsCacheV1,sculptStaticVisualOutsideV1} from './render/sculpt-static-visual-bounds-v1.js';
 import {createSculptStaticSpriteCacheV1} from './render/sculpt-static-sprite-cache-v1.js';
-import {mountSculptObjectPassageControlsV1} from './ui/sculpt-object-passage-controls-v1.js';
-import {createPassageModelLibraryControls} from './objects/object-passage-model-library-controls-v1.js';
-import {sculptPassageForegroundRegionsV1} from './render/sculpt-object-passage-foreground-v1.js';
 import {worldObjectDrawDepthV1} from './render/world-object-depth-v1.js';
 import {createSculptDecorPortionCacheV1,sculptDecorPortionsActiveV1} from './render/sculpt-decor-portion-cache-v1.js?rev=object-depth-20261202';
 import {normalizeWorldLightingV1,WORLD_LIGHTING_DEFAULT_V1,WORLD_FOG_DEFAULT_V1} from './world/world-lighting-v1.js';
@@ -93,7 +90,7 @@ import {createObjectLibraryPicker} from './objects/object-library-picker-v1.js';
 import {mountSculptGraphicImport} from './assets/sculpt-graphic-import-controls-v1.js?rev=contact-library-20261202';
 import {loadSculptGraphicCatalog,assertSculptWorldGraphicsAvailableV1} from './assets/sculpt-graphic-catalog-v1.js?rev=contact-library-20261202';
 import {createObjectLibraryLayoutControls} from './objects/object-library-layout-controls-v1.js';
-import {resolveWorldObjectPlacements,worldObjectDefaultDepthZV1,normalizeWorldObjectPlacements} from './world/world-object-placement-model.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71-waterfalls-v3-ramp-v77-contact-library-20261202-object-defaults';
+import {resolveWorldObjectPlacements,worldObjectDefaultDepthZV1,normalizeWorldObjectPlacements} from './world/world-object-placement-model.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71-waterfalls-v3-ramp-v77-contact-library-20261202-object-defaults-map-occlusion-20261204';
 import {sculptObjectVisualRect,findSculptVisualObjectAtPoint,sculptObjectSurfaceLevel,sculptObjectSurfaceCellAtPoint} from './render/sculpt-object-picking.js?rev=sculpt-bridge-deck-anchor-v67-deck-v70-rails-v71-directions-v72-stairs-dynamic-v78-ramp-v77-object-depth-20261202';
 import {sculptBridgeForegroundRegions,sculptBridgeVisualFootLift,sculptBridgeDeckArtShift} from './render/sculpt-bridge-deck-layers.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-vertical-v73';
 import {isBlocked,createWorldObjectCollisionCacheV1} from './core/collision.js?rev=sculpt-bridge-crossing-v60-deck-v70-rails-v71-north-r2-sphere-v76-stairs-v78-hero-occlusion-20261202-contact-library-20261202';
@@ -284,7 +281,6 @@ let spherePreviewDismissed=false;
 let editorKind='ground',lastGroundMode='dig',lastWaterMode='water-fill';
 let precisionCell=null,precisionDragging=false;
 let nativeFullscreenEntered=false;
-let objectPassageControls=null,passageModelLibraryControls=null;
 let objectEditing=false,waypointsEditing=false,placedObjects=Object.freeze([]),objectHistory=[],objectRedo=[];
 let stairTraceMode=false,stairTraceOwnerId=null,stairTraceStart=null,stairTraceGesture=null;
  // A standalone Sculpt preview can export the same official profile format;
@@ -1769,7 +1765,6 @@ function draw(){
     if(deckBridge)drawPreviewObject(deckBridge);
     drawNavigationActor();
     if(deckBridge)drawPreviewObject(deckBridge,{foregroundRailOnly:true});
-    if(activeStair?.passageProfile?.occlusionMode==='painted')drawPreviewObject(activeStair,{foregroundRailOnly:true});
     // Ground-level traffic is physically BELOW the entire bridge, not just
     // behind its low front rail. Do not promote it to the deck in the renderer.
     if(underBridge)drawPreviewObject(underBridge);
@@ -1839,7 +1834,7 @@ function draw(){
     ctx.fillStyle='rgba(232,62,77,.40)';
     ctx.strokeStyle='rgba(255,205,169,.83)';
     ctx.lineWidth=1/Math.max(.32,zoom);
-    for(const [ids,fill,stroke] of [[terrain.navigationAllowedCells??[],'rgba(47,222,131,.40)','rgba(169,255,207,.9)'],[terrain.navigationBlockedCells??[],'rgba(232,62,77,.40)','rgba(255,205,169,.83)']]){
+    for(const [ids,fill,stroke] of [[terrain.navigationAllowedCells??[],'rgba(47,222,131,.40)','rgba(169,255,207,.9)'],[terrain.navigationBlockedCells??[],'rgba(232,62,77,.40)','rgba(255,205,169,.83)'],[terrain.occlusionCells??[],'rgba(61,131,246,.40)','rgba(161,208,255,.92)']]){
       ctx.fillStyle=fill;ctx.strokeStyle=stroke;
       for(const index of ids){
         const col=index%terrain.width,row=Math.floor(index/terrain.width);
@@ -1958,7 +1953,7 @@ function draw(){
   // R4: display the candidate footprint even if the generic cursor is off.
   const hasFootprint=precisionOn||$('preview-cursor').checked||selectedMode.startsWith('sphere-');
   if(!navigationTesting&&navigationMaskEditing&&!navigationTraceActive()&&hoverCell){
-    ctx.save();ctx.strokeStyle=navigationMaskEditing==='normal'?'#fff':navigationMaskEditing==='allow'?'#94ffb7':'#ffb3ad';
+    ctx.save();ctx.strokeStyle=['normal','occlusion-erase'].includes(navigationMaskEditing)?'#fff':navigationMaskEditing==='occlusion'?'#91c7ff':navigationMaskEditing==='allow'?'#94ffb7':'#ffb3ad';
     ctx.lineWidth=1.5/Math.max(.32,zoom);
     const cells=sculptBrushFootprint(terrain,{points:[{x:hoverCell.x+.5,y:hoverCell.y+.5}],radius:Number($('radius').value),shape:$('brush-shape').value,allowUnderwaterTerrainEdit:true});
     for(const cell of cells)ctx.strokeRect(cell.x*SCULPT_TILE.width+1,navigationCellTop(cell.x,cell.y)+1,SCULPT_TILE.width-2,SCULPT_TILE.height-2);
@@ -2168,7 +2163,7 @@ function pickNavigationCell(event){
   if(area&&!pointInWorldAreaBoundary(area,x,y))return null;
   // A painted tile is drawn above the terrain. In erase mode pick the last
   // visible painted tile first, not a different elevated cell underneath it.
-  if(!navigationTraceActive())for(const ids of [terrain.navigationBlockedCells??[],terrain.navigationAllowedCells??[]]){
+  if(!navigationTraceActive())for(const ids of (navigationMaskEditing?.startsWith('occlusion')?[terrain.occlusionCells??[]]:[terrain.navigationBlockedCells??[],terrain.navigationAllowedCells??[]])){
     for(let i=ids.length-1;i>=0;i--){const id=ids[i],row=Math.floor(id/terrain.width);
       if(id%terrain.width!==col)continue;
       const top=navigationCellTop(col,row);
@@ -2224,13 +2219,14 @@ function updateNavigationZoneCount(){
   const output=$('nav-zone-count');if(!output)return;
   const count=terrain.navigationBlockedCells?.length??0;
   const routes=(terrain.ramps??[]).filter(r=>r.navigationOnly===true).length;
-  output.textContent=count+' cases interdites · '+(terrain.navigationAllowedCells?.length??0)+' cases autorisées · '+routes+' corridors';
+  output.textContent=count+' cases interdites · '+(terrain.navigationAllowedCells?.length??0)+' cases autorisées · '+routes+' corridors · '+(terrain.occlusionCells?.length??0)+' cases d’occlusion';
 }
 // One brush engine for No-go / Restore. Normal also removes an authored
 // invisible permission by the existing native ramp hit test, never a
 // separate decorative ramp or legacy WorldObject.
 function applyNavigationZoneStroke(base,points){
   const action=navigationMaskEditing;
+  if(action==='occlusion'||action==='occlusion-erase')return applySculptOcclusionStroke(base,{points,radius:Number($('radius').value),shape:$('brush-shape').value,erase:action==='occlusion-erase'});
   let next=applySculptNavigationBlockStroke(base,{
     points,radius:Number($('radius').value),shape:$('brush-shape').value,action});
   if(action==='normal')for(const cell of sculptBrushFootprint(base,{points,radius:Number($('radius').value),shape:$('brush-shape').value,allowUnderwaterTerrainEdit:true}))
@@ -2239,7 +2235,7 @@ function applyNavigationZoneStroke(base,points){
   return next;
 }
 function setNavigationMaskEditing(action=null){
-  const next=['block','normal','allow'].includes(action)?action:null;
+  const next=['block','normal','allow','occlusion','occlusion-erase'].includes(action)?action:null;
   if(next){
     if(navigationTesting)setNavigationTesting(false);
     if(objectEditing)setObjectEditing(false);
@@ -2254,22 +2250,26 @@ function setNavigationMaskEditing(action=null){
   $('nav-zone-block')?.classList.toggle('active',next==='block');
   $('nav-zone-allow')?.classList.toggle('active',next==='allow');
   $('nav-zone-normal')?.classList.toggle('active',next==='normal');
+  $('nav-zone-occlusion')?.classList.toggle('active',next==='occlusion');
+  $('nav-zone-occlusion-erase')?.classList.toggle('active',next==='occlusion-erase');
   if($('nav-zone-stop'))$('nav-zone-stop').disabled=!next;
   $('active-tool-label').textContent=next
-    ?(next==='block'?'Navigation · interdire':next==='allow'?'Navigation · autoriser':'Navigation · restaurer')
+    ?(next==='block'?'Navigation · interdire':next==='allow'?'Navigation · autoriser':next==='occlusion'?'Navigation · occlusion':next==='occlusion-erase'?'Navigation · gomme bleue':'Navigation · restaurer')
     :editorKind+' · '+selectedMode;
   document.body.classList.toggle('navigation-mask-editing',!!next);
   if(next){
     if(sculptSettingsPanel)sculptSettingsPanel.open=false;
     status(next==='block'?'Navigation : peins les zones interdites en rouge.':
       next==='allow'?(navigationTraceActive()?(navigationSupport()?'Passerelle : trace entre deux berges sèches de même altitude.':'Pente : trace du pied au sommet ou touche les deux extrémités.'):'Navigation : peins les cases autorisées en vert, même sur l’eau et les dénivelés.'):
-      'Navigation : gomme les cases rouges, vertes et corridors techniques.');
+      next==='occlusion'?'Occlusion : peins les zones bleues qui masqueront le héros.':next==='occlusion-erase'?'Occlusion : efface uniquement les cases bleues.':'Navigation : gomme les cases rouges, vertes et corridors techniques.');
   }
   updateNavigationZoneCount();syncNavigationBrushControls();updatePrecisionActions();scheduleDraw();
 }
 $('nav-zone-block')?.addEventListener('click',()=>setNavigationMaskEditing('block'));
 $('nav-zone-allow')?.addEventListener('click',()=>setNavigationMaskEditing('allow'));
 $('nav-zone-normal')?.addEventListener('click',()=>setNavigationMaskEditing('normal'));
+$('nav-zone-occlusion')?.addEventListener('click',()=>setNavigationMaskEditing('occlusion'));
+$('nav-zone-occlusion-erase')?.addEventListener('click',()=>setNavigationMaskEditing('occlusion-erase'));
 $('nav-zone-stop')?.addEventListener('click',()=>setNavigationMaskEditing(null));
 $('nav-zone-undo')?.addEventListener('click',undo);
 $('nav-zone-redo')?.addEventListener('click',redo);
@@ -3378,8 +3378,8 @@ function drawNavigationActor(){
   // Clip only this local hero, never terrain, objects, NPCs or peers.
   const relief=currentHeroReliefGeometry();
   ctx.save();
-  if(relief?.heroOcclusion||relief?.sphereCount>0)clipSculptLocalHeroV1(ctx,{
-    terrain,tile:SCULPT_TILE,organic:relief.heroOcclusion,actor:navActor,
+  if(terrain.occlusionCells?.length||relief?.heroOcclusion||relief?.sphereCount>0)clipSculptLocalHeroV1(ctx,{
+    terrain,tile:SCULPT_TILE,organic:relief?.heroOcclusion,actor:navActor,
     level:navVisualLevel??navHeight(),view:cameraView(),
     visualHeight:navigationActorVisual.targetHeight*sculptAltitudeVisualState(navVisualLevel??navHeight()).heroScale
   });
@@ -4470,9 +4470,8 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
   if(perspectiveStairArt)ctx.translate(-rect.stairArtFootOffsetX,
     rect.stairArtFootOffsetY);
   if(foregroundRailOnly){
-    const custom=sculptPassageForegroundRegionsV1(rect,artShift,object.passageProfile);
-    if(object.kind!=='bridge'&&custom===null){ctx.restore();return;}
-    const regions=custom??sculptBridgeForegroundRegions(rect,artShift,object);
+    if(object.kind!=='bridge'){ctx.restore();return;}
+    const regions=sculptBridgeForegroundRegions(rect,artShift,object);
     // One foreground path: vertical variants expose only their lateral
     // handrails; never repaint centre planks over a bridge-mounted actor.
     if(!regions.length){ctx.restore();return;}
@@ -4783,7 +4782,6 @@ function refreshSelectedObjectShadowControlsV1(selected){
 }
 function syncObjectSelectedControls(){
   const selected=placedObjects.find(o=>o.id===objectSelectedId);
-  objectPassageControls?.sync();
   const depthControl=$('object-depth-z');
   if(depthControl){
     $('object-depth-wrap').hidden=!selected;
@@ -5970,7 +5968,6 @@ function applyObjectAtCell(cell){
       stairMode?Number($('object-bridge-length').value)/100:undefined,
     rotationDeg:Number($('object-rotation').value),
     flipX:$('object-flip-x')?.checked===true,
-    passageProfiles:passageModelLibraryControls?.modelsFor(definitionId),
     variantId:$('object-variant-wrap').hidden?null:$('object-variant').value},activeSculptObjectCatalog());
   if(objectCommit(next))status('Objet placé : '+activeSculptObjectCatalog().get(definitionId)?.label+
     ' · Exporter scène pour conserver le décor');
@@ -5987,18 +5984,6 @@ if($('object-flip-x'))$('object-flip-x').addEventListener('change',()=>{
   if(objectSelectedId)editSelectedObject({flipX:$('object-flip-x').checked});
   else scheduleDraw();
 });
-passageModelLibraryControls=$('object-passage-model-library')?createPassageModelLibraryControls({root:$('object-passage-model-library'),
- getCatalog:activeSculptObjectCatalog,getPlaced:()=>placedObjects,onApply:next=>{
-  const changed=objectCommit(normalizeWorldObjectPlacements(next,activeSculptObjectCatalog()));
-  if(changed)syncObjectSelectedControls();return changed;
- }}):null;
-objectPassageControls=mountSculptObjectPassageControlsV1({root:$('object-passage-profile'),
- getSelected:()=>placedObjects.find(o=>o.id===objectSelectedId),
- resolve:placed=>resolveWorldObjectPlacements([placed],activeSculptObjectCatalog())[0],
- imageFor:objectImage,assetFor:sculptObjectAsset,onCommit:editSelectedObject,
- modelFor:(definitionId,assetId)=>passageModelLibraryControls?.modelsFor(definitionId).find(p=>p.assetId===assetId),
- onSaveModel:passageModelLibraryControls?(definitionId,profile)=>passageModelLibraryControls.saveModel(definitionId,profile):null,
- onTerrainAppuis:()=>{const panel=$('object-stair-path');if(panel){panel.open=true;panel.scrollIntoView({block:'nearest'});}}});
 // Native collapsed panel. Slider input redraws the preview with NO history;
 // each committed change enters the existing single undo/redo WorldObject path.
 if($('object-depth-z')){
@@ -8976,7 +8961,6 @@ if($('graphic-library-import-form')||sculptPlayRequested||new URLSearchParams(lo
   try{await refreshLocalSculptGraphics();}
   catch(error){status('Bibliothèque personnelle indisponible : '+error.message);}
 }
-if(passageModelLibraryControls){try{await passageModelLibraryControls.load();}catch(error){status('Calibrages de bibliothèque indisponibles : '+error.message);}}
 await installSculptWorldAreaEditing();
 if(document.documentElement.classList.contains('sculpt-world-editor-booting')){
   const finishEditorBoot=()=>document.documentElement.classList.remove('sculpt-world-editor-booting');
