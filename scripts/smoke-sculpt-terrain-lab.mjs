@@ -2062,7 +2062,7 @@ try{
     if(q('dialog').open)throw Error('Atelier did not save: '+q('status').textContent);
     document.querySelector('#scene-export').click();
     const o=JSON.parse(document.querySelector('#json').value).objects.find(o=>o.id===window.__sculptObjectsProbe().selectedId);
-    return {mask:o?.overrides?.occlusionMasks?.[0],legacy:o?.overrides?.passageProfiles??null,z:o?.transform?.z};
+    return {mask:o?.overrides?.occlusionMasks?.[0],legacy:o?.overrides?.passageProfiles??null,z:window.__sculptObjectsProbe().objects.find(x=>x.id===o?.id)?.z};
   })()`);
   if(!paintedObject.mask?.rows?.length||paintedObject.legacy!==null||paintedObject.z!==-15)
     throw Error('Sprite occlusion failed canonical export: '+JSON.stringify(paintedObject));
