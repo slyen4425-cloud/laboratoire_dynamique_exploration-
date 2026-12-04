@@ -12,6 +12,7 @@ const root=process.cwd();
 const preloadAudit=process.env.SCULPT_AREA_PRELOAD_AUDIT==='1';
 const groundAudit=process.env.SCULPT_NEIGHBOR_GROUND_AUDIT==='1';
 const maxGround=process.env.SCULPT_PLAY_GROUND_MAX==='1';
+const musicAudit=!preloadAudit&&!groundAudit&&!maxGround;
 let failGrassOnce=false,grassFailureCount=0;
 const stress=preloadAudit&&process.env.SCULPT_AREA_PRELOAD_STRESS==='1';
 const budgetMiB=preloadAudit?Number(process.env.SCULPT_AREA_PRELOAD_BUDGET||48):48;
@@ -114,12 +115,19 @@ try{
  // the unchanged Portal traversal and persistence assertions.
  await waitFor("(()=>location.pathname==='/sculpt-lab.html'&&document.readyState==='complete'&&document.baseURI.startsWith("+JSON.stringify(origin)+"))()",'same-origin native Explorer page');
 
- const fixture=await evaluate("(async()=>{\n const {createBlankWorldBuilderDraft,addWorldArea,connectWorldAreas,updateSpawn,addWorldObject}\n  =await import('/src/builder/world-builder-draft.js');\n const {openWorldDocumentReleaseAccessV1}=await import('/src/storage/world-document-release-access-v1.js');\n const {createNewExplorationPlay}=await import('/src/play/exploration-play-session.js');\n let world=createBlankWorldBuilderDraft({id:'native-linked-play',materialId:'grass.forest',width:"+(maxGround?80:stress?64:36)+"*28,height:"+(maxGround?64:stress?40:24)+"*21});\n world=addWorldArea(world,{name:'Deuxième zone',kind:'exterior',width:"+(maxGround?80:stress?64:36)+"*28,height:"+(maxGround?64:stress?40:24)+"*21});\n const from=world.initialAreaId,to=world.areas[1].id;\n world=connectWorldAreas(world,{sourceAreaId:from,targetAreaId:to,returnPortal:true});\n const forward=world.portals.find(p=>p.sourceAreaId===from);\n const reverse=world.portals.find(p=>p.sourceAreaId===to);\n world=updateSpawn(world,from,world.initialSpawnId,{x:forward.trigger.x-forward.trigger.radius-25,y:forward.trigger.y});\n world=updateSpawn(world,to,forward.targetSpawnId,{x:reverse.trigger.x-reverse.trigger.radius-25,y:reverse.trigger.y});\n "+(preloadAudit?"for(const area of world.areas){for(let i=0;i<"+(stress?1100:180)+";i++){const columns="+(stress?40:20)+",x=40+(i%columns)*"+(stress?42:46)+",y=35+Math.floor(i/columns)*"+(stress?28:48)+";if(world.portals.some(p=>p.sourceAreaId===area.id&&Math.abs(y-p.trigger.y)<100))continue;world=addWorldObject(world,area.id,{objectDefinitionId:'objectdef.tree.snow.spruce_dense_01',transform:{x,y,scaleX:.55,scaleY:.55}});}}":"for(const area of world.areas){const trigger=world.portals.find(p=>p.sourceAreaId===area.id).trigger;for(const dx of [-180,-140])world=addWorldObject(world,area.id,{objectDefinitionId:'objectdef.tree.snow.spruce_dense_01',transform:{x:trigger.x+dx,y:trigger.y+90,scaleX:.45,scaleY:.45}});}")+"\n const access=await openWorldDocumentReleaseAccessV1();await access.saveDraft(world,await access.readDraft());\n world=await access.readDraft();\n if(!world)throw Error('Persisted audit WorldDocument unavailable');\n const sessionId='native-portal-'+crypto.randomUUID();\n const initial=createNewExplorationPlay(localStorage,world,{sessionId});\n const auditSessionId='native-portal-audit-'+crypto.randomUUID();\n createNewExplorationPlay(localStorage,world,{sessionId:auditSessionId});\n return {sessionId,auditSessionId,from,to,initial,portals:world.portals.length,objectCounts:world.areas.map(a=>a.objects.length)};\n})()");
+ const fixture=await evaluate("(async()=>{\n const {createBlankWorldBuilderDraft,addWorldArea,connectWorldAreas,updateSpawn,addWorldObject,setAreaMusicV1}\n  =await import('/src/builder/world-builder-draft.js');\n const {openWorldDocumentReleaseAccessV1}=await import('/src/storage/world-document-release-access-v1.js');\n const {createNewExplorationPlay}=await import('/src/play/exploration-play-session.js');\n let world=createBlankWorldBuilderDraft({id:'native-linked-play',materialId:'grass.forest',width:"+(maxGround?80:stress?64:36)+"*28,height:"+(maxGround?64:stress?40:24)+"*21});\n world=addWorldArea(world,{name:'Deuxième zone',kind:'exterior',width:"+(maxGround?80:stress?64:36)+"*28,height:"+(maxGround?64:stress?40:24)+"*21});\n const from=world.initialAreaId,to=world.areas[1].id;\n world=connectWorldAreas(world,{sourceAreaId:from,targetAreaId:to,returnPortal:true});\n const forward=world.portals.find(p=>p.sourceAreaId===from);\n const reverse=world.portals.find(p=>p.sourceAreaId===to);\n world=updateSpawn(world,from,world.initialSpawnId,{x:forward.trigger.x-forward.trigger.radius-25,y:forward.trigger.y});\n world=updateSpawn(world,to,forward.targetSpawnId,{x:reverse.trigger.x-reverse.trigger.radius-25,y:reverse.trigger.y});\n "+(preloadAudit?"for(const area of world.areas){for(let i=0;i<"+(stress?1100:180)+";i++){const columns="+(stress?40:20)+",x=40+(i%columns)*"+(stress?42:46)+",y=35+Math.floor(i/columns)*"+(stress?28:48)+";if(world.portals.some(p=>p.sourceAreaId===area.id&&Math.abs(y-p.trigger.y)<100))continue;world=addWorldObject(world,area.id,{objectDefinitionId:'objectdef.tree.snow.spruce_dense_01',transform:{x,y,scaleX:.55,scaleY:.55}});}}":"for(const area of world.areas){const trigger=world.portals.find(p=>p.sourceAreaId===area.id).trigger;for(const dx of [-180,-140])world=addWorldObject(world,area.id,{objectDefinitionId:'objectdef.tree.snow.spruce_dense_01',transform:{x:trigger.x+dx,y:trigger.y+90,scaleX:.45,scaleY:.45}});}")+"\n "+(musicAudit?"world=setAreaMusicV1(world,from,{mode:'local',tracks:['gensrpg:music:exploration:05'],order:'sequence'});world=setAreaMusicV1(world,to,{mode:'local',tracks:['gensrpg:music:exploration:11'],order:'sequence'});":"")+"\n const access=await openWorldDocumentReleaseAccessV1();await access.saveDraft(world,await access.readDraft());\n world=await access.readDraft();\n if(!world)throw Error('Persisted audit WorldDocument unavailable');\n const sessionId='native-portal-'+crypto.randomUUID();\n const initial=createNewExplorationPlay(localStorage,world,{sessionId});\n const auditSessionId='native-portal-audit-'+crypto.randomUUID();\n createNewExplorationPlay(localStorage,world,{sessionId:auditSessionId});\n return {sessionId,auditSessionId,from,to,initial,portals:world.portals.length,objectCounts:world.areas.map(a=>a.objects.length)};\n})()");
  if(fixture.portals!==2||fixture.initial.currentAreaId!==fixture.from)
   throw Error('Invalid official linked WorldDocument '+JSON.stringify(fixture));
  const modes=groundAudit?['off','on']:preloadAudit?(stress?['on','off']:['off','on']):['on'];
  if(stress&&fixture.objectCounts.some(n=>n<700))throw Error('Stress fixture too sparse '+JSON.stringify(fixture.objectCounts));
  const metrics=[];
+ async function audibleTrack(id){
+  // Genuine Chromium activation; no autoplay policy override or Audio mock.
+  const key={key:'x',code:'KeyX',windowsVirtualKeyCode:88,nativeVirtualKeyCode:88};
+  await send('Input.dispatchKeyEvent',{...key,type:'keyDown'});
+  await send('Input.dispatchKeyEvent',{...key,type:'keyUp'});
+  return waitFor("(()=>{const a=window.__sculptExplorationSoundProbe?.();return a?.state==='playing'&&a.track==="+JSON.stringify(id)+"&&!a.transitioning&&a.mediaCurrentTime>.15&&a.volume>.4?a:null})()", 'native decoded music '+id);
+ }
  if(maxGround)failGrassOnce=true;
  for(const mode of modes){
  const sessionId=(preloadAudit||groundAudit)&&mode==='on'?fixture.auditSessionId:fixture.sessionId;
@@ -132,6 +140,7 @@ try{
  const coverReady=()=> "(()=>{const cover=document.querySelector('#play-area-loading');return !cover||cover.hidden})()";
  await waitFor(coverReady(),'native Portal loading cover cleared');
  await waitFor("!document.documentElement.classList.contains('sculpt-play-booting')",'actual initial loading cover cleared');
+ if(musicAudit)await audibleTrack('exploration-5');
  if(!preloadAudit&&!groundAudit&&!maxGround){
   const camera=await evaluate(`(()=>{const hud=document.getElementById('navigation-camera-zoom'),slider=document.getElementById('zoom'),canvas=document.getElementById('sculpt-canvas');const original=hud.value;
    const input=(element,value)=>{element.value=String(value);element.dispatchEvent(new Event('input',{bubbles:true}));};
@@ -188,6 +197,7 @@ try{
  const crossed=await walkTo(fixture.to);
  await waitFor(coverReady(),'native return Portal scene ready');
  const portalMs=Date.now()-portalStart;
+ if(musicAudit){const arrivedMusic=await audibleTrack('exploration-11');console.log('Native destination music after completed Portal',JSON.stringify(arrivedMusic));}
  const groundAfter=await evaluate('window.__sculptObjectsProbe().neighborGround');
  if(groundAfter.activeMaterialId!=='ground.dirt'||groundAfter.activeTexture)throw Error('Native solid ground inherited source texture '+JSON.stringify(groundAfter));
  if(!preloadAudit&&(!groundAudit||mode==='on')&&groundAfter.hits>0&&!groundAfter.activePrepared)throw Error('Prepared ground was discarded before arrival cover cleared '+JSON.stringify(groundAfter));
@@ -205,6 +215,7 @@ try{
  const back=await walkTo(fixture.from);
  if(!preloadAudit){
   await waitFor(coverReady(),'return loading cover cleared');
+  if(musicAudit)await audibleTrack('exploration-5');
   const returnGround=await evaluate('window.__sculptObjectsProbe().neighborGround');
   if(returnGround.activeMaterialId!=='grass.forest'||!returnGround.activeTexture||returnGround.resolvedMaterialId!=='grass.forest')
    throw Error('Returning textured area lost its authored ground '+JSON.stringify(returnGround));
@@ -226,6 +237,7 @@ try{
   const faultUrl=origin+'/sculpt-lab.html?play=1&adventureSession='+faultSession;
   await send('Page.navigate',{url:faultUrl});
   await waitFor("window.__sculptPlayProbe?.()?.playing&&!document.documentElement.classList.contains('sculpt-play-booting')",'fresh fault session ready');
+  const sourceMusic=await audibleTrack('exploration-5');
   const keyName='gensrpg.exploration.play.navigation.v1:'+faultSession;
   await evaluate(`(()=>{const original=HTMLImageElement.prototype.decode;
    window.__restorePortalDecode=()=>{HTMLImageElement.prototype.decode=original;};
@@ -244,9 +256,14 @@ try{
     return p?.areaId===${JSON.stringify(fixture.to)}&&window.__hungPortalDecodeCount>0&&saved?.currentAreaId===${JSON.stringify(fixture.from)};})()`,'uncommitted destination with stalled native image');
   }finally{await send('Input.dispatchKeyEvent',{...key,type:'keyUp'});}
   try{
+   const quiet=await waitFor("(()=>{const a=window.__sculptExplorationSoundProbe?.();return a?.transitioning&&a.track==='exploration-5'&&a.state==='playing'&&a.volume>0&&a.volume<.14&&a.mediaCurrentTime>"+sourceMusic.mediaCurrentTime+"?a:null})()", 'source MP3 still advancing quietly during real blocked destination loading');
+   console.log('Native loading retains low-volume source music',JSON.stringify(quiet));
    await waitFor(`(()=>{const p=window.__sculptPlayProbe?.(),saved=JSON.parse(localStorage.getItem(${JSON.stringify(keyName)})),feedback=document.getElementById('world-portal-feedback');
     return p?.areaId===${JSON.stringify(fixture.from)}&&p?.playing&&saved?.currentAreaId===p.areaId&&document.getElementById('play-area-loading').hidden&&feedback.dataset.error==='true'&&/délai dépassé/.test(feedback.textContent);})()`,'deadline rollback and intact source checkpoint',350);
   }finally{await evaluate("window.__restorePortalDecode?.();true");}
+  const restoredMusic=await audibleTrack('exploration-5');
+  if(restoredMusic.mediaCurrentTime<=sourceMusic.mediaCurrentTime)throw Error('Source track restarted on rollback');
+  console.log('Native rollback restores source volume without restarting track',JSON.stringify(restoredMusic));
   await send('Page.reload',{ignoreCache:false});
   await waitFor("window.__sculptPlayProbe?.()?.playing&&!document.documentElement.classList.contains('sculpt-play-booting')",'resume after interrupted destination');
   const resumed=await evaluate(`(()=>{const p=window.__sculptPlayProbe(),s=JSON.parse(localStorage.getItem(${JSON.stringify(keyName)}));return {area:p.areaId,checkpoint:s.currentAreaId,session:s.sessionId};})()`);
