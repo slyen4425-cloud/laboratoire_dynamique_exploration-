@@ -202,6 +202,29 @@ try{
  if(!await run("document.querySelector('#npc-authoring-dialog').open"))
   throw Error('Reopening the selected PNJ from its toolbar failed');
  await run("document.querySelector('#npc-authoring-close').click()");
+ // Real pointer movement must retain the same actor ID and its role without opening a modal.
+ const beforeDrag=await run('window.__sculptActorsProbe()');
+ await command('Input.dispatchMouseEvent',{type:'mouseMoved',x:point.x,y:point.y});
+ await command('Input.dispatchMouseEvent',{type:'mousePressed',x:point.x,y:point.y,button:'left',buttons:1,clickCount:1});
+ await command('Input.dispatchMouseEvent',{type:'mouseMoved',x:point.x+24,y:point.y,button:'left',buttons:1});
+ await command('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x+24,y:point.y,button:'left',buttons:0,clickCount:1});
+ const afterDrag=await run(`({probe:window.__sculptActorsProbe(),modal:document.querySelector('#npc-authoring-dialog').open})`);
+ if(afterDrag.modal||afterDrag.probe.count!==1||afterDrag.probe.actors[0].id!==beforeDrag.actors[0].id||afterDrag.probe.actors[0].x<=beforeDrag.actors[0].x||afterDrag.probe.undoCount!==beforeDrag.undoCount+1)
+  throw Error('Native actor drag did not commit exactly one move '+JSON.stringify({beforeDrag,afterDrag}));
+ await run("document.querySelector('#actor-undo').click()");
+ const restored=await run('window.__sculptActorsProbe()');
+ if(restored.actors[0].x!==beforeDrag.actors[0].x||restored.actors[0].y!==beforeDrag.actors[0].y)throw Error('Undo did not restore actor position');
+ const removed=await run(`(()=>{
+  const picker=document.querySelector('#actor-map-list');
+  const grouped=Array.from(picker.querySelectorAll('optgroup')).some(group=>group.label==='Dialogue');
+  picker.value=window.__sculptActorsProbe().actors[0].id;
+  picker.dispatchEvent(new Event('change',{bubbles:true}));
+  document.querySelector('#actor-map-remove').click();
+  return {grouped,count:window.__sculptActorsProbe().count};
+ })()`);
+ if(!removed.grouped||removed.count!==0)throw Error('Map-local actor list/delete failed '+JSON.stringify(removed));
+ await run("document.querySelector('#actor-undo').click()");
+ if(await run('window.__sculptActorsProbe().actors[0].id')!==beforeDrag.actors[0].id)throw Error('Undo did not restore removed actor');
  // Tester must show the SAME authored dialogue near the navigation Spawn.
  await run("document.querySelector('#navigation-toggle').click()");
  await until("document.querySelector('#npc-talk')?.hidden===false",'nearby PNJ talk button');

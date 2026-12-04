@@ -1,6 +1,6 @@
 import {buildingGuardianChoices,normalizeChampionArena} from '../world/champion-arena.js';
 
-export function mountChampionArenaControls({get,context,commit}) {
+export function mountChampionArenaControls({get,context,commit,resolveDefinition}) {
   const panel=get('champion-arena');
   if (!panel) return null;
   const picker=get('champion-arena-guardian');
@@ -13,7 +13,7 @@ export function mountChampionArenaControls({get,context,commit}) {
     const {world,areaId,building}=context();
     panel.hidden=!world || !building;
     if (panel.hidden) { binding=null; return; }
-    const choices=buildingGuardianChoices(world,areaId,building.id);
+    const choices=buildingGuardianChoices(world,areaId,building.id,resolveDefinition);
     const saved=building.overrides.championArena;
     const signature=JSON.stringify([areaId,building.id,choices,saved]);
     if (binding?.signature===signature) return;
@@ -38,7 +38,7 @@ export function mountChampionArenaControls({get,context,commit}) {
       let value=null;
       if (!clear) {
         const chosen=binding.choices[picker.value];
-        if (!chosen || !buildingGuardianChoices(world,areaId,building.id).some(
+        if (!chosen || !buildingGuardianChoices(world,areaId,building.id,resolveDefinition).some(
           item=>item.interiorId===chosen.interiorId && item.guardianId===chosen.guardianId)) throw Error('Choisis un gardien disponible.');
         value=normalizeChampionArena({...chosen,protectionMinutes:minutes.valueAsNumber});
       }

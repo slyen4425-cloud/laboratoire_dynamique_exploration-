@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {updateSculptPreviewObject} from '../src/world/sculpt-scene-preview.js';
 import {normalizeWorldObjectPlacements} from '../src/world/world-object-placement-model.js';
 
+import {buildingGuardianChoices} from '../src/world/champion-arena.js';
+
 const building = 'objectdef.building.arena.element.feu.01';
 const arena = {interiorId:'hall', guardianId:'lea', protectionMinutes:90};
 const placements = ['est','ouest'].map(id=>({id,objectDefinitionId:building}));
@@ -20,4 +22,20 @@ test('refuse une durée invalide et un gardien manquant',()=>{
   for(const partial of [{protectionMinutes:-1},{protectionMinutes:0.5},{guardianId:''},{interiorId:''}]){
     assert.throws(()=>updateSculptPreviewObject(placements,'est',{championArena:{...arena,...partial}}));
   }
+});
+
+test('le sélecteur résout aussi les fiches de dresseur réutilisables dans le bon intérieur',()=>{
+  const trainer={kind:'trainer',name:'Léa',trainerEngagement:'offer',trainerRoster:[{creatureId:'veldra',level:5}]};
+  const resolve=id=>id==='modele' ? {schema:'gensrpg-exploration-user-npc-v1',npc:trainer} : null;
+  const hall={id:'hall',kind:'interior',name:'Hall',actors:[
+    {id:'gardien',actorDefinitionId:'modele'},
+    {id:'autre',actorDefinitionId:'modele',npc:{...trainer,trainerEngagement:'aggressive'}}
+  ]};
+  const world={areas:[hall,{...hall,id:'annexe'}],portals:[{
+    enabled:true,sourceAreaId:'ville',targetAreaId:'hall',trigger:{kind:'object-anchor',objectId:'est'}
+  }]};
+  assert.deepEqual(buildingGuardianChoices(world,'ville','est',resolve),[
+    {interiorId:'hall',guardianId:'gardien',label:'Hall · Léa'}
+  ]);
+  assert.deepEqual(buildingGuardianChoices(world,'ville','ouest',resolve),[]);
 });
