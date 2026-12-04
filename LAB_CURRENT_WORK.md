@@ -1,3 +1,12 @@
+## 4 décembre 2026 — Arènes à champion, lot World Builder
+
+- Base Exploration `379df820be06b7f5ed63f72fc4fbc562f51e33c0`. Checkpoint START `checkpoint/exploration-start-arenes-champions-2026-12-04`. Branche `work/exploration-arenes-champions-20261204`. Dernière publication de cette base vérifiée par la CI 47279542497 et Pages 47279542482.
+- Exploration porte la déclaration sur l’exemplaire du bâtiment, la liaison au dresseur amical dans son intérieur et la durée de protection configurée. Réutiliser les portails, les acteurs placés, la bibliothèque d’assets et l’historique Annuler du World Builder.
+- GenSrpg porte le titre, le lancement du défi, la protection après transfert, la défense du champion et les récompenses. Combat conserve les équipes et le résultat. Les raccords de jeu, PvP et publication relèvent des lots suivants, après validation du lot éditeur.
+- Protéger les sauvegardes sans arène, les bâtiments voisins utilisant le même asset, les combats ordinaires et les cartes de combat. Tester l’édition, le retrait, le rechargement, les réglages invalides, le choix du PNJ et le vrai navigateur. Risque principal : confondre un identifiant d’asset ou de décor de combat avec le bâtiment placé.
+- Relevé avant intervention : PWA main d4f1e20, Exploration main 379df82, Combat gh-pages cb9befb. Les runs PWA 47295615636 et 47295344362 sont en cours sur d’autres travaux. Aucune interruption. État de ce lot : en développement.
+- [Conception et règle de protection](https://github.com/slyen4425-cloud/Zombicide-40k/blob/34279c7b33085c4ccbec6ed15622f2ef9d27521f/docs/MONSTER_CAPTURE_IDEES_EXPLORATION_ARENES.md#conquête-et-défense).
+
 # Chantier Exploration — Autoriser un passage ciblé (#530, lot 2)
 
 - **Base exacte** : `main@c1da0157379e24a29fa69d9b75f5902620745764` (lot 1 #537 fusionné, statut Pages `pages/exploration-main-live: success`). Branche unique `feat/navigation-authorize-corridors-20261123`. Aucun commit direct sur main.
@@ -149,5 +158,9 @@ Base 00537e804d7f770524a8b939250de4fd45516f7f. Signal auteur Android : carte 3 v
 - Gate : décodage intégral, empreintes des copies 96 kb/s, sélection par ID stable, shuffle/pause/reprise, tests Node et Chromium, CI + budget + SHA Pages exact. Aucun GREEN avant médias et vérifications. Le mashup Ronso et les WAV non identifiés restent privés.
 
 
+
 # Bibliothèque Animaux animés — Poule (NON GREEN, 2026-12-04)
 Base exacte `fd13f8a4f292d867fdf9568aeb170811d5f187bb`, checkpoint `checkpoint/lab-start-animated-animal-presets-2026-12-04`, branche `work/exploration-animated-animal-presets-20261204`. Ajout d'une projection de modèles officiels Animaux dans la galerie de l'éditeur PNJ. Les 46 PNG validés du standard Volatile sont copiés à l'identique depuis le ZIP auteur épinglé, sans ZIP/atlas/preview redondant dans le site runtime. Le catalogue Exploration est propriétaire des chemins; le PNJ enregistré garde son UUID et son contrat natif. SE/SW 5 poses, autres 6. Autoriser cinq poses exclusivement pour le rôle PNJ; préserver les contrats héros à six. Aucun changement de mouvement/collision/monde/Combat. Taille initiale de l'animal : 24 (minimum actuel), cadence de la référence 8 FPS; réglages éditables. Tests: import catalogue et PNG, validité 5/6 et refus héros 5, export/import PNJ, CI et vrai navigateur, Pages puis PWA distincte. Ne pas déclarer GREEN sans preuves.
+
+## Réconciliation du 04/12 — NON GREEN
+Candidat commun avec #633 (arènes, lot éditeur) et #636 (rencontres locales déjà fusionnées). Toutes les sources PNJ et les 46 PNG sont repris byte-à-byte; le seul chevauchement est le journal. Préserver la certification exacte, la publication officielle et la PWA séparée. Le contrôle précédent Pages a échoué car les deux checkouts Combat ont traversé une fusion concurrente; contrôle relancé sans assouplissement.

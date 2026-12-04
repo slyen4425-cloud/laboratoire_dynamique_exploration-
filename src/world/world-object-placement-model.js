@@ -1,3 +1,4 @@
+import {normalizeChampionArena} from './champion-arena.js';
 import {normalizeObjectPassageProfilesV1} from './world-object-passage-profile-v1.js';
 import {normalizeWorldObjectInteractionV1} from './world-object-interaction-v1.js';
 import {
@@ -130,6 +131,7 @@ function normalizeOverrides(raw,kind) {
       : {};
 
   const combatArenaId = normalizeCombatArenaIdV1(source.combatArenaId);
+  const championArena=kind==='building'?normalizeChampionArena(source.championArena):null;
   const interaction=normalizeWorldObjectInteractionV1(source.interaction);
   const passageProfiles=normalizeObjectPassageProfilesV1(source.passageProfiles);
   return Object.freeze({
@@ -143,6 +145,7 @@ function normalizeOverrides(raw,kind) {
       ),
     ...(combatArenaId ? {combatArenaId} : {}),
     ...(interaction ? {interaction} : {}),
+    ...(championArena ? {championArena} : {}),
     ...(passageProfiles.length?{passageProfiles}:{}),
     // Absent by default: older WorldDocuments keep their exact save shape.
     ...(normalizeWorldObjectShadowSettingsV1(source.shadow)

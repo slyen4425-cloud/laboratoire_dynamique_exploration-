@@ -17,9 +17,9 @@ function boundedRandom(random){
 }
 
 export function resolveTerrainFamilyEncounter({
-  terrainFamilyId,config,captureCatalog,random=Math.random
+  terrainFamilyId,config,profileOverride=null,captureCatalog,random=Math.random
 }){
- const profile=findTerrainFamilyEncounterProfile(config,terrainFamilyId);
+ const profile=profileOverride??findTerrainFamilyEncounterProfile(config,terrainFamilyId);
  if(!profile)return Object.freeze({triggered:false,reason:'missing-family',terrainFamilyId});
 
  // The texture's encounter probability is independent from the species rank.
