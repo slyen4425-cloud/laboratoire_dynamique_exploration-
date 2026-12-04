@@ -131,7 +131,7 @@ export function appendSculptPreviewObject(objects,{
   },list.length,catalog);
   return Object.freeze([...list,placement]);
 }
-export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotationDeg,variantId,x,y,shadow,flipX,stairTraversal,interaction,z,passageProfiles}={},catalog=objectDefinitionCatalogV1){
+export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotationDeg,variantId,x,y,shadow,flipX,stairTraversal,interaction,z,passageProfiles,championArena}={},catalog=objectDefinitionCatalogV1){
   const items=normalizeSculptPreviewObjects(objects,catalog);
   if(!items.some(o=>o.id===id))return items;
   return Object.freeze(items.map((item,i)=>{
@@ -177,10 +177,11 @@ export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotati
        nextVariant===item.overrides.visualVariantId&&
        worldObjectShadowSettingsEqualV1(nextShadow,item.overrides.shadow)&&
        JSON.stringify(nextStairTraversal)===JSON.stringify(item.overrides.stairTraversal??null)&&
+       (championArena===undefined || JSON.stringify(championArena)===JSON.stringify(item.overrides.championArena??null))&&
        JSON.stringify(nextInteraction)===JSON.stringify(item.overrides.interaction??null)&&
        JSON.stringify(nextPassageProfiles)===JSON.stringify(item.overrides.passageProfiles??[]))return item;
     return normalizeWorldObjectPlacement({...item,transform:nextTransform,
-      overrides:{...item.overrides,visualVariantId:nextVariant,shadow:nextShadow,
+      overrides:{...item.overrides,...(championArena!==undefined?{championArena}:{}),visualVariantId:nextVariant,shadow:nextShadow,
         stairTraversal:nextStairTraversal,interaction:nextInteraction,passageProfiles:nextPassageProfiles}},
       i,catalog);
   }));

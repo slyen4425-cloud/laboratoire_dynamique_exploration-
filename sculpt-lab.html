@@ -1719,6 +1719,14 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
   <button type="button" id="object-stair-reset">↶ Revenir au passage automatique</button>
   <output id="object-stair-path-status" role="status" aria-live="polite"></output>
  </details>
+ <details id="champion-arena" hidden>
+  <summary>Arène à champion</summary>
+  <label>Gardien de l’intérieur <select id="champion-arena-guardian"></select></label>
+  <label>Protection après conquête (minutes) <input type="number" id="champion-arena-minutes" min="0" step="1"></label>
+  <button type="button" id="champion-arena-save">Déclarer ou modifier l’arène</button>
+  <button type="button" id="champion-arena-remove">Retirer la déclaration</button>
+  <p role="status" id="champion-arena-status"></p>
+ </details>
  <details id="object-interaction-details" hidden>
   <summary>✋ Interaction <small id="object-interaction-summary">Inactive</small></summary>
   <small>Réglage de cet objet placé uniquement.</small>

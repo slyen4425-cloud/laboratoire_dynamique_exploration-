@@ -1,3 +1,12 @@
+## 4 décembre 2026 — Arènes à champion, lot World Builder
+
+- Base Exploration `379df820be06b7f5ed63f72fc4fbc562f51e33c0`. Checkpoint START `checkpoint/exploration-start-arenes-champions-2026-12-04`. Branche `work/exploration-arenes-champions-20261204`. Dernière publication de cette base vérifiée par la CI 47279542497 et Pages 47279542482.
+- Exploration porte la déclaration sur l’exemplaire du bâtiment, la liaison au dresseur amical dans son intérieur et la durée de protection configurée. Réutiliser les portails, les acteurs placés, la bibliothèque d’assets et l’historique Annuler du World Builder.
+- GenSrpg porte le titre, le lancement du défi, la protection après transfert, la défense du champion et les récompenses. Combat conserve les équipes et le résultat. Les raccords de jeu, PvP et publication relèvent des lots suivants, après validation du lot éditeur.
+- Protéger les sauvegardes sans arène, les bâtiments voisins utilisant le même asset, les combats ordinaires et les cartes de combat. Tester l’édition, le retrait, le rechargement, les réglages invalides, le choix du PNJ et le vrai navigateur. Risque principal : confondre un identifiant d’asset ou de décor de combat avec le bâtiment placé.
+- Relevé avant intervention : PWA main d4f1e20, Exploration main 379df82, Combat gh-pages cb9befb. Les runs PWA 47295615636 et 47295344362 sont en cours sur d’autres travaux. Aucune interruption. État de ce lot : en développement.
+- [Conception et règle de protection](https://github.com/slyen4425-cloud/Zombicide-40k/blob/34279c7b33085c4ccbec6ed15622f2ef9d27521f/docs/MONSTER_CAPTURE_IDEES_EXPLORATION_ARENES.md#conquête-et-défense).
+
 # Chantier Exploration — Autoriser un passage ciblé (#530, lot 2)
 
 - **Base exacte** : `main@c1da0157379e24a29fa69d9b75f5902620745764` (lot 1 #537 fusionné, statut Pages `pages/exploration-main-live: success`). Branche unique `feat/navigation-authorize-corridors-20261123`. Aucun commit direct sur main.
