@@ -4733,6 +4733,38 @@ try{
       JSON.stringify(authored));
   console.log('2.5D Encounter Builder authoring browser roundtrip:',JSON.stringify(authored));
 
+  // Local rules must not mutate the existing global family controls.
+  const localStart=await run(`(()=>{
+    const $=id=>document.getElementById(id);
+    const change=(id,value)=>{const e=$(id);if(e.type==='checkbox')e.checked=value;else e.value=value;e.dispatchEvent(new Event('change',{bubbles:true}));};
+    if($('sculpt-encounter-editor').hidden)$('mode-encounters').click();
+    change('local-encounter-scope','map');
+    change('local-encounter-chance-override',true);change('local-encounter-chance','0');
+    $('scene-export').click();
+    const local=JSON.parse($('json').value);
+    const global=local.encounterConfig.families.find(f=>f.terrainFamilyId==='forest').encounterChancePercent;
+    $('local-encounter-undo').click();$('local-encounter-undo').click();
+    change('local-encounter-scope','zone');
+    const canvas=$('sculpt-canvas'),r=canvas.getBoundingClientRect();
+    let point=null;
+    for(let y=r.top+30;y<r.bottom-30&&!point;y+=20)for(let x=r.left+30;x<r.right-40;x+=20){
+      if(document.elementFromPoint(x,y)===canvas&&window.__sculptLabProbe({x,y}).probedCell){point={x,y};break;}
+    }
+    return {chance:local.exteriorEncounters.localRules.map.encounterChancePercent,global,point};
+  })()`);
+  if(localStart.chance!==0||localStart.global!==100||!localStart.point)throw Error('Local encounter map authoring failed '+JSON.stringify(localStart));
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',x:localStart.point.x,y:localStart.point.y,button:'left',clickCount:1});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:localStart.point.x,y:localStart.point.y,button:'left',clickCount:1});
+  const localBrush=await run(`(()=>{
+    const $=id=>document.getElementById(id);
+    const read=()=>{$('scene-export').click();return JSON.parse($('json').value).exteriorEncounters.localRules?.zones?.length??0;};
+    const painted=read();$('local-encounter-undo').click();const undone=read();
+    $('local-encounter-redo').click();const redone=read();$('local-encounter-undo').click();
+    $('sculpt-encounter-close').click();return {painted,undone,redone};
+  })()`);
+  if(localBrush.painted!==1||localBrush.undone!==0||localBrush.redone!==1)throw Error('Local encounter zone brush/undo failed '+JSON.stringify(localBrush));
+  console.log('Local encounter authoring native browser gate:',JSON.stringify({localStart,localBrush}));
+
   const startEncounter=await run(`(()=>{
     document.querySelector('#navigation-toggle').click();
     return {encounter:window.__sculptEncounterProbe(),nav:window.__sculptNavProbe()};
