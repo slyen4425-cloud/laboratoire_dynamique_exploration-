@@ -140,3 +140,10 @@ START main `98d9a4ec6690c1971050cd6f36fa8a9b5a653e7e`, checkpoint `checkpoint/ex
 
 ## Lot 2026-12-01 — sécurité des transitions Jouer
 Base 00537e804d7f770524a8b939250de4fd45516f7f. Signal auteur Android : carte 3 vers 4 bloquée même après reprise, réseau possiblement dégradé. Défauts observés : checkpoint cible avant disponibilité visuelle, attente sans échéance et pagehide pendant transition. Lot indépendant de #596, #612, #592. Objectif : transaction position native, restauration source sur échec, récupération collision bloquée sans combat en attente, échéance unique et annulation de la préconstruction. Tests requis : échec réseau, fermeture en cours, passage valide et reprise, rendu navigateur; aucune modification des mondes, aucun second stockage, pas de publication avant GREEN. File active in_progress vide lors de l'audit; autres états et Pages à certifier avant fusion. NON GREEN.
+
+
+## Lot musiques Aventure / Application — 2026-12-03
+- Base `2540c0b733a462b99702445ef315fa5b1fb9a3f5`; branche `work/exploration-app-music-20261203`.
+- Audit des 11 nouveaux originaux dans le dépôt privé, run 47183921264. Aucun master privé ni URL/token ne doit être publié.
+- Étendre le registre du lecteur existant, préserver les quatre pistes historiques, permettre des titres Application sélectionnables sans les imposer dans la playlist Aventure.
+- Gate : décodage intégral, empreintes des copies 96 kb/s, sélection par ID stable, shuffle/pause/reprise, tests Node et Chromium, CI + budget + SHA Pages exact. Aucun GREEN avant médias et vérifications. Le mashup Ronso et les WAV non identifiés restent privés.

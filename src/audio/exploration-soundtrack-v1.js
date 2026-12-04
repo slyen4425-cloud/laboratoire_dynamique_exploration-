@@ -1,32 +1,80 @@
 // One Exploration-owned soundtrack, independent from Combat's SoundtrackSession.
-// Four author-approved listening copies are deployed by the Exploration build;
+// Author-approved listening copies are deployed by the Exploration build;
 // the original masters are retained only in the private audio repository.
 export const EXPLORATION_TRACKS_V1=Object.freeze([
   Object.freeze({id:'exploration-1',file:'exploration-01.mp3'}),
   Object.freeze({id:'exploration-2',file:'exploration-02.mp3'}),
   Object.freeze({id:'exploration-3',file:'exploration-03.mp3'}),
-  Object.freeze({id:'exploration-4',file:'exploration-04.mp3'})
+  Object.freeze({id:'exploration-4',file:'exploration-04.mp3'}),
+  ...[
+  {
+    "title": "Carte de l'Inconnu",
+    "defaultEnabled": true
+  },
+  {
+    "title": "Exploration Jungle",
+    "defaultEnabled": true
+  },
+  {
+    "title": "Exploration Silencieuse",
+    "defaultEnabled": true
+  },
+  {
+    "title": "Ancestral Prayer",
+    "defaultEnabled": false
+  },
+  {
+    "title": "Ancestral Prayer (1)",
+    "defaultEnabled": false
+  },
+  {
+    "title": "Guardians of the Forgotten",
+    "defaultEnabled": false
+  },
+  {
+    "title": "Hymn of the Mountain Guardians",
+    "defaultEnabled": false
+  }
+].map((track,i)=>Object.freeze({
+    id:'exploration-'+(i+5),file:'exploration-'+String(i+5).padStart(2,'0')+'.mp3',...track
+  }))
 ]);
 
 // Read-only adapter to the official Combat SoundtrackProjectV1 Map scene.
 // Exploration retains the ONLY player and physical MP3 files. No cloned
 // playlist store, no external media URLs and no manually authored asset IDs.
+export function explorationSoundtrackAssetIdV1(track){
+ const match=/^exploration-(\d{1,2})$/.exec(track?.id??'');
+ if(!match||Number(match[1])<1)throw new TypeError('Invalid Exploration registry track');
+ return 'gensrpg:music:exploration:'+String(Number(match[1])).padStart(2,'0');
+}
+function approvedTrackMap(approved){
+ if(!Array.isArray(approved)||approved.length<1||approved.length>99)
+  throw new TypeError('Invalid Exploration music registry');
+ const map=new Map();
+ for(const track of approved){
+  const assetId=explorationSoundtrackAssetIdV1(track);
+  if(map.has(assetId)||track.file!=='exploration-'+assetId.slice(-2)+'.mp3')
+   throw new TypeError('Invalid or duplicate Exploration registry file');
+  map.set(assetId,track);
+ }
+ return map;
+}
 export function explorationSoundtrackSceneV1(scene,approved=EXPLORATION_TRACKS_V1){
+ const registry=approvedTrackMap(approved);
  if(scene===null||scene===undefined)return Object.freeze({
-  tracks:Object.freeze([...approved]),order:'shuffle',volume:.45,fadeMs:0,repeat:true
+  tracks:Object.freeze([...registry.values()].filter(track=>track.defaultEnabled!==false)),order:'shuffle',volume:.45,fadeMs:0,repeat:true
  });
  if(!scene||typeof scene!=='object'||Array.isArray(scene)||
    Object.keys(scene).some(k=>!['tracks','order','volume','fadeMs','repeat'].includes(k)))
    throw new TypeError('SoundtrackProject Map music scene invalid');
- if(!Array.isArray(scene.tracks)||scene.tracks.length>4||
+ if(!Array.isArray(scene.tracks)||scene.tracks.length>registry.size||
     new Set(scene.tracks).size!==scene.tracks.length)
-   throw new RangeError('Map soundtrack must use 0..4 unique official tracks');
+   throw new RangeError('Map soundtrack must use unique registered official tracks');
  const tracks=scene.tracks.map(id=>{
-  if(typeof id!=='string'||!/^gensrpg:music:exploration:0[1-4]$/.test(id))
-   throw new TypeError('Unknown Exploration music asset ID');
-  const index=Number(id.slice(-2))-1;
-  if(!approved[index])throw new TypeError('Exploration track missing');
-  return approved[index];
+  const track=registry.get(id);
+  if(!track)throw new TypeError('Unknown Exploration music asset ID');
+  return track;
  });
  if(!['sequence','shuffle'].includes(scene.order)||
    !Number.isFinite(scene.volume)||scene.volume<0||scene.volume>1||
@@ -46,9 +94,9 @@ export function createExplorationSoundtrackV1({
   volume=0.45,
   onError=error=>console.warn('Musique Exploration indisponible',error)
 }={}) {
-  if(typeof AudioCtor!=='function'||!Array.isArray(tracks)||tracks.length!==4||
+  if(typeof AudioCtor!=='function'||!Array.isArray(tracks)||
      typeof assetUrl!=='function'||typeof random!=='function')
-    throw new TypeError('Exploration soundtrack requires the four approved tracks');
+    throw new TypeError('Exploration soundtrack requires approved tracks');
   const settings=explorationSoundtrackSceneV1(sceneMusic,tracks);
   const activeTracks=settings.tracks;
   const audio=new AudioCtor();

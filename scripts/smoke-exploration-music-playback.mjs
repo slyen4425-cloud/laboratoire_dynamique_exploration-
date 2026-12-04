@@ -19,7 +19,7 @@ const server=createServer(async(req,res)=>{
     const path=resolve(root,'.'+pathname);
     if(!path.startsWith(root+sep)){res.writeHead(403).end();return;}
     const data=await readFile(path);
-    if(req.method==='GET'&&data.length>0&&/^\/assets\/runtime\/audio\/exploration-v1\/exploration-0[1-4]\.mp3$/.test(pathname)){
+    if(req.method==='GET'&&data.length>0&&/^\/assets\/runtime\/audio\/exploration-v1\/exploration-(?:0[1-9]|1[01])\.mp3$/.test(pathname)){
       res.once('finish',()=>servedTracks.add(pathname));
     }
     res.writeHead(200,{'Content-Type':mime[extname(path)]??'application/octet-stream',
@@ -48,7 +48,8 @@ const run=async expression=>{
   return r.result?.result?.value;
 };
 try {
-  const url='http://127.0.0.1:'+server.address().port+'/sculpt-lab.html?encounterTest=1';
+  const explicitScene={tracks:['gensrpg:music:exploration:05'],order:'sequence',volume:.45,fadeMs:0,repeat:true};
+  const url='http://127.0.0.1:'+server.address().port+'/sculpt-lab.html?encounterTest=1&soundtrackMusic='+encodeURIComponent(JSON.stringify(explicitScene));
   chrome=spawn(chromePath,['--headless=new','--no-sandbox','--disable-gpu',
     '--disable-dev-shm-usage','--no-first-run','--disable-extensions',
     '--remote-debugging-port=0','--user-data-dir='+profile,url],
@@ -110,10 +111,10 @@ try {
   if(state?.state!=='playing'||state.mediaCurrentTime<=0.15)
     throw Error('Music did not actually advance after native Tester click: '+JSON.stringify(state));
   const track=state.track;
-  const expected='/assets/runtime/audio/exploration-v1/exploration-0'+track?.slice(-1)+'.mp3';
+  const expected='/assets/runtime/audio/exploration-v1/exploration-'+String(track?.split('-').at(-1)).padStart(2,'0')+'.mp3';
   // The network response may finish just after the decoded clock advances.
   for(let n=0;n<30&&!servedTracks.has(expected);n++)await sleep(100);
-  if(!/^exploration-[1-4]$/.test(track)||!servedTracks.has(expected))
+  if(track!=='exploration-5'||!servedTracks.has(expected))
     throw Error('No actual bundled Exploration MP3 served: '+JSON.stringify({state,servedTracks:[...servedTracks]}));
   // Tester changes the navigation chrome layout on mobile; never reuse the
   // coordinates captured before entering it, as that can click empty space.
