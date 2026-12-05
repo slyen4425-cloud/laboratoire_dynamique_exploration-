@@ -49,7 +49,7 @@ function newState(actor){
     route:movement.points?[{x:0,y:0},...movement.points]:null,index:1,direction:1,done:false,
     speed:movement.speed??WANDER_SPEED,leash:movement.radius,
     radius:WANDER_RADIUS,x:actor.x,y:actor.y,
-    facingX:actor.facingX===-1?-1:1,
+    facingX:actor.facingX===-1?-1:1,directionX:0,directionY:1,
     locomotion:{modes:['ground']},moving:false,
     sculptBridgeId:null,sculptStairId:null,
     goal:null,leg:hashWord(actor.id)%23,pause:.2,blocked:0};
@@ -79,7 +79,7 @@ export function createNpcWanderRuntimeV1({move}={}){
     return actors.map(actor=>{
       const moving=entries.get(actor.id);
       return moving?{...actor,x:moving.x,y:moving.y,
-        facingX:moving.facingX,moving:moving.moving}:actor;
+        facingX:moving.facingX,directionX:moving.directionX,directionY:moving.directionY,moving:moving.moving}:actor;
     });
   }
   function step({actors=[],elapsedSeconds=0,world,collisionContext={},player=null,
@@ -174,6 +174,7 @@ export function createNpcWanderRuntimeV1({move}={}){
         state.pause=.22;state.blocked++;
       }else{
         state.facingX=state.x<x?-1:state.x>x?1:state.facingX;
+        state.directionX=state.x-x;state.directionY=state.y-y;
         state.moving=true;state.blocked=0;
         if(!special&&Math.hypot(goal.x-state.x,goal.y-state.y)<3)reachDestination(state);
       }
