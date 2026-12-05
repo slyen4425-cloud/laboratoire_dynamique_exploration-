@@ -47,3 +47,16 @@ test('real drawing path rotates exactly one alpha mask around the original conta
  for(const [actual,expected] of [[A,-b],[B,a],[C,-d],[D,c],[E,e],[F,f]])
   assert.ok(Math.abs(actual-expected)<1e-10);
 });
+
+test('flipped image keeps the same projection, offset and angle of light',()=>{
+ const pixels=new Uint8ClampedArray(4*4*4).fill(255);
+ const maskContext={drawImage(){},getImageData(){return {data:pixels}},fillRect(){}};
+ const image={width:4,height:4,ownerDocument:{createElement(){return {getContext(){return maskContext}}}}};
+ const traces=[];
+ const ctx={save(){},restore(){},translate(...v){traces.push(['anchor',...v])},scale(...v){traces.push(['scale',...v])},transform(...v){traces.push(['projection',...v])},drawImage(){}};
+ const args={kind:'tree',width:100,height:200,footOffset:25,pitch:.7,image,shadow:{...base,rotationDeg:40}};
+ drawWorldObjectContactShadowV1(ctx,args);const before=traces.splice(0);
+ drawWorldObjectContactShadowV1(ctx,{...args,flipX:true});
+ assert.deepEqual(traces.filter(t=>t[0]!=='scale'),before);
+ assert.deepEqual(traces.filter(t=>t[0]==='scale'),[['scale',-1,1],['scale',-1,1]]);
+});
