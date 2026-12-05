@@ -217,6 +217,34 @@ try{
      edited.levels[0]!==4||edited.levels[1]!==17||
      !edited.terrainUnchanged||edited.portals!==2||edited.events!=='0')
     throw Error('Real Area modal, unique controls or terrain RNG isolation failed '+JSON.stringify(edited));
+  const music=await run(`(async()=>{
+    const $=id=>document.getElementById(id);
+    const mode=$('area-music-mode'),order=$('area-music-order'),form=$('world-area-music');
+    const before=mode.value;
+    form.closest('details').open=true;mode.value='local';mode.dispatchEvent(new Event('change'));
+    const boxes=[...$('area-music-tracks').querySelectorAll('input[type=checkbox]')];
+    const visible=!$('area-music-selection').hidden;
+    for(const box of boxes)box.checked=['gensrpg:music:exploration:05','gensrpg:music:exploration:11'].includes(box.value);
+    order.value='sequence';form.requestSubmit();
+    const read=(await import('./src/builder/world-assembler-handoff.js')).readWorldAssemblerDraft;
+    let saved;
+    for(let i=0;i<100;i++){
+      saved=read(localStorage);
+      if(saved?.areas.find(a=>a.id==='area-principale')?.music?.tracks?.length===2&&window.__worldAssemblerProbe()?.saved)break;
+      await new Promise(resolve=>setTimeout(resolve,100));
+    }
+    const local=saved?.areas.find(a=>a.id==='area-principale')?.music;
+    $('open-neighbor-area').click();
+    const neighborDefault=mode.value==='default'&&$('area-music-selection').hidden;
+    document.querySelector('#selected-portals .portal-open-area')?.click();
+    const restored=mode.value==='local'&&order.value==='sequence'&&boxes.filter(b=>b.checked).length===2;
+    return {before,visible,count:boxes.length,local,neighborDefault,restored,otherMusic:saved?.areas.filter(a=>a.id!=='area-principale'&&a.music).length};
+  })()`);
+  if(music.before!=='default'||!music.visible||music.count!==11||music.local?.order!=='sequence'||
+     JSON.stringify(music.local?.tracks)!==JSON.stringify(['gensrpg:music:exploration:05','gensrpg:music:exploration:11'])||
+     !music.neighborDefault||!music.restored||music.otherMusic!==0)
+    throw Error('Real map music authoring / persistence / area isolation failed '+JSON.stringify(music));
+  console.log('Area-specific music saved in real WorldDocument:',JSON.stringify(music));
   const contentNavigation=await run(`(()=>{
     const dialog=document.querySelector('#area-details-dialog');
     const picker=document.querySelector('#selected-neighbor-area');

@@ -5,6 +5,7 @@ import {importSculptTerrain} from './sculpt-height-model.js';
 import {interiorWallMaterialId} from './interior-material-catalog.js';
 import { normalizeWorldSurface } from './surface-model.js?rev=terrain-family-encounters-v1';
 import {normalizeWorldEncounterStatProfileV1} from '../encounters/wild-stat-profile-contract-v1.js';
+import {normalizeAreaMusicV1} from '../audio/exploration-soundtrack-v1.js';
 import {normalizeAreaEncounterLocalRules} from '../encounters/area-encounter-local-rules.js';
 import {normalizeCombatArenaIdV1} from './world-combat-arena-v1.js';
 import {
@@ -190,6 +191,7 @@ export function normalizeWorldArea(raw, index = 0) {
       raw.encounters,
       kind
     ),
+    ...(normalizeAreaMusicV1(raw.music)?{music:normalizeAreaMusicV1(raw.music)}:{}),
     surface: normalizeWorldSurface(raw.surface),
     objects: normalizeWorldObjectPlacements(raw.objects),
     actors: normalizeWorldActorPlacements(raw.actors),

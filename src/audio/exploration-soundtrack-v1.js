@@ -85,6 +85,24 @@ export function explorationSoundtrackSceneV1(scene,approved=EXPLORATION_TRACKS_V
   volume:scene.volume,fadeMs:scene.fadeMs,repeat:scene.repeat});
 }
 
+// Optional WorldArea music. Absence preserves the existing global Map scene.
+export function normalizeAreaMusicV1(raw,approved=EXPLORATION_TRACKS_V1){
+ if(raw==null)return undefined;
+ if(typeof raw!=='object'||Array.isArray(raw)||Object.keys(raw).some(k=>!['mode','tracks','order'].includes(k)))throw TypeError('Ambiance musicale invalide');
+ if(raw.mode==='default'&&Object.keys(raw).length===1)return undefined;
+ if(raw.mode==='silent'&&Object.keys(raw).length===1)return Object.freeze({mode:'silent'});
+ const registry=approvedTrackMap(approved);
+ if(raw.mode!=='local'||!Array.isArray(raw.tracks)||!raw.tracks.length||raw.tracks.length>registry.size||
+    new Set(raw.tracks).size!==raw.tracks.length||raw.tracks.some(id=>!registry.has(id))||!['sequence','shuffle'].includes(raw.order))
+  throw TypeError('Choisis au moins une musique officielle et un ordre de lecture');
+ return Object.freeze({mode:'local',tracks:Object.freeze([...raw.tracks]),order:raw.order});
+}
+export function resolveAreaMusicSceneV1(areaMusic,sceneMusic,approved=EXPLORATION_TRACKS_V1){
+ const local=normalizeAreaMusicV1(areaMusic,approved),base=explorationSoundtrackSceneV1(sceneMusic,approved);
+ if(!local)return base;
+ return explorationSoundtrackSceneV1({tracks:local.mode==='silent'?[]:local.tracks,
+  order:local.mode==='silent'?base.order:local.order,volume:base.volume,fadeMs:base.fadeMs,repeat:true},approved);
+}
 export function createExplorationSoundtrackV1({
   AudioCtor=globalThis.Audio,
   tracks=EXPLORATION_TRACKS_V1,
@@ -97,13 +115,44 @@ export function createExplorationSoundtrackV1({
   if(typeof AudioCtor!=='function'||!Array.isArray(tracks)||
      typeof assetUrl!=='function'||typeof random!=='function')
     throw new TypeError('Exploration soundtrack requires approved tracks');
-  const settings=explorationSoundtrackSceneV1(sceneMusic,tracks);
-  const activeTracks=settings.tracks;
+  let settings=explorationSoundtrackSceneV1(sceneMusic,tracks);
+  let activeTracks=settings.tracks;
   const audio=new AudioCtor();
   audio.volume=sceneMusic===null?volume:settings.volume;
   audio.preload='metadata';
   audio.loop=false;
   let state='stopped',current=-1,bag=[],disposed=false,sequence=0,lastError=null;
+  let fadeTimer=null,pendingSettings=null,areaTransition=false;
+  const targetVolume=()=>sceneMusic===null?volume:settings.volume;
+  const sceneKey=s=>JSON.stringify([s.tracks.map(t=>t.id),s.order,s.volume,s.repeat]);
+  function cancelFade(){if(fadeTimer!==null){clearTimeout(fadeTimer);fadeTimer=null;}}
+  function ramp(to,ms,done){
+    cancelFade();
+    if(ms<=0){audio.volume=to;done?.();return;}
+    const from=audio.volume,start=Date.now();
+    // A bounded, owner-local animation; one scheduled callback at a time.
+    // Stop/pause/dispose and another transition cancel it immediately.
+    function step(){
+      fadeTimer=null;
+      if(disposed)return;
+      const f=Math.min(1,(Date.now()-start)/ms);
+      audio.volume=from+(to-from)*f;
+      if(f>=1)done?.();else fadeTimer=setTimeout(step,Math.min(25,Math.max(1,ms-(Date.now()-start))));
+    }
+    fadeTimer=setTimeout(step,Math.min(25,ms));
+  }
+  function installPending(autoplay=false,paused=false,fadeMs=0){
+    if(!pendingSettings)return;
+    cancelFade();++sequence;audio.pause();
+    settings=pendingSettings;pendingSettings=null;activeTracks=settings.tracks;
+    current=-1;bag=[];lastError=null;state=paused&&activeTracks.length?'paused':'stopped';
+    audio.volume=targetVolume();
+    if(autoplay&&activeTracks.length){
+      if(fadeMs>0)audio.volume=0;
+      next();
+      if(fadeMs>0)ramp(targetVolume(),fadeMs);
+    }
+  }
   function draw() {
     if(!bag.length) {
       if(current>=0&&!settings.repeat)return -1;
@@ -143,7 +192,9 @@ export function createExplorationSoundtrackV1({
     play();
   }
   function ended() {
-    if(!disposed&&(state==='playing'||state==='starting'))next();
+    if(!disposed&&(state==='playing'||state==='starting')){
+      if(pendingSettings)installPending(true,false,300);else next();
+    }
   }
   function mediaError() {
     const error=new Error('Exploration MP3 non decodable ou indisponible : '+audio.src);
@@ -153,26 +204,80 @@ export function createExplorationSoundtrackV1({
   audio.addEventListener('ended',ended);
   audio.addEventListener('error',mediaError);
   return Object.freeze({
+    // Keep source audio audible at reduced volume while the real Portal owner
+    // loads; never change the playlist before the destination is committed.
+    beginAreaTransition({fadeMs=450,relativeVolume=.22}={}){
+      if(disposed||areaTransition)return false;
+      areaTransition=true;pendingSettings=null;cancelFade();
+      if(state==='playing'||state==='starting'){
+        const low=targetVolume()*Math.max(0,Math.min(1,relativeVolume));
+        ramp(Math.min(audio.volume,low),Math.max(0,Math.min(2000,fadeMs)));
+      }
+      return true;
+    },
+    finishAreaTransition(areaMusic,{allowPlayback=true,fadeMs=650}={}){
+      if(disposed||!areaTransition)return false;
+      areaTransition=false;cancelFade();
+      const chosen=resolveAreaMusicSceneV1(areaMusic,sceneMusic,tracks);
+      const duration=Number.isFinite(fadeMs)?Math.max(0,Math.min(2000,fadeMs)):650;
+      if(sceneKey(chosen)===sceneKey(settings)){
+        pendingSettings=null;
+        if(!allowPlayback){++sequence;audio.pause();state=activeTracks.length?'paused':'stopped';audio.volume=targetVolume();return true;}
+        if(activeTracks.length){
+          if(state!=='playing'&&state!=='starting'){
+            if(current<0)next();else play();
+          }
+          ramp(targetVolume(),duration);
+        }
+        return true;
+      }
+      pendingSettings=chosen;
+      if(!allowPlayback){installPending(false,true);return true;}
+      if(state==='playing'||state==='starting'){
+        // Fast loading still gets a brief fade down, not a hard cut.
+        ramp(0,Math.min(180,duration/3),()=>installPending(true,false,duration));
+      }else installPending(true,false,duration);
+      return true;
+    },
+    setAreaMusic(areaMusic,{fadeMs=600}={}){
+      if(disposed||areaTransition)return false;
+      const chosen=resolveAreaMusicSceneV1(areaMusic,sceneMusic,tracks);
+      if(sceneKey(chosen)===sceneKey(pendingSettings??settings))return false;
+      if(sceneKey(chosen)===sceneKey(settings)){
+        pendingSettings=null;cancelFade();audio.volume=targetVolume();return false;
+      }
+      pendingSettings=chosen;
+      const playing=state==='playing'||state==='starting',paused=state==='paused';
+      const duration=Number.isFinite(fadeMs)?Math.max(0,Math.min(2000,fadeMs)):600;
+      if(playing&&duration>0)ramp(0,duration/2,()=>installPending(true,false,duration/2));
+      else installPending(playing,paused,0);
+      return true;
+    },
     start() {
-      if(disposed||!activeTracks.length||state==='playing'||state==='starting')return false;
+      if(disposed||areaTransition||!activeTracks.length||state==='playing'||state==='starting')return false;
       if(current<0) next();
       else play();
       return true;
     },
     pause() {
       if(disposed||state==='stopped'||state==='paused'||state==='blocked'||state==='error')return false;
+      if(pendingSettings){installPending(false,true);return true;}
+      cancelFade();audio.volume=targetVolume();
       ++sequence;
       audio.pause();
       state='paused';
       return true;
     },
     resume() {
-      if(disposed||state==='playing'||state==='starting'||state==='stopped')return false;
-      play();
+      if(disposed||areaTransition||!activeTracks.length||state==='playing'||state==='starting'||state==='stopped')return false;
+      if(current<0)next();else play();
       return true;
     },
     stop() {
       if(disposed)return false;
+      areaTransition=false;
+      if(pendingSettings)installPending(false,false);
+      cancelFade();audio.volume=targetVolume();
       ++sequence;
       audio.pause();
       audio.currentTime=0;
@@ -184,6 +289,7 @@ export function createExplorationSoundtrackV1({
     },
     dispose() {
       if(disposed)return;
+      cancelFade();pendingSettings=null;areaTransition=false;
       ++sequence;
       audio.pause();
       audio.removeEventListener('ended',ended);
@@ -195,6 +301,8 @@ export function createExplorationSoundtrackV1({
       disposed=true;
     },
     get state(){return state;},
+    get mediaVolume(){return audio.volume;},
+    get areaTransition(){return areaTransition;},
     get lastError(){return lastError;},
     get mediaReadyState(){return audio.readyState??null;},
     get mediaCurrentTime(){return audio.currentTime??null;},

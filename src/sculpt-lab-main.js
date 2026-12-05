@@ -135,7 +135,7 @@ import {launchCombatHandoffNavigation} from './encounters/combat-handoff-navigat
 import {resolveExplorationCombatReturn} from './encounters/combat-return.js';
 import {createImmersiveEncounterHostV1} from './encounters/immersive-encounter-host-v1.js';
 import {createCaptureCombatWarmupV1} from './encounters/capture-combat-warmup-v1.js';
-import {createExplorationSoundtrackV1} from './audio/exploration-soundtrack-v1.js?rev=mobile-real-play-r2';
+import {createExplorationSoundtrackV1} from './audio/exploration-soundtrack-v1.js?rev=area-music-portal-v1';
 import {findTriggeredPortal,findPortalEnteredDuringMove,applyPortalTransition,resolvePortalTriggerPoint,buildingDoorCounterpart,isManualBuildingPortal,resolvePortalWaypoint} from './world/portal-model.js';
 import {createSculptMapPreset,saveSculptMapPreset,readSculptMapPresets,
   addImportedSculptMapPreset,importSculptMapPreset,
@@ -237,7 +237,8 @@ window.__sculptExplorationSoundProbe=()=>Object.freeze({
   state:explorationSoundtrack.state,track:explorationSoundtrack.currentTrackId,
   lastError:explorationSoundtrack.lastError,
   mediaReadyState:explorationSoundtrack.mediaReadyState,
-  mediaCurrentTime:explorationSoundtrack.mediaCurrentTime
+  mediaCurrentTime:explorationSoundtrack.mediaCurrentTime,
+  volume:explorationSoundtrack.mediaVolume,transitioning:explorationSoundtrack.areaTransition
 });
 window.addEventListener('pagehide',()=>explorationSoundtrack.dispose(),{once:true});
 // If Chrome Android rejects the first attempt (for instance after a native
@@ -4322,7 +4323,7 @@ function navigationTick(time){
   navPreviousTime=time;
   navFrame=requestAnimationFrame(navigationTick);
 }
-function setNavigationTesting(on){
+function setNavigationTesting(on,{keepMusic=false}={}){
   if(on===navigationTesting)return;
   if(on&&navigationMaskEditing)setNavigationMaskEditing(null);
   if(on)setSculptEncounterEditorOpen(false);
@@ -4358,7 +4359,7 @@ function setNavigationTesting(on){
     navTrainerArrivalPending=true;navTrainerReadinessPending=false;
     // The existing Tester tap is the trusted Android user gesture. The
     // browser may not start audio on page load, so do not add an audio button.
-    explorationSoundtrack.start();
+    if(!keepMusic){explorationSoundtrack.setAreaMusic(sculptWorldArea()?.music);explorationSoundtrack.start();}
     if(sculptEncounterController)sculptCombatWarmup.start();
     if(sculptWorldDraft)$('world-area-portal-panel').open=false;
     navViewport={zoom,pan:{...pan}};
@@ -4431,7 +4432,7 @@ function setNavigationTesting(on){
     if($('object-interact'))$('object-interact').hidden=true;
     if($('object-interact-notice'))$('object-interact-notice').hidden=true;
     clearTimeout(interactionNoticeTimer);
-    explorationSoundtrack.stop();
+    if(!keepMusic)explorationSoundtrack.stop();
     cancelAnimationFrame(navFrame);navFrame=0;navPreviousTime=null;
     navStick?.dispose();navStick=null;navKeys.clear();
     document.body.classList.remove('navigation-testing');
@@ -4522,7 +4523,7 @@ $('navigation-toggle').addEventListener('click',()=>{
   if(!navigationTesting&&!sculptPlayRequested)testerObjectInteractions.clear();
   // This click is the trusted user activation. Start playback BEFORE any
   // optional legacy-encounter confirm() can consume it on Android.
-  if(!navigationTesting)explorationSoundtrack.start();
+  if(!navigationTesting){explorationSoundtrack.setAreaMusic(sculptWorldArea()?.music);explorationSoundtrack.start();}
   setNavigationTesting(!navigationTesting);
   if(!navigationTesting)explorationSoundtrack.stop(); // No spawn / edit mode.
 });
@@ -8318,6 +8319,7 @@ async function traverseSculptWorldPortal(sourcePoint=null){
   if(source&&!persistPlayNavigationCheckpoint(source))return;
   sculptPortalLoading=true;
   try{
+    explorationSoundtrack.beginAreaTransition();
   if(overlay){
     overlay.hidden=false;
     reportScopedPlayZoneLoadingV1(true);
@@ -8376,10 +8378,10 @@ async function traverseSculptWorldPortal(sourcePoint=null){
         document.portals.some(p=>p.enabled===true&&p.sourceAreaId===target.id&&p.targetAreaId===sculptWorldAreaId);
       if(canReturn&&sculptDecorAuditParams.get('auditAreaPreload')!=='off'&&sculptDecorAuditParams.get('auditReturnRaster')!=='off')
         sculptDecorPortions.retainActiveForReturn(destinationScene.terrain);
-      if(navigationTesting)setNavigationTesting(false);
+      if(navigationTesting)setNavigationTesting(false,{keepMusic:true});
       mountWorldSculptArea(transition.currentAreaId,destinationScene);
       if(sculptPlayActive)sculptNeighborWarmup.rememberActive(sculptNeighborContext());
-      setNavigationTesting(true);
+      setNavigationTesting(true,{keepMusic:true});
     };
     // Tester is an authoring transition: acknowledge the current WorldDocument
     // before releasing its map. Jouer never writes authored data.
@@ -8416,9 +8418,9 @@ async function traverseSculptWorldPortal(sourcePoint=null){
     if(source){
       try{
         if(sculptWorldAreaId!==source.areaId||!navigationTesting||!navActor){
-          if(navigationTesting)setNavigationTesting(false);
+          if(navigationTesting)setNavigationTesting(false,{keepMusic:true});
           mountWorldSculptArea(source.areaId,source.scene);
-          setNavigationTesting(true);
+          setNavigationTesting(true,{keepMusic:true});
         }
         if(!navActor)throw Error('Acteur source indisponible');
         navActor.x=source.x;navActor.y=source.y;navActor.moving=false;
@@ -8437,6 +8439,9 @@ async function traverseSculptWorldPortal(sourcePoint=null){
       reportScopedPlayZoneLoadingV1(false);
     }
     sculptPortalLoading=false;
+    // Only the committed destination (or the restored source on rollback) owns the music.
+    if(navigationTesting&&navActor)explorationSoundtrack.finishAreaTransition(sculptWorldArea()?.music,{allowPlayback:!sculptEncounterHost?.active});
+    else explorationSoundtrack.stop();
   }
 }
 function persistPlayNavigationCheckpoint(explicitPosition=null){
