@@ -4137,7 +4137,7 @@ $('object-interact')?.addEventListener('click',()=>{
  }else{
   const result=objectInteractionPreviewV1(object,{areaId:activeInteriorId??sculptWorldAreaId??'standalone',consumed:testerObjectInteractions});if(!result)return;
   const reward=i.action==='reward'?' · Simulation : '+result.currency+' pièces, '+result.items.reduce((n,x)=>n+x.quantity,0)+' objet(s)':'';
-  showSculptObjectInteractionNotice(result.message+reward);
+  showSculptObjectInteractionNotice(result.message+reward+(i.action==='rest'?' · Simulation : équipe soignée et KO réanimés.':''));
  }
  updateSculptObjectInteraction();
 });
