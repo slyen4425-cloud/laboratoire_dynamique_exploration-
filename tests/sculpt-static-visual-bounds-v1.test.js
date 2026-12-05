@@ -9,15 +9,15 @@ test('bounds include actual native bitmap, rotated mirror, full shadow and conta
    shadow:{mode:'custom',widthPct:200,heightPct:200,offsetXPct:-60,offsetYPct:60,opacityPct:65,rotationDeg},
    lighting:{directionDeg:45,flattenPct:100,ambientOcclusionPct:50}};
   const bounds=sculptStaticVisualBoundsV1(args),p=worldObjectShadowProjectionV1(args),contact=worldObjectContactShadowV1(args);
-  const inside=(x,y)=>{const u=(flipX?-1:1)*x,px=Math.cos(angle)*u-Math.sin(angle)*y,py=Math.sin(angle)*u+Math.cos(angle)*y;
+  const inside=(x,y,mirror=flipX)=>{const u=(mirror?-1:1)*x,px=Math.cos(angle)*u-Math.sin(angle)*y,py=Math.sin(angle)*u+Math.cos(angle)*y;
    assert.ok(px>=bounds.minX-1e-8&&px<=bounds.maxX+1e-8&&py>=bounds.minY-1e-8&&py<=bounds.maxY+1e-8);};
-  const theta=p.rotationDeg===undefined?worldShadowLocalRotationV1(45,angle,flipX,p.flatten,p.shear):p.rotationDeg*Math.PI/180;
+  const theta=p.rotationDeg===undefined?worldShadowLocalRotationV1(45,angle,false,p.flatten,p.shear):p.rotationDeg*Math.PI/180;
   for(const x of [-args.width/2,args.width/2])for(const y of [-args.height,0]){
    inside(x,y);
    const c=Math.cos(theta),s=Math.sin(theta);
-   inside(p.x+p.scaleX*c*x+(p.shear*c-p.flatten*s)*y,p.footY+p.scaleX*s*x+(p.shear*s+p.flatten*c)*y);
+   inside(p.x+p.scaleX*c*x+(p.shear*c-p.flatten*s)*y,p.footY+p.scaleX*s*x+(p.shear*s+p.flatten*c)*y,false);
   }
-  for(let i=0;i<32;i++){const t=i*Math.PI/16,u=contact.radiusX*Math.cos(t),v=contact.radiusY*Math.sin(t),theta=(p.rotationDeg??0)*Math.PI/180;inside(contact.x+Math.cos(theta)*u-Math.sin(theta)*v,contact.y+Math.sin(theta)*u+Math.cos(theta)*v);}
+  for(let i=0;i<32;i++){const t=i*Math.PI/16,u=contact.radiusX*Math.cos(t),v=contact.radiusY*Math.sin(t),theta=(p.rotationDeg??0)*Math.PI/180;inside(contact.x+Math.cos(theta)*u-Math.sin(theta)*v,contact.y+Math.sin(theta)*u+Math.cos(theta)*v,false);}
  }
 });
 test('offscreen bound is conservative; special objects always keep original path; cache changes with settings',()=>{

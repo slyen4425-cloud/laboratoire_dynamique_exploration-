@@ -78,9 +78,9 @@ test('encounter chance stays owned by texture; zone level authoring never change
     });
     assert.equal(road.triggered,false,'safe road stays 0%');
   }
-  assert.match(html,/chances de rencontre restent définies/);
-  assert.match(html,/par texture de terrain/);
-  assert.match(html,/Textures et chances de rencontre \(carte 2,5D\)/);
+  assert.match(html,/Les probabilités et types se règlent dans Rencontres/);
+  assert.match(html,/carte entière, texture ou zone peinte/);
+  assert.match(html,/Rencontres : chances, types et zones de cette carte/);
   // No new WorldArea chance-per-texture object or second terrain encounter writer.
   assert.doesNotMatch(js,/setAreaEncounterChance|updateTerrainFamilyEncounterProfile/);
 });

@@ -228,3 +228,22 @@ test('portal loading keeps source low until arrival, resumes same song or fades 
  s.beginAreaTransition({fadeMs:100});s.stop();await new Promise(r=>setTimeout(r,150));
  assert.equal(s.areaTransition,false);assert.equal(instance.volume,.45);assert.equal(s.state,'stopped');s.dispose();
 });
+
+test('destination fade begins after actual play promise, not during decoding',async()=>{
+ let player,resolvePlay;
+ class AudioStub{
+  constructor(){player=this;this.volume=1;this.listeners={};this.currentTime=0;}
+  addEventListener(k,v){this.listeners[k]=v;}removeEventListener(k){delete this.listeners[k];}
+  play(){return new Promise(resolve=>{resolvePlay=resolve;});}
+  pause(){}removeAttribute(){}load(){}
+ }
+ const s=createExplorationSoundtrackV1({AudioCtor:AudioStub});
+ s.start();resolvePlay();await Promise.resolve();
+ s.beginAreaTransition({fadeMs:0});
+ s.finishAreaTransition({mode:'local',tracks:['gensrpg:music:exploration:11'],order:'sequence'},{fadeMs:90});
+ await new Promise(r=>setTimeout(r,140));
+ assert.equal(s.state,'starting');assert.equal(player.volume,0);
+ resolvePlay();await Promise.resolve();assert.equal(player.volume,0);
+ await new Promise(r=>setTimeout(r,150));assert.equal(s.state,'playing');assert.equal(player.volume,.45);
+ s.dispose();
+});

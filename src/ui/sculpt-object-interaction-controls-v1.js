@@ -22,7 +22,8 @@ export function createSculptObjectInteractionControlsV1({get,selected,commit,cho
  function visibility(){
   el('fields').hidden=!el('enabled').checked;
   const reward=el('action').value==='reward';el('rewards').hidden=!reward;
-  el('once').disabled=reward;if(reward)el('once').checked=true;
+  const rest=el('action').value==='rest';
+  el('once').disabled=reward||rest;if(reward)el('once').checked=true;else if(rest)el('once').checked=false;
  }
  function sync(object){
   details.hidden=!object;
@@ -37,7 +38,11 @@ export function createSculptObjectInteractionControlsV1({get,selected,commit,cho
   el('summary').textContent=next?next.label:'Inactive';status('');visibility();refreshItems();
  }
  el('enabled').addEventListener('change',visibility);
- el('action').addEventListener('change',()=>{visibility();if(el('action').value==='reward')requestCatalog();});
+ el('action').addEventListener('change',()=>{
+  const rest=el('action').value==='rest';
+  if(rest){el('label').value='Se reposer';el('message').value='Ton équipe a récupéré tous ses PV, y compris les créatures KO.';}
+  visibility();if(el('action').value==='reward')requestCatalog();
+ });
  el('catalog').addEventListener('click',requestCatalog);
  el('add').addEventListener('click',()=>{
   const id=el('item').value,n=Number(el('quantity').value);

@@ -92,14 +92,20 @@ export function createMapActorRenderer({
         const screenX = actor.x - camera.x;
         const screenY = actor.y - camera.y;
 
+        const desiredFacingX = Number.isFinite(actor.facingX) && actor.facingX < 0 ? -1 : 1;
+        const sourceFacingX = visual.sourceFacingX === -1 ? -1 : 1;
+        const shouldMirror = visual.animation?.mode!=='directions' && visual.mirrorHorizontal && desiredFacingX !== sourceFacingX;
+        const foot=visual.role==='npc'?prepared.foot:null;
+        const shadowX=screenX+(foot?(foot.x-anchor.x)*worldWidth*(shouldMirror?-1:1):0)+worldWidth*(visual.shadow.offsetXPct??0)/100;
+        const shadowY=screenY+(foot?(foot.y-anchor.y)*worldHeight:0)+worldHeight*(visual.shadow.offsetYPct??0)/100;
         if (visual.shadow.enabled) {
           ctx.save();
           ctx.globalAlpha = visual.shadow.opacity;
           ctx.fillStyle = '#000';
           ctx.beginPath();
           ctx.ellipse(
-            screenX,
-            screenY + 1,
+            shadowX,
+            shadowY + 1,
             worldWidth * visual.shadow.widthRatio / 2,
             worldHeight * visual.shadow.heightRatio / 2,
             0,
@@ -109,17 +115,6 @@ export function createMapActorRenderer({
           ctx.fill();
           ctx.restore();
         }
-
-        const desiredFacingX =
-          Number.isFinite(actor.facingX) && actor.facingX < 0
-            ? -1
-            : 1;
-        const sourceFacingX =
-          visual.sourceFacingX === -1 ? -1 : 1;
-        const shouldMirror =
-          visual.animation?.mode!=='directions' &&
-          visual.mirrorHorizontal &&
-          desiredFacingX !== sourceFacingX;
 
         ctx.save();
         ctx.translate(screenX, screenY - bob);

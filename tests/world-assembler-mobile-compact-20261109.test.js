@@ -22,5 +22,5 @@ test('landscape layout retains one authoritative control per action',()=>{
 test('World Builder no longer presents retired 2D editor or event button',()=>{
   assert.doesNotMatch(js,/openAreaEditor\('\.\/builder\.html\?worldAssembler=1'\)/);
   assert.doesNotMatch(html,/id="edit-area-events"/);
-  assert.match(js,/on\(byId\('edit-area'\),'click',\(\)=>openAreaEditor\(mapPanelUrl\)\)/);
+  assert.match(js,/on\(byId\('edit-area'\),'click',\(\)=>openAreaEditor\(mapPanelUrl\+'&tool=encounters'\)\)/);
 });

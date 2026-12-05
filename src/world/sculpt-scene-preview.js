@@ -189,6 +189,20 @@ export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotati
       i,catalog);
   }));
 }
+// One normalized batch and one undoable commit for model/category depth edits.
+export function updateSculptPreviewObjectDepthGroupV1(objects,id,{scope='object',z,reset=false}={},catalog=objectDefinitionCatalogV1){
+ const items=normalizeSculptPreviewObjects(objects,catalog),selected=items.find(o=>o.id===id);
+ if(!selected||!['object','model','category'].includes(scope)||(!reset&&!Number.isFinite(z)))return items;
+ const kind=catalog.get(selected.objectDefinitionId)?.kind;
+ return Object.freeze(items.map((item,i)=>{
+  const def=catalog.get(item.objectDefinitionId);
+  if(!(scope==='object'?item.id===id:scope==='model'?item.objectDefinitionId===selected.objectDefinitionId:!!kind&&def?.kind===kind))return item;
+  const transform={...item.transform};
+  if(reset)delete transform.z;else transform.z=Math.max(-224,Math.min(224,z));
+  const next=normalizeWorldObjectPlacement({...item,transform},i,catalog);
+  return JSON.stringify(next)===JSON.stringify(item)?item:next;
+ }));
+}
 export function removeSculptPreviewObject(objects,id,catalog=objectDefinitionCatalogV1){
   return Object.freeze(normalizeSculptPreviewObjects(objects,catalog).filter(o=>o.id!==id));
 }
@@ -252,7 +266,7 @@ export function findSculptPreviewActorNear(raw,x,y,threshold=28){
   return best;
 }
 export function updateSculptPreviewActor(raw,id,{
-  x,y,facingX,visualScale,visualView,npc,movementOverride
+  x,y,facingX,visualScale,visualView,visualDepthZ,npc,movementOverride
 }={}){
   if((x!==undefined&&!Number.isFinite(x))||(y!==undefined&&!Number.isFinite(y)))
     throw new TypeError('Actor coordinates must be finite');
@@ -266,6 +280,7 @@ export function updateSculptPreviewActor(raw,id,{
       facingX:facingX===undefined?actor.facingX:facingX,
       ...(visualScale===undefined?{}:{visualScale}),
       ...(visualView===undefined?{}:{visualView}),
+      ...(visualDepthZ===undefined?{}:{visualDepthZ}),
       ...(npc===undefined?{}:{npc}),
       ...(movementOverride===undefined?{}:{movementOverride})
     },index);

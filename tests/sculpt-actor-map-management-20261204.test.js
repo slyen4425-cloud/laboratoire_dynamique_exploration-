@@ -24,3 +24,20 @@ test('actor list and gesture use native active-map placement and commit only on 
  assert.match(js,/if\(drag\.before!==placedActors\)/);
  assert.match(js,/actorCommit\(Object\.freeze\(placedActors\.filter\(actor=>actor\.id!==id\)\)\)/);
 });
+
+import {createPlacedMapActorView} from '../src/actors/placed-map-actor-view.js';
+import {mapActorCompassDirectionV1} from '../src/render/map-actor-renderer.js';
+test('NPC depth persists without moving the actor, compass direction reaches renderer',()=>{
+ const scene=createBlankSculptPreviewScene({width:10,height:10});
+ const actors=appendSculptPreviewActor(scene.actors,{definitionId:'exploration:npc:generic-v1',x:30,y:40});
+ const changed=updateSculptPreviewActor(actors,actors[0].id,{visualDepthZ:-60});
+ assert.deepEqual(changed[0],{...actors[0],visualDepthZ:-60});
+ const restored=importSculptPreviewScene(serializeSculptPreviewScene(scene.terrain,scene.objects,scene.surface,changed));
+ assert.equal(restored.actors[0].visualDepthZ,-60);
+ assert.deepEqual(updateSculptPreviewActor(changed,actors[0].id,{visualDepthZ:0}),actors);
+ const visual={assetId:'npc.test'};
+ for(const [x,y,dir] of [[1,0,'E'],[1,-1,'NE'],[0,-1,'N'],[-1,-1,'NW'],[-1,0,'W'],[-1,1,'SW'],[0,1,'S'],[1,1,'SE']]){
+  const view=createPlacedMapActorView({...changed[0],directionX:x,directionY:y,moving:true},()=>({mapVisual:visual}));
+  assert.equal(view.moving,true);assert.equal(mapActorCompassDirectionV1(view),dir);
+ }
+});

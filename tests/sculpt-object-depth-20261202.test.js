@@ -70,3 +70,18 @@ test('building default -30 is visual only, explicit zero and custom depth surviv
  assert.equal(implicitRestored.objects[0].transform.z,undefined);
  assert.equal(worldObjectDrawDepthV1(resolveWorldObjectPlacement(implicitRestored.objects[0])),130);
 });
+
+import {updateSculptPreviewObjectDepthGroupV1} from '../src/world/sculpt-scene-preview.js';
+test('one depth batch supports same model and category, preserving positions and unrelated assets',()=>{
+ const defs=listSculptPlaceableDefinitions(),tree=defs.find(d=>d.kind==='tree'),otherTree=defs.find(d=>d.kind==='tree'&&d.id!==tree.id),house=defs.find(d=>d.kind==='building');
+ let objects=[];
+ for(const [i,def] of [tree,tree,otherTree,house].entries())objects=appendSculptPreviewObject(objects,{definitionId:def.id,x:160+i*28,y:160});
+ const first=objects[0].id;
+ const model=updateSculptPreviewObjectDepthGroupV1(objects,first,{scope:'model',z:-40});
+ assert.deepEqual(model.map(o=>o.transform.z),[-40,-40,undefined,undefined]);
+ const category=updateSculptPreviewObjectDepthGroupV1(model,first,{scope:'category',z:30});
+ assert.deepEqual(category.map(o=>o.transform.z),[30,30,30,undefined]);
+ assert.deepEqual(category.map(o=>o.transform.x),objects.map(o=>o.transform.x));
+ const reset=updateSculptPreviewObjectDepthGroupV1(category,first,{scope:'category',reset:true});
+ assert.deepEqual(reset,objects);
+});

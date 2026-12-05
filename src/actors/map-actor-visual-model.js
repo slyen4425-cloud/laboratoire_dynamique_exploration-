@@ -129,6 +129,8 @@ export function normalizeMapActorVisual(raw = {}) {
         0.16,
         { min: 0.05, max: 0.6 }
       ),
+      ...(Number.isFinite(source.shadow?.offsetXPct)&&source.shadow.offsetXPct!==0?{offsetXPct:Math.max(-50,Math.min(50,source.shadow.offsetXPct))}:{}),
+      ...(Number.isFinite(source.shadow?.offsetYPct)&&source.shadow.offsetYPct!==0?{offsetYPct:Math.max(-50,Math.min(50,source.shadow.offsetYPct))}:{}),
       opacity: finiteNumber(
         source.shadow?.opacity,
         0.24,

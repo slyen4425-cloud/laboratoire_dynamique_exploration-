@@ -250,7 +250,52 @@ try{
      if(hash!==catalog.hashes[catalog.directions[d][i]])throw Error('Sprite enregistré altéré '+d+'/'+i);
     }
    }
-   return {id:record.id,expected};
+   // Exercise actual native movement, not only the manually selected preview direction.
+   const {createNpcWanderRuntimeV1}=await import('./src/actors/npc-wander-runtime-v1.js');
+   const {stepMovement}=await import('./src/core/movement.js');
+   const {createPlacedMapActorView}=await import('./src/actors/placed-map-actor-view.js');
+   const {createMapActorRenderer,mapActorCompassDirectionV1}=await import('./src/render/map-actor-renderer.js');
+   const {normalizeMapActorNpcSettingsV1}=await import('./src/actors/map-actor-npc-settings-v1.js');
+   const map={width:610,height:455,objects:[],obstacles:[],walls:[]};
+   const cvs=document.createElement('canvas');cvs.width=160;cvs.height=160;
+   const canvasCtx=cvs.getContext('2d');
+   const rendered={};
+   for(const [d,dx,dy] of [['N',0,-1],['NE',1,-1],['E',1,0],['SE',1,1],['S',0,1],['SW',-1,1],['W',-1,0],['NW',-1,-1]]){
+    const refs=record.mapVisual.animation.directions[d];
+    const bitmaps=new Map();
+    for(const id of refs)bitmaps.set(id,await createImageBitmap(actual.get(id).blob));
+    try{
+     const actor={id:record.id,actorDefinitionId:record.id,x:300,y:220,facingX:1,
+      npc:normalizeMapActorNpcSettingsV1({...record.npc,movement:{mode:'once',speed:40,waitSeconds:.2,points:[{x:dx*40,y:dy*40}]}})};
+     const runtime=createNpcWanderRuntimeV1({move:stepMovement});runtime.reset([actor]);
+     let selectedRef=null;
+     const renderer=createMapActorRenderer({preparedVisuals:{get(id){
+      selectedRef=id;const source=bitmaps.get(id);
+      if(!source)throw Error('Mauvais sprite directionnel '+d+' : '+id);
+      return {source,aspectRatio:source.width/source.height,anchor:{x:.5,y:.96}};
+     }}});
+     const seen=new Set();let stopped=false;
+     for(let frame=0;frame<100;frame++){
+      runtime.step({actors:[actor],world:map,elapsedSeconds:.1});
+      const view=createPlacedMapActorView(runtime.project([actor])[0],()=>record);
+      if(view.moving){
+       if(mapActorCompassDirectionV1(view)!==d)throw Error('Direction réelle incorrecte '+d);
+       canvasCtx.clearRect(0,0,160,160);
+       renderer.draw(canvasCtx,{camera:{x:view.x-80,y:view.y-120},actors:[view],timeSeconds:frame*.1});
+       if(!refs.includes(selectedRef))throw Error('Animation incorrecte '+d);
+       seen.add(selectedRef);
+      }else if(seen.size){
+       if(mapActorCompassDirectionV1(view)!==d)throw Error('Orientation perdue au repos '+d);
+       renderer.draw(canvasCtx,{camera:{x:view.x-80,y:view.y-120},actors:[view],timeSeconds:frame*.1});
+       if(selectedRef!==refs[0])throw Error('Mauvais repos '+d);
+       stopped=true;break;
+      }
+     }
+     if(seen.size<2||!stopped)throw Error('Marche/repose non validée '+d+' '+seen.size);
+     rendered[d]=seen.size;
+    }finally{for(const image of bitmaps.values())image.close();}
+   }
+   return {id:record.id,expected,rendered};
   })()`);
   await evaluate(`location.search='?edit='+encodeURIComponent(${JSON.stringify(animal.id)});true`);
   let loaded=false;
@@ -275,7 +320,7 @@ try{
    return seen.size;
   })()`);
   if(played<2)throw Error('Aucun changement de pixels pendant la marche SE');
-  console.log('PNJ ANIMAL GREEN: 46 PNG authentiques, 8 directions, IndexedDB et vraie boucle SE',played);
+  console.log('PNJ ANIMAL GREEN: 46 PNG authentiques, 8 directions en mouvement natif et repos, IndexedDB et vraie boucle SE',animal.rendered,played);
  }
  // Screenshot is captured from the REAL Chromium page, never rendered by a mock.
  await mkdir('artifacts',{recursive:true});

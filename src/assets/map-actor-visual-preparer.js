@@ -96,6 +96,16 @@ export function createMapActorVisualPreparer({
         result.bounds.width,result.bounds.height);
     }
 
+    // Find the contact point in the bottom 5% of the actual silhouette, not the canvas padding.
+    const bottom=result.bounds.y+result.bounds.height-1;
+    const top=Math.max(result.bounds.y,bottom-Math.max(1,Math.ceil(result.bounds.height*.05)));
+    let left=width,right=-1;
+    for(let y=top;y<=bottom;y++)for(let x=result.bounds.x;x<result.bounds.x+result.bounds.width;x++){
+      if(result.pixels[(y*width+x)*4+3]>8){left=Math.min(left,x);right=Math.max(right,x);}
+    }
+    const footX=right>=left?(left+right+1)/2:result.bounds.x+result.bounds.width/2;
+    const foot=Object.freeze({x:preserveCanvas?footX/width:(footX-result.bounds.x)/result.bounds.width,
+      y:preserveCanvas?(bottom+1)/height:1});
     prepared.set(
       assetId,
       Object.freeze({
@@ -106,6 +116,7 @@ export function createMapActorVisualPreparer({
         aspectRatio:
           outputCanvas.width / Math.max(1, outputCanvas.height),
         anchor: preserveCanvas?Object.freeze({x:.5,y:.96}):result.anchor,
+        foot,
         backgroundMode: result.backgroundMode
       })
     );

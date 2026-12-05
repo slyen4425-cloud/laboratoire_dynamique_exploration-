@@ -49,6 +49,7 @@ export function normalizeWorldActorPlacement(
     ...(Number.isFinite(raw.visualScale) && raw.visualScale >= 0.25 &&
        raw.visualScale <= 2
       ? { visualScale: raw.visualScale } : {}),
+    ...(Number.isFinite(raw.visualDepthZ)&&raw.visualDepthZ!==0?{visualDepthZ:Math.max(-224,Math.min(224,raw.visualDepthZ))}:{}),
     ...(raw.visualView === 'front' || raw.visualView === 'back'
       ? { visualView: raw.visualView } : {}),
     // A shared NPC keeps its role and visuals in the reusable definition.

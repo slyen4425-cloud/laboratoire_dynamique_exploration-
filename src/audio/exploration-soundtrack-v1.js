@@ -122,7 +122,7 @@ export function createExplorationSoundtrackV1({
   audio.preload='metadata';
   audio.loop=false;
   let state='stopped',current=-1,bag=[],disposed=false,sequence=0,lastError=null;
-  let fadeTimer=null,pendingSettings=null,areaTransition=false;
+  let fadeTimer=null,pendingSettings=null,areaTransition=false,fadeInAfterPlay=0;
   const targetVolume=()=>sceneMusic===null?volume:settings.volume;
   const sceneKey=s=>JSON.stringify([s.tracks.map(t=>t.id),s.order,s.volume,s.repeat]);
   function cancelFade(){if(fadeTimer!==null){clearTimeout(fadeTimer);fadeTimer=null;}}
@@ -148,9 +148,9 @@ export function createExplorationSoundtrackV1({
     current=-1;bag=[];lastError=null;state=paused&&activeTracks.length?'paused':'stopped';
     audio.volume=targetVolume();
     if(autoplay&&activeTracks.length){
+      fadeInAfterPlay=fadeMs;
       if(fadeMs>0)audio.volume=0;
       next();
-      if(fadeMs>0)ramp(targetVolume(),fadeMs);
     }
   }
   function draw() {
@@ -179,7 +179,12 @@ export function createExplorationSoundtrackV1({
       // A fulfilled play() Promise, not an attempted call, proves playback.
       // Android can reject this after a legacy encounter confirmation dialog.
       Promise.resolve(audio.play()).then(()=>{
-        if(!disposed&&sequence===version&&state==='starting')state='playing';
+        if(!disposed&&sequence===version&&state==='starting'){
+          state='playing';
+          if(fadeInAfterPlay>0){const duration=fadeInAfterPlay;fadeInAfterPlay=0;
+            if(!areaTransition)ramp(targetVolume(),duration);
+          }
+        }
       },error=>failed(error,version));
     }catch(error){failed(error,version);}
   }
@@ -206,28 +211,28 @@ export function createExplorationSoundtrackV1({
   return Object.freeze({
     // Keep source audio audible at reduced volume while the real Portal owner
     // loads; never change the playlist before the destination is committed.
-    beginAreaTransition({fadeMs=450,relativeVolume=.22}={}){
+    beginAreaTransition({fadeMs=450,relativeVolume=.15}={}){
       if(disposed||areaTransition)return false;
-      areaTransition=true;pendingSettings=null;cancelFade();
+      areaTransition=true;pendingSettings=null;fadeInAfterPlay=0;cancelFade();
       if(state==='playing'||state==='starting'){
         const low=targetVolume()*Math.max(0,Math.min(1,relativeVolume));
         ramp(Math.min(audio.volume,low),Math.max(0,Math.min(2000,fadeMs)));
       }
       return true;
     },
-    finishAreaTransition(areaMusic,{allowPlayback=true,fadeMs=650}={}){
+    finishAreaTransition(areaMusic,{allowPlayback=true,fadeMs=900}={}){
       if(disposed||!areaTransition)return false;
       areaTransition=false;cancelFade();
       const chosen=resolveAreaMusicSceneV1(areaMusic,sceneMusic,tracks);
-      const duration=Number.isFinite(fadeMs)?Math.max(0,Math.min(2000,fadeMs)):650;
+      const duration=Number.isFinite(fadeMs)?Math.max(0,Math.min(2000,fadeMs)):900;
       if(sceneKey(chosen)===sceneKey(settings)){
         pendingSettings=null;
         if(!allowPlayback){++sequence;audio.pause();state=activeTracks.length?'paused':'stopped';audio.volume=targetVolume();return true;}
         if(activeTracks.length){
           if(state!=='playing'&&state!=='starting'){
+            if(duration>0){audio.volume=0;fadeInAfterPlay=duration;}
             if(current<0)next();else play();
-          }
-          ramp(targetVolume(),duration);
+          }else ramp(targetVolume(),duration);
         }
         return true;
       }
@@ -235,7 +240,7 @@ export function createExplorationSoundtrackV1({
       if(!allowPlayback){installPending(false,true);return true;}
       if(state==='playing'||state==='starting'){
         // Fast loading still gets a brief fade down, not a hard cut.
-        ramp(0,Math.min(180,duration/3),()=>installPending(true,false,duration));
+        ramp(0,Math.min(450,duration/2),()=>installPending(true,false,duration));
       }else installPending(true,false,duration);
       return true;
     },
@@ -262,7 +267,7 @@ export function createExplorationSoundtrackV1({
     pause() {
       if(disposed||state==='stopped'||state==='paused'||state==='blocked'||state==='error')return false;
       if(pendingSettings){installPending(false,true);return true;}
-      cancelFade();audio.volume=targetVolume();
+      cancelFade();fadeInAfterPlay=0;audio.volume=targetVolume();
       ++sequence;
       audio.pause();
       state='paused';
@@ -277,7 +282,7 @@ export function createExplorationSoundtrackV1({
       if(disposed)return false;
       areaTransition=false;
       if(pendingSettings)installPending(false,false);
-      cancelFade();audio.volume=targetVolume();
+      cancelFade();fadeInAfterPlay=0;audio.volume=targetVolume();
       ++sequence;
       audio.pause();
       audio.currentTime=0;
@@ -289,7 +294,7 @@ export function createExplorationSoundtrackV1({
     },
     dispose() {
       if(disposed)return;
-      cancelFade();pendingSettings=null;areaTransition=false;
+      cancelFade();pendingSettings=null;areaTransition=false;fadeInAfterPlay=0;
       ++sequence;
       audio.pause();
       audio.removeEventListener('ended',ended);

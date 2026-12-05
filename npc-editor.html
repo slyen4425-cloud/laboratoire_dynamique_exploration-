@@ -157,6 +157,12 @@ details{border:1px solid #466c62;padding:10px;border-radius:9px}
 <label>Symétrie automatique <select id="npc-mirror"><option value="yes">Activée</option><option value="no">Désactivée</option></select></label>
 <label>Oscillation repos <input id="npc-idle-amplitude" type="number" min="0" max="8" step=".1" value="1"></label>
 <label>Ombre <select id="npc-shadow"><option value="yes">Visible</option><option value="no">Masquée</option></select></label>
+<label>Décalage ombre horizontal (%) <input id="npc-shadow-x" type="number" min="-50" max="50" step="1" value="0"></label>
+<label>Décalage ombre vertical (%) <input id="npc-shadow-y" type="number" min="-50" max="50" step="1" value="0"></label>
+<label>Largeur ombre (%) <input id="npc-shadow-width" type="number" min="10" max="150" step="1" value="58"></label>
+<label>Hauteur ombre (%) <input id="npc-shadow-height" type="number" min="5" max="60" step="1" value="16"></label>
+<label>Opacité ombre (%) <input id="npc-shadow-opacity" type="number" min="0" max="80" step="1" value="24"></label>
+<p class="hint wide">L’ombre se place automatiquement sous les pixels visibles. Les décalages ajustent ce point sans déplacer le PNJ.</p>
 <details class="wide"><summary>Importer les animations (ZIP par direction ou PNG/WebP)</summary>
 <div class="fields">
 <label id="npc-idle-label" class="wide">Repos (facultatif, jusqu'à 32 frames)
@@ -173,6 +179,8 @@ details{border:1px solid #466c62;padding:10px;border-radius:9px}
 <button id="npc-duplicate" type="button" disabled>Dupliquer (nouvel ID)</button>
 <button id="npc-new" type="button">＋ Nouveau PNJ</button>
 <button id="npc-export" type="button" disabled>Exporter PNJ + images</button>
+<button id="npc-delete" type="button" disabled>Supprimer de la bibliothèque</button>
+<label>PNJ retirés <select id="npc-archived"><option value="">Aucun</option></select></label><button id="npc-restore" type="button" disabled>Restaurer</button>
 <label>Importer un PNJ JSON <input id="npc-import" type="file" accept=".json,application/json"></label>
 </div>
 </section>

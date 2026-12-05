@@ -150,8 +150,10 @@ export function createSculptDecorPortionCacheV1({maxBytes=48*1024*1024,maxEntryB
   },
   pruneNeighbors(terrains){const keep=new Set(terrains);for(const key of standby.keys())if(!keep.has(key))dropStandby(key);},
   draw(ctx,groups,{minY=-Infinity,maxY=Infinity,skipIds=[],viewport,scale,padding=0,native,resolveImage}){
-   for(const group of groups){
-    if(group.maxY<=minY||group.minY>maxY)continue;
+   let first=0,last=groups.length;
+   while(first<last){const mid=(first+last)>>>1;if(groups[mid].maxY<=minY)first=mid+1;else last=mid;}
+   for(let index=first;index<groups.length;index++){
+    const group=groups[index];if(group.minY>maxY)break;
     const eligible=group.bounds&&group.items.length>=2&&group.minY>minY&&group.maxY<=maxY&&!group.items.some(i=>skipIds.includes(i.object.id));
     if(eligible){
      const b=group.bounds;

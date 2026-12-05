@@ -75,3 +75,13 @@ test('state recovery is bounded, rejects late acknowledgements, and stops on con
  assert.equal(query.accept('7'),false);
  assert.equal(timers.size,0);
 });
+
+test('rest is repeatable and contains no reward, even with authored extra currency',()=>{
+ const rest=normalize({...message,action:'rest',once:true,currency:999,items:reward.items});
+ assert.equal(rest.once,false);assert.equal(rest.currency,undefined);assert.equal(rest.items,undefined);
+ const object={id:'bed',transform:{x:50,y:50},overrides:{interaction:rest}};
+ const consumed=new Set(),opts={areaId:'room',consumed,sampleLevel:()=>0};
+ assert.ok(nearestSculptObjectInteractionV1([object],{x:50,y:50},opts));
+ assert.deepEqual(objectInteractionPreviewV1(object,opts),{message:rest.message,currency:0,items:[]});
+ assert.ok(objectInteractionPreviewV1(object,opts));assert.equal(consumed.size,0);
+});

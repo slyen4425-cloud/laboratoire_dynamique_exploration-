@@ -996,7 +996,7 @@ export async function installWorldAssembler({owner=null,store=null}={}){
   });
     on(byId('edit-sculpt-area'),'click',()=>openAreaEditor(mapPanelUrl));
   on(byId('world-workspace-map'),'click',()=>openAreaEditor(mapPanelUrl));
-  on(byId('edit-area'),'click',()=>openAreaEditor(mapPanelUrl));
+  on(byId('edit-area'),'click',()=>openAreaEditor(mapPanelUrl+'&tool=encounters'));
   on(byId('export-selected-map-preset'),'click',()=>{
     try{
       // Export only; never replace a WorldArea, an existing personal preset,

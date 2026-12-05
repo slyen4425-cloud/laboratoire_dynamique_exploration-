@@ -50,6 +50,6 @@ test('rollback: Tester draws one native hero with no separate cliff replay',()=>
   const painter=source.slice(begin,end);
   assert.equal((painter.match(/drawNavigationActor\(\)/g)||[]).length,1);
   assert.doesNotMatch(painter,/cliffOcclusionImage|cliffPlan|frontRects|sculptActorCliffDepthPlanV2/);
-  assert.match(painter,/drawPreviewObjects\(Infinity,navActor\?\.y\?\?Infinity/);
+  assert.match(painter,/drawObjectsAndActorsByDepth\(Infinity,heroDepth/);
   assert.doesNotMatch(painter,/drawSculptTerrain\(/);
 });

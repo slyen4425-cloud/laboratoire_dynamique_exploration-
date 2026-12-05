@@ -32,6 +32,6 @@ test('object far from the wall is not redrawn; size alone cannot force foregroun
 test('pre-#468 native painter no longer consumes the optional cliff depth helper',()=>{
   const main=readFileSync(new URL('../src/sculpt-lab-main.js',import.meta.url),'utf8');
   assert.doesNotMatch(main,/sculptObjectInFrontOfCliffV1|cliffOcclusionImage|depthFaces/);
-  assert.match(main,/drawPreviewObjects\(\);\s*drawPlacedActors\(\);/);
+  assert.match(main,/drawObjectsAndActorsByDepth\(\);/);
   assert.doesNotMatch(main,/drawOuterSouthRim:true/);
 });

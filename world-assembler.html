@@ -151,7 +151,7 @@
      <summary>🐾 Niveaux des créatures</summary>
     <form id="world-area-encounter-levels" class="add-panel" aria-label="Niveaux des rencontres dans cette zone">
      <strong>🐾 Rencontres sauvages dans cette zone</strong>
-     <p class="help-note">Le niveau des créatures rencontrées est tiré au hasard entre ces deux bornes. La chance qu'un combat se déclenche reste réglée séparément par famille de terrain.</p>
+     <p class="help-note">Le niveau des créatures rencontrées est tiré au hasard entre ces deux bornes. La chance et les types se règlent pour cette carte dans Rencontres, indépendamment des niveaux.</p>
      <div class="world-area-size-fields">
       <label class="field">Niveau minimum
        <input id="area-encounter-min-level" type="number" min="1" max="9999" step="1" value="1" required>
@@ -163,7 +163,7 @@
      <button id="save-area-encounter-levels" class="accent block" type="submit">Enregistrer les niveaux de la zone</button>
      <output id="area-encounter-levels-status" role="status" aria-live="polite"></output>
     </form>
-     <p class="help-note terrain-chance-owner">Les chances de rencontre restent définies <strong>par texture de terrain</strong> dans l’éditeur : route sûre à 0 %, herbe et hautes herbes configurables indépendamment. Ces niveaux ne modifient pas les probabilités.</p>
+     <p class="help-note terrain-chance-owner">Les probabilités et types se règlent dans Rencontres : carte entière, texture ou zone peinte. Les niveaux ne modifient pas les probabilités.</p>
     </details>
     <details class="area-editor-group">
       <summary>♫ Ambiance musicale de cette carte</summary>
@@ -194,7 +194,7 @@
       </form>
      </details>
      <button id="edit-sculpt-area" class="accent block" type="button">🗺 Modifier cette carte (panneau 2,5D)</button>
-    <button id="edit-area" class="block secondary" type="button">🗺 Textures et chances de rencontre (carte 2,5D)</button>
+    <button id="edit-area" class="block secondary" type="button">🐾 Rencontres : chances, types et zones de cette carte</button>
     <button id="start-area" class="block secondary" type="button">★ Définir comme départ</button>
     <section class="area-contents-panel" aria-label="Contenu réel de la zone sélectionnée">
      <div class="section-head"><h3>Contenu de cette zone</h3><strong id="selected-content-count">0</strong></div>
