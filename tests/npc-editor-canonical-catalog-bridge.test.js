@@ -75,5 +75,5 @@ test('async Catalog refresh commits the latest user selection, not the value cap
   'selection must be read AFTER async assets load, immediately before DOM commit');
  assert.equal(fn.indexOf("const chosen=$('actor-definition').value"),fn.lastIndexOf("const chosen=$('actor-definition').value"),
   'do not keep an earlier stale snapshot of the selected definition');
- assert.match(fn,/if\(definitions\.some\(def=>def\.id===chosen\)\)\$\('actor-definition'\)\.value=chosen/);
+ assert.match(fn,/if\(placeableDefinitions\.some\(def=>def\.id===chosen\)\)\$\('actor-definition'\)\.value=chosen/);
 });
