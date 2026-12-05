@@ -28,8 +28,13 @@ test('both wheel and zoom slider clamp in native Tester and Adventure, not in th
   'editor can still zoom out for authoring; gameplay clamp belongs only in native input');
 });
 
-test('creator-selected camera angle and initial zoom remain separate and existing',()=>{
- assert.match(page,/cameraAngleFromAdventurePlayUrlV1\(window\.location\.search\)/);
+test('fixed playable angle and creator initial zoom remain separate',()=>{
+ assert.match(page,/const sculptCreatorCameraAngle=35;/);
+ assert.match(page,/sculptCameraGameView\(sculptCreatorCameraAngle\)/);
+ assert.match(page,/sculptCameraInteriorView\(navigationTesting\?sculptCreatorCameraAngle:Number/);
+ assert.match(page,/navigationTesting=true;\s*\$\('navigation-camera-angle'\)\.value=String\(sculptCreatorCameraAngle\)/);
+ assert.match(page,/\$\('navigation-camera-angle'\)\.disabled=true/);
+ assert.match(page,/sculptCameraView\(\$\('camera-view'\)\.value\)/);
  assert.match(page,/cameraInitialZoomFromAdventurePlayUrlV1\(window\.location\.search\)/);
  assert.match(page,/function navigationCameraZoom\(\)/);
  assert.match(page,/navigation-camera-zoom'\)\.addEventListener\('input'/);

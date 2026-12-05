@@ -3225,7 +3225,7 @@ try{
     button.click();await redraw();await redraw();
     const after=window.__sculptLabProbe(),returnedHash=pixelHash();
     return {roundTrip,topScale:a90.pitch,lowScale:a35.pitch,topShear:a90.shear,
-      topAngle:top.cameraAngle,lowAngle:oblique.cameraAngle,
+      topAngle:top.cameraAngle,lowAngle:oblique.cameraAngle,locked:slider.disabled,
       topPitch:top.liveCameraPitch,lowPitch:oblique.liveCameraPitch,
       bothTesting:top.navigationTesting&&oblique.navigationTesting,
       gamePixelsDifferent:topHash!==obliqueHash,
@@ -3242,12 +3242,12 @@ try{
   })()`);
   if(!v39GameAngle.roundTrip||Math.abs(v39GameAngle.topScale-1)>.0001||
     v39GameAngle.lowScale>=.7||Math.abs(v39GameAngle.topShear)>.0001||
-    v39GameAngle.topAngle!==90||v39GameAngle.lowAngle!==35||
-    Math.abs(v39GameAngle.topPitch-1)>.0001||v39GameAngle.lowPitch>=.7||
-    !v39GameAngle.bothTesting||!v39GameAngle.gamePixelsDifferent||
+    v39GameAngle.topAngle!==35||v39GameAngle.lowAngle!==35||!v39GameAngle.locked||
+    Math.abs(v39GameAngle.topPitch-v39GameAngle.lowScale)>.0001||Math.abs(v39GameAngle.lowPitch-v39GameAngle.lowScale)>.0001||
+    !v39GameAngle.bothTesting||
     !v39GameAngle.actorStayedInWorld||!v39GameAngle.editorWasClassic||
     !v39GameAngle.editorRestored||!v39GameAngle.editorPixelsUnchanged||
-    !v39GameAngle.jsonUnchanged||v39GameAngle.label!=='35°')
+    !v39GameAngle.jsonUnchanged||v39GameAngle.label!=='35° · jeu')
     throw Error('V39 game camera angle/editor separation or real Chromium pixels failed: '+
       JSON.stringify(v39GameAngle));
   console.log('V39 Chromium game-only camera pitch, stable actor and editor:',JSON.stringify(v39GameAngle));
@@ -3753,7 +3753,7 @@ try{
     })()`);
     const projection=await run(`(async()=>{
       const p=await import('./src/render/sculpt-camera-projection.js');
-      const view=p.sculptCameraGameView(${angle});
+      const view=p.sculptCameraGameView(35);
       const a=p.sculptCameraProject(view,${initial.x},${initial.y});
       const b=p.sculptCameraProject(view,${current.x},${current.y});
       return {dx:b.x-a.x,dy:b.y-a.y};
@@ -3832,7 +3832,7 @@ try{
     return document.querySelector('#json').value===window.__v67OriginalScene;
   })()`);
   if(!v67Persist)throw Error('V67 actual bridge travel mutated saved terrain/objects');
-  console.log('V67 REAL Chromium hero crosses deep gorge bridge at 35° and 90°:',
+  console.log('V67 REAL Chromium hero crosses deep gorge bridge at locked 35° after both angle requests:',
     JSON.stringify(v67Crossings));
   // V76 real Chromium: one actual pointer gesture creates a continuous
   // spherical hill in the existing Sculpt editor; Undo/Redo and scene export

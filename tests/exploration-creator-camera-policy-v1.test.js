@@ -18,12 +18,12 @@ test('RED: only a scoped native AdventureSession can lock the official game came
    /angle|35|90|caméra/i);
  }
 });
-test('RED: official Exploration applies and locks creator angle, player zoom remains interactive',()=>{
+test('Official Exploration applies and locks the fixed gameplay angle, player zoom remains interactive',()=>{
  const s=page();
- assert.match(s,/cameraAngleFromAdventurePlayUrlV1\(window\.location\.search\)/);
+ assert.match(s,/const sculptCreatorCameraAngle=35;/);
  assert.match(s,/\$\('navigation-camera-angle'\)\.disabled=true/);
  assert.match(s,/sculptCreatorCameraAngle===null/);
  assert.match(s,/\$\('navigation-camera-zoom'\)\.addEventListener\('input'/);
  assert.doesNotMatch(s,/\$\('navigation-camera-zoom'\)\.disabled=true/);
- assert.match(s,/sculptCameraGameView\(Number\(\$\('navigation-camera-angle'\)\.value\)\)/);
+ assert.match(s,/sculptCameraGameView\(sculptCreatorCameraAngle\)/);
 });

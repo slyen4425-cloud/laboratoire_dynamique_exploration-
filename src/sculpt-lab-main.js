@@ -18,7 +18,7 @@ import {resolveSculptCliffAtlasUrl} from './render/sculpt-cliff-atlas.js';
 import {resolveSculptCliffHDUrl,sculptCliffHDReady} from './render/sculpt-cliff-hd.js';
 import {shouldPaintSculptNavigationFrame} from './render/sculpt-navigation-frame-pacing.js';
 import {sculptCameraView,sculptCameraProject,sculptCameraProjectBridgeFoot,sculptCameraProjectBridgeCorridor,sculptCameraWorldInput,sculptCameraBounds,sculptCameraScreenToWorld,sculptCameraGameView,sculptCameraInteriorView,sculptCameraFollowActor,sculptPlayableCameraZoom} from './render/sculpt-camera-projection.js?rev=interior-v79-r3d-actor-follow';
-import {cameraAngleFromAdventurePlayUrlV1,cameraInitialZoomFromAdventurePlayUrlV1,cameraMaxDezoomFromAdventurePlayUrlV1} from './play/exploration-creator-camera-v1.js';
+import {cameraInitialZoomFromAdventurePlayUrlV1,cameraMaxDezoomFromAdventurePlayUrlV1} from './play/exploration-creator-camera-v1.js';
 import {readCaptureLoadingArtSceneV1,createCaptureLoadingArtCycleV1,mountCaptureLoadingArtCrossfadeV1} from './play/exploration-loading-art-v1.js';
 import {clampSculptNavigationCameraToTerrainV1,sculptExteriorFringeCameraBoundsV1,sculptExteriorSouthEdgeAtActorV1} from './render/sculpt-navigation-camera-clamp-v1.js';
 import {sculptPlayableBoundaryOutlineV1} from './render/sculpt-playable-boundary-outline-v1.js';
@@ -416,11 +416,11 @@ function objectImage(assetId){
 let navigationTesting=false,navActor=null,navFrame=0,navPreviousTime=null,navStick=null;
 // The Adventure host chooses ONLY the angle. The authoritative camera
 // projection remains here, and each player keeps the native zoom slider.
-const sculptCreatorCameraAngle=cameraAngleFromAdventurePlayUrlV1(window.location.search);
+const sculptCreatorCameraAngle=35; // Fixed playable perspective; editor views remain independent.
 if(sculptCreatorCameraAngle!==null){
   $('navigation-camera-angle').value=String(sculptCreatorCameraAngle);
   $('navigation-camera-angle').disabled=true;
-  $('navigation-camera-angle-value').textContent=sculptCreatorCameraAngle+'° · créateur';
+  $('navigation-camera-angle-value').textContent=sculptCreatorCameraAngle+'° · jeu';
 }
 const sculptPlayRequested=new URL(document.URL).searchParams.get('play')==='1';
 const sculptMaxDezoom=cameraMaxDezoomFromAdventurePlayUrlV1(window.location.search);
@@ -1540,10 +1540,9 @@ function dimensions(){
   return {width:Math.max(1,bounds.width),height:Math.max(1,bounds.height)};
 }
 function cameraView(){
-  if(activeInteriorId||sculptWorldCurrentInterior())return sculptCameraInteriorView(Number($(
-    navigationTesting?'navigation-camera-angle':'interior-camera-angle').value));
+  if(activeInteriorId||sculptWorldCurrentInterior())return sculptCameraInteriorView(navigationTesting?sculptCreatorCameraAngle:Number($('interior-camera-angle').value));
   return navigationTesting
-    ?sculptCameraGameView(Number($('navigation-camera-angle').value))
+    ?sculptCameraGameView(sculptCreatorCameraAngle)
     :sculptCameraView($('camera-view').value);
 }
 function cameraBounds(){
@@ -4351,6 +4350,7 @@ function setNavigationTesting(on,{keepMusic=false}={}){
     navActor=navigationSpawn();
     if(!navActor){status('Aucune case sèche disponible pour le test');return;}
     navigationTesting=true;
+    $('navigation-camera-angle').value=String(sculptCreatorCameraAngle);
     $('navigation-camera-zoom').min=String(Math.floor(10000/sculptMaxDezoom));
     $('navigation-camera-zoom').step='1';
     syncSculptDecorPortionsControl();
@@ -4503,7 +4503,7 @@ $('navigation-camera-angle').addEventListener('input',()=>{
   if(sculptCreatorCameraAngle!==null)
     $('navigation-camera-angle').value=String(sculptCreatorCameraAngle);
   $('navigation-camera-angle-value').textContent=$('navigation-camera-angle').value+'°'+
-    (sculptCreatorCameraAngle!==null?' · créateur':'');
+    (sculptCreatorCameraAngle!==null?' · jeu':'');
   // The cache is unmodified; affine reprojection of the existing raster is cheap.
   if(navigationTesting){centerNavigationCamera();scheduleDraw();}
 });
