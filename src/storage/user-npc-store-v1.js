@@ -35,9 +35,9 @@ export function createUserNpcStoreV1({indexedDBFactory=typeof indexedDB==='undef
   });
  }
  return Object.freeze({
-  async list(){
+  async list({includeArchived=true,archivedOnly=false}={}){
    const all=await transaction('readonly',s=>s.getAll());
-   return Object.freeze((all??[]).map(validateUserNpcDefinitionV1)
+   return Object.freeze((all??[]).filter(record=>archivedOnly?record.archived===true:includeArchived||record.archived!==true).map(validateUserNpcDefinitionV1)
     .sort((a,b)=>a.name.localeCompare(b.name,'fr')));
   },
   async get(id){
@@ -49,6 +49,14 @@ export function createUserNpcStoreV1({indexedDBFactory=typeof indexedDB==='undef
    validateUserNpcDefinitionV1(record);
    await transaction('readwrite',s=>s.put(record));
    return record.id;
+  }
+  // Explicit library removal is reversible: old map placements must keep resolving their stable ID.
+  async setArchived(id,archived=true){
+   const record=await transaction('readonly',s=>s.get(id));
+   if(!record)throw new Error('PNJ introuvable');
+   validateUserNpcDefinitionV1(record);
+   await transaction('readwrite',s=>s.put({...record,archived:archived===true}));
+   return id;
   }
   // Never automatically delete a definition referenced by existing maps.
  });
