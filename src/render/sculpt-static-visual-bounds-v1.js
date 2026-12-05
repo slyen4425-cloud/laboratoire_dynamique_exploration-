@@ -8,8 +8,8 @@ export function sculptStaticVisualBoundsV1({kind,width,height,angle=0,flipX=fals
  if(!eligible.has(kind)||![width,height,angle,footOffset,pitch].every(Number.isFinite)||width<=0||height<=0)return null;
  const cos=Math.cos(angle),sin=Math.sin(angle),flip=flipX?-1:1;
  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
- const point=(x,y)=>{
-  const px=cos*flip*x-sin*y,py=sin*flip*x+cos*y;
+ const point=(x,y,mirror=flip)=>{
+  const px=cos*mirror*x-sin*y,py=sin*mirror*x+cos*y;
   minX=Math.min(minX,px);maxX=Math.max(maxX,px);
   minY=Math.min(minY,py);maxY=Math.max(maxY,py);
  };
@@ -22,22 +22,22 @@ export function sculptStaticVisualBoundsV1({kind,width,height,angle=0,flipX=fals
  const contact=worldObjectContactShadowV1(args),p=worldObjectShadowProjectionV1(args);
  if(contact&&p){
   const theta=lighting&&p.rotationDeg===undefined
-   ?worldShadowLocalRotationV1(lighting.directionDeg,angle,flipX,p.flatten,p.shear)
+   ?worldShadowLocalRotationV1(lighting.directionDeg,angle,false,p.flatten,p.shear)
    :(p.rotationDeg??0)*Math.PI/180;
   const c=Math.cos(theta),s=Math.sin(theta);
   const a=p.scaleX*c,b=p.scaleX*s,d=p.shear*c-p.flatten*s,e=p.shear*s+p.flatten*c;
   // Native alpha mask may trim the image, so bound the FULL untrimmed
   // silhouette, including every rotation, offset and flatten setting.
-  corners(-width/2,-height,width/2,0,(x,y)=>point(p.x+a*x+d*y,p.footY+b*x+e*y));
+  corners(-width/2,-height,width/2,0,(x,y)=>point(p.x+a*x+d*y,p.footY+b*x+e*y,1));
   // Bound the actual rotated fallback ellipse, not an oversized square
   // with its horizontal radius on the vertical axis. Ambient is unrotated.
   const fallbackTheta=(p.rotationDeg??0)*Math.PI/180;
   const fc=Math.cos(fallbackTheta),fs=Math.sin(fallbackTheta);
   const rx=Math.hypot(contact.radiusX*fc,contact.radiusY*fs);
   const ry=Math.hypot(contact.radiusX*fs,contact.radiusY*fc);
-  corners(contact.x-rx,contact.y-ry,contact.x+rx,contact.y+ry);
+  corners(contact.x-rx,contact.y-ry,contact.x+rx,contact.y+ry,(x,y)=>point(x,y,1));
   const ax=Math.max(3,contact.radiusX*.72),ay=Math.max(2,contact.radiusY*.8);
-  corners(contact.x-ax,contact.y-ay,contact.x+ax,contact.y+ay);
+  corners(contact.x-ax,contact.y-ay,contact.x+ax,contact.y+ay,(x,y)=>point(x,y,1));
  }
  if(![minX,minY,maxX,maxY].every(Number.isFinite))return null;
  return Object.freeze({minX,minY,maxX,maxY});
