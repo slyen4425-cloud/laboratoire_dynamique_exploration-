@@ -89,7 +89,7 @@ export function mountNpcVisualLibraryV1({
    return (await userHeroStore.list()).map(hero=>({id:hero.id,name:hero.name,
     kind:'hero',tags:['Créations personnelles'],sourceBlob:localImage(hero)}));
   }
-  return (await npcStore.list()).map(npc=>({id:npc.id,name:npc.name,kind,
+  return (await npcStore.list({includeArchived:false})).map(npc=>({id:npc.id,name:npc.name,kind,
    tags:[npc.role??'PNJ'],sourceBlob:localImage(npc)}));
  }
  function clear(){disposeThumbs();panel.replaceChildren();}
