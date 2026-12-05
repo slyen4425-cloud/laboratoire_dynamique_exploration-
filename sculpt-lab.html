@@ -1463,6 +1463,7 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
  <output id="sculpt-encounter-area-status" aria-live="polite"></output>
  <fieldset class="sculpt-encounter-editor__elements">
   <legend>Réglages locaux — cette carte uniquement</legend>
+  <small>1. Choisis la portée. 2. Coche les paramètres à personnaliser. 3. Pour une zone, peins sur la carte.</small>
   <label>Appliquer à <select id="local-encounter-scope"><option value="map">Toute la carte</option><option value="texture">Une texture</option><option value="zone">Zone peinte</option></select></label>
   <label id="local-encounter-texture-row" hidden>Texture <select id="local-encounter-texture"></select></label>
   <label><input id="local-encounter-chance-override" type="checkbox"> Définir une chance locale</label>
@@ -1478,6 +1479,7 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
   <output id="local-encounter-zone-count"></output>
   <small>Case décochée = héritage. 0 % = aucune rencontre. Priorité : zone, texture, carte, famille du monde.</small>
  </fieldset>
+ <details class="surface-settings-group"><summary>⚙ Réglages avancés · héritage global du monde</summary>
  <strong>Paramètres globaux du monde</strong>
  <small>Attention : les réglages ci-dessous s'appliquent aux familles de toutes les cartes qui héritent du monde.</small>
  <label>Famille de terrain à configurer
@@ -1508,7 +1510,9 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
  </fieldset>
  <output id="sculpt-encounter-authoring-status" aria-live="polite"></output>
  <small id="sculpt-encounter-catalog-summary"></small>
- <small>Comme dans le Builder 2D : une chance par famille, un choix d'éléments et la rareté propre des créatures Capture. Les rencontres se vérifient après déplacement, environ tous les 160 points (80 en mode test rapide). Les règles locales ci-dessus ont priorité. « Exporter scène » conserve les réglages.</small>
+ <small>Les familles servent de valeurs par défaut pour les cartes sans réglage local. La rareté reste celle des créatures Capture.</small>
+ </details>
+ <small>Une seule règle effective : zone peinte → texture → carte → famille. Les rencontres sont vérifiées après déplacement. « Exporter scène » conserve ces réglages.</small>
 </section>
 <section id="surface-palette" aria-label="Peindre des routes et des zones" hidden>
  <strong>🎨 Textures du terrain</strong>
@@ -1793,6 +1797,7 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
   </dialog>
  </details>
  <div id="object-depth-wrap" hidden>
+  <label>Appliquer la profondeur à <select id="object-depth-scope"><option value="object">Cet objet</option><option value="model">Tous les objets du même modèle</option><option value="category">Toute cette catégorie (arbres, bâtiments…)</option></select></label>
   <label for="object-depth-z">Profondeur Z (ordre visuel) <output id="object-depth-value">0</output></label>
   <input id="object-depth-z" type="range" min="-224" max="224" step="1" value="0">
   <small>− derrière · + devant · aucun effet sur le déplacement ou les collisions.</small>
@@ -1881,6 +1886,8 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
   <label>Taille acteur <output id="actor-scale-value">100 %</output>
     <input id="actor-scale" type="range" min="25" max="200" step="5" value="100" aria-label="Taille visuelle de l'acteur en pourcentage">
   </label>
+  <label>Profondeur Z du PNJ <output id="actor-depth-value">0</output><input id="actor-depth-z" type="range" min="-224" max="224" step="1" value="0"></label>
+  <small>− derrière · + devant. Aucun effet sur les collisions.</small><button id="actor-depth-reset" type="button">Profondeur automatique</button>
   <output id="actor-selected">Aucun acteur sélectionné</output>
   <details id="actor-route-panel" hidden>
    <summary>Trajet de cet acteur</summary>
