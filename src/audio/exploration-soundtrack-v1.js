@@ -34,6 +34,14 @@ export const EXPLORATION_TRACKS_V1=Object.freeze([
   {
     "title": "Hymn of the Mountain Guardians",
     "defaultEnabled": false
+  },
+  {
+    "title": "Le peuple Ronso chante (Mashup)",
+    "defaultEnabled": false
+  },
+  {
+    "title": "Le peuple Ronso chante (Mashup) (1)",
+    "defaultEnabled": false
   }
 ].map((track,i)=>Object.freeze({
     id:'exploration-'+(i+5),file:'exploration-'+String(i+5).padStart(2,'0')+'.mp3',...track

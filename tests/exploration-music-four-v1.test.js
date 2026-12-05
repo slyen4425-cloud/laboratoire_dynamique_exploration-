@@ -15,10 +15,12 @@ const expected=[
   {file:'exploration-08.mp3',size:2031020,sha:'fff9c93efeec3940a09472123e4295fa0ad074c8419710b29d9c6af0c6f3990f'},
   {file:'exploration-09.mp3',size:1296620,sha:'20b39862dd768060928886c21135f0edda8236953a091ee85bb9f9a1a1d49d84'},
   {file:'exploration-10.mp3',size:2280140,sha:'930410fb84fc1613d5336471d3ad67fb9908ea9102b78efa3e9a735f24967ef6'},
-  {file:'exploration-11.mp3',size:2444012,sha:'931fa2abd6fa5d5e37cd9df97cedf84fdd2afbfe3bc2af69de26a0dadc2e3931'}
+  {file:'exploration-11.mp3',size:2444012,sha:'931fa2abd6fa5d5e37cd9df97cedf84fdd2afbfe3bc2af69de26a0dadc2e3931'},
+  {file:'exploration-12.mp3',size:3053420,sha:'6370f7f3be3f22e4d99860649afaede556d030afa9a083c894c3b8581dc08786'},
+  {file:'exploration-13.mp3',size:3051692,sha:'f00e3cf6e230ff52924e40140cac167aaa0ef249071dc450cead192e623323bd'}
 ];
 
-test('eleven distinct playable public listening copies, verified against the private transcode manifest',()=>{
+test('thirteen distinct playable public listening copies, verified against the private transcode manifest',()=>{
   assert.deepEqual(EXPLORATION_TRACKS_V1.map(t=>t.file),expected.map(t=>t.file));
   for(const x of expected){
     const bytes=readFileSync(new URL('../assets/runtime/audio/exploration-v1/'+x.file,import.meta.url));
@@ -132,9 +134,9 @@ test('registry accepts additional app tracks while default adventure can exclude
  assert.throws(()=>explorationSoundtrackSceneV1(null,[...tracks,tracks[0]]),/duplicate/);
 });
 
-test('all seven new titles are selectable; only the three exploration titles join default adventure',()=>{
+test('all nine new titles are selectable; only the three exploration titles join default adventure',()=>{
  const newTracks=EXPLORATION_TRACKS_V1.slice(4);
- assert.equal(newTracks.length,7);
+ assert.equal(newTracks.length,9);
  assert.deepEqual(explorationSoundtrackSceneV1(null).tracks.map(x=>x.id),Array.from({length:7},(_,i)=>'exploration-'+(i+1)));
  const ids=newTracks.map(explorationSoundtrackAssetIdV1);
  assert.deepEqual(explorationSoundtrackSceneV1({tracks:ids,order:'sequence',volume:.45,fadeMs:0,repeat:true}).tracks,newTracks);
@@ -246,4 +248,15 @@ test('destination fade begins after actual play promise, not during decoding',as
  resolvePlay();await Promise.resolve();assert.equal(player.volume,0);
  await new Promise(r=>setTimeout(r,150));assert.equal(s.state,'playing');assert.equal(player.volume,.45);
  s.dispose();
+});
+
+test('Ronso variants resolve independently in local maps and are never default-enabled',()=>{
+ const ids=EXPLORATION_TRACKS_V1.slice(-2).map(explorationSoundtrackAssetIdV1);
+ assert.deepEqual(EXPLORATION_TRACKS_V1.slice(-2).map(t=>t.title),['Le peuple Ronso chante (Mashup)','Le peuple Ronso chante (Mashup) (1)']);
+ assert.ok(EXPLORATION_TRACKS_V1.slice(-2).every(t=>t.defaultEnabled===false));
+ for(const id of ids){
+  const scene=resolveAreaMusicSceneV1({mode:'local',tracks:[id],order:'sequence'},null);
+  assert.deepEqual(scene.tracks.map(explorationSoundtrackAssetIdV1),[id]);
+ }
+ assert.deepEqual(resolveAreaMusicSceneV1({mode:'local',tracks:ids,order:'sequence'},null).tracks.map(explorationSoundtrackAssetIdV1),ids);
 });
