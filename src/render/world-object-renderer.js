@@ -36,6 +36,15 @@ export function worldObjectContactShadowV1({kind,width,height,footOffset=0,pitch
  });
 }
 export function drawWorldObjectContactShadowV1(ctx,args){
+ // The caller mirrors the sprite. Undo that reflection for the entire shadow
+ // projection; mirror only the alpha silhouette, not the light or offset.
+ if(args?.flipX===true){
+  ctx.save();ctx.scale(-1,1);
+  try{return drawWorldObjectShadowUnmirroredV1(ctx,args);}finally{ctx.restore();}
+ }
+ return drawWorldObjectShadowUnmirroredV1(ctx,args);
+}
+function drawWorldObjectShadowUnmirroredV1(ctx,args){
  if(args?.lighting?.enabled===false)args={...args,lighting:null};
  const contact=worldObjectContactShadowV1(args);
  if(!contact)return false;
@@ -51,12 +60,13 @@ export function drawWorldObjectContactShadowV1(ctx,args){
    ctx.translate(projection.x,projection.footY);
    // Rotate the single projected mask about its existing ground anchor.
    const theta=args.lighting&&projection.rotationDeg===undefined?
-    worldShadowLocalRotationV1(args.lighting.directionDeg,args.objectAngle,args.flipX,projection.flatten,projection.shear):
+    worldShadowLocalRotationV1(args.lighting.directionDeg,args.objectAngle,false,projection.flatten,projection.shear):
     degreesToRadians(projection.rotationDeg??0);
    const cos=Math.cos(theta),sin=Math.sin(theta);
    ctx.transform(projection.scaleX*cos,projection.scaleX*sin,
     projection.shear*cos-projection.flatten*sin,
     projection.shear*sin+projection.flatten*cos,0,0);
+   if(args.flipX===true)ctx.scale(-1,1);
    ctx.globalAlpha=projection.opacity;
    ctx.drawImage(mask.canvas,mask.left,mask.top,srcWidth,srcHeight,
     width*(mask.left/mask.w-.5),-height*(srcHeight/mask.h),
@@ -259,7 +269,7 @@ function drawStaticImage(
       asset.render.rotationOffsetDeg
     )
   );
-  // One canvas transform mirrors both the silhouette shadow and the sprite.
+  // The native shadow painter compensates the sprite mirror.
   if(object.transform?.flipX === true) ctx.scale(-1, 1);
   drawWorldObjectContactShadowV1(ctx,{kind:object.kind,width:renderWidth,height:renderHeight,footOffset:renderHeight/2,image,asset,shadow:object.shadow??worldObjectShadowProfileForAssetV1(objectShadowProfiles,object.visual?.assetId),lighting,objectAngle:rect.rotation+degreesToRadians(asset.render.rotationOffsetDeg),flipX:object.transform?.flipX===true});
   drawWorldObjectSprite(ctx, image, asset,
