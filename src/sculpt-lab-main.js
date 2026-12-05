@@ -5977,7 +5977,9 @@ function syncActorSelectedControls(){
     ?'back':'front';
   $('actor-scale').value=String(Math.round((selected.visualScale??1)*100));
   $('actor-scale-value').textContent=$('actor-scale').value+' %';
-  $('actor-depth-z').value=String(selected.visualDepthZ??0);$('actor-depth-value').textContent=$('actor-depth-z').value;
+  if($('actor-depth-z')&&$('actor-depth-value')){
+    $('actor-depth-z').value=String(selected.visualDepthZ??0);$('actor-depth-value').textContent=$('actor-depth-z').value;
+  }
   npcRoleEditorRefresh();
 }
 function actorProjectedAnchor(actor){
@@ -6182,9 +6184,9 @@ $('actor-scale').addEventListener('input',()=>{
 });
 $('actor-scale').addEventListener('change',()=>
   editSelectedActor({visualScale:Number($('actor-scale').value)/100}));
-$('actor-depth-z').addEventListener('input',()=>{$('actor-depth-value').textContent=$('actor-depth-z').value;});
-$('actor-depth-z').addEventListener('change',()=>editSelectedActor({visualDepthZ:Number($('actor-depth-z').value)}));
-$('actor-depth-reset').addEventListener('click',()=>editSelectedActor({visualDepthZ:0}));
+$('actor-depth-z')?.addEventListener('input',()=>{$('actor-depth-value').textContent=$('actor-depth-z').value;});
+$('actor-depth-z')?.addEventListener('change',()=>editSelectedActor({visualDepthZ:Number($('actor-depth-z').value)}));
+$('actor-depth-reset')?.addEventListener('click',()=>editSelectedActor({visualDepthZ:0}));
 $('actor-facing').addEventListener('change',()=>
   editSelectedActor({facingX:Number($('actor-facing').value)}));
 $('actor-view').addEventListener('change',()=>
@@ -6363,7 +6365,7 @@ if($('object-depth-z')){
   $('object-depth-z').addEventListener('input',()=>{$('object-depth-value').textContent=$('object-depth-z').value;});
   function applyDepthGroup(reset=false){
     if(!objectSelectedId)return;
-    const scope=$('object-depth-scope').value;
+    const scope=$('object-depth-scope')?.value??'object';
     const next=updateSculptPreviewObjectDepthGroupV1(placedObjects,objectSelectedId,{scope,z:Number($('object-depth-z').value),reset},activeSculptObjectCatalog());
     if(objectCommit(next)){syncObjectSelectedControls();status('Profondeur modifiée sur la sélection · Annuler disponible');}
   }
