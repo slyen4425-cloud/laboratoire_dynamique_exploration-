@@ -5373,7 +5373,7 @@ async function loadCaptureActorCatalog(){
    captureActorImageLoader=newLoader;
    captureActorPreparer=newPreparer;
    npcMediaResolver=newResolver;
-   authoredNpcRecords=Object.freeze(authored);
+   authoredNpcRecords=Object.freeze(authored.filter(record=>record.archived!==true));
    newResolver=null;newLoader=null;newPreparer=null;
    prior.preparer?.dispose();prior.loader?.dispose();prior.resolver?.dispose();
    if(navigationTesting){
@@ -5388,13 +5388,14 @@ async function loadCaptureActorCatalog(){
    // otherwise a completed background refresh silently restores the generic
    // actor after the user picked an authored NPC from the visual gallery.
    const chosen=$('actor-definition').value;
-   $('actor-definition').replaceChildren(...definitions.map(def=>{
+   const placeableDefinitions=definitions.filter(def=>def.archived!==true||placedActors.some(actor=>actor.actorDefinitionId===def.id));
+   $('actor-definition').replaceChildren(...placeableDefinitions.map(def=>{
      const opt=document.createElement('option');
      opt.value=def.id;opt.textContent=(def.displayName||def.id)+' · '+def.role;
      return opt;
    }));
-   $('actor-definition').disabled=!definitions.length;
-   if(definitions.some(def=>def.id===chosen))$('actor-definition').value=chosen;
+   $('actor-definition').disabled=!placeableDefinitions.length;
+   if(placeableDefinitions.some(def=>def.id===chosen))$('actor-definition').value=chosen;
    const missingNpcRefs=[...new Set(placedActors
      .filter(actor=>actor.actorDefinitionId.startsWith('npc.user.')&&
        !provider.resolveDefinition(actor.actorDefinitionId))
@@ -6003,8 +6004,11 @@ function refreshActorMapList(){
     const def=captureActorProvider?.resolveDefinition(actor.actorDefinitionId);
     const npc=actor.npc??def?.npc;
     const role=Object.hasOwn(labels,npc?.kind)?npc.kind:'other';
+    const name=npc?.name||def?.displayName||actor.actorDefinitionId;
+    const filter=($('actor-map-search')?.value??'').trim().toLocaleLowerCase('fr');
+    if(actor.id!==actorSelectedId&&filter&&!(`${name} ${labels[role]}`).toLocaleLowerCase('fr').includes(filter))continue;
     if(!groups.has(role))groups.set(role,[]);
-    groups.get(role).push({actor,name:npc?.name||def?.displayName||actor.actorDefinitionId});
+    groups.get(role).push({actor,name});
   }
   picker.replaceChildren(new Option('Choisir un acteur de cette carte…',''));
   for(const [role,label] of Object.entries(labels)){
@@ -6080,6 +6084,7 @@ function applyActorAtCell(cell){
     return;
   }
   const definitionId=$('actor-definition').value;
+  if(captureActorProvider?.resolveDefinition(definitionId)?.archived===true){status('PNJ retiré de la bibliothèque : restaure-le pour créer un nouveau placement.');return;}
   if(!captureActorProvider?.resolveDefinition(definitionId)){
     status('Définition Capture non chargée : aucun acteur placé');return;
   }
@@ -6156,6 +6161,7 @@ $('npc-team-copy')?.addEventListener('click',()=>{
     creatureId:slot.creatureId,level:slot.level
   }))});
 });
+$('actor-map-search')?.addEventListener('input',refreshActorMapList);
 $('actor-map-list')?.addEventListener('change',()=>{
   actorSelectedId=placedActors.find(actor=>actor.id===$('actor-map-list').value)?.id??null;
   $('actor-action').value='select';syncActorSelectedControls();scheduleDraw();
