@@ -13,8 +13,8 @@ test('pre-#468 painter: terrain once, then ordered objects and one hero',()=>{
   const end=source.indexOf('  const lighting=currentSculptLighting();',begin);
   assert.ok(begin>0&&end>begin,'real editor/Tester draw path must exist');
   const painter=source.slice(begin,end);
-  assert.match(painter,/drawPreviewObjects\(navActor\?\.y\?\?Infinity/);
-  assert.match(painter,/drawPreviewObjects\(Infinity,navActor\?\.y\?\?Infinity/);
+  assert.match(painter,/drawObjectsAndActorsByDepth\(heroDepth/);
+  assert.match(painter,/drawObjectsAndActorsByDepth\(Infinity,heroDepth/);
   assert.equal((painter.match(/drawNavigationActor\(\)/g)||[]).length,1);
   assert.doesNotMatch(painter,/cliffOcclusionImage|sculptActorCliffDepthPlanV2|nearObjects|cliffPlan/);
 });
