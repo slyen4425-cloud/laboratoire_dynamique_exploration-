@@ -91,6 +91,6 @@ test('V79 UI preserves exterior scene schema and offers explicit editing and 35â
   assert.match(main,/drawSculptInteriorWalls\(ctx,terrain/);
   assert.match(main,/scene\.interiors=serializeSculptInteriors\(entries\)/);
   assert.match(main,/importSculptInteriors\(raw\.interiors\?\?\[\],imported\.objects\)/);
-  assert.ok(main.includes('sculptCameraInteriorView(Number('));
+  assert.ok(main.includes('sculptCameraInteriorView(navigationTesting?sculptCreatorCameraAngle:Number('));
   assert.ok(main.includes("navigationTesting?sculptCreatorCameraAngle:Number($('interior-camera-angle').value)"));
 });
