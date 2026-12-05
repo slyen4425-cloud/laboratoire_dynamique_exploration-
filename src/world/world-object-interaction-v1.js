@@ -1,5 +1,5 @@
 // Optional authored data only. No inventory, RNG, save, or executable action.
-export const WORLD_OBJECT_INTERACTION_ACTIONS_V1=Object.freeze(['message','reward']);
+export const WORLD_OBJECT_INTERACTION_ACTIONS_V1=Object.freeze(['message','reward','rest']);
 const bounded=(value,max)=>typeof value==='string'?value.trim().slice(0,max):'';
 const whole=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 export function normalizeWorldObjectInteractionV1(raw){
@@ -10,6 +10,8 @@ export function normalizeWorldObjectInteractionV1(raw){
  if(!label||!message||!whole(raw.radius,16,240)||typeof raw.once!=='boolean')throw Error('Réglages interaction objet invalides');
  const base={enabled:true,action:raw.action,label,message,radius:raw.radius,once:raw.once};
  if(raw.action==='message')return Object.freeze(base);
+ // Repos is repeatable and has no loot, no author-supplied HP and no inventory side effect.
+ if(raw.action==='rest')return Object.freeze({...base,once:false});
  // Reward references only; the Capture owner must validate IDs/amounts and commit.
  if(!raw.once||!whole(raw.currency,0,999999)||!Array.isArray(raw.items)||raw.items.length>16)throw Error('Récompense objet invalide');
  const seen=new Set(),items=raw.items.map(entry=>{
