@@ -30,8 +30,7 @@ export function createPlacedMapActorView(
       placement.facingX === -1
         ? -1
         : 1,
-    directionX:Number.isFinite(placement.directionX)?placement.directionX:0,
-    directionY:Number.isFinite(placement.directionY)?placement.directionY:1,
+    ...(Number.isFinite(placement.directionX)&&Number.isFinite(placement.directionY)?{directionX:placement.directionX,directionY:placement.directionY}:{}),
     moving: placement.moving===true,
     visualScale: Number.isFinite(placement.visualScale)?placement.visualScale:1,
     mapVisual: (placement.visualView==='back'
