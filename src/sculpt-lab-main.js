@@ -4836,9 +4836,12 @@ function drawPreviewObjects(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipS
       return;
     }
   }
-  for(const object of objects){
-    if(worldObjectDrawDepthV1(object)>maxY||worldObjectDrawDepthV1(object)<=minY||
-       object.id===skipBridgeId||object.id===skipStairId)continue;
+  // Sorted native depth list: skip earlier slices in logarithmic time.
+  let first=0,last=objects.length;
+  while(first<last){const mid=(first+last)>>>1;if(worldObjectDrawDepthV1(objects[mid])<=minY)first=mid+1;else last=mid;}
+  for(let index=first;index<objects.length;index++){
+    const object=objects[index];if(worldObjectDrawDepthV1(object)>maxY)break;
+    if(object.id===skipBridgeId||object.id===skipStairId)continue;
     drawPreviewObject(object,{projection,foregroundRailOnly:foregroundMaskIds?.has(object.id)===true});
   }
 }
@@ -9124,6 +9127,7 @@ export async function installSculptWorldAreaEditing(access=sculptWorldAccess){
   try{
     mountWorldSculptArea(transfer.areaId);
     const arrivalParams=new URL(window.location.href).searchParams;
+    if(arrivalParams.get('tool')==='encounters')setSculptEncounterEditorOpen(true);
     const arrivalId=arrivalParams.get('arrivalSpawnId');
     const arrivalPortal=worldOutboundPortals().find(p=>p.id===arrivalParams.get('arrivalPortalId')&&buildingDoorCounterpart(sculptWorldDraft,p));
     const selectedArrival=sculptWorldArea().spawns.find(p=>p.id===arrivalId);
