@@ -23,3 +23,11 @@ Seven additional 96 kb/s listening copies, decoded and encoded in private audit 
 | exploration-09.mp3 | Ancestral Prayer (1) | optional | 1296620 | 20b39862dd768060928886c21135f0edda8236953a091ee85bb9f9a1a1d49d84 |
 | exploration-10.mp3 | Guardians of the Forgotten | optional | 2280140 | 930410fb84fc1613d5336471d3ad67fb9908ea9102b78efa3e9a735f24967ef6 |
 | exploration-11.mp3 | Hymn of the Mountain Guardians | optional | 2444012 | 931fa2abd6fa5d5e37cd9df97cedf84fdd2afbfe3bc2af69de26a0dadc2e3931 |
+
+## Extension 2026-12-05 — Ronso
+Creator explicitly attested distribution rights and requested both tracks on 2026-12-05. Private transcode run 47531652074 succeeded, with full decode checks. The two short WAVs remain excluded; original MP3 masters stay private. Both listening copies are optional and selectable per map; the seven default tracks remain unchanged.
+
+| File | Title | Default adventure | Bytes | SHA256 |
+| --- | --- | --- | --- | --- |
+| exploration-12.mp3 | Le peuple Ronso chante (Mashup) | optional | 3053420 | 6370f7f3be3f22e4d99860649afaede556d030afa9a083c894c3b8581dc08786 |
+| exploration-13.mp3 | Le peuple Ronso chante (Mashup) (1) | optional | 3051692 | f00e3cf6e230ff52924e40140cac167aaa0ef249071dc450cead192e623323bd |
