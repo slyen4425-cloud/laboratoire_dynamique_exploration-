@@ -461,7 +461,10 @@ function setFields(record){
  $('npc-mirror').value=record?.mapVisual.mirrorHorizontal===false?'no':'yes';
  $('npc-idle-amplitude').value=String(record?.mapVisual.motion.idleAmplitude??1);
  $('npc-shadow').value=record?.mapVisual.shadow.enabled===false?'no':'yes';
- $('npc-duplicate').disabled=!record;$('npc-export').disabled=!record;
+ $('npc-duplicate').disabled=!record;$('npc-export').disabled=!record;$('npc-delete').disabled=!record||record.archived===true;
+ const shadow=record?.mapVisual.shadow;
+ $('npc-shadow-x').value=String(shadow?.offsetXPct??0);$('npc-shadow-y').value=String(shadow?.offsetYPct??0);
+ $('npc-shadow-width').value=String(Math.round((shadow?.widthRatio??.58)*100));$('npc-shadow-height').value=String(Math.round((shadow?.heightRatio??.16)*100));$('npc-shadow-opacity').value=String(Math.round((shadow?.opacity??.24)*100));
  $('npc-edit-state').textContent=record
   ?'Définition chargée : '+record.name+' · toute modification visuelle s’appliquera aux futurs chargements de ses placements.'
   :'Nouveau PNJ : aucune définition enregistrée.';
@@ -544,7 +547,7 @@ async function draftFromForm({newId=false}={}){
   ...(role==='wild'?{wildBehavior:wildBehaviorControls.read()}:{}),
   ...(role==='wild'&&wildCreatureDraft?{wildCreature:{...wildCreatureDraft}}:{})
  };
- const shadow={...(prev?.shadow??{}),enabled:$('npc-shadow').value==='yes'};
+ const shadow={...(prev?.shadow??{}),enabled:$('npc-shadow').value==='yes',offsetXPct:number('npc-shadow-x'),offsetYPct:number('npc-shadow-y'),widthRatio:number('npc-shadow-width')/100,heightRatio:number('npc-shadow-height')/100,opacity:number('npc-shadow-opacity')/100};
  const motion={...(prev?.motion??{}),idleAmplitude:number('npc-idle-amplitude'),
   ...(chosenLibraryDirections&&mode==='directions'?{walkAmplitude:0}:{})};
  return createUserNpcDefinitionV1({
@@ -599,13 +602,15 @@ async function showPreview(record){
  }catch(e){preparer?.dispose();loader.dispose();resolver.dispose();throw e;}
 }
 async function refresh(chosenId=null){
- const list=await store.list();
+ const list=await store.list({includeArchived:false});
+ const archives=await store.list({archivedOnly:true});
+ $('npc-archived').replaceChildren(new Option('Choisir un PNJ retiré…',''),...archives.map(n=>new Option(n.name+' · '+n.role,n.id)));$('npc-restore').disabled=true;
  $('npc-count').textContent=list.length+' PNJ enregistrés';
  const select=$('npc-saved');
  select.replaceChildren(new Option('＋ Nouveau PNJ',''),
   ...list.map(n=>new Option(n.name+' · '+n.role,n.id)));
  select.value=list.some(n=>n.id===chosenId)?chosenId:'';
- const selectedRecord=list.find(n=>n.id===chosenId)??null;
+ const selectedRecord=list.find(n=>n.id===chosenId)??archives.find(n=>n.id===chosenId)??null;
  setFields(selectedRecord);
  for(const url of galleryUrls)URL.revokeObjectURL(url);
  galleryUrls=[];
@@ -690,6 +695,12 @@ $('npc-new').addEventListener('click',()=>run(()=>refresh()));
 $('npc-save').addEventListener('click',()=>run(()=>save()));
 $('npc-duplicate').addEventListener('click',()=>run(()=>save({duplicate:true})));
 $('npc-export').addEventListener('click',()=>run(downloadJson));
+$('npc-delete').addEventListener('click',()=>run(async()=>{
+ if(!selected||!window.confirm('Retirer '+selected.name+' de la bibliothèque ? Les PNJ déjà placés restent utilisables. Tu pourras restaurer cette fiche.'))return;
+ await store.setArchived(selected.id,true);await refresh();notify('PNJ retiré de la bibliothèque · cartes existantes préservées');
+}));
+$('npc-archived').addEventListener('change',()=>{$('npc-restore').disabled=!$('npc-archived').value;});
+$('npc-restore').addEventListener('click',()=>run(async()=>{const id=$('npc-archived').value;if(!id)return;await store.setArchived(id,false);await refresh(id);notify('PNJ restauré');}));
 $('npc-preview').addEventListener('click',()=>run(async()=>showPreview(await draftFromForm())));
 $('npc-preview-idle').addEventListener('click',()=>{previewMoving=false;notify('Prévisualisation au repos');});
 $('npc-preview-walk').addEventListener('click',()=>{previewMoving=true;notify('Prévisualisation en marche');});
