@@ -49,7 +49,7 @@ export function createUserNpcStoreV1({indexedDBFactory=typeof indexedDB==='undef
    validateUserNpcDefinitionV1(record);
    await transaction('readwrite',s=>s.put(record));
    return record.id;
-  }
+  },
   // Explicit library removal is reversible: old map placements must keep resolving their stable ID.
   async setArchived(id,archived=true){
    const record=await transaction('readonly',s=>s.get(id));
