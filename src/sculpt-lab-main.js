@@ -99,7 +99,7 @@ import {sculptBridgeForegroundRegions,sculptBridgeDiagonalForegroundPolygon,scul
 import {isBlocked,createWorldObjectCollisionCacheV1} from './core/collision.js?rev=sculpt-bridge-crossing-v60-deck-v70-rails-v71-north-r2-sphere-v76-stairs-v78-hero-occlusion-20261202-contact-library-20261202';
 import {SCULPT_OBJECT_LIMIT,sculptObjectCanOccupyCell,listSculptPlaceableDefinitions,appendSculptPreviewObject,
   updateSculptPreviewObject,sculptPreviewVariants,
-  removeSculptPreviewObject,findSculptPreviewObjectNear,serializeSculptPreviewScene,
+  removeSculptPreviewObject,findSculptPreviewObjectNear,serializeSculptPreviewScene,updateSculptPreviewObjectDepthGroupV1,
   importSculptPreviewScene,createBlankSculptPreviewScene,
   appendSculptPreviewActor,removeSculptPreviewActorAt,
   findSculptPreviewActorNear,updateSculptPreviewActor} from './world/sculpt-scene-preview.js?rev=sculpt-bridge-tactile-v64-deck-v70-rails-v71-axes-v72-waterfalls-v3-stairs-visible-r15-ramp-v77-dense-forest-20261115-object-depth-20261202-sprite-atelier';
@@ -1883,11 +1883,10 @@ function draw(){
     const painted=localPaintedOcclusionObjects(view,[layeredBridge?.id,activeStair?.id]);
     const frontPainted=painted.filter(o=>worldObjectDrawDepthV1(o)>heroDepth);
     const frontPaintedIds=new Set(frontPainted.map(o=>o.id));
-    drawPreviewObjects(navActor?.y??Infinity,-Infinity,layeredBridge?.id,activeStair?.id);
+    drawObjectsAndActorsByDepth(heroDepth,-Infinity,layeredBridge?.id,activeStair?.id);
     // Native foreground objects with custom masks are first painted behind
     // the hero; their normal foreground pass will contain only blue pixels.
     for(const object of frontPainted)drawPreviewObject(object);
-    drawPlacedActors(heroDepth);
     drawExplorationPeerActors(navActor?.y??Infinity);
     if(activeStair)drawPreviewObject(activeStair);
     if(deckBridge)drawPreviewObject(deckBridge);
@@ -1899,12 +1898,10 @@ function draw(){
     // behind its low front rail. Do not promote it to the deck in the renderer.
     if(underBridge)drawPreviewObject(underBridge);
     if($('navigation-show-bridge-corridor')?.checked)drawNavigationBridgeCorridors();
-    drawPreviewObjects(Infinity,navActor?.y??Infinity,layeredBridge?.id,activeStair?.id,frontPaintedIds);
-    drawPlacedActors(Infinity,navActor?.y??Infinity);
+    drawObjectsAndActorsByDepth(Infinity,heroDepth,layeredBridge?.id,activeStair?.id,frontPaintedIds);
     drawExplorationPeerActors(Infinity,navActor?.y??Infinity);
   }else{
-    drawPreviewObjects();
-    drawPlacedActors();
+    drawObjectsAndActorsByDepth();
   }
   // The southern NON-COLLIDING decoration is the foreground of the SAME
   // WorldArea. Composite it after hero/objects so trees do not sink behind
@@ -4584,10 +4581,22 @@ window.__sculptNavProbe=()=>Object.freeze({
 
 /* Native WorldObject definitions/placements and asset resolver own the catalog,
    dimensions and collision semantics. Sculpt remains geometry-only. */
-function drawPlacedActors(maxY=Infinity,minY=-Infinity){
-  if(!captureActorProvider||!captureActorRenderer||!placedActors.length)return;
-  const source=!navigationTesting&&actorDrag?.preview?actorDrag.preview:gameplayPlacedActors();
-  const renderActors=source.filter(p=>p.y<maxY&&p.y>=minY)
+function actorDrawDepth(actor){return actor.y+(actor.visualDepthZ??0);}
+function drawObjectsAndActorsByDepth(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipStairId=null,foregroundMaskIds=null){
+ const source=!navigationTesting&&actorDrag?.preview?actorDrag.preview:gameplayPlacedActors();
+ const actors=captureActorProvider&&captureActorRenderer?source.filter(p=>actorDrawDepth(p)>minY&&actorDrawDepth(p)<=maxY).sort((a,b)=>actorDrawDepth(a)-actorDrawDepth(b)):[];
+ let from=minY;
+ for(let i=0;i<actors.length;){
+  const depth=actorDrawDepth(actors[i]);let end=i+1;
+  while(end<actors.length&&actorDrawDepth(actors[end])===depth)end++;
+  drawPreviewObjects(depth,from,skipBridgeId,skipStairId,foregroundMaskIds);
+  drawPlacedActors(actors.slice(i,end));from=depth;i=end;
+ }
+ drawPreviewObjects(maxY,from,skipBridgeId,skipStairId,foregroundMaskIds);
+}
+function drawPlacedActors(source){
+  if(!captureActorProvider||!captureActorRenderer||!source.length)return;
+  const renderActors=source
     .map(p=>{
       const view=createPlacedMapActorView(p,captureActorProvider.resolveDefinition);
       return view?{...view,moving:p.moving===true}:null;
@@ -4693,7 +4702,7 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
     ctx.transform(1,view.shear,0,view.pitch,0,0);
   }
   ctx.rotate(rect.angle);
-  // Same mirror affects the existing image and silhouette shadow.
+  // The native shadow painter compensates this sprite reflection.
   ctx.scale(object.transform?.flipX===true?-1:1,1);
   // One WorldObject foot for image, shadows, hit testing and Collision World.
   if(perspectiveStairArt)ctx.translate(-rect.stairArtFootOffsetX,
@@ -5964,6 +5973,7 @@ function syncActorSelectedControls(){
     ?'back':'front';
   $('actor-scale').value=String(Math.round((selected.visualScale??1)*100));
   $('actor-scale-value').textContent=$('actor-scale').value+' %';
+  $('actor-depth-z').value=String(selected.visualDepthZ??0);$('actor-depth-value').textContent=$('actor-depth-z').value;
   npcRoleEditorRefresh();
 }
 function actorProjectedAnchor(actor){
@@ -6163,6 +6173,9 @@ $('actor-scale').addEventListener('input',()=>{
 });
 $('actor-scale').addEventListener('change',()=>
   editSelectedActor({visualScale:Number($('actor-scale').value)/100}));
+$('actor-depth-z').addEventListener('input',()=>{$('actor-depth-value').textContent=$('actor-depth-z').value;});
+$('actor-depth-z').addEventListener('change',()=>editSelectedActor({visualDepthZ:Number($('actor-depth-z').value)}));
+$('actor-depth-reset').addEventListener('click',()=>editSelectedActor({visualDepthZ:0}));
 $('actor-facing').addEventListener('change',()=>
   editSelectedActor({facingX:Number($('actor-facing').value)}));
 $('actor-view').addEventListener('change',()=>
@@ -6339,11 +6352,14 @@ if($('object-flip-x'))$('object-flip-x').addEventListener('change',()=>{
 // each committed change enters the existing single undo/redo WorldObject path.
 if($('object-depth-z')){
   $('object-depth-z').addEventListener('input',()=>{$('object-depth-value').textContent=$('object-depth-z').value;});
-  $('object-depth-z').addEventListener('change',()=>editSelectedObject({z:Number($('object-depth-z').value)}));
-  $('object-depth-reset').addEventListener('click',()=>{
-    const selected=placedObjects.find(o=>o.id===objectSelectedId);
-    if(selected)editSelectedObject({z:worldObjectDefaultDepthZV1(activeSculptObjectCatalog().get(selected.objectDefinitionId))});
-  });
+  function applyDepthGroup(reset=false){
+    if(!objectSelectedId)return;
+    const scope=$('object-depth-scope').value;
+    const next=updateSculptPreviewObjectDepthGroupV1(placedObjects,objectSelectedId,{scope,z:Number($('object-depth-z').value),reset},activeSculptObjectCatalog());
+    if(objectCommit(next)){syncObjectSelectedControls();status('Profondeur modifiée sur la sélection · Annuler disponible');}
+  }
+  $('object-depth-z').addEventListener('change',()=>applyDepthGroup());
+  $('object-depth-reset').addEventListener('click',()=>applyDepthGroup(true));
 }
 if($('object-shadow-details')){
 $('object-shadow-scope').addEventListener('change',()=>{
@@ -8319,6 +8335,7 @@ async function traverseSculptWorldPortal(sourcePoint=null){
   if(source&&!persistPlayNavigationCheckpoint(source))return;
   sculptPortalLoading=true;
   try{
+    const fadeSource=explorationSoundtrack.state==='playing'||explorationSoundtrack.state==='starting';
     explorationSoundtrack.beginAreaTransition();
   if(overlay){
     overlay.hidden=false;
@@ -8339,6 +8356,8 @@ async function traverseSculptWorldPortal(sourcePoint=null){
     // Yield a real painted frame BEFORE the expensive destination mount.
     await withSculptReadinessDeadlineV1(()=>new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0))));
   }
+    // Give the native volume ramp real time before synchronous terrain preparation.
+    if(fadeSource)await new Promise(resolve=>setTimeout(resolve,450));
     let target=sculptWorldDraft.areas.find(a=>a.id===portal.targetAreaId);
     let validatedTargetScene=null;
     try{validatedTargetScene=(sculptPlayActive?sculptNeighborWarmup.get(target,sculptNeighborContext()):null)??sculptWorldAreaScene(target,sculptGraphicContext());}
