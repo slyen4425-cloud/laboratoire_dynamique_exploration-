@@ -2139,8 +2139,9 @@ function activeMaterialFrameSources(){
 }
 function activeMaterialAnimationFps(){return materialFrames.maxFps(activeMaterialFrameSources());}
 function animatedSceneryPresent(){const l=currentSculptLighting();return activeMaterialAnimationFps()>0||waterfallPresent()||
-  sculptPlayObjectDrawCache.get(placedObjects,{playing:navigationTesting}).some(o=>{const effect=o.immersion;if(!effect||!(effect.ripplePct||effect.foamPct||effect.floatPct))return false;return !!sculptObjectWaterImmersionV1(o,terrain,SCULPT_TILE.width,SCULPT_TILE.height);})||
   !!(livingWaterControls&&ribbonTextures.water?.visible&&terrainHasWater(terrain))||
+  placedObjects.some(p=>{const effect=p.overrides?.immersion;return !!(effect&&(effect.ripplePct||effect.foamPct||effect.floatPct));})&&
+    sculptPlayObjectDrawCache.get(placedObjects,{playing:navigationTesting}).some(o=>{const effect=o.immersion;if(!effect||!(effect.ripplePct||effect.foamPct||effect.floatPct))return false;return !!sculptObjectWaterImmersionV1(o,terrain,SCULPT_TILE.width,SCULPT_TILE.height);})||
   !!(l?.cloudsEnabled&&l.cloudOpacityPct&&l.cloudSpeed&&!activeInteriorId&&!sculptWorldCurrentInterior());}
 function pumpWaterfallFrame(now){
   if(!animatedSceneryPresent()){waterfallPumpHandle=0;return;}
@@ -4727,7 +4728,9 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
       ctx.moveTo(diagonal[0].x,diagonal[0].y);
       for(const p of diagonal.slice(1))ctx.lineTo(p.x,p.y);
       ctx.closePath();
-    }else for(const rail of regions)ctx.rect(rail.x+immersionOffset.x,rail.y+immersionOffset.y,rail.width,rail.height);
+    }else if(immersion){
+      for(const rail of regions)ctx.rect(rail.x+immersionOffset.x,rail.y+immersionOffset.y,rail.width,rail.height);
+    }else for(const rail of regions)ctx.rect(rail.x,rail.y,rail.width,rail.height);
     ctx.clip();
   }
   // Contact shadows are drawn at the grounded WorldObject foot by the same
