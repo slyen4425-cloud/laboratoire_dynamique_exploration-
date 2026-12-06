@@ -43,5 +43,41 @@ export async function checkSculptWaterObjectPlacement({send,run,sleep,url}){
   const selected=await run('window.__sculptObjectsProbe().selectedId');
   if(selected!==o.id)throw Error('Waterfall cannot be reselected on visible surface: '+JSON.stringify({touch,selected,id:o.id}));
   console.log('GREEN actual waterfall on water, exact surface cell and reselection',touch?'mobile landscape':'PC');
+  // Use the real imported scene and the same pointer-selection path, then
+  // exercise all persisted controls on PC and landscape touch.
+  const rockTarget=await run(`(async()=>{
+   const q=id=>document.getElementById(id);
+   q('scene-export').click();const scene=JSON.parse(q('json').value);
+   const models=await import('./src/world/sculpt-scene-preview.js');
+   const rock=models.listSculptPlaceableDefinitions().find(d=>d.kind==='rock');
+   scene.objects=models.appendSculptPreviewObject([],{definitionId:rock.id,x:${(target.col+.5)*28},y:${(target.row+.5)*21},scale:.8});
+   q('json').value=JSON.stringify(scene);q('import').click();
+   q('fit').click();q('object-action').value='select';q('object-action').dispatchEvent(new Event('change',{bubbles:true}));
+   const canvas=q('sculpt-canvas');canvas.scrollIntoView({block:'center'});
+   await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));
+   const camera=await import('./src/render/sculpt-camera-projection.js');
+   const p=__sculptLabProbe(),b=canvas.getBoundingClientRect();
+   const v=camera.sculptCameraProject(camera.sculptCameraView('classic'),${(target.col+.5)*28},${(target.row+.5)*21-5*18});
+   return {id:scene.objects[0].id,x:b.left+p.cameraPan.x+v.x*p.zoom,y:b.top+p.cameraPan.y+v.y*p.zoom};
+  })()`);
+  await tap(rockTarget.x,rockTarget.y);
+  const immersion=await run(`(()=>{
+   const q=id=>document.getElementById(id),panel=q('object-immersion-details');
+   if(panel.hidden||__sculptObjectsProbe().selectedId!==${JSON.stringify(rockTarget.id)})throw Error('Immersion panel did not follow native rock selection');
+   panel.open=true;
+   const values={depthPct:35,visibilityPct:72,tintPct:55,ripplePct:40,foamPct:18,floatPct:10,shadowPct:30};
+   for(const [k,v] of Object.entries(values)){
+    const input=q('object-immersion-'+k);input.value=String(v);input.dispatchEvent(new Event('change',{bubbles:true}));
+   }
+   q('scene-export').click();const saved=JSON.parse(q('json').value);
+   const actual=saved.objects[0].overrides.immersion;
+   q('object-immersion-reset').click();q('scene-export').click();
+   const reset=JSON.parse(q('json').value).objects[0].overrides.immersion===undefined;
+   q('json').value=JSON.stringify(saved);q('import').click();q('scene-export').click();
+   const restored=JSON.parse(q('json').value).objects[0].overrides.immersion;
+   return {exact:Object.entries(values).every(([k,v])=>actual?.[k]===v&&restored?.[k]===v),reset,waterIntact:saved.terrain.waterLevels.every(x=>x===5)};
+  })()`);
+  if(!immersion.exact||!immersion.reset||!immersion.waterIntact)throw Error('Immersion native UI save/reset/reimport '+JSON.stringify({touch,immersion}));
+  console.log('GREEN actual aquatic object controls save/reset/reimport',touch?'mobile landscape':'PC');
  }
 }
