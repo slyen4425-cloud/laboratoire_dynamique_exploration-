@@ -1,3 +1,5 @@
+import {sculptObjectWaterImmersionV1} from '../world/world-object-immersion-v1.js';
+import {worldObjectImmersionOffsetV1} from './world-object-immersion-renderer-v1.js';
 import {worldObjectDrawDepthV1} from './world-object-depth-v1.js';
 // Visual-only hit testing for the SAME resolved WorldObject rectangles
 // used by the sculpt renderer. Never creates a gameplay collision shape.
@@ -94,8 +96,10 @@ export function findSculptVisualObjectAtPoint(placements,terrain,{x,y},{
       rect.stairArtFootOffsetX:0;
     const localCenterY=perspectiveStair?-rect.height*.5+rect.stairArtFootOffsetY:
       deckShift>0?deckShift-rect.height*.5:0;
-    if(Math.abs(localX-localCenterX)>rect.width/2+padding||
-       Math.abs(localY-localCenterY)>rect.height/2+padding)continue;
+    const immersion=sculptObjectWaterImmersionV1(object,terrain);
+    const offset=immersion?worldObjectImmersionOffsetV1(immersion.settings,rect.height,0,rect.angle,false):{x:0,y:0};
+    if(Math.abs(localX-localCenterX-offset.x)>rect.width/2+padding||
+       Math.abs(localY-localCenterY-offset.y)>rect.height/2+padding)continue;
     if(worldObjectDrawDepthV1(object)>=depth){found=object;depth=worldObjectDrawDepthV1(object);}
   }
   return found;

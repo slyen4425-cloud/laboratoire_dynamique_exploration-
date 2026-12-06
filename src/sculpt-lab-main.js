@@ -73,6 +73,8 @@ import {createExplorationUniverseWorkspaceStorageV1} from './storage/exploration
 import {createUserHeroAssetResolverV1} from './actors/user-hero-definition-v1.js';
 import {readScopedAdventureHeroSelectionV1,readScopedAdventureHeroDisplayNameV1} from './actors/scoped-adventure-hero-v1.js';
 import {resolveWorldObjectAsset} from './assets/world-object-asset-adapter.js?rev=waterfalls-v3';
+import {WORLD_OBJECT_IMMERSION_DEFAULT_V1,worldObjectSupportsImmersionV1,sculptObjectWaterImmersionV1} from './world/world-object-immersion-v1.js';
+import {drawImmersedWorldObjectV1,worldObjectImmersionOffsetV1} from './render/world-object-immersion-renderer-v1.js';
 import {drawWorldObjectSprite} from './render/world-object-frame-selector.js?rev=waterfalls-v3';
 import {createSculptNeighborGroundCacheV1} from './render/sculpt-neighbor-ground-cache-v1.js';
 import {createSculptMaterialFrameCacheV1} from './render/sculpt-material-frame-cache-v1.js';
@@ -2137,6 +2139,7 @@ function activeMaterialFrameSources(){
 }
 function activeMaterialAnimationFps(){return materialFrames.maxFps(activeMaterialFrameSources());}
 function animatedSceneryPresent(){const l=currentSculptLighting();return activeMaterialAnimationFps()>0||waterfallPresent()||
+  sculptPlayObjectDrawCache.get(placedObjects,{playing:navigationTesting}).some(o=>{const effect=o.immersion;if(!effect||!(effect.ripplePct||effect.foamPct||effect.floatPct))return false;return !!sculptObjectWaterImmersionV1(o,terrain,SCULPT_TILE.width,SCULPT_TILE.height);})||
   !!(livingWaterControls&&ribbonTextures.water?.visible&&terrainHasWater(terrain))||
   !!(l?.cloudsEnabled&&l.cloudOpacityPct&&l.cloudSpeed&&!activeInteriorId&&!sculptWorldCurrentInterior());}
 function pumpWaterfallFrame(now){
@@ -4638,6 +4641,9 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
      !(art.naturalWidth??art.width))return;
   const {rect,artShift}=sculptPlayVisualRectCache.get(object,visualTerrain,{playing:navigationTesting});
   const {width,height}=rect;
+  const immersion=sculptObjectWaterImmersionV1(object,visualTerrain,SCULPT_TILE.width,SCULPT_TILE.height);
+  const immersionTime=immersion?performance.now()/1000:0;
+  const immersionOffset=immersion?worldObjectImmersionOffsetV1(immersion.settings,height,immersionTime,rect.angle,object.transform?.flipX===true):{x:0,y:0};
   const point=navigationTesting?sculptCameraProject(projection,rect.x,rect.y):rect;
   const visiblePoint=navigationTesting?point:{
     x:rect.x,y:projection.shear*rect.x+projection.pitch*rect.y
@@ -4650,7 +4656,7 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
   // Play-only conservative bound includes the native silhouette and contact.
   // Editor live controls and special bridge/stair/ramp render paths keep their
   // previous behavior. Fringe points are converted BACK to global space.
-  const bounds=navigationTesting&&!foregroundRailOnly
+  const bounds=navigationTesting&&!foregroundRailOnly&&!immersion
     ?sculptStaticVisualBoundsCache.get(rect,{kind:object.kind,flipX:object.transform?.flipX===true,
       footOffset:artShift,pitch:projection.pitch,shadow:object.shadow??modelShadow,lighting}):null;
   if(bounds&&(!decorative||globalOffset)){
@@ -4721,7 +4727,7 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
       ctx.moveTo(diagonal[0].x,diagonal[0].y);
       for(const p of diagonal.slice(1))ctx.lineTo(p.x,p.y);
       ctx.closePath();
-    }else for(const rail of regions)ctx.rect(rail.x,rail.y,rail.width,rail.height);
+    }else for(const rail of regions)ctx.rect(rail.x+immersionOffset.x,rail.y+immersionOffset.y,rail.width,rail.height);
     ctx.clip();
   }
   // Contact shadows are drawn at the grounded WorldObject foot by the same
@@ -4735,7 +4741,7 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
   const sharedShadow=sameModel&&!object.shadow?readSelectedObjectShadowControlsV1():
     object.shadow??modelShadow;
   // The old selected-object path remains the sole explicit visual override.
-  if(!foregroundRailOnly)drawWorldObjectContactShadowV1(ctx,{
+  if(!immersion)if(!foregroundRailOnly)drawWorldObjectContactShadowV1(ctx,{
     kind:object.kind,width,height,footOffset:artShift,
     pitch:navigationTesting?projection.pitch:1,image:art,asset:waterfallArt,
     lighting,objectAngle:rect.angle,flipX:object.transform?.flipX===true,
@@ -4746,13 +4752,17 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
   // Artwork's wooden deck is aligned to the canonical corridor center.
   // All camera pitches project that same WorldObject point.
   // Preserve exact historic bridge/static draw and its regression-tested order.
-  if(waterfallArt?.animation)
+  if(immersion)drawImmersedWorldObjectV1(ctx,{image:art,asset:waterfallArt,
+    rect:{x:-width/2,y:-height+artShift,width,height},settings:immersion.settings,
+    material:activeSculptMaterialRegistry().require(immersion.materialId,'water').render,
+    time:immersionTime,angle:rect.angle,flipX:object.transform?.flipX===true,foregroundOnly:foregroundRailOnly});
+  else if(waterfallArt?.animation)
     drawWorldObjectSprite(ctx,art,waterfallArt,
       {x:-width/2,y:-height+artShift,width,height},performance.now()/1000);
   else ctx.drawImage(art,-width/2,-height+artShift,width,height);
   if(!foregroundRailOnly&&objectEditing&&!decorative&&objectSelectedId===object.id){
     ctx.strokeStyle='#bdffe4';ctx.lineWidth=Math.max(1,2/Math.max(.5,zoom));
-    ctx.setLineDash([7,4]);ctx.strokeRect(-width/2,-height+artShift,width,height);
+    ctx.setLineDash([7,4]);ctx.strokeRect(-width/2+immersionOffset.x,-height+artShift+immersionOffset.y,width,height);
   }
   ctx.restore();
 }
@@ -4767,7 +4777,8 @@ function sculptDecorPlanInputs(visualTerrain,projection,scale){
  const lighting=currentSculptLighting(),profiles=currentWorldShadowProfiles();
  const keys=[visualTerrain,activeSculptObjectCatalog(),lighting,profiles,projection.pitch,projection.shear,scale];
  const describe=object=>{
-        if(object.navigationOnly||object.occlusionMask||!['tree','rock','decor','building'].includes(object.kind))return null;
+        if(object.navigationOnly||object.occlusionMask||!['tree','rock','decor','building'].includes(object.kind)||
+          sculptObjectWaterImmersionV1(object,visualTerrain,SCULPT_TILE.width,SCULPT_TILE.height))return null;
         const asset=sculptObjectAsset(object.visual?.assetId);
         if(!asset||asset.animation)return null;
         const {rect,artShift}=sculptPlayVisualRectCache.get(object,visualTerrain,{playing:true});
@@ -5056,6 +5067,7 @@ function syncObjectSelectedControls(){
     $('object-depth-value').textContent=depthControl.value;
     $('object-depth-reset').textContent='Rétablir Auto ('+defaultZ+')';
   }
+  syncObjectImmersionControlsV1(selected);
   objectInteractionControls?.sync(selected);
   objectOcclusionControls?.sync();
   championArenaControls?.refresh();
@@ -5108,6 +5120,18 @@ function syncObjectSelectedControls(){
   $('object-rotation-value').textContent=$('object-rotation').value+'°';
   if($('object-flip-x'))$('object-flip-x').checked=selected.transform.flipX===true;
   $('object-selected').textContent='Sélection : '+def.label+' ('+selected.id+')';
+}
+function syncObjectImmersionControlsV1(selected){
+ const panel=$('object-immersion-details');
+ if(!panel)return;
+ const kind=selected?activeSculptObjectCatalog().get(selected.objectDefinitionId)?.kind:null;
+ panel.hidden=!selected||!worldObjectSupportsImmersionV1(kind);
+ if(panel.hidden)return;
+ for(const [key,fallback] of Object.entries(WORLD_OBJECT_IMMERSION_DEFAULT_V1)){
+  const input=$('object-immersion-'+key);
+  input.value=String(selected.overrides.immersion?.[key]??fallback);
+  $('object-immersion-'+key+'-value').textContent=input.value+' %';
+ }
 }
 function editSelectedObject(patch){
   if(!$('object-palette').hidden&&objectSelectedId){
@@ -6371,6 +6395,15 @@ if($('object-depth-z')){
   }
   $('object-depth-z').addEventListener('change',()=>applyDepthGroup());
   $('object-depth-reset').addEventListener('click',()=>applyDepthGroup(true));
+}
+if($('object-immersion-details')){
+ const keys=Object.keys(WORLD_OBJECT_IMMERSION_DEFAULT_V1);
+ for(const key of keys){
+  const input=$('object-immersion-'+key);
+  input.addEventListener('input',()=>{$('object-immersion-'+key+'-value').textContent=input.value+' %';});
+  input.addEventListener('change',()=>editSelectedObject({immersion:Object.fromEntries(keys.map(k=>[k,Number($('object-immersion-'+k).value)]))}));
+ }
+ $('object-immersion-reset').addEventListener('click',()=>editSelectedObject({immersion:null}));
 }
 if($('object-shadow-details')){
 $('object-shadow-scope').addEventListener('change',()=>{
