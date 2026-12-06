@@ -1,0 +1,30 @@
+{
+  "schema": "exploration-official-merchant-catalog-v1",
+  "version": 1,
+  "merchants": [
+    {
+      "file": "01_marchand_generaliste_face.png",
+      "name": "Marchand généraliste"
+    },
+    {
+      "file": "02_herboriste_face.png",
+      "name": "Herboriste"
+    },
+    {
+      "file": "03_forgeron_face.png",
+      "name": "Forgeron"
+    },
+    {
+      "file": "04_marchande_textile_face.png",
+      "name": "Marchande textile"
+    },
+    {
+      "file": "05_marchand_itinerant_face.png",
+      "name": "Marchand itinérant"
+    },
+    {
+      "file": "06_marchande_magique_face.png",
+      "name": "Marchande magique"
+    }
+  ]
+}

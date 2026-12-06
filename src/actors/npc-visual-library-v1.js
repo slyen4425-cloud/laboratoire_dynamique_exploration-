@@ -7,7 +7,23 @@ import {loadOfficialHeroCatalogV1} from './official-hero-presets-v1.js';
 import {loadOfficialAnimalCatalogV1,loadOfficialAnimalFramesV1} from './official-animal-presets-v1.js';
 import {createUserHeroStoreV1} from '../storage/user-hero-store-v1.js';
 
-const KINDS=Object.freeze(['creature','hero','personalHero','animal','npc']);
+const KINDS=Object.freeze(['creature','hero','personalHero','animal','merchant','npc']);
+const MERCHANT_ROOT='assets/exploration/actors/merchants/';
+export function projectNpcMerchantVisualsV1(raw,resolveUrl){
+ if(raw?.schema!=='exploration-official-merchant-catalog-v1'||raw.version!==1||!Array.isArray(raw.merchants))throw new TypeError('Catalogue Marchands invalide');
+ const seen=new Set();
+ return raw.merchants.map(entry=>{
+  if(typeof entry?.name!=='string'||!entry.name.trim()||typeof entry.file!=='string'||!/^[a-z0-9][a-z0-9_]*_face\.png$/.test(entry.file)||seen.has(entry.file))throw new TypeError('Visuel Marchand invalide');
+  seen.add(entry.file);
+  const url=resolveUrl(MERCHANT_ROOT+entry.file);
+  return {id:'merchant.official.'+entry.file.slice(0,-9),name:entry.name,kind:'merchant',tags:['Marchands'],thumbUrl:url,sourceUrl:url};
+ });
+}
+export async function loadOfficialMerchantVisualsV1({fetchImpl=fetch,baseUrl=document.baseURI,resolveUrl=officialUrl}={}){
+ const response=await fetchImpl(new URL(MERCHANT_ROOT+'catalog.json',baseUrl).href,{cache:'no-store'});
+ if(!response?.ok)throw new Error('Catalogue Marchands indisponible');
+ return projectNpcMerchantVisualsV1(await response.json(),resolveUrl);
+}
 const $=(root,selector)=>root.querySelector(selector);
 const unique=items=>[...new Set(items)].filter(Boolean).sort((a,b)=>a.localeCompare(b,'fr'));
 export function filterNpcVisualEntriesV1(entries,{search='',category=''}={}){
@@ -63,7 +79,7 @@ export function mountNpcVisualLibraryV1({
   for(const url of objectUrls)URL.revokeObjectURL(url);
   objectUrls=[];
  }
- function labelFor(kind){return {creature:'Créatures',hero:'Héros officiels',personalHero:'Héros personnels',animal:'Animaux',npc:'PNJ'}[kind];}
+ function labelFor(kind){return {creature:'Créatures',hero:'Héros officiels',personalHero:'Héros personnels',animal:'Animaux',merchant:'Marchands',npc:'PNJ'}[kind];}
  async function sourceRows(kind){
   if(kind==='creature'){
    const [provider,catalog]=await Promise.all([
@@ -85,6 +101,7 @@ export function mountNpcVisualLibraryV1({
    const catalog=await loadAnimalCatalog({fetchImpl});
    return catalog.animals.map(animal=>({...animal,id:'animal.official.'+animal.slug,kind,tags:[animal.category],thumbUrl:officialUrl(animal.directions.S[0])}));
   }
+  if(kind==='merchant')return loadOfficialMerchantVisualsV1({fetchImpl});
   if(kind==='personalHero'){
    return (await userHeroStore.list()).map(hero=>({id:hero.id,name:hero.name,
     kind:'hero',tags:['Créations personnelles'],sourceBlob:localImage(hero)}));
