@@ -98,8 +98,9 @@ export function findSculptVisualObjectAtPoint(placements,terrain,{x,y},{
       deckShift>0?deckShift-rect.height*.5:0;
     const immersion=sculptObjectWaterImmersionV1(object,terrain);
     const offset=immersion?worldObjectImmersionOffsetV1(immersion.settings,rect.height,0,rect.angle,false):{x:0,y:0};
+    const immersionCenterY=immersion?-rect.height/2:localCenterY;
     if(Math.abs(localX-localCenterX-offset.x)>rect.width/2+padding||
-       Math.abs(localY-localCenterY-offset.y)>rect.height/2+padding)continue;
+       Math.abs(localY-immersionCenterY-offset.y)>rect.height/2+padding)continue;
     if(worldObjectDrawDepthV1(object)>=depth){found=object;depth=worldObjectDrawDepthV1(object);}
   }
   return found;

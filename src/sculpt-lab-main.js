@@ -4642,7 +4642,13 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
      !(art.naturalWidth??art.width))return;
   const {rect,artShift}=sculptPlayVisualRectCache.get(object,visualTerrain,{playing:navigationTesting});
   const {width,height}=rect;
-  const immersion=sculptObjectWaterImmersionV1(object,visualTerrain,SCULPT_TILE.width,SCULPT_TILE.height);
+  // Reuse the exact visible-water alpha mask already produced by the native
+  // ground raster. Never tint dry banks, cliff faces or solid support pixels.
+  const waterSnapshot=!decorative&&ribbonTextures.water?.visible&&navTerrainCache?.terrain===visualTerrain?navTerrainCache:null;
+  const immersion=waterSnapshot?.waterMask?sculptObjectWaterImmersionV1(object,visualTerrain,SCULPT_TILE.width,SCULPT_TILE.height):null;
+  const groundMatrix=immersion?ctx.getTransform():null;
+  const immersionMask=immersion?{image:waterSnapshot.waterMask,x:-waterSnapshot.paddingX,y:-waterSnapshot.paddingY,
+    matrix:navigationTesting?groundMatrix.multiply(new DOMMatrix([1,projection.shear,0,projection.pitch,0,0])):groundMatrix}:null;
   const immersionTime=immersion?performance.now()/1000:0;
   const immersionOffset=immersion?worldObjectImmersionOffsetV1(immersion.settings,height,immersionTime,rect.angle,object.transform?.flipX===true):{x:0,y:0};
   const point=navigationTesting?sculptCameraProject(projection,rect.x,rect.y):rect;
@@ -4758,7 +4764,7 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
   if(immersion)drawImmersedWorldObjectV1(ctx,{image:art,asset:waterfallArt,
     rect:{x:-width/2,y:-height+artShift,width,height},settings:immersion.settings,
     material:activeSculptMaterialRegistry().require(immersion.materialId,'water').render,
-    time:immersionTime,angle:rect.angle,flipX:object.transform?.flipX===true,foregroundOnly:foregroundRailOnly});
+    time:immersionTime,angle:rect.angle,flipX:object.transform?.flipX===true,foregroundOnly:foregroundRailOnly,waterMask:immersionMask});
   else if(waterfallArt?.animation)
     drawWorldObjectSprite(ctx,art,waterfallArt,
       {x:-width/2,y:-height+artShift,width,height},performance.now()/1000);

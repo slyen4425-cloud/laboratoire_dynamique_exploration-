@@ -5822,6 +5822,26 @@ try{
   console.log('IndexedDB prefab gate: saved and returned before disposable water passage test',JSON.stringify(prefabReturned));
   await checkSculptWaterPassage({send,run,sleep,url});
   await checkSculptWaterObjectPlacement({send,run,sleep,url});
+  const immersionPixels=await run(`(async()=>{
+    const {drawImmersedWorldObjectV1}=await import('./src/render/world-object-immersion-renderer-v1.js');
+    const {drawSculptTerrain}=await import('./src/render/sculpt-height-renderer.js');
+    const {createSculptTerrain}=await import('./src/world/sculpt-height-model.js');
+    const make=()=>{const c=document.createElement('canvas');c.width=504;c.height=336;return c;};
+    const image=make(),mask=make(),ground=make(),result=make();
+    const g=image.getContext('2d');g.fillStyle='#ff3010';g.fillRect(0,0,504,336);
+    const levels=Array(18*16).fill(2),waterLevels=levels.map((_,i)=>i%18>=5&&i%18<=10&&Math.floor(i/18)>=5&&Math.floor(i/18)<=10?3:-1);
+    const terrain=createSculptTerrain({width:18,height:16,levels,waterLevels});
+    drawSculptTerrain(ground.getContext('2d'),{terrain,waterMask:mask.getContext('2d'),overlays:{water:{visible:true,living:true,material:{id:'water.clear_blue',render:{waterColor:'#39aee5',highlightColor:'#d7f8ff'}}}}});
+    const before=mask.toDataURL(),ctx=result.getContext('2d');
+    ctx.translate(155,99);
+    drawImmersedWorldObjectV1(ctx,{image,rect:{x:-40,y:-40,width:80,height:40},settings:{depthPct:50,visibilityPct:100,tintPct:100,shadowPct:50,foamPct:80,ripplePct:80,floatPct:0},material:{waterColor:'#39aee5',highlightColor:'#d7f8ff'},time:.5,waterMask:{image:mask,x:0,y:0,matrix:new DOMMatrix()}});
+    const rgba=result.getContext('2d').getImageData(0,0,504,336).data,alpha=mask.getContext('2d').getImageData(0,0,504,336).data;
+    let underwater=0,dryLeak=0,exposed=0;
+    for(let y=0;y<336;y++)for(let x=0;x<504;x++){const i=(y*504+x)*4;if(!rgba[i+3])continue;if(y>=99){if(!alpha[i+3])dryLeak++;else underwater++;}else if(rgba[i]>200&&rgba[i+1]<100)exposed++;}
+    return {underwater,dryLeak,exposed,maskUnchanged:before===mask.toDataURL()};
+  })()`);
+  if(immersionPixels.underwater<20||immersionPixels.dryLeak!==0||immersionPixels.exposed<20||!immersionPixels.maskUnchanged)throw Error('Aquatic immersion native mask: '+JSON.stringify(immersionPixels));
+  console.log('GREEN native aquatic immersion mask / sprite pixel isolation',JSON.stringify(immersionPixels));
   await checkSculptMotionPerf({send,run,sleep,url});
   console.log('GREEN: sculpt lab Chromium',JSON.stringify({
     initialFaces:boot.faceCount,initialLevels:boot.levelSpread,canvas:pixelInfo,
