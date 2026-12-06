@@ -6,6 +6,7 @@ import {
   objectDefinitionCatalogV1
 } from '../objects/object-definition-catalog.js?rev=collision-boundary-worldobject-obstacles-v1&bridge-axis-v55-deck-v70-rails-v71-waterfalls-v3-ramp-v77';
 import {normalizeCombatArenaIdV1} from './world-combat-arena-v1.js';
+import {normalizeWorldObjectImmersionV1,worldObjectSupportsImmersionV1} from './world-object-immersion-v1.js';
 import {normalizeWorldObjectShadowSettingsV1} from './world-object-shadow-settings-v1.js';
 
 export const WORLD_OBJECT_PLACEMENT_SCHEMA_VERSION = 1;
@@ -150,6 +151,8 @@ function normalizeOverrides(raw,kind) {
     ...(championArena ? {championArena} : {}),
     ...(passageProfiles.length?{passageProfiles}:{}),
     ...(occlusionMasks.length?{occlusionMasks}:{}),
+    ...(worldObjectSupportsImmersionV1(kind)&&normalizeWorldObjectImmersionV1(source.immersion)
+      ?{immersion:normalizeWorldObjectImmersionV1(source.immersion)}:{}),
     // Absent by default: older WorldDocuments keep their exact save shape.
     ...(normalizeWorldObjectShadowSettingsV1(source.shadow)
       ? {shadow:normalizeWorldObjectShadowSettingsV1(source.shadow)} : {}),
@@ -313,6 +316,7 @@ export function resolveWorldObjectPlacement(
       variantCollision ?? definition.collision ?? null,
     // Display-only override travels with the one authoritative placement.
     ...(placement.overrides?.shadow ? {shadow:placement.overrides.shadow} : {}),
+    ...(placement.overrides?.immersion ? {immersion:placement.overrides.immersion} : {}),
     ...(placement.overrides?.interaction ? {interaction:placement.overrides.interaction} : {}),
     // The physical stair corridor belongs to this SAME object placement.
     ...(definition.kind==='stairs'&&placement.overrides?.stairTraversal

@@ -13,6 +13,7 @@ import {normalizeTerrainFamilyEncounterConfig} from '../encounters/terrain-famil
 import {TERRAIN_FAMILY_IDS} from './terrain-family-registry.js';
 import {normalizeWorldActorPlacement,normalizeWorldActorPlacements} from '../actors/world-actor-placement-model.js';
 import {normalizeWorldObjectPlacement,normalizeWorldObjectPlacements} from './world-object-placement-model.js?rev=waterfalls-v3-ramp-v77-object-depth-20261202';
+import {normalizeWorldObjectImmersionV1} from './world-object-immersion-v1.js';
 import {normalizeWorldObjectShadowSettingsV1,worldObjectShadowSettingsEqualV1,normalizeWorldObjectShadowProfilesV1} from './world-object-shadow-settings-v1.js';
 
 
@@ -132,7 +133,7 @@ export function appendSculptPreviewObject(objects,{
   },list.length,catalog);
   return Object.freeze([...list,placement]);
 }
-export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotationDeg,variantId,x,y,shadow,flipX,stairTraversal,interaction,z,passageProfiles,championArena,occlusionMasks}={},catalog=objectDefinitionCatalogV1){
+export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotationDeg,variantId,x,y,shadow,flipX,stairTraversal,interaction,z,passageProfiles,championArena,occlusionMasks,immersion}={},catalog=objectDefinitionCatalogV1){
   const items=normalizeSculptPreviewObjects(objects,catalog);
   if(!items.some(o=>o.id===id))return items;
   return Object.freeze(items.map((item,i)=>{
@@ -161,6 +162,7 @@ export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotati
     else if(flipX===false)delete nextTransform.flipX;
     const nextVariant=variantId===undefined?item.overrides.visualVariantId:
       validVariant(item.objectDefinitionId,variantId,catalog);
+    const nextImmersion=immersion===undefined?item.overrides.immersion??null:normalizeWorldObjectImmersionV1(immersion);
     const nextShadow=shadow===undefined?item.overrides.shadow??null:
       normalizeWorldObjectShadowSettingsV1(shadow);
     // The authored path follows this WorldObject when the stair is moved;
@@ -177,14 +179,15 @@ export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotati
        nextTransform.z===item.transform.z&&
        (nextTransform.flipX===true)===(item.transform.flipX===true)&&
        nextVariant===item.overrides.visualVariantId&&
-       worldObjectShadowSettingsEqualV1(nextShadow,item.overrides.shadow)&&
+       JSON.stringify(nextImmersion)===JSON.stringify(item.overrides.immersion??null)&&
+        worldObjectShadowSettingsEqualV1(nextShadow,item.overrides.shadow)&&
        JSON.stringify(nextStairTraversal)===JSON.stringify(item.overrides.stairTraversal??null)&&
        (championArena===undefined || JSON.stringify(championArena)===JSON.stringify(item.overrides.championArena??null))&&
        JSON.stringify(nextInteraction)===JSON.stringify(item.overrides.interaction??null)&&
        JSON.stringify(nextPassageProfiles)===JSON.stringify(item.overrides.passageProfiles??[])&&
        JSON.stringify(nextOcclusionMasks)===JSON.stringify(item.overrides.occlusionMasks??[]))return item;
     return normalizeWorldObjectPlacement({...item,transform:nextTransform,
-      overrides:{...item.overrides,...(championArena!==undefined?{championArena}:{}),visualVariantId:nextVariant,shadow:nextShadow,
+      overrides:{...item.overrides,...(championArena!==undefined?{championArena}:{}),visualVariantId:nextVariant,shadow:nextShadow,immersion:nextImmersion,
         stairTraversal:nextStairTraversal,interaction:nextInteraction,passageProfiles:nextPassageProfiles,occlusionMasks:nextOcclusionMasks}},
       i,catalog);
   }));
