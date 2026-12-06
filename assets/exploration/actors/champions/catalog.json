@@ -1,0 +1,76 @@
+{
+  "schema": "exploration-official-champion-arts-v1",
+  "version": 1,
+  "champions": [
+    {
+      "element": "air",
+      "label": "Air",
+      "file": "champion_arene_air.png",
+      "width": 317,
+      "height": 550
+    },
+    {
+      "element": "arcane",
+      "label": "Arcane",
+      "file": "champion_arene_arcane.png",
+      "width": 338,
+      "height": 532
+    },
+    {
+      "element": "eau",
+      "label": "Eau",
+      "file": "champion_arene_eau.png",
+      "width": 307,
+      "height": 481
+    },
+    {
+      "element": "feu",
+      "label": "Feu",
+      "file": "champion_arene_feu.png",
+      "width": 290,
+      "height": 485
+    },
+    {
+      "element": "foudre",
+      "label": "Foudre",
+      "file": "champion_arene_foudre.png",
+      "width": 272,
+      "height": 531
+    },
+    {
+      "element": "glace",
+      "label": "Glace",
+      "file": "champion_arene_glace.png",
+      "width": 288,
+      "height": 480
+    },
+    {
+      "element": "lumiere",
+      "label": "Lumière",
+      "file": "champion_arene_lumiere.png",
+      "width": 315,
+      "height": 530
+    },
+    {
+      "element": "nature",
+      "label": "Nature",
+      "file": "champion_arene_nature.png",
+      "width": 299,
+      "height": 483
+    },
+    {
+      "element": "tenebres",
+      "label": "Ténèbres",
+      "file": "champion_arene_tenebres.png",
+      "width": 329,
+      "height": 530
+    },
+    {
+      "element": "terre",
+      "label": "Terre",
+      "file": "champion_arene_terre.png",
+      "width": 327,
+      "height": 482
+    }
+  ]
+}

@@ -20,7 +20,7 @@ const wildBehaviorControls=mountNpcWildBehaviorControlsV1($('npc-wild-behavior')
 const canvas=$('npc-canvas'),ctx=canvas.getContext('2d');
 let selected=null,preview=null,epoch=0,disposed=false;
 let previewMoving=false,previewDirection='S',busy=false,dirty=false;
-let chosenLibraryImage=null,chosenLibraryDirections=null;
+let chosenLibraryImage=null,chosenLibraryDirections=null,chosenLibraryPortrait=null;
 let portraitUrl=null,galleryUrls=[];
 let officialCreatures=Object.freeze([]),rewardChoices=Object.freeze([]);
 let trainerRosterDraft=[],rewardItemsDraft=[],merchantIdDraft='',wildCreatureDraft=null;
@@ -440,7 +440,7 @@ $('npc-reward-reload').addEventListener('click',()=>requestNativeCatalog('reward
 
 
 function clearInputs(){
- chosenLibraryImage=null;chosenLibraryDirections=null;
+ chosenLibraryImage=null;chosenLibraryDirections=null;chosenLibraryPortrait=null;
  for(const id of ['npc-image','npc-portrait','npc-idle','npc-walk',
   ...MAP_ACTOR_COMPASS_DIRECTIONS_V1.map(d=>'npc-dir-'+d),
   ...MAP_ACTOR_COMPASS_DIRECTIONS_V1.map(d=>'npc-zip-'+d)])$(id).value='';
@@ -474,7 +474,7 @@ function setFields(record){
 function updatePortrait(){
  if(portraitUrl){URL.revokeObjectURL(portraitUrl);portraitUrl=null;}
  const existing=selected?.assets.find(a=>a.id===selected.id+'.portrait')?.blob;
- const blob=$('npc-portrait').files[0]??existing;
+ const blob=$('npc-portrait').files[0]??chosenLibraryPortrait??existing;
  const img=$('npc-portrait-preview');img.hidden=!(blob instanceof Blob);
  if(blob instanceof Blob){
   portraitUrl=URL.createObjectURL(blob);img.src=portraitUrl;
@@ -530,6 +530,7 @@ async function draftFromForm({newId=false}={}){
   (selected?oldAsset(prev.assetId):null);
  if(!base)throw new Error('Importe une image principale PNG ou WebP');
  const portrait=await uploaded($('npc-portrait').files[0])||
+  await uploaded(chosenLibraryPortrait)||
   (selected?.assets.some(a=>a.id===selected.id+'.portrait')?
    oldAsset(selected.id+'.portrait'):null);
  const role=$('npc-role').value;
@@ -665,6 +666,12 @@ async function run(fn){
 mountNpcVisualLibraryV1({
  root:$('npc-visual-library'),npcStore:store,
  onChoose:async (file,source)=>{
+  if(source.kind==='champion'){
+   await uploaded(file);
+   chosenLibraryPortrait=file;$('npc-portrait').value='';
+   if(!$('npc-name').value.trim())$('npc-name').value=source.name;
+   updatePortrait();markDirty();return;
+  }
   let loadedDirections=null;
   if(source.directions){
    loadedDirections={};
@@ -706,7 +713,10 @@ $('npc-preview-idle').addEventListener('click',()=>{previewMoving=false;notify('
 $('npc-preview-walk').addEventListener('click',()=>{previewMoving=true;notify('Prévisualisation en marche');});
 $('npc-preview-direction').addEventListener('change',()=>{previewDirection=$('npc-preview-direction').value;});
 $('npc-mode').addEventListener('change',syncMode);
-$('npc-portrait').addEventListener('change',updatePortrait);
+$('npc-portrait').addEventListener('change',()=>{
+ if($('npc-portrait').files.length)chosenLibraryPortrait=null;
+ updatePortrait();markDirty();
+});
 $('npc-import').addEventListener('change',()=>run(async()=>{
  const file=$('npc-import').files[0];if(!file)return;
  if(file.size>150*1024*1024)throw new RangeError('Archive PNJ trop volumineuse');
