@@ -25,6 +25,7 @@ export function createQuestProgressionClientV1({world,sessionId,worldFingerprint
     return true;
    }catch{return false;}
   },
+  hasEvent(eventId){return !!snapshot&&snapshot.state.eventIds.includes(eventId);},
   journal(){return snapshot?questJournalV1(definition,snapshot.state):null;},
   projectArea(areaId){return snapshot?projectWorldQuestAreaV1(world,definition,snapshot.state,areaId,snapshot.now):null;},
   pickupAllowed(areaId,placementId){
