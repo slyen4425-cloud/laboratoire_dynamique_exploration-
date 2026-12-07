@@ -3747,12 +3747,26 @@ function placeNpcScreenUi(actor,element,{panel=false}={}){
  const projected=sculptCameraProject(view,actor.x,
   actor.y-level*SCULPT_TILE.rise);
  const rect=element.getBoundingClientRect();
+ // Use the canonical visual definition and prepared sprite footprint, not
+ // a second actor coordinate model. Peer greeting keeps its existing layout.
+ let avoidActor=null;
+ if(actor.npc){
+  const visual=createPlacedMapActorView(actor,captureActorProvider?.resolveDefinition)?.mapVisual;
+  const prepared=visual&&captureActorPreparer?.get(visual.assetId);
+  const height=Math.max(1,(visual?.targetHeight??35)*(actor.visualScale??1)*zoom);
+  const width=height*(prepared?.aspectRatio??1);
+  const anchorX=visual?.anchorOverride?.x??prepared?.anchor?.x??.5;
+  const anchorY=visual?.anchorOverride?.y??prepared?.anchor?.y??1;
+  const bob=Math.max(0,visual?.motion?.idleAmplitude??0,visual?.motion?.walkAmplitude??0)*zoom;
+  avoidActor={halfWidth:width*Math.max(anchorX,1-anchorX)+6,
+   above:height*anchorY+bob+6,below:height*(1-anchorY)+6};
+ }
  const at=sculptNpcScreenUiPositionV1({
   projected,pan,zoom,canvasRect:canvas.getBoundingClientRect(),
   viewportWidth:window.innerWidth,viewportHeight:window.innerHeight,
   boxWidth:Math.max(1,rect.width||(panel?350:130)),
   boxHeight:Math.max(1,rect.height||(panel?180:42)),
-  aboveGap:panel?22:50
+  aboveGap:panel?22:50,avoidActor
  });
  element.style.left=at.left+'px';
  element.style.top=at.top+'px';
