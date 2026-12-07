@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {normalizeQuestProgressionV1 as normalize,newQuestProgressionStateV1 as fresh,
  readQuestProgressionStateV1 as read,applyQuestProgressionV1 as apply,
  progressionTargetBlockedV1 as blocked,questStatusV1 as status,
- mintProgressionIdV1} from '../src/world/quest-progression-v1.js';
+ mintProgressionIdV1,assetQuestItemIdV1,worldPickupAvailableV1} from '../src/world/quest-progression-v1.js';
 
 const item=(targetId,quantity=1)=>({kind:'hasItem',targetId,quantity});
 const completed=targetId=>({kind:'questCompleted',targetId});
@@ -95,4 +95,50 @@ test('guardian victory opens passage without requiring a quest',()=>{
  const out=apply(d,s,{id:'win',kind:'victory',targetId:'guardian1'});
  assert.equal(blocked(d,out.state,'actor','guardian1'),false);
  assert.equal(blocked(d,read(d,JSON.parse(JSON.stringify(out.state))),'portal','north'),false);
+});
+
+test('three placed flowers share one inventory identity; hand-in consumes actual stock once',()=>{
+ const flower=assetQuestItemIdV1('flower.blue');
+ const d=normalize({quests:[{id:'flowers',name:'Fleurs bleues',giverId:'npc',turnInId:'npc',
+  objectives:[{id:'o',kind:'collect',targetId:flower,quantity:3,label:'Ramasser trois fleurs'}],
+  turnInItems:[{itemId:flower,quantity:3}],reward:{currency:25}}],
+  pickups:['a','b','c'].map(placementId=>({areaId:'forest',placementId,objectDefinitionId:'flower.blue'}))});
+ let s=apply(d,fresh(),{id:'accept',kind:'accept',questId:'flowers',actorId:'npc'}).state;
+ for(const [index,placementId] of ['a','b','c'].entries()){
+  const cmd={id:'pick'+index,kind:'pickup',areaId:'forest',placementId,now:100};
+  const out=apply(d,s,cmd,inventory({[flower]:index}));
+  assert.deepEqual(out.effects[0].items,[{itemId:flower,quantity:1}]);
+  s=out.state;
+  assert.equal(worldPickupAvailableV1(d,s,'forest',placementId,200),false);
+  assert.equal(apply(d,s,{...cmd,id:'other'+index}).accepted,false);
+ }
+ s=read(d,JSON.parse(JSON.stringify(s)));
+ assert.equal(status(d,s,'flowers'),'ready');
+ const cmd={id:'give',kind:'turnIn',questId:'flowers',actorId:'npc'};
+ assert.equal(apply(d,s,cmd,inventory({[flower]:2})).reason,'missing-items');
+ const out=apply(d,s,cmd,inventory({[flower]:3}));
+ assert.deepEqual(out.effects,[{kind:'consume',questId:'flowers',items:[{itemId:flower,quantity:3}]},
+  {kind:'reward',questId:'flowers',currency:25,items:[]}]);
+ assert.equal(apply(d,out.state,cmd).effects.length,0);
+ assert.equal(worldPickupAvailableV1(d,fresh(),'forest','a',100),true);
+});
+test('respawn is per placement and per save; delay and actual area departure are distinct',()=>{
+ const d=normalize({pickups:[
+  {areaId:'a',placementId:'flower',objectDefinitionId:'flower.blue',respawn:'delay',delaySeconds:5},
+  {areaId:'b',placementId:'flower',objectDefinitionId:'flower.blue',respawn:'areaChange'},
+  {areaId:'b',placementId:'rare',objectDefinitionId:'flower.blue'}]});
+ let s=fresh();
+ for(const [areaId,placementId] of [['a','flower'],['b','flower'],['b','rare']]){
+  s=apply(d,s,{id:areaId+placementId,kind:'pickup',areaId,placementId,now:1000}).state;
+ }
+ assert.equal(worldPickupAvailableV1(d,s,'a','flower',5999),false);
+ assert.equal(worldPickupAvailableV1(d,s,'a','flower',6000),true);
+ assert.equal(worldPickupAvailableV1(d,s,'b','flower',99999),false);
+ assert.equal(apply(d,s,{id:'same',kind:'areaChanged',fromAreaId:'b',toAreaId:'b'}).accepted,false);
+ s=apply(d,s,{id:'leave',kind:'areaChanged',fromAreaId:'b',toAreaId:'a'}).state;
+ assert.equal(worldPickupAvailableV1(d,s,'b','flower',2000),true);
+ assert.equal(worldPickupAvailableV1(d,s,'b','rare',99999),false);
+ assert.equal(worldPickupAvailableV1(d,s,'a','flower',2000),false);
+ assert.equal(apply(d,s,{id:'bflower',kind:'pickup',areaId:'b',placementId:'flower',now:2000}).reason,'duplicate');
+ assert.equal(apply(d,s,{id:'new',kind:'pickup',areaId:'b',placementId:'flower',now:2000}).accepted,true);
 });
