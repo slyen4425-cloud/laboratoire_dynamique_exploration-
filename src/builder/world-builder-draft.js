@@ -3,6 +3,7 @@ import {isUserWorldObjectDefinitionId} from '../objects/user-object-library.js';
 import {buildingDoorCounterpart} from '../world/portal-model.js';
 import {normalizeWorldEncounterStatProfileV1} from '../encounters/wild-stat-profile-contract-v1.js';
 import {normalizeCombatArenaIdV1} from '../world/world-combat-arena-v1.js';
+import {compileWorldQuestProgressionV1} from '../world/world-quest-progression-v1.js';
 import {
   normalizeWorldDocument
 } from '../world/world-document-model.js?rev=terrain-family-palette-editable-v2&speed=terrain-family-speed-editor-v1';
@@ -531,6 +532,12 @@ export function validateWorldBuilderDraft(
       ? draft.terrainFamilies
       : [];
   const document = normalizeWorldDocument(draft);
+  // Scenario references are checked against the canonical authored placements,
+  // not silently dropped when the creator deletes or moves a referenced entity.
+  if(document.questProgression||document.areas.some(a=>a.objects.some(o=>o.overrides?.interaction?.action==='pickup'))){
+    try{compileWorldQuestProgressionV1(document);}
+    catch(error){errors.push('quest-progression-invalid:'+error.message);}
+  }
   const terrainFamilyIds = new Set(
     document.terrainFamilies.map(
       (family) => family.id
