@@ -104,7 +104,7 @@ export function newQuestProgressionStateV1(){
 }
 // Strict validation avoids silently losing progress if a world is incompatible.
 export function readQuestProgressionStateV1(def,state){
-  if(state?.schema!==QUEST_PROGRESSION_SCHEMA_V1)throw new Error('Invalid progression save');
+  if(state?.schema!==QUEST_PROGRESSION_SCHEMA_V1||![state.quests,state.openedGateIds,state.eventIds].every(Array.isArray))throw new Error('Invalid progression save');
   const quests=list(state.quests).map(entry=>{
     const q=def.quests.find(x=>x.id===entry.id);
     if(!q||!['active','ready','completed'].includes(entry.status))throw new Error('Unknown quest state');
@@ -187,13 +187,18 @@ export function applyQuestProgressionV1(def,previous,command,inventory){
       }
     }
   }else if(command.kind!=='refresh')return reject('unknown-command');
-  // Evaluate automatic unlocks to a fixed point. Item conditions see the
-  // committed host snapshot; call refresh after an inventory transaction.
+  // Evaluate automatic unlocks against the projected transaction balance.
+  // The host must commit all returned effects and state together or discard both.
+  const projected={quantityOf(itemId){
+    const base=inventory?.quantityOf?.(itemId);
+    if(!Number.isSafeInteger(base)||base<0)return undefined;
+    return effects.reduce((n,e)=>n+(e.items.find(i=>i.itemId===itemId)?.quantity??0)*(e.kind==='consume'?-1:1),base);
+  }};
   let changed;
   do{
     changed=false;
     for(const g of def.gates){
-      if(g.trigger==='automatic'&&!state.openedGateIds.includes(g.id)&&progressionConditionMetV1(g.requires,state,inventory)){
+      if(g.trigger==='automatic'&&!state.openedGateIds.includes(g.id)&&progressionConditionMetV1(g.requires,state,projected)){
         state.openedGateIds.push(g.id);changed=true;
       }
     }
