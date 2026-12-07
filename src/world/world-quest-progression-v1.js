@@ -77,6 +77,7 @@ export function validateWorldQuestReferencesV1(world,definition){
   if(c.conditions)c.conditions.forEach(checkCondition);
   else if(c.kind==='eventOccurred')checkEvent(c.eventKind,c.targetId);
  }
+ const pickupRefs=new Set(definition.pickups.map(p=>worldProgressionPlacementRefV1('object',p.areaId,p.placementId)));
  for(const p of definition.pickups){
   if(index.anchoredObjects.has(worldProgressionPlacementRefV1('object',p.areaId,p.placementId)))
    throw new Error('An anchored building cannot be picked up: '+p.placementId);
@@ -91,6 +92,8 @@ export function validateWorldQuestReferencesV1(world,definition){
   requireTarget(g.targetKind,g.targetId);
   // Removing a building that owns a portal/spawn would invalidate canonical
   // navigation geometry. Author a portal gate for doors instead.
+  if(g.targetKind==='object'&&pickupRefs.has(g.targetId))
+   throw new Error('A removable gate cannot also be a pickup: '+g.targetId);
   if(g.targetKind==='object'&&index.anchoredObjects.has(g.targetId))
    throw new Error('Use a portal gate for an anchored building: '+g.targetId);
   checkCondition(g.requires);
