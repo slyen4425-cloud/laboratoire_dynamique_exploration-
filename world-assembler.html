@@ -75,6 +75,35 @@
        <button data-quest="submit" class="accent" type="submit">＋ Créer la quête</button>
        <output data-quest="status" role="status" aria-live="polite"></output>
       </form>
+      <details>
+       <summary>Modifier une quête / ajouter une étape</summary>
+       <label class="field">Quête <select data-quest="edit-select"></select></label>
+       <label class="field">Nom <input data-quest="edit-name" maxlength="120"></label>
+       <button type="button" data-quest="rename">Enregistrer le nom</button>
+       <form data-quest="step-form">
+        <label class="field">Étape suivante <select data-quest="step-kind"><option value="collect">Ramasser un objet</option><option value="talk">Parler à un PNJ</option><option value="victory">Vaincre un gardien</option><option value="visit">Explorer une zone</option></select></label>
+        <label class="field">Cible <select data-quest="step-target" required></select></label>
+        <label class="field" data-quest="step-quantity-row">Quantité <input data-quest="step-quantity" type="number" min="1" max="999" value="1" required></label>
+        <label data-quest="step-consume-row"><input data-quest="step-consume" type="checkbox"> Remettre les objets au PNJ final</label>
+        <button data-quest="step-submit" type="submit">＋ Ajouter cette étape</button>
+       </form>
+      </details>
+      <details>
+       <summary>🔒 Obstacles et passages</summary>
+       <p>Choisis ce qui bloque et ce qui lève le verrou.</p>
+       <ul data-quest="gate-list" aria-label="Verrous du monde"></ul>
+       <form data-quest="gate-form">
+        <label class="field">Bloquer <select data-quest="gate-kind"><option value="object">Objet / obstacle</option><option value="actor">Créature gardienne</option><option value="portal">Passage entre zones</option></select></label>
+        <label class="field">Élément <select data-quest="gate-target" required></select></label>
+        <label class="field">Débloquer si <select data-quest="gate-condition"><option value="questCompleted">Quête terminée</option><option value="hasItem">Objet possédé</option><option value="victory">Gardien vaincu</option></select></label>
+        <label class="field">Condition <select data-quest="gate-condition-target" required></select></label>
+        <label data-quest="gate-consume-row"><input type="checkbox" data-quest="gate-consume"> Consommer l’objet utilisé</label>
+        <label class="field">Message si bloqué <input data-quest="gate-message" maxlength="240" placeholder="Le passage est bloqué."></label>
+        <button data-quest="gate-submit" type="submit">＋ Créer le verrou</button>
+       </form>
+      </details>
+      <output data-quest="advanced-status" role="status" aria-live="polite"></output>
+
      </div>
     </details>
     <details class="world-library-controls" aria-labelledby="world-library-title">
