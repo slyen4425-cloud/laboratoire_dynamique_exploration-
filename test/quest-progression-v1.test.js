@@ -1,0 +1,85 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeQuestProgressionV1 as normalize,newQuestProgressionStateV1 as fresh,
+ readQuestProgressionStateV1 as read,applyQuestProgressionV1 as apply,
+ progressionTargetBlockedV1 as blocked,questStatusV1 as status,
+ mintProgressionIdV1} from '../src/world/quest-progression-v1.js';
+
+const item=(targetId,quantity=1)=>({kind:'hasItem',targetId,quantity});
+const completed=targetId=>({kind:'questCompleted',targetId});
+const opened=targetId=>({kind:'gateOpened',targetId});
+const inventory=balance=>({quantityOf:id=>balance[id]??0});
+const scenario=()=>normalize({quests:[
+ {id:'forge',name:'Le marteau',giverId:'smith',turnInId:'smith',objectives:[
+  {id:'talk',kind:'talk',targetId:'miner',label:'Parler au mineur'},
+  {id:'ore',kind:'collect',targetId:'ore',quantity:3,label:'Trouver trois minerais'}],
+  reward:{items:[{itemId:'hammer',quantity:1}]}},
+ {id:'guard',name:'Le gardien',giverId:'mayor',requires:opened('rock'),objectives:[
+  {id:'battle',kind:'victory',targetId:'guardian-placement',label:'Vaincre le gardien'}],
+  reward:{currency:250}}],
+ gates:[
+  {id:'rock',targetKind:'object',targetId:'rock-placement',trigger:'interaction',
+   requires:{kind:'any',conditions:[item('hammer'),completed('forge')]}},
+  {id:'guardian',targetKind:'actor',targetId:'guardian-placement',trigger:'automatic',requires:completed('guard')},
+  {id:'mountain',targetKind:'portal',targetId:'north-exit',trigger:'automatic',
+   requires:{kind:'all',conditions:[opened('rock'),opened('guardian')]}}]});
+test('quest acceptance, sequential objectives, turn-in and combat gate survive reload',()=>{
+ const d=scenario();let s=fresh();
+ const run=(id,kind,args={},items={})=>{const out=apply(d,s,{id,kind,...args},inventory(items));s=out.state;return out;};
+ assert.equal(status(d,s,'guard'),'locked');
+ assert.equal(run('a0','accept',{questId:'forge',actorId:'wrong'}).accepted,false);
+ assert.equal(run('a1','accept',{questId:'forge',actorId:'smith'}).accepted,true);
+ run('c0','collect',{targetId:'ore',quantity:3});
+ assert.deepEqual(s.quests[0].progress,[0,0]);
+ run('t1','talk',{targetId:'miner'});
+ run('c1','collect',{targetId:'ore',quantity:2});
+ assert.equal(run('c1','collect',{targetId:'ore',quantity:2}).reason,'duplicate');
+ run('c2','collect',{targetId:'ore'});
+ assert.equal(status(d,s,'forge'),'ready');
+ assert.equal(run('v0','turnIn',{questId:'forge',actorId:'wrong'}).accepted,false);
+ assert.deepEqual(run('v1','turnIn',{questId:'forge',actorId:'smith'}).effects,
+  [{kind:'reward',questId:'forge',currency:0,items:[{itemId:'hammer',quantity:1}]}]);
+ assert.equal(run('v1','turnIn',{questId:'forge',actorId:'smith'}).effects.length,0);
+ assert.equal(blocked(d,s,'object','rock-placement'),true);
+ run('open','openGate',{gateId:'rock',targetKind:'object',targetId:'rock-placement'});
+ assert.equal(blocked(d,s,'object','rock-placement'),false);
+ assert.equal(status(d,s,'guard'),'available');
+ run('g1','accept',{questId:'guard',actorId:'mayor'});
+ assert.equal(run('loss','defeat',{targetId:'guardian-placement'}).accepted,false);
+ assert.equal(blocked(d,s,'portal','north-exit'),true);
+ assert.equal(run('win','victory',{targetId:'guardian-placement'}).effects[0].currency,250);
+ assert.equal(blocked(d,s,'actor','guardian-placement'),false);
+ assert.equal(blocked(d,s,'portal','north-exit'),false);
+ s=read(d,JSON.parse(JSON.stringify(s)));
+ assert.equal(blocked(d,s,'portal','north-exit'),false);
+ assert.equal(blocked(d,fresh(),'portal','north-exit'),true);
+});
+test('item gate fails closed, consumes exactly once and evaluates projected balance',()=>{
+ const d=normalize({gates:[
+  {id:'door',targetKind:'object',targetId:'door1',trigger:'interaction',requires:item('key'),consume:[{itemId:'key',quantity:1}]},
+  {id:'other',targetKind:'portal',targetId:'exit2',trigger:'automatic',requires:{kind:'all',conditions:[opened('door'),item('key')]}}]});
+ const s=fresh(),cmd={id:'try',kind:'openGate',gateId:'door',targetKind:'object',targetId:'door1'};
+ assert.equal(apply(d,s,cmd,inventory({})).reason,'blocked');
+ const out=apply(d,s,cmd,inventory({key:1}));
+ assert.deepEqual(out.effects,[{kind:'consume',gateId:'door',items:[{itemId:'key',quantity:1}]}]);
+ assert.equal(blocked(d,out.state,'portal','exit2'),true);
+ assert.equal(apply(d,out.state,cmd,inventory({key:0})).effects.length,0);
+ assert.equal(blocked(d,s,'object','door1'),true);
+});
+test('reward can unlock an automatic gate in same atomic transaction',()=>{
+ const d=normalize({quests:[{id:'q',name:'Q',giverId:'a',objectives:[{id:'o',kind:'talk',targetId:'b',label:'Talk'}],reward:{items:[{itemId:'key',quantity:1}]}}],
+  gates:[{id:'g',targetKind:'portal',targetId:'p',trigger:'automatic',requires:item('key')}]});
+ const s=apply(d,fresh(),{id:'a',kind:'accept',questId:'q',actorId:'a'},inventory({})).state;
+ const out=apply(d,s,{id:'b',kind:'talk',targetId:'b'},inventory({}));
+ assert.equal(blocked(d,out.state,'portal','p'),false);
+ assert.equal(out.effects[0].items[0].itemId,'key');
+});
+test('invalid references, cyclic dependencies and corrupt saves are rejected',()=>{
+ const gate=(id,requires)=>({id,targetKind:'portal',targetId:id,trigger:'automatic',requires});
+ assert.throws(()=>normalize({gates:[gate('one',opened('unknown'))]}),/Unknown gate/);
+ assert.throws(()=>normalize({gates:[gate('one',opened('two')),gate('two',opened('one'))]}),/Cyclic/);
+ assert.throws(()=>normalize({gates:[gate('one',item('key',0))]}),/quantity/);
+ assert.throws(()=>read(scenario(),{schema:fresh().schema}),/save/);
+ assert.throws(()=>read(scenario(),{...fresh(),openedGateIds:['missing']}),/Unknown opened/);
+ assert.match(mintProgressionIdV1({randomUUID:()=> 'e3b0c442-98fc-4c14-9afb-123456789abc'}),/^progression\./);
+});
