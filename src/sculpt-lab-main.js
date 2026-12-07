@@ -2,7 +2,7 @@ import {mountChampionArenaControls} from './ui/champion-arena-controls.js';
 import {createSculptObjectInteractionControlsV1} from './ui/sculpt-object-interaction-controls-v1.js';
 import {createQuestProgressionClientV1} from './play/quest-progression-client-v1.js';
 import {mountSculptQuestJournalV1} from './ui/sculpt-quest-journal-v1.js';
-import {nearestSculptObjectInteractionV1,objectInteractionPreviewV1,objectInteractionKeyV1,createObjectInteractionStateQueryV1,EXPLORATION_OBJECT_INTERACTION_COMMITTED_V1} from './play/sculpt-object-interaction-runtime-v1.js';
+import {nearestSculptObjectInteractionV1,objectInteractionDescriptorV1,objectInteractionPreviewV1,objectInteractionKeyV1,createObjectInteractionStateQueryV1,EXPLORATION_OBJECT_INTERACTION_COMMITTED_V1} from './play/sculpt-object-interaction-runtime-v1.js';
 import {mountNpcWildBehaviorControlsV1} from './actors/npc-wild-behavior-controls-v1.js';
 import {projectDefeatedPlacedWildV1} from './actors/npc-wild-defeat-projection-v1.js';
 // Self-contained optional heightfield experiment. Never changes the live 2D Builder.
@@ -961,6 +961,7 @@ function finishSculptEncounter(envelope){
     return;
   }
   if(!released)return;
+  if(questProgressionClient?.enabled)requestObjectInteractionState();
   updateNpcInteraction();
   queueMicrotask(()=>{if(navigationTesting)explorationSoundtrack.resume();});
   status('Combat terminé : '+envelope.result.outcome+' · exploration reprise');
@@ -3791,6 +3792,7 @@ function closeNpcDialogue(){
   npcDialogueLines=[];npcDialogueIndex=0;npcDialogueMerchant=null;
   npcDialogueTrainer=null;npcDialogueTrainerNotice='';
   if($('npc-dialogue-trade'))$('npc-dialogue-trade').hidden=true;
+  const offers=$('npc-quest-offers');if(offers){offers.hidden=true;offers.replaceChildren();}
 }
 function sculptTrainerChallengeNotice(actor){
   const team=actor.npc.trainerRoster;
@@ -3876,9 +3878,48 @@ function startNearbyAggressiveTrainer(previous){
   const trainer=nearestAggressiveTrainerV1(gameplayPlacedActors(),origin,navActor,canChallengeSculptTrainer);
   return trainer!==null&&startSculptTrainerBattle(trainer);
 }
+function questNpcOffers(actor){
+ return sculptPlayActive&&questProgressionClient?.ready()&&sculptWorldAreaId&&actor?
+  questProgressionClient.actorOffers(sculptWorldAreaId,actor.id):[];
+}
+function questNpcNeedsTalk(actor){
+ return !!(sculptPlayActive&&questProgressionClient?.ready()&&sculptWorldAreaId&&actor&&
+  questProgressionClient.needsTalk(sculptWorldAreaId,actor.id));
+}
 function nearbyNpcForDialogue(){
   return navigationTesting&&!sculptPendingEncounter&&navActor
-    ?nearestDialogNpcV1(gameplayPlacedActors(),navActor,undefined,canChallengeSculptTrainer,canManuallyChallengeSculptWild):null;
+    ?nearestDialogNpcV1(gameplayPlacedActors(),navActor,undefined,canChallengeSculptTrainer,canManuallyChallengeSculptWild,
+      actor=>questNpcOffers(actor).length>0||questNpcNeedsTalk(actor)):null;
+}
+function renderNpcQuestOffers(){
+ const host=$('npc-quest-offers');if(!host)return;
+ host.replaceChildren();
+ const actor=npcDialogueAnchor,offers=npcDialogueOpen?questNpcOffers(actor):[];
+ host.hidden=!offers.length;
+ for(const offer of offers){
+  const card=document.createElement('article');
+  const title=document.createElement('strong');title.textContent=offer.title;card.append(title);
+  const note=document.createElement('small');
+  note.textContent=offer.action==='accept'?offer.objective:offer.action==='turnIn'?
+   (offer.canTurnIn?'Objectif atteint.':'Il manque des objets à remettre.'):
+   offer.objective.text+(offer.objective.total>1?' · '+offer.objective.current+'/'+offer.objective.total:'');
+  card.append(note);
+  if(offer.action!=='remind'){
+   const button=document.createElement('button');button.type='button';
+   button.textContent=offer.action==='accept'?'Accepter la quête':'Valider la quête';
+   button.disabled=!!pendingQuestCommand||!!pendingObjectInteraction||!objectInteractionStateReady||
+    (offer.action==='turnIn'&&!offer.canTurnIn);
+   button.addEventListener('click',()=>{
+    const nearby=nearbyNpcForDialogue();
+    if(!npcDialogueOpen||npcDialogueAnchor?.id!==actor.id||nearby?.id!==actor.id)return;
+    const current=questNpcOffers(actor).find(q=>q.questId===offer.questId&&q.action===offer.action);
+    if(!current||(current.action==='turnIn'&&!current.canTurnIn))return;
+    requestQuestCommand({kind:offer.action,questId:offer.questId,actorId:actor.id});
+   });
+   card.append(button);
+  }
+  host.append(card);
+ }
 }
 // Scoped player greeting. Official Navigation is the ONLY position authority.
 // This is a cosmetic interaction, not a duel, reward or world-state mutation.
@@ -4006,7 +4047,8 @@ $('npc-talk')?.addEventListener('click',()=>{
   const trainer=npc.npc.kind==='trainer';
   npcDialogueTrainerNotice=trainer?sculptTrainerChallengeNotice(npc):'';
   const canChallenge=trainer&&!npcDialogueTrainerNotice;
-  if(canShop&&!npc.npc.dialogue.trim()){
+  const hasQuest=questNpcOffers(npc).length>0||questNpcNeedsTalk(npc);
+  if(canShop&&!npc.npc.dialogue.trim()&&!hasQuest){
     requestNpcMerchantShop(npc);return;
   }
   npcDialogueLines=npc.npc.dialogue.split(/\r?\n/).map(t=>t.trim()).filter(Boolean);
@@ -4017,7 +4059,8 @@ $('npc-talk')?.addEventListener('click',()=>{
   // its roster/session/victory conditions now prevent combat.
   if(trainer&&!canChallenge&&!npcDialogueLines.length)
     npcDialogueLines.push('Combat indisponible pour ce dresseur.');
-  if(!npcDialogueLines.length&&!canChallenge)return;
+  if(!npcDialogueLines.length&&!canChallenge&&!hasQuest)return;
+  if(!npcDialogueLines.length&&hasQuest)npcDialogueLines.push('Bonjour !');
   npcDialogueMerchant=canShop?npc:null;
   npcDialogueTrainer=canChallenge?npc:null;
   npcDialogueIndex=0;npcDialogueOpen=true;npcDialogueAnchor=npc;
@@ -4025,6 +4068,7 @@ $('npc-talk')?.addEventListener('click',()=>{
   renderNpcDialogueStep();
   $('npc-dialogue-overlay').hidden=false;
   placeActiveNpcDialog();updateNpcInteraction();
+  if(questNpcNeedsTalk(npc))requestQuestCommand({kind:'talk',actorId:npc.id});
 });
 $('npc-dialogue-trade')?.addEventListener('click',()=>{
   const actor=npcDialogueMerchant;
@@ -4048,6 +4092,7 @@ function renderNpcDialogueStep(){
   $('npc-dialogue-trade').hidden=!npcDialogueMerchant||offersTrade;
   $('npc-dialogue-next').textContent=hasNextLine?'Suivant':offersDuel?'Accepter le duel':offersTrade?'🛒 Commercer':'Terminer';
   $('npc-dialogue-close').textContent=offersDuel?'Refuser':'Fermer';
+  renderNpcQuestOffers();
   if(npcDialogueOpen&&!$('npc-dialogue-overlay').hidden)
     requestAnimationFrame(placeActiveNpcDialog);
 }
@@ -4076,7 +4121,7 @@ window.addEventListener('resize',()=>{
 let interactionSource=null,interactivePlacements=[],interactionNoticeTimer=null;
 const testerObjectInteractions=new Set(),savedObjectInteractions=new Set();
 let pendingObjectInteraction=null,objectInteractionStateReady=false;
-let questProgressionClient=null,questWorldFingerprint=null,questRespawnTimer=null;
+let questProgressionClient=null,questWorldFingerprint=null,questRespawnTimer=null,pendingQuestCommand=null,questCommandTimer=null;
 const questJournalHud=mountSculptQuestJournalV1({get:$});
 function applyConfirmedQuestProjection(){
  if(!sculptPlayRequested||!questProgressionClient?.ready()||!sculptMountedWorldScene)return;
@@ -4091,7 +4136,9 @@ function applyConfirmedQuestProjection(){
  if(actors.length!==placedActors.length||actors.some((a,i)=>a!==placedActors[i])){
   placedActors=Object.freeze(actors);scheduleDraw();
  }
+ interactionSource=null;
  questJournalHud?.render(questProgressionClient.journal());
+ renderNpcQuestOffers();
 }
 function scheduleQuestRespawnRefresh(){
  clearTimeout(questRespawnTimer);questRespawnTimer=null;
@@ -4100,7 +4147,43 @@ function scheduleQuestRespawnRefresh(){
   questRespawnTimer=null;requestObjectInteractionState();
  },Math.min(Math.max(100,delay),2147483647));
 }
-window.addEventListener('pagehide',()=>clearTimeout(questRespawnTimer),{once:true});
+window.addEventListener('pagehide',()=>{clearTimeout(questRespawnTimer);clearTimeout(questCommandTimer);},{once:true});
+function requestQuestCommand(command){
+ if(!sculptPlayActive||!questProgressionClient?.ready()||!objectInteractionStateReady||
+  pendingQuestCommand||pendingObjectInteraction||!playOptions?.sessionId||window.parent===window)return false;
+ if(!persistPlayNavigationCheckpoint()){showSculptObjectInteractionNotice('Position non enregistrée : action annulée.');return false;}
+ const requestId=crypto.randomUUID();
+ pendingQuestCommand={requestId,command};
+ window.parent.postMessage({schema:'gensrpg.exploration.quest-progression.command.v1',
+  sessionId:playOptions.sessionId,worldId:sculptWorldDraft.id,worldFingerprint:questWorldFingerprint,
+  areaId:sculptWorldAreaId,requestId,command},window.location.origin);
+ questCommandTimer=setTimeout(()=>{
+  if(pendingQuestCommand?.requestId!==requestId)return;
+  pendingQuestCommand=null;requestObjectInteractionState();renderNpcQuestOffers();updateSculptObjectInteraction();
+  showSculptObjectInteractionNotice('Action non confirmée : vérification de la sauvegarde.');
+ },5000);
+ renderNpcQuestOffers();updateSculptObjectInteraction();return true;
+}
+window.addEventListener('message',event=>{
+ const data=event.data,action=pendingQuestCommand;
+ if(!action||event.origin!==window.location.origin||event.source!==window.parent||window.parent===window||
+  data?.schema!=='gensrpg.capture.v2.quest-progression.response.v1'||
+  data.sessionId!==playOptions?.sessionId||data.requestId!==action.requestId)return;
+ clearTimeout(questCommandTimer);pendingQuestCommand=null;
+ const accepted=!!(data.progression&&questProgressionClient?.accept(data.progression));
+ if(accepted){applyConfirmedQuestProjection();scheduleQuestRespawnRefresh();}
+ const confirmed=data.ok===true&&accepted&&questProgressionClient.hasEvent(action.requestId);
+ if(!confirmed){
+  if(data.ok!==false||!accepted)requestObjectInteractionState();
+  const fallback=action.command.kind==='openGate'?
+   questProgressionClient.objectGate(action.command.areaId,action.command.objectId)?.blockedMessage:null;
+  showSculptObjectInteractionNotice(String(data.ok===false?(data.message??fallback??'Action indisponible.'):'Action non confirmée.'));
+ }else if(action.command.kind!=='talk'){
+  const messages={accept:'Quête acceptée.',turnIn:'Quête terminée.',openGate:'Passage débloqué.'};
+  showSculptObjectInteractionNotice(String(data.message??messages[action.command.kind]??'Action enregistrée.'));
+ }
+ renderNpcQuestOffers();updateNpcInteraction();updateSculptWorldPortalAction();updateSculptObjectInteraction();
+});
 const objectInteractionStateQuery=createObjectInteractionStateQueryV1({
  createId:()=>crypto.randomUUID(),
  send:({sessionId,requestId})=>window.parent.postMessage({schema:'gensrpg.exploration.object-interaction.state.request.v1',sessionId,requestId,...(questProgressionClient?.enabled?{questProgression:true,worldId:sculptWorldDraft.id,worldFingerprint:questWorldFingerprint}: {})},window.location.origin),
@@ -4132,6 +4215,7 @@ window.addEventListener('message',event=>{
  }
  const questConfirmed=!!(data.ok&&data.progression&&questProgressionClient?.accept(data.progression));
  if(questConfirmed){applyConfirmedQuestProjection();scheduleQuestRespawnRefresh();updateNpcInteraction();updateSculptWorldPortalAction();}
+ if(isState)renderNpcQuestOffers();
  if(action?.action==='pickup'&&!isState&&data.ok&&(!questConfirmed||!questProgressionClient.hasEvent(action.requestId))){
   showSculptObjectInteractionNotice('Collecte non confirmée : vérification de la sauvegarde.');
   requestObjectInteractionState();updateSculptObjectInteraction();return;
@@ -4149,15 +4233,20 @@ window.addEventListener('message',event=>{
  }
  updateSculptObjectInteraction();
 });
+function currentQuestObjectGate(object){
+ return sculptPlayActive&&questProgressionClient?.ready()&&sculptWorldAreaId?
+  questProgressionClient.objectGate(sculptWorldAreaId,object.id):null;
+}
 function nearbySculptObjectInteraction(){
  if(!navigationTesting||!navActor||npcDialogueOpen||sculptPendingEncounter||sculptPortalLoading)return null;
  // On resume, do not offer already-consumed objects until the authoritative
  // session history has arrived. Unsupported play owners remain inactive.
  if(sculptPlayRequested&&!objectInteractionStateReady)return null;
- if(interactionSource!==placedObjects){interactionSource=placedObjects;interactivePlacements=placedObjects.filter(o=>o.overrides?.interaction?.enabled);}
+ if(interactionSource!==placedObjects){interactionSource=placedObjects;interactivePlacements=placedObjects.filter(o=>o.overrides?.interaction?.enabled||currentQuestObjectGate(o));}
  return nearestSculptObjectInteractionV1(interactivePlacements,navActor,{
   areaId:activeInteriorId??sculptWorldAreaId??'standalone',
   consumed:sculptPlayRequested?savedObjectInteractions:testerObjectInteractions,
+   gateFor:currentQuestObjectGate,
    canPickup:object=>sculptPlayRequested&&questProgressionClient?.pickupAllowed(sculptWorldAreaId,object.id)===true,
   sampleLevel:(x,y)=>sculptNavigationSample(terrain,x,y,{cellWidth:SCULPT_TILE.width,cellHeight:SCULPT_TILE.height})?.level
  });
@@ -4172,18 +4261,22 @@ function updateSculptObjectInteraction(){
  const object=nearbySculptObjectInteraction();
  // Existing portal and NPC controls retain precedence if they occupy the
  // same screen area; never hijack a door or a combat action.
- button.hidden=!object||!!pendingObjectInteraction||!$('npc-talk')?.hidden||!$('world-portal-traverse')?.disabled&&!$('world-portal-traverse')?.hidden;
+ button.hidden=!object||!!pendingObjectInteraction||!!pendingQuestCommand||!$('npc-talk')?.hidden||!$('world-portal-traverse')?.disabled&&!$('world-portal-traverse')?.hidden;
  if(button.hidden)return;
- button.textContent='✋ '+object.overrides.interaction.label;
- button.setAttribute('aria-label',object.overrides.interaction.label);
+ const descriptor=objectInteractionDescriptorV1(object,currentQuestObjectGate(object));
+ button.textContent='✋ '+descriptor.label;
+ button.setAttribute('aria-label',descriptor.label);
  placeNpcScreenUi(object.transform,button);
 }
 $('object-interact')?.addEventListener('click',()=>{
  const object=nearbySculptObjectInteraction();if(!object)return;
- const i=object.overrides.interaction;
+ const i=objectInteractionDescriptorV1(object,currentQuestObjectGate(object));
+ if(i.action==='openGate'){
+  requestQuestCommand({kind:'openGate',targetKind:'object',gateId:i.gateId,areaId:sculptWorldAreaId,objectId:object.id});return;
+ }
  if(sculptPlayRequested){
   if(!playOptions?.sessionId||window.parent===window){showSculptObjectInteractionNotice('Ouvre cette partie depuis Monster Capture.');return;}
-  if(pendingObjectInteraction)return;
+  if(pendingObjectInteraction||pendingQuestCommand)return;
   if(!persistPlayNavigationCheckpoint()){showSculptObjectInteractionNotice('Position non enregistrée : action annulée.');return;}
   const requestId=crypto.randomUUID(),areaId=sculptWorldAreaId,objectId=object.id;
   pendingObjectInteraction={requestId,areaId,objectId,action:i.action};
