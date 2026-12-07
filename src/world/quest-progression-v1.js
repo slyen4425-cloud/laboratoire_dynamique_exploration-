@@ -208,6 +208,20 @@ export function applyQuestProgressionV1(def,previous,command,inventory){
     entry.status='completed';
     if(q.reward.currency||q.reward.items.length)effects.push({kind:'reward',questId:q.id,...q.reward});
   };
+  const advanceEvent=(kind,targetId,quantity)=>{
+    if(tracksEvent(def,kind,targetId)&&!state.facts.some(f=>f.kind===kind&&f.targetId===targetId))state.facts.push({kind,targetId});
+    for(const entry of state.quests){
+      if(entry.status!=='active')continue;
+      const q=def.quests.find(x=>x.id===entry.id);
+      const index=q.objectives.findIndex((o,i)=>entry.progress[i]<o.quantity);
+      const o=q.objectives[index];
+      if(o.kind!==kind||o.targetId!==targetId)continue;
+      entry.progress[index]=Math.min(o.quantity,entry.progress[index]+quantity);
+      if(entry.progress.every((n,i)=>n===q.objectives[i].quantity)){
+        if(q.turnInId)entry.status='ready';else complete(q,entry);
+      }
+    }
+  };
   if(command.kind==='accept'){
     const q=def.quests.find(x=>x.id===command.questId);
     if(!q||q.giverId!==command.actorId||questStatusV1(def,state,q.id,inventory)!=='available')return reject('unavailable');
@@ -229,6 +243,8 @@ export function applyQuestProgressionV1(def,previous,command,inventory){
     if(from===to)return reject('same-area');
     state.collectedPickups=state.collectedPickups.filter(p=>p.areaId!==from||
       def.pickups.find(x=>pickupKey(x)===pickupKey(p)).respawn!=='areaChange');
+    // One confirmed arrival also advances visit objectives, without a second event ID.
+    advanceEvent('visit',to,1);
   }else if(eventKinds.includes(command.kind)||command.kind==='pickup'){
     let kind=command.kind,targetId,quantity;
     if(kind==='pickup'){
@@ -242,18 +258,7 @@ export function applyQuestProgressionV1(def,previous,command,inventory){
     }else{
       targetId=ref(command.targetId);quantity=count(command.quantity);
     }
-    if(tracksEvent(def,kind,targetId)&&!state.facts.some(f=>f.kind===kind&&f.targetId===targetId))state.facts.push({kind,targetId});
-    for(const entry of state.quests){
-      if(entry.status!=='active')continue;
-      const q=def.quests.find(x=>x.id===entry.id);
-      const index=q.objectives.findIndex((o,i)=>entry.progress[i]<o.quantity);
-      const o=q.objectives[index];
-      if(o.kind!==kind||o.targetId!==targetId)continue;
-      entry.progress[index]=Math.min(o.quantity,entry.progress[index]+quantity);
-      if(entry.progress.every((n,i)=>n===q.objectives[i].quantity)){
-        if(q.turnInId)entry.status='ready';else complete(q,entry);
-      }
-    }
+    advanceEvent(kind,targetId,quantity);
   }else if(command.kind!=='refresh')return reject('unknown-command');
   // Evaluate automatic unlocks against the projected transaction balance.
   // The host must commit all returned effects and state together or discard both.
