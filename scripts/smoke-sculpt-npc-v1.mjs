@@ -114,10 +114,11 @@ try{
  const point=await run(`(()=>{
   const p=window.__sculptLabProbe(),rect=document.querySelector('#sculpt-canvas').getBoundingClientRect();
   const x=rect.left+p.cameraPan.x+4.5*28*p.zoom;
-  const y=rect.top+p.cameraPan.y+3.5*21*p.zoom;
-  return {x,y,hit:document.elementFromPoint(x,y)?.id,probe:p};
+  // The flat terrain has canonical height 2, not zero: project its top face.
+  const y=rect.top+p.cameraPan.y+(3.5*21-2*18)*p.zoom;
+  return {x,y,hit:document.elementFromPoint(x,y)?.id,cell:window.__sculptLabProbe({x,y}).probedCell,probe:p};
  })()`);
- if(point.hit!=='sculpt-canvas')throw Error('Native map click unavailable '+JSON.stringify(point));
+ if(point.hit!=='sculpt-canvas'||point.cell?.x!==4||point.cell?.y!==3)throw Error('Native map click unavailable '+JSON.stringify(point));
  for(const type of ['mouseMoved','mousePressed','mouseReleased']){
   await command('Input.dispatchMouseEvent',{type,x:point.x,y:point.y,button:'left',clickCount:1});
  }
@@ -227,6 +228,12 @@ try{
  if(await run('window.__sculptActorsProbe().actors[0].id')!==beforeDrag.actors[0].id)throw Error('Undo did not restore removed actor');
  // Tester must show the SAME authored dialogue near the navigation Spawn.
  await run("document.querySelector('#navigation-toggle').click()");
+ const proximity=await run(`(()=>{
+  const player=window.__sculptNavProbe().player,actor=window.__sculptActorsProbe().actors[0];
+  return {player,actor,distance:player&&actor?Math.hypot(player.x-actor.x,player.y-actor.y):null};
+ })()`);
+ console.log('Native PNJ proximity fixture:',JSON.stringify(proximity));
+ if(proximity.distance===null||proximity.distance>36)throw Error('Fixture outside close interaction range '+JSON.stringify(proximity));
  await until("document.querySelector('#npc-talk')?.hidden===false",'nearby PNJ talk button');
  const spoken=await run(`(()=>{
    document.querySelector('#npc-talk').click();
