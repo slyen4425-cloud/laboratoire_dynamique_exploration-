@@ -63,6 +63,8 @@ test('Dialogue trigger chooses only nearest valid authored NPC and respects rang
  ];
  assert.equal(nearestDialogNpcV1(actors,{x:37,y:20})?.id,'two');
  assert.equal(nearestDialogNpcV1(actors,{x:900,y:900}),null);
+ assert.equal(nearestDialogNpcV1(actors,{x:77,y:20}),null);
+ assert.equal(nearestDialogNpcV1(actors,{x:76,y:20})?.id,'two');
  assert.equal(nearestDialogNpcV1([actors[0]],{x:56,y:20})?.id,'one');
  assert.equal(nearestDialogNpcV1([actors[0]],{x:57,y:20}),null);
  assert.equal(nearestDialogNpcV1([actors[0]],{x:80,y:20},65)?.id,'one');
