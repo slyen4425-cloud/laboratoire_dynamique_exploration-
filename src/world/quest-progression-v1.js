@@ -36,6 +36,10 @@ function condition(raw,depth=0){
   }
   if(raw.kind==='questCompleted'||raw.kind==='gateOpened')
     return {kind:raw.kind,targetId:ref(raw.targetId)};
+  if(raw.kind==='eventOccurred'){
+    if(!eventKinds.includes(raw.eventKind))throw new Error('Unknown condition event');
+    return {kind:raw.kind,eventKind:raw.eventKind,targetId:ref(raw.targetId)};
+  }
   if(raw.kind==='hasItem')return {kind:raw.kind,targetId:ref(raw.targetId),quantity:count(raw.quantity)};
   throw new Error('Unknown condition');
 }
@@ -92,7 +96,7 @@ export function normalizeQuestProgressionV1(raw={}){
     function walk(c){
       if(!c)return;
       if(c.conditions)c.conditions.forEach(walk);
-      else if(c.kind!=='hasItem')visit(c.targetId);
+      else if(['questCompleted','gateOpened'].includes(c.kind))visit(c.targetId);
     }
     walk(nodes.get(id).requires);visiting.delete(id);done.add(id);
   }
@@ -100,11 +104,11 @@ export function normalizeQuestProgressionV1(raw={}){
   return {schema:QUEST_PROGRESSION_SCHEMA_V1,quests,gates};
 }
 export function newQuestProgressionStateV1(){
-  return {schema:QUEST_PROGRESSION_SCHEMA_V1,quests:[],openedGateIds:[],eventIds:[]};
+  return {schema:QUEST_PROGRESSION_SCHEMA_V1,quests:[],openedGateIds:[],eventIds:[],facts:[]};
 }
 // Strict validation avoids silently losing progress if a world is incompatible.
 export function readQuestProgressionStateV1(def,state){
-  if(state?.schema!==QUEST_PROGRESSION_SCHEMA_V1||![state.quests,state.openedGateIds,state.eventIds].every(Array.isArray))throw new Error('Invalid progression save');
+  if(state?.schema!==QUEST_PROGRESSION_SCHEMA_V1||![state.quests,state.openedGateIds,state.eventIds,state.facts].every(Array.isArray))throw new Error('Invalid progression save');
   const quests=list(state.quests).map(entry=>{
     const q=def.quests.find(x=>x.id===entry.id);
     if(!q||!['active','ready','completed'].includes(entry.status))throw new Error('Unknown quest state');
@@ -119,7 +123,16 @@ export function readQuestProgressionStateV1(def,state){
   const openedGateIds=list(state.openedGateIds).map(ref),eventIds=list(state.eventIds).map(ref);
   distinct(quests.map(x=>x.id));distinct(openedGateIds);distinct(eventIds);
   if(openedGateIds.some(id=>!def.gates.some(g=>g.id===id)))throw new Error('Unknown opened gate');
-  return {schema:QUEST_PROGRESSION_SCHEMA_V1,quests,openedGateIds,eventIds};
+  const facts=list(state.facts).map(f=>{
+    if(!eventKinds.includes(f.kind)||!tracksEvent(def,f.kind,ref(f.targetId)))throw new Error('Unknown progression fact');
+    return {kind:f.kind,targetId:f.targetId};
+  });
+  distinct(facts.map(f=>f.kind+':'+f.targetId));
+  return {schema:QUEST_PROGRESSION_SCHEMA_V1,quests,openedGateIds,eventIds,facts};
+}
+function tracksEvent(def,kind,targetId){
+  function matches(c){return Boolean(c&&(c.conditions?c.conditions.some(matches):c.kind==='eventOccurred'&&c.eventKind===kind&&c.targetId===targetId));}
+  return [...def.quests,...def.gates].some(x=>matches(x.requires));
 }
 function enough(inventory,id,quantity){
   const n=inventory?.quantityOf?.(id);
@@ -132,6 +145,7 @@ export function progressionConditionMetV1(c,state,inventory){
     case 'any':return c.conditions.some(x=>progressionConditionMetV1(x,state,inventory));
     case 'questCompleted':return state.quests.some(x=>x.id===c.targetId&&x.status==='completed');
     case 'gateOpened':return state.openedGateIds.includes(c.targetId);
+    case 'eventOccurred':return state.facts.some(f=>f.kind===c.eventKind&&f.targetId===c.targetId);
     case 'hasItem':return enough(inventory,c.targetId,c.quantity);
     default:throw new Error('Unknown condition');
   }
@@ -175,6 +189,7 @@ export function applyQuestProgressionV1(def,previous,command,inventory){
     state.openedGateIds.push(g.id);
   }else if(eventKinds.includes(command.kind)){
     const targetId=ref(command.targetId),quantity=count(command.quantity);
+    if(tracksEvent(def,command.kind,targetId)&&!state.facts.some(f=>f.kind===command.kind&&f.targetId===targetId))state.facts.push({kind:command.kind,targetId});
     for(const entry of state.quests){
       if(entry.status!=='active')continue;
       const q=def.quests.find(x=>x.id===entry.id);
