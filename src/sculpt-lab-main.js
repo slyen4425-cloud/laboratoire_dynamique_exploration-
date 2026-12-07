@@ -169,6 +169,9 @@ import {makePlayableZoneRoute,playableExteriorArea} from './builder/sculpt-playa
 import {encounterConfigNeedsExplicitInitialization} from './builder/preset-encounter-defaults.js';
 
 const $=id=>document.getElementById(id);
+// Listen before asynchronous world boot: the parent can send its presentation on iframe load.
+// Optional parent-supplied presentation. Standalone Lab retains its native skin.
+if($('npc-dialogue-overlay'))attachSculptGameWindowThemeV1(window);
 // One visible toolbar entry opens the EXISTING atelier accordion; no duplicate
 // controls or secondary settings state is stored outside the HTML details.
 const sculptSettingsPanel=$('sculpt-settings');
@@ -3737,8 +3740,7 @@ function navigationSpawn(){
 }
 let npcDialogueOpen=false,npcDialogueLines=[],npcDialogueIndex=0,npcDialogueMerchant=null,npcDialogueTrainer=null;
 let npcDialogueAnchor=null;
-// Optional parent-supplied presentation. Standalone Lab retains its native skin.
-if($('npc-dialogue-overlay'))attachSculptGameWindowThemeV1(window);
+
 // Every DOM widget follows the currently selected NPC via the EXISTING 2.5D
 // camera projection; it never receives a second actor coordinate authority.
 function placeNpcScreenUi(actor,element,{panel=false}={}){
