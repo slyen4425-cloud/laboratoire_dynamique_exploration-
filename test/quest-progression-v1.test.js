@@ -283,3 +283,54 @@ test('World Builder rejects dangling scenario targets instead of exporting a bro
  assert.equal(checked.valid,false);
  assert.ok(checked.errors.some(e=>e.startsWith('quest-progression-invalid:Unknown object')));
 });
+
+test('host transaction keeps failed saves invisible, prevents concurrent actions and verifies actual commit',async()=>{
+ const {createQuestProgressionTransactionV1}=await import('../src/play/quest-progression-transaction-v1.js');
+ const definition=normalize({quests:[{id:'q',name:'Une fleur',giverId:'npc',objectives:[{id:'o',kind:'collect',targetId:'asset:flower.blue',label:'Ramasser',quantity:1}]}],
+ pickups:[{areaId:'forest',placementId:'flower',objectDefinitionId:'flower.blue'}]});
+ const world={id:'world',areas:[{id:'forest',actors:[],objects:[{id:'flower',objectDefinitionId:'flower.blue',transform:{x:10,y:10},
+ overrides:{interaction:{enabled:true,action:'pickup',radius:30,once:true}}}]}]};
+ let state=apply(definition,fresh(),{id:'start',kind:'accept',questId:'q',actorId:'npc'}).state;
+ let revision='1',balance=0,mode='fail',release;
+ const readCommitted=()=>({sessionId:'save1',worldId:'world',revision,state,
+  navigation:{currentAreaId:'forest',x:10,y:10},inventory:inventory({'asset:flower.blue':balance})});
+ const tx=createQuestProgressionTransactionV1({world,definition,sessionId:'save1',readCommitted,
+  commit:async request=>{
+   assert.equal(request.expectedRevision,revision);
+   if(mode==='fail')return {committed:false,reason:'save-failed'};
+   if(mode==='false-ack')return {committed:true};
+   await new Promise(resolve=>{release=resolve;});
+   state=request.state;balance+=request.effects[0].items[0].quantity;revision='2';
+   return {committed:true};
+  }});
+ const cmd={placementId:'flower',eventId:'pick',now:100,sampleLevel:()=>0};
+ assert.equal((await tx.pickup(cmd)).reason,'save-failed');
+ assert.equal(tx.read().collectedPickups.length,0);assert.equal(balance,0);
+ mode='false-ack';assert.equal((await tx.pickup(cmd)).reason,'unconfirmed-commit');
+ assert.equal(tx.read().collectedPickups.length,0);
+ mode='ok';const pending=tx.pickup(cmd);
+ assert.equal((await tx.pickup(cmd)).reason,'pending');release();
+ assert.equal((await pending).ok,true);assert.equal(balance,1);
+ assert.equal(tx.read().quests[0].status,'completed');
+ assert.equal((await tx.pickup(cmd)).reason,'duplicate');assert.equal(balance,1);
+});
+test('journal hides unavailable quests and NPC offers reflect real inventory at turn-in',async()=>{
+ const {questJournalV1,questActorOffersV1}=await import('../src/world/quest-journal-v1.js');
+ const definition=normalize({quests:[
+ {id:'q',name:'Fleurs bleues',giverId:'npc',turnInId:'npc',objectives:[{id:'o',kind:'collect',targetId:'flower',label:'Ramasser les fleurs',quantity:2}],turnInItems:[{itemId:'flower',quantity:2}]},
+ {id:'next',name:'La montagne',giverId:'npc',requires:completed('q'),objectives:[{id:'o',kind:'visit',targetId:'mountain',label:'Explorer'}]}]});
+ let s=fresh();
+ assert.deepEqual(questJournalV1(definition,s),{current:[],completed:[]});
+ assert.deepEqual(questActorOffersV1(definition,s,'npc').map(x=>x.action),['accept']);
+ s=apply(definition,s,{id:'accept',kind:'accept',questId:'q',actorId:'npc'}).state;
+ s=apply(definition,s,{id:'one',kind:'collect',targetId:'flower'}).state;
+ assert.equal(questJournalV1(definition,s).current[0].currentObjective.current,1);
+ assert.equal(questActorOffersV1(definition,s,'npc')[0].action,'remind');
+ s=apply(definition,s,{id:'two',kind:'collect',targetId:'flower'}).state;
+ assert.equal(questActorOffersV1(definition,s,'npc',inventory({flower:1}))[0].canTurnIn,false);
+ assert.equal(questActorOffersV1(definition,s,'npc',inventory({flower:2}))[0].canTurnIn,true);
+ s=apply(definition,s,{id:'return',kind:'turnIn',questId:'q',actorId:'npc'},inventory({flower:2})).state;
+ assert.equal(questJournalV1(definition,s).completed.length,1);
+ assert.equal(questJournalV1(definition,s).current.length,0);
+ assert.equal(questActorOffersV1(definition,s,'npc')[0].questId,'next');
+});
