@@ -445,3 +445,52 @@ test('native quest client exposes only confirmed snapshots for the exact saved w
  const legacy=createQuestProgressionClientV1({world:normalizeWorldDocument({id:'old'}),sessionId:'old',worldFingerprint:'old'});
  assert.equal(legacy.enabled,false);assert.equal(legacy.portalAllowed('exit'),true);assert.equal(legacy.accept(snapshot),false);
 });
+
+test('confirmed quest offers support NPCs without dialogue, exact session availability and native obstacle proximity',async()=>{
+ const {normalizeWorldDocument}=await import('../src/world/world-document-model.js');
+ const {compileWorldQuestProgressionV1,worldProgressionPlacementRefV1:placed}=await import('../src/world/world-quest-progression-v1.js');
+ const {createQuestProgressionClientV1,QUEST_PROGRESSION_SNAPSHOT_SCHEMA_V1:schema}=await import('../src/play/quest-progression-client-v1.js');
+ const {questOfferAvailabilityV1}=await import('../src/world/quest-journal-v1.js');
+ const {nearestDialogNpcV1}=await import('../src/actors/map-actor-npc-settings-v1.js');
+ const {nearestSculptObjectInteractionV1,objectInteractionDescriptorV1}=await import('../src/play/sculpt-object-interaction-runtime-v1.js');
+ const giver=placed('actor','forest','giver'),target=placed('actor','forest','guide'),rock=placed('object','forest','rock');
+ const world=normalizeWorldDocument({id:'story',areas:[{id:'forest',width:1000,height:1000,
+  actors:[{id:'giver',actorDefinitionId:'npc.example',x:10,y:10,npc:{kind:'quest',name:'Jardinier'}},
+   {id:'guide',actorDefinitionId:'npc.example',x:60,y:10,npc:{kind:'dialogue',name:'Guide'}}],
+  objects:[{id:'rock',objectDefinitionId:'objectdef.rock.moss.wide_boulder.01',transform:{x:200,y:200}}]}],
+  questProgression:{quests:[{id:'q',name:'La mission',giverId:giver,turnInId:giver,
+   objectives:[{id:'o',kind:'talk',targetId:target,label:'Parler au guide'}],
+   requires:item('key'),turnInItems:[{itemId:'key',quantity:1}]}],
+   gates:[{id:'gate',targetKind:'object',targetId:rock,trigger:'interaction',requires:item('key'),consume:[{itemId:'key',quantity:1}],blockedMessage:'Il manque la clé.'}]}});
+ const definition=compileWorldQuestProgressionV1(world),client=createQuestProgressionClientV1({world,sessionId:'a',worldFingerprint:'finger'});
+ const base={schema,sessionId:'a',worldId:'story',worldFingerprint:'finger',now:100};
+ const stock=inventory({key:1}),empty=inventory({});
+ let state=fresh();
+ const accept=(revision,inv)=>client.accept({...base,revision,state,availability:questOfferAvailabilityV1(definition,state,inv)});
+ assert.equal(accept(0,empty),true);assert.deepEqual(client.actorOffers('forest','giver'),[]);
+ assert.equal(client.accept({...base,revision:0,state,availability:{availableQuestIds:['q'],turnInReadyQuestIds:[]}}),false);
+ assert.equal(accept(1,stock),true);
+ assert.equal(client.actorOffers('forest','giver')[0].action,'accept');
+ const npc={id:'giver',x:10,y:10,npc:{kind:'quest',name:'Jardinier',dialogue:''}};
+ assert.equal(nearestDialogNpcV1([npc],{x:10,y:10}),null);
+ assert.equal(nearestDialogNpcV1([npc],{x:10,y:10},undefined,undefined,undefined,a=>client.actorOffers('forest',a.id).length>0),npc);
+ assert.equal(nearestDialogNpcV1([npc],{x:200,y:200},undefined,undefined,undefined,()=>true),null);
+ state=apply(definition,state,{id:'accept',kind:'accept',questId:'q',actorId:giver},stock).state;
+ assert.equal(accept(2,stock),true);assert.equal(client.needsTalk('forest','guide'),true);
+ assert.equal(client.needsTalk('other','guide'),false);
+ state=apply(definition,state,{id:'talk',kind:'talk',targetId:target}).state;
+ assert.equal(accept(3,empty),true);assert.equal(client.needsTalk('forest','guide'),false);
+ assert.equal(client.actorOffers('forest','giver')[0].canTurnIn,false);
+ assert.equal(accept(4,stock),true);assert.equal(client.actorOffers('forest','giver')[0].canTurnIn,true);
+ const object=world.areas[0].objects[0],gateFor=o=>client.objectGate('forest',o.id);
+ assert.equal(objectInteractionDescriptorV1(object,gateFor(object)).action,'openGate');
+ assert.equal(nearestSculptObjectInteractionV1([object],{x:200,y:200},{areaId:'forest',sampleLevel:()=>0}),null);
+ assert.equal(nearestSculptObjectInteractionV1([object],{x:250,y:200},{areaId:'forest',sampleLevel:()=>0,gateFor}),object);
+ assert.equal(nearestSculptObjectInteractionV1([object],{x:500,y:200},{areaId:'forest',sampleLevel:()=>0,gateFor}),null);
+ const proposal=apply(definition,state,{id:'unlock',kind:'openGate',gateId:'gate',targetKind:'object',targetId:rock},stock);
+ assert.equal(proposal.accepted,true);assert.equal(client.projectArea('forest').objects.length,1);
+ state=proposal.state;assert.equal(accept(5,empty),true);
+ assert.equal(client.hasEvent('unlock'),true);assert.equal(client.objectGate('forest','rock'),null);
+ assert.equal(client.projectArea('forest').objects.length,0);
+ assert.equal(client.accept({...base,revision:6,state,availability:{availableQuestIds:['missing'],turnInReadyQuestIds:[]}}),false);
+});
