@@ -10,13 +10,16 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
  let worldId=null,choices=null,busy=false;
  const feedback=message=>{el('status').textContent=message;};
  function refreshTargets(){
+  if(!choices)return;
   const kind=el('kind').value,collect=kind==='collect';
   fill(el('target'),quickQuestTargetsV1(choices,kind),'Choisir un objectif');
-  el('quantity-row').hidden=!collect;
+  el('quantity-row').hidden=!collect;el('quantity').disabled=!collect;
   el('consume-row').hidden=!collect||!el('return').checked;
   el('submit').disabled=busy||!choices.npcs.length||!quickQuestTargetsV1(choices,kind).length;
  }
  function refresh(){
+  if(!root.open)return;
+  try{
   const world=readWorld();
   if(worldId!==world.id){worldId=world.id;el('form').reset();feedback('');}
   choices=quickQuestChoicesV1(world,catalog);
@@ -32,7 +35,9 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
   }
   el('empty').hidden=choices.quests.length>0;
   if(!choices.npcs.length)feedback('Place d’abord un PNJ sur une carte.');
+  }catch(error){choices=null;el('submit').disabled=true;feedback('Configuration indisponible : '+error.message);}
  }
+ root.addEventListener('toggle',refresh);
  el('kind').addEventListener('change',refreshTargets);
  el('return').addEventListener('change',refreshTargets);
  el('form').addEventListener('submit',async event=>{
@@ -47,7 +52,10 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
    const next=appendQuickQuestV1(readWorld(),input,{catalog});
    const ok=await apply(()=>next,'Quête créée et sauvegardée.');
    if(ok){el('form').reset();feedback('Quête enregistrée.');}
-   else feedback('Enregistrement non confirmé. Vérifie la liste et exporte ton monde si nécessaire.');
+   else{
+    if(readWorld()===next)el('form').reset();
+    feedback('Enregistrement non confirmé. Vérifie la liste et exporte ton monde si nécessaire.');
+   }
   }catch(error){feedback(error.message);}
   finally{busy=false;refresh();}
  });
