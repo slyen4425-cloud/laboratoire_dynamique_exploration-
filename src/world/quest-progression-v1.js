@@ -2,10 +2,11 @@
 // The Adventure host must commit returned state and item effects atomically.
 export const QUEST_PROGRESSION_SCHEMA_V1='gensrpg.quest-progression.v1';
 const ID=/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,129}$/;
+const QUALIFIED=/^placed:(object|actor):[0-9]{1,3}:[A-Za-z0-9_.:-]{3,261}$/;
 const eventKinds=['talk','collect','deliver','victory','capture','visit','interact','destroy'];
 const targetKinds=['object','actor','portal'];
 function ref(value){
-  if(typeof value!=='string'||!ID.test(value))throw new TypeError('Invalid reference');
+  if(typeof value!=='string'||!(ID.test(value)||QUALIFIED.test(value)))throw new TypeError('Invalid reference');
   return value;
 }
 function label(value){
