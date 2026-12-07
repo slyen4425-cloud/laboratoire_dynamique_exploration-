@@ -170,3 +170,44 @@ test('native WorldDocument retains pickup settings and scenario rules without du
  assert.equal(Object.hasOwn(normalizeWorldDocument({id:'old'}),'questProgression'),false);
  assert.throws(()=>normalizeWorldDocument({...raw,questProgression:{pickups:[]}}),/placements/);
 });
+
+test('pickup editor uses existing placement commit and restores each placement independently',async()=>{
+ const {createSculptObjectInteractionControlsV1}=await import('../src/ui/sculpt-object-interaction-controls-v1.js');
+ class Field{
+  constructor(){this.value='';this.checked=false;this.hidden=false;this.listeners={};this.children=[];}
+  addEventListener(type,fn){this.listeners[type]=fn;}
+  replaceChildren(...children){this.children=children;}
+  fire(type){this.listeners[type]?.();}
+ }
+ const fields=new Map();
+ const get=id=>{if(!fields.has(id))fields.set(id,new Field());return fields.get(id);};
+ const el=k=>get('object-interaction-'+k);
+ let current={id:'a',overrides:{}},scope='forest',commits=0,catalogRequests=0;
+ const priorOption=globalThis.Option;
+ globalThis.Option=class{constructor(label,value){this.label=label;this.value=value;}};
+ try{
+  const controls=createSculptObjectInteractionControlsV1({get,selected:()=>current,scope:()=>scope,
+   commit:interaction=>{commits++;current.overrides.interaction=interaction;},choices:()=>[],requestCatalog:()=>{catalogRequests++;}});
+  controls.sync(current);
+  el('enabled').checked=true;el('enabled').fire('change');
+  el('action').value='pickup';el('action').fire('change');
+  assert.equal(el('label').value,'Ramasser');
+  assert.equal(el('pickup').hidden,false);assert.equal(el('rewards').hidden,true);
+  assert.equal(el('once-row').hidden,true);assert.equal(el('delay-row').hidden,true);
+  el('respawn').value='delay';el('respawn').fire('change');
+  assert.equal(el('delay-row').hidden,false);
+  el('pickup-quantity').value='3';el('delay').value='90';el('save').fire('click');
+  assert.equal(commits,1);assert.equal(current.overrides.interaction.quantity,3);
+  assert.equal(current.overrides.interaction.delaySeconds,90);
+  assert.equal(current.overrides.interaction.once,false);assert.equal(catalogRequests,0);
+  const a=current;current={id:'a',overrides:{}};scope='mountain';controls.sync(current);
+  assert.equal(el('action').value,'message');assert.equal(el('pickup').hidden,true);
+  current=a;scope='forest';controls.sync(current);
+  assert.equal(el('action').value,'pickup');assert.equal(el('delay').value,'90');
+  el('respawn').value='never';el('respawn').fire('change');el('save').fire('click');
+  assert.equal(current.overrides.interaction.once,true);
+  assert.equal(Object.hasOwn(current.overrides.interaction,'delaySeconds'),false);
+  el('pickup-quantity').value='0';el('save').fire('click');
+  assert.equal(commits,2);assert.match(el('status').textContent,/invalide/);
+ }finally{if(priorOption===undefined)delete globalThis.Option;else globalThis.Option=priorOption;}
+});
