@@ -36,3 +36,16 @@ test('NPC UI reuses existing camera, dialogue state, and close/duel buttons',()=
  for(const id of ['npc-dialogue-next','npc-dialogue-close','npc-dialogue-trade'])
   assert.ok(html.includes('id="'+id+'"'));
 });
+
+ test('nearby NPC actions and dialogue choose a non-overlapping side on landscape',()=>{
+ const avoidActor={halfWidth:40,above:100,below:10};
+ for(const projected of [{x:220,y:190},{x:65,y:85},{x:485,y:195}]){
+  const x=camera.canvasRect.left+camera.pan.x+projected.x*camera.zoom;
+  const y=camera.canvasRect.top+camera.pan.y+projected.y*camera.zoom;
+  for(const [boxWidth,boxHeight] of [[145,42],[380,190]]){
+   const p=sculptNpcScreenUiPositionV1({...camera,projected,boxWidth,boxHeight,avoidActor});
+   assert.ok(p.left>=8&&p.left+p.width<=924&&p.top>=8&&p.top+p.height<=422);
+   assert.ok(p.left>=x+40||p.left+p.width<=x-40||p.top>=y+10||p.top+p.height<=y-100,'control must not overlap sprite when space exists');
+  }
+ }
+});
