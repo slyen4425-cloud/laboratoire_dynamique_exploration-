@@ -1747,11 +1747,18 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
   <small>Réglage de cet objet placé uniquement.</small>
   <label><input id="object-interaction-enabled" type="checkbox"> Objet activable</label>
   <div id="object-interaction-fields" hidden>
-   <label>Action <select id="object-interaction-action"><option value="message">Examiner / message</option><option value="reward">Fouiller / récompense</option><option value="rest">Repos / soin complet de l’équipe + réanimation</option></select></label>
+   <label>Action <select id="object-interaction-action"><option value="message">Examiner / message</option><option value="reward">Fouiller / récompense</option><option value="rest">Repos / soin complet de l’équipe + réanimation</option><option value="pickup">Récupérer cet objet</option></select></label>
    <label>Texte du bouton <input id="object-interaction-label" maxlength="60" value="Fouiller"></label>
    <label>Notification <textarea id="object-interaction-message" maxlength="500" rows="2">Tu as fouillé cet objet.</textarea></label>
    <label>Distance (px) <input id="object-interaction-radius" type="number" min="16" max="240" step="1" value="70"></label>
-   <label><input id="object-interaction-once" type="checkbox" checked> Une fois par partie</label>
+   <label id="object-interaction-once-row"><input id="object-interaction-once" type="checkbox" checked> Une fois par partie</label>
+   <div id="object-interaction-pickup" hidden>
+    <small>Le modèle de cet objet fournit automatiquement sa référence et son visuel d’inventaire.</small>
+    <label>Quantité récupérée <input id="object-interaction-pickup-quantity" type="number" min="1" max="999" step="1" value="1"></label>
+    <label>Réapparition <select id="object-interaction-respawn"><option value="never">Jamais</option><option value="delay">Après un délai</option><option value="areaChange">Après avoir quitté la zone</option></select></label>
+    <label id="object-interaction-delay-row" hidden>Délai (secondes) <input id="object-interaction-delay" type="number" min="1" max="999999" step="1" value="60"></label>
+    <small>Configuration enregistrable. Récupération en jeu inactive avant le raccord à l’inventaire officiel.</small>
+   </div>
    <div id="object-interaction-rewards" hidden>
     <label>Or / monnaie <input id="object-interaction-currency" type="number" min="0" max="999999" step="1" value="0"></label>
     <div id="object-interaction-items"></div>
