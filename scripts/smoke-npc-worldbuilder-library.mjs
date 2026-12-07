@@ -135,7 +135,7 @@ try{
  const point=await evalJs(`(()=>{
   document.querySelector('#sculpt-canvas').scrollIntoView({block:'center',behavior:'instant'});
   const p=window.__sculptLabProbe(),rect=document.querySelector('#sculpt-canvas').getBoundingClientRect();
-  const x=rect.left+p.cameraPan.x+3.5*28*p.zoom;
+  const x=rect.left+p.cameraPan.x+4.5*28*p.zoom;
   const y=rect.top+p.cameraPan.y+3.5*21*p.zoom;
   return {x,y,hit:document.elementFromPoint(x,y)?.id};
  })()`);
