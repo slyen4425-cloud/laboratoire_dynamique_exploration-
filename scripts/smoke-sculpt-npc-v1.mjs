@@ -110,10 +110,10 @@ try{
  })()`);
  if(setup.selection!=='exploration:npc:generic-v1'||!setup.probe.active)
   throw Error('NPC palette not available '+JSON.stringify(setup));
- // Place at the actual standalone navigation Spawn (3,3) on a flat map.
+ // Place one tile east of the actual standalone navigation Spawn (3,3), not on the spawn collision footprint.
  const point=await run(`(()=>{
   const p=window.__sculptLabProbe(),rect=document.querySelector('#sculpt-canvas').getBoundingClientRect();
-  const x=rect.left+p.cameraPan.x+3.5*28*p.zoom;
+  const x=rect.left+p.cameraPan.x+4.5*28*p.zoom;
   const y=rect.top+p.cameraPan.y+3.5*21*p.zoom;
   return {x,y,hit:document.elementFromPoint(x,y)?.id,probe:p};
  })()`);
