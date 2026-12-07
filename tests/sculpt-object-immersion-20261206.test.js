@@ -37,7 +37,12 @@ test('offset is vertical under rotation and mirroring',()=>{
 });
 test('surface painter splits sprite into exposed and submerged clips',()=>{
  let depth=0,draws=0,clips=0;
- const ctx={globalAlpha:1,save(){depth++;},restore(){depth--;},scale(){},rotate(){},beginPath(){},rect(){},clip(){clips++;},drawImage(){draws++;},ellipse(){},fill(){},stroke(){}};
+ const curves=[];
+ const ctx={globalAlpha:1,save(){depth++;},restore(){depth--;},scale(){},rotate(){},beginPath(){},rect(){},moveTo(){},lineTo(){},bezierCurveTo(...points){curves.push(points);},closePath(){},clip(){clips++;},drawImage(){draws++;},ellipse(){},fill(){},stroke(){}};
  drawImmersedWorldObjectV1(ctx,{image:{},rect:{x:-20,y:-60,width:40,height:60},settings:normalizeWorldObjectImmersionV1({depthPct:30,tintPct:0}),material:{waterColor:'#39aee5',highlightColor:'#d7f8ff'}});
  assert.equal(depth,0);assert.equal(draws,2);assert.equal(clips,2);
+ assert.equal(curves.length,4);
+ assert.deepEqual(curves.slice(0,2),curves.slice(2));
+ assert.ok(curves[0][5]>curves[0][1],'rounded center below the straight endpoints');
+ assert.equal(curves[0][5],curves[1][1]);
 });
