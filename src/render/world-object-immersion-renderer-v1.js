@@ -57,7 +57,7 @@ function surfaceSpace(ctx,angle,flipX){
  if(flipX)ctx.scale(-1,1);
  ctx.rotate(-angle);
 }
-function surfaceClip(ctx,rect,angle,flipX,below){
+function surfaceClip(ctx,rect,angle,flipX,below,rounded=true){
  ctx.save();surfaceSpace(ctx,angle,flipX);
  const r=Math.hypot(rect.width,rect.height)*3+20;
  const y=(rect.y+rect.height)*Math.cos(angle);
@@ -66,7 +66,7 @@ function surfaceClip(ctx,rect,angle,flipX,below){
  // transform unchanged. Smooth tangents at each end avoid visible corners.
  const span=Math.max(1,(Math.abs(Math.cos(angle))*rect.width+
    Math.abs(Math.sin(angle))*rect.height)*.5);
- const bow=Math.min(7,span*.16,rect.height*.07);
+ const bow=rounded?Math.min(7,span*.16,rect.height*.07):0;
  const edge=below?y+r:y-r;
  ctx.beginPath();
  ctx.moveTo(-r,y);ctx.lineTo(-span,y);
@@ -122,8 +122,18 @@ export function drawImmersedWorldObjectV1(ctx,{image,asset,rect,settings,materia
    else drawWorldObjectSprite(layer,image,asset,shifted,time);
    layer.restore();
   }
+  // The curved exposed strip extends below the historical contact plane.
+  // Keep that strip inside the native water mask as well, so it cannot
+  // leak onto dry land when an immersed object touches a bank.
+  if(waterMask){
+   layer.save();
+   surfaceClip(layer,rect,angle,flipX,true,false);
+   surfaceClip(layer,rect,angle,flipX,false);
+   drawWorldObjectSprite(layer,image,asset,shifted,time);
+   layer.restore();
+  }
  });
- ctx.save();surfaceClip(ctx,rect,angle,flipX,false);
+ ctx.save();surfaceClip(ctx,rect,angle,flipX,false,!waterMask);
  drawWorldObjectSprite(ctx,image,asset,shifted,time);ctx.restore();
  if(!foregroundOnly&&(settings.ripplePct||settings.foamPct))paintMaskedWater(ctx,waterMask,rect,layer=>waterContact(layer,rect,settings,material,time,angle,flipX,true));
 }
