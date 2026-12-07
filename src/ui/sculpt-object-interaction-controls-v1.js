@@ -23,7 +23,11 @@ export function createSculptObjectInteractionControlsV1({get,selected,commit,cho
   el('fields').hidden=!el('enabled').checked;
   const reward=el('action').value==='reward';el('rewards').hidden=!reward;
   const rest=el('action').value==='rest';
-  el('once').disabled=reward||rest;if(reward)el('once').checked=true;else if(rest)el('once').checked=false;
+  const pickup=el('action').value==='pickup';
+  el('pickup').hidden=!pickup;
+  el('delay-row').hidden=!pickup||el('respawn').value!=='delay';
+  el('once-row').hidden=pickup;
+  el('once').disabled=reward||rest||pickup;if(reward)el('once').checked=true;else if(rest)el('once').checked=false;else if(pickup)el('once').checked=el('respawn').value==='never';
  }
  function sync(object){
   details.hidden=!object;
@@ -34,13 +38,19 @@ export function createSculptObjectInteractionControlsV1({get,selected,commit,cho
   el('enabled').checked=!!next;el('action').value=next?.action??'message';
   el('label').value=next?.label??'Fouiller';el('message').value=next?.message??'Tu as fouillé cet objet.';
   el('radius').value=String(next?.radius??70);el('once').checked=next?.once??true;
+  el('pickup-quantity').value=String(next?.quantity??1);
+  el('respawn').value=next?.respawn??'never';el('delay').value=String(next?.delaySeconds??60);
   el('currency').value=String(next?.currency??0);items=(next?.items??[]).map(x=>({...x}));
   el('summary').textContent=next?next.label:'Inactive';status('');visibility();refreshItems();
  }
  el('enabled').addEventListener('change',visibility);
+ el('respawn').addEventListener('change',visibility);
  el('action').addEventListener('change',()=>{
   const rest=el('action').value==='rest';
   if(rest){el('label').value='Se reposer';el('message').value='Ton équipe a récupéré tous ses PV, y compris les créatures KO.';}
+  if(el('action').value==='pickup'){
+   el('label').value='Ramasser';el('message').value='Objet récupéré.';
+  }
   visibility();if(el('action').value==='reward')requestCatalog();
  });
  el('catalog').addEventListener('click',requestCatalog);
@@ -54,7 +64,8 @@ export function createSculptObjectInteractionControlsV1({get,selected,commit,cho
  el('save').addEventListener('click',()=>{
   if(!owner||selected()?.id!==owner.id||owner.scope!==scope())return status('Sélection modifiée : recommence le réglage.');
   try{
-   const interaction=normalizeWorldObjectInteractionV1(el('enabled').checked?{enabled:true,action:el('action').value,label:el('label').value,message:el('message').value,radius:Number(el('radius').value),once:el('once').checked,currency:Number(el('currency').value),items}:null);
+   const interaction=normalizeWorldObjectInteractionV1(el('enabled').checked?{enabled:true,action:el('action').value,label:el('label').value,message:el('message').value,radius:Number(el('radius').value),once:el('once').checked,currency:Number(el('currency').value),items,
+    ...(el('action').value==='pickup'?{quantity:Number(el('pickup-quantity').value),respawn:el('respawn').value,delaySeconds:Number(el('delay').value)}:{})}:null);
    commit(interaction);
    if(JSON.stringify(selected()?.overrides?.interaction??null)!==JSON.stringify(interaction))return status('Modification refusée par le moteur.');
    status('Interaction enregistrée sur cet objet. Annuler disponible.');
