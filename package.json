@@ -9,6 +9,7 @@
     "build:water": "node scripts/build-living-water-atlases.mjs",
     "pretest": "npm run build:water && npm run build:road-borders",
     "build:road-borders": "python3 scripts/import-road-borders-v1.py --install && npm run build:city-assets",
-    "build:city-assets": "python3 scripts/import-city-assets-20261130.py"
+    "build:city-assets": "python3 scripts/import-city-assets-20261130.py && npm run build:aquatic-assets",
+    "build:aquatic-assets": "python3 scripts/import-aquatic-assets-20261207.py"
   }
 }

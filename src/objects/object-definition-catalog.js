@@ -1,3 +1,4 @@
+import {aquaticObjectDefinitions} from '../assets/aquatic-object-pack-v1.js';
 import {
   resolveObjectLibraryFolder
 } from './object-library-taxonomy.js?rev=collision-boundary-worldobject-obstacles-v1';
@@ -63,7 +64,7 @@ function libraryMetadataForDefinition(definition) {
 // art do not occupy a ground footprint. Personal definitions keep their
 // explicit collision choice; structural traversal keeps its own contract.
 const PASSABLE_NATIVE_DECOR_FOLDERS_V1=new Set([
-  'vegetation/bushes','vegetation/flowers-grass','decor/city/curbs'
+  'vegetation/bushes','vegetation/flowers-grass','decor/city/curbs','vegetation/aquatic'
 ]);
 const PASSABLE_NATIVE_DECOR_IDS_V1=new Set([
   'objectdef.decor.city.buisson_blanc.01',
@@ -105,6 +106,7 @@ function normalizeDefinition(definition) {
 // No independent rail obstacle/alpha collider: one authored WorldObject truth.
 // Preserve full length, variant rotation, scale and historical bridge styles.
 const DEFINITIONS = frozen([
+  ...aquaticObjectDefinitions(OBJECT_DEFINITION_SCHEMA_VERSION),
   { schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION, ...{"id":"objectdef.building.city.boutique_dresseurs.face.01","label":"Boutique de dresseurs · Face","kind":"building","library":{"categoryId":"buildings","folderId":"buildings/city/services","provenance":"native"},"visual":{"assetId":"object.building.city.boutique_dresseurs.face.01"},"baseSize":{"width":310,"height":310},"footprint":{"enabled":false},"doorAnchors":[]} },
   { schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION, ...{"id":"objectdef.building.city.boutique_dresseurs.profil.01","label":"Boutique de dresseurs · Côté","kind":"building","library":{"categoryId":"buildings","folderId":"buildings/city/services","provenance":"native"},"visual":{"assetId":"object.building.city.boutique_dresseurs.profil.01"},"baseSize":{"width":310,"height":310},"footprint":{"enabled":false},"doorAnchors":[]} },
   { schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION, ...{"id":"objectdef.building.city.boutique_dresseurs.trois_quarts.01","label":"Boutique de dresseurs · Trois quarts","kind":"building","library":{"categoryId":"buildings","folderId":"buildings/city/services","provenance":"native"},"visual":{"assetId":"object.building.city.boutique_dresseurs.trois_quarts.01"},"baseSize":{"width":310,"height":310},"footprint":{"enabled":false},"doorAnchors":[]} },

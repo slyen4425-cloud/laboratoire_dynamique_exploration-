@@ -1,3 +1,4 @@
+import {AQUATIC_PACK,aquaticObjectIdentity,aquaticObjectPath} from '../src/assets/aquatic-object-pack-v1.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { access, readFile } from 'node:fs/promises';
@@ -145,7 +146,8 @@ test('building manifest and semantic asset adapter stay in sync', async () => {
   assert.equal(winter.files.length, 30);
   const city = JSON.parse(await readFile(new URL('../scripts/city-assets-20261130.json', import.meta.url), 'utf8'));
   const cityBuildings = city.files.filter(item=>item.kind==='building-visual').map(item=>({assetId:item.assetId,path:item.dest}));
-  const allEntries = [...manifest.files, ...winter.files, ...cityBuildings];
+  const aquaticBuildings=AQUATIC_PACK.files.filter(item=>item.kind==='building').map(item=>({assetId:aquaticObjectIdentity(item),path:aquaticObjectPath(item)}));
+  const allEntries = [...manifest.files, ...winter.files, ...cityBuildings, ...aquaticBuildings];
   const manifestIds = new Set(allEntries.map((entry) => entry.assetId));
   const manifestPaths = new Set(allEntries.map((entry) => entry.path));
   assert.equal(manifestIds.size, allEntries.length, 'duplicate building visual asset ID');

@@ -10,6 +10,13 @@ const CATEGORIES = Object.freeze([
 ]);
 
 const FOLDERS = Object.freeze([
+  Object.freeze({"id":"rocks/aquatic","categoryId":"rocks","label":"Rochers aquatiques","defaultKind":"rock"}),
+  Object.freeze({"id":"vegetation/aquatic","categoryId":"vegetation","label":"Végétation aquatique","defaultKind":"decor"}),
+  Object.freeze({"id":"decor/water/wood","categoryId":"decor","label":"Bois et racines","defaultKind":"decor"}),
+  Object.freeze({"id":"buildings/aquatic","categoryId":"buildings","label":"Bâtiments sur pilotis","defaultKind":"building"}),
+  Object.freeze({"id":"decor/water/ruins","categoryId":"decor","label":"Ruines aquatiques","defaultKind":"decor"}),
+  Object.freeze({"id":"decor/water/navigation","categoryId":"decor","label":"Navigation (décors)","defaultKind":"decor"}),
+  Object.freeze({"id":"decor/water/piers","categoryId":"decor","label":"Pontons (décors)","defaultKind":"decor"}),
   Object.freeze({"id":"buildings/city/residential","categoryId":"buildings","label":"Ville · Résidentiel","defaultKind":"building"}),
   Object.freeze({"id":"buildings/city/services","categoryId":"buildings","label":"Ville · Commerces et services","defaultKind":"building"}),
   Object.freeze({"id":"vegetation/city","categoryId":"vegetation","label":"Ville · Végétation","defaultKind":"decor"}),
@@ -86,7 +93,7 @@ export function defaultObjectCollisionRoleForFolder(folderId){
   if(!folder)return 'passable';
   if(['building','tree','rock'].includes(folder.defaultKind))return 'obstacle';
   if(folder.defaultKind!=='decor')return 'passable';
-  return ['vegetation/bushes','vegetation/flowers-grass','vegetation/city','decor/city/curbs','decor/water'].includes(folder.id)
+  return ['vegetation/bushes','vegetation/flowers-grass','vegetation/city','decor/city/curbs','decor/water','vegetation/aquatic'].includes(folder.id)
     ?'passable':'obstacle';
 }
 
@@ -129,6 +136,13 @@ export function createCustomObjectLibraryFolder({
 // stored in older worlds/records remain unchanged. These are presentation
 // paths, never placement kinds or new asset identities.
 const displayFolders=Object.freeze({
+ "rocks/aquatic":["Rochers","Aquatiques","Rochers aquatiques"],
+ "vegetation/aquatic":["Végétation","Aquatiques","Végétation aquatique"],
+ "decor/water/wood":["Décorations","Aquatiques","Bois et racines"],
+ "buildings/aquatic":["Bâtiments","Aquatiques","Bâtiments sur pilotis"],
+ "decor/water/ruins":["Décorations","Aquatiques","Ruines aquatiques"],
+ "decor/water/navigation":["Décorations","Aquatiques","Navigation (décors)"],
+ "decor/water/piers":["Décorations","Aquatiques","Pontons (décors)"],
  "buildings/city/residential":["Bâtiments","Ville","Résidentiel"],
  "buildings/city/services":["Bâtiments","Ville","Commerces et services"],
  "vegetation/city":["Végétation","Ville","Végétation"],
