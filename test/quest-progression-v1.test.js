@@ -524,3 +524,13 @@ test('host command adapter refuses forged victory, wrong area and distant PNJ or
  assert.equal(proposeWorldQuestCommandV1({...near,sampleLevel:x=>x>200?1:0}).reason,'too-far');
  assert.equal(initial.openedGateIds.length,0);
 });
+
+test('confirmed area change advances visit exactly once and unlocks the following gate',()=>{
+ const d=normalize({quests:[{id:'q',name:'Explorer',giverId:'npc',objectives:[{id:'o',kind:'visit',targetId:'mountain',label:'Rejoindre la montagne'}]}],
+  gates:[{id:'g',targetKind:'portal',targetId:'exit',trigger:'automatic',requires:completed('q')}]});
+ let s=apply(d,fresh(),{id:'accept',kind:'accept',questId:'q',actorId:'npc'}).state;
+ const event={id:'arrival',kind:'areaChanged',fromAreaId:'forest',toAreaId:'mountain'};
+ s=apply(d,s,event).state;
+ assert.equal(s.quests[0].status,'completed');assert.deepEqual(s.openedGateIds,['g']);
+ assert.equal(apply(d,s,event).accepted,false);
+});
