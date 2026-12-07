@@ -1,3 +1,6 @@
+# 2026-12-07 — Bibliothèque aquatique (NON GREEN)
+- START 6e69fe89d8a3e643f5460304b1ea9011765ac298, branche work/exploration-aquatic-library-20261207. Archive auteur exacte 4fd82217edfbfc345f95c46df040129982041b5d : 50 PNG RGBA, sept familles. Matérialisation byte-identique, identités dérivées des chemins, catalogue WorldObject natif, ZIP exclu de Pages. Dimensions et chemins testés. Aucun changement de moteur, collision existante, Z ou sauvegarde ; végétation passable et pontons/navigation décoratifs. Tailles initiales proposées et réglables. CI/Pages et recette PC/mobile requises avant GREEN ; raccord PWA distinct après certification.
+
 # 2026-12-06 — Arts des dix champions et référence marchands (NON GREEN)
 - START 4834af66209a84a3eb3567c631c4696bfa7fdefd, branche work/exploration-champion-arts-20261206. Deux dépôts auteur confirmés : ZIP champions 0018c25b et planche marchands 14d77ccb. Dix PNG natifs validés ; récupération de 8 lignes Air depuis la planche originale + marge transparente. Références documentaires sans duplication.
 - Raccord bibliothèque PNJ, catégorie Champions vers le champ portrait indépendant, conservation des sprites de carte, des rôles et du contrat d'arène. Tests catalogue/PNG/filtre/liaison portrait. CI et publication SHA exact à confirmer ; aucun autre dépôt modifié. Runs main 47687154398 et 47687154363 laissés intacts.

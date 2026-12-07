@@ -140,6 +140,9 @@ jobs:
           node site/scripts/prune-pages-duplicate-previews.mjs site
           # Author ZIPs remain in the source repository; only decoded official
           # hero frames are part of the browser runtime and Pages budget.
+          # Aquatic source archive is retained in Git, not shipped to browsers.
+          rm -f site/Genesis_Aquatiques_HD_50_assets_corriges.zip
+          test -s site/assets/exploration/objects/aquatic/01_rochers/rocher_01.png
           # The author archive remains in source Git; Pages keeps only five tiny WebPs.
           find site -maxdepth 1 -type f -name 'GENSRPG_Exploration_5_textures_2026-11-22.zip' -delete
           find site -maxdepth 1 -type f \( -name 'Genesis_Ville_95_Alpha_Verifie_PNG.zip' -o -name 'Genesis_Textures_Bordures_Validees.zip' \) -delete

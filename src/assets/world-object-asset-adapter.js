@@ -1,4 +1,6 @@
+import {aquaticObjectAssets} from './aquatic-object-pack-v1.js';
 const WORLD_OBJECT_ASSETS = Object.freeze({
+  ...aquaticObjectAssets(),
   "object.building.city.boutique_dresseurs.face.01": Object.freeze({"id":"object.building.city.boutique_dresseurs.face.01","kind":"building-visual","path":"./assets/exploration/objects/city/batiments_speciaux/boutique_dresseurs.face.png","render":{"rotationOffsetDeg":0,"widthScale":1,"heightScale":1}}),
   "object.building.city.boutique_dresseurs.profil.01": Object.freeze({"id":"object.building.city.boutique_dresseurs.profil.01","kind":"building-visual","path":"./assets/exploration/objects/city/batiments_speciaux/boutique_dresseurs.profil.png","render":{"rotationOffsetDeg":0,"widthScale":1,"heightScale":1}}),
   "object.building.city.boutique_dresseurs.trois_quarts.01": Object.freeze({"id":"object.building.city.boutique_dresseurs.trois_quarts.01","kind":"building-visual","path":"./assets/exploration/objects/city/batiments_speciaux/boutique_dresseurs.trois_quarts.png","render":{"rotationOffsetDeg":0,"widthScale":1,"heightScale":1}}),
