@@ -7,7 +7,39 @@ import {loadOfficialHeroCatalogV1} from './official-hero-presets-v1.js';
 import {loadOfficialAnimalCatalogV1,loadOfficialAnimalFramesV1} from './official-animal-presets-v1.js';
 import {createUserHeroStoreV1} from '../storage/user-hero-store-v1.js';
 
-const KINDS=Object.freeze(['creature','hero','personalHero','animal','npc']);
+const KINDS=Object.freeze(['creature','hero','personalHero','animal','merchant','champion','npc']);
+const CHAMPION_ROOT='assets/exploration/actors/champions/';
+export function projectNpcChampionArtsV1(raw,resolveUrl){
+ if(raw?.schema!=='exploration-official-champion-arts-v1'||raw.version!==1||!Array.isArray(raw.champions))throw new TypeError('Catalogue Champions invalide');
+ const seen=new Set();
+ return raw.champions.map(entry=>{
+  if(typeof entry?.element!=='string'||!/^[a-z]+$/.test(entry.element)||seen.has(entry.element)||typeof entry.label!=='string'||!entry.label.trim()||entry.file!=='champion_arene_'+entry.element+'.png')throw new TypeError('Portrait Champion invalide');
+  seen.add(entry.element);
+  const url=resolveUrl(CHAMPION_ROOT+entry.file);
+  return {id:'champion.official.'+entry.element,name:'Champion · '+entry.label,kind:'champion',tags:[entry.label],thumbUrl:url,sourceUrl:url};
+ });
+}
+export async function loadOfficialChampionArtsV1({fetchImpl=fetch,baseUrl=document.baseURI,resolveUrl=officialUrl}={}){
+ const response=await fetchImpl(new URL(CHAMPION_ROOT+'catalog.json',baseUrl).href,{cache:'no-store'});
+ if(!response?.ok)throw new Error('Catalogue Champions indisponible');
+ return projectNpcChampionArtsV1(await response.json(),resolveUrl);
+}
+const MERCHANT_ROOT='assets/exploration/actors/merchants/';
+export function projectNpcMerchantVisualsV1(raw,resolveUrl){
+ if(raw?.schema!=='exploration-official-merchant-catalog-v1'||raw.version!==1||!Array.isArray(raw.merchants))throw new TypeError('Catalogue Marchands invalide');
+ const seen=new Set();
+ return raw.merchants.map(entry=>{
+  if(typeof entry?.name!=='string'||!entry.name.trim()||typeof entry.file!=='string'||!/^[a-z0-9][a-z0-9_]*_face\.png$/.test(entry.file)||seen.has(entry.file))throw new TypeError('Visuel Marchand invalide');
+  seen.add(entry.file);
+  const url=resolveUrl(MERCHANT_ROOT+entry.file);
+  return {id:'merchant.official.'+entry.file.slice(0,-9),name:entry.name,kind:'merchant',tags:['Marchands'],thumbUrl:url,sourceUrl:url};
+ });
+}
+export async function loadOfficialMerchantVisualsV1({fetchImpl=fetch,baseUrl=document.baseURI,resolveUrl=officialUrl}={}){
+ const response=await fetchImpl(new URL(MERCHANT_ROOT+'catalog.json',baseUrl).href,{cache:'no-store'});
+ if(!response?.ok)throw new Error('Catalogue Marchands indisponible');
+ return projectNpcMerchantVisualsV1(await response.json(),resolveUrl);
+}
 const $=(root,selector)=>root.querySelector(selector);
 const unique=items=>[...new Set(items)].filter(Boolean).sort((a,b)=>a.localeCompare(b,'fr'));
 export function filterNpcVisualEntriesV1(entries,{search='',category=''}={}){
@@ -63,7 +95,7 @@ export function mountNpcVisualLibraryV1({
   for(const url of objectUrls)URL.revokeObjectURL(url);
   objectUrls=[];
  }
- function labelFor(kind){return {creature:'Créatures',hero:'Héros officiels',personalHero:'Héros personnels',animal:'Animaux',npc:'PNJ'}[kind];}
+ function labelFor(kind){return {creature:'Créatures',hero:'Héros officiels',personalHero:'Héros personnels',animal:'Animaux',merchant:'Marchands',champion:'Champions',npc:'PNJ'}[kind];}
  async function sourceRows(kind){
   if(kind==='creature'){
    const [provider,catalog]=await Promise.all([
@@ -85,6 +117,8 @@ export function mountNpcVisualLibraryV1({
    const catalog=await loadAnimalCatalog({fetchImpl});
    return catalog.animals.map(animal=>({...animal,id:'animal.official.'+animal.slug,kind,tags:[animal.category],thumbUrl:officialUrl(animal.directions.S[0])}));
   }
+  if(kind==='merchant')return loadOfficialMerchantVisualsV1({fetchImpl});
+  if(kind==='champion')return loadOfficialChampionArtsV1({fetchImpl});
   if(kind==='personalHero'){
    return (await userHeroStore.list()).map(hero=>({id:hero.id,name:hero.name,
     kind:'hero',tags:['Créations personnelles'],sourceBlob:localImage(hero)}));
@@ -115,7 +149,7 @@ export function mountNpcVisualLibraryV1({
    const name=document.createElement('strong');name.textContent=item.name;
    const tag=document.createElement('small');tag.textContent=item.tags.join(' · ')||labelFor(tab);
    const button=document.createElement('button');button.type='button';
-   button.textContent=item.kind==='animal'?'Utiliser les 8 animations':'Utiliser ce visuel';
+   button.textContent=item.kind==='animal'?'Utiliser les 8 animations':item.kind==='champion'?'Utiliser comme portrait':'Utiliser ce visuel';
    button.addEventListener('click',async()=>{
     button.disabled=true;
     status.textContent='Chargement du modèle officiel…';
@@ -140,7 +174,7 @@ export function mountNpcVisualLibraryV1({
      const image=new File([blob],item.id.replace(/[^a-z0-9_-]/gi,'-')+
       (mime==='image/png'?'.png':'.webp'),{type:mime});
      await onChoose(image,{name:item.name,kind:item.kind,sourceId:item.id});
-     status.textContent='Visuel chargé : '+item.name+' · renomme ou règle ton PNJ puis Enregistrer';
+     status.textContent=item.kind==='champion'?'Portrait chargé : '+item.name+' · choisis aussi un visuel de carte puis Enregistrer':'Visuel chargé : '+item.name+' · renomme ou règle ton PNJ puis Enregistrer';
     }catch(error){status.textContent='Import impossible : '+error.message;}
     finally{button.disabled=false;}
    });
