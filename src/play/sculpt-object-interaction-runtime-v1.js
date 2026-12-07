@@ -1,13 +1,16 @@
 // Read-only proximity query over the current placed objects. The area and
 // placement identities are canonical, never manually authored or generated.
 export function objectInteractionKeyV1(areaId,objectId){return JSON.stringify([areaId,objectId]);}
-export function nearestSculptObjectInteractionV1(objects,player,{sampleLevel,areaId,consumed=new Set()}={}){
+export function nearestSculptObjectInteractionV1(objects,player,{sampleLevel,areaId,consumed=new Set(),canPickup}={}){
  if(!player||!Number.isFinite(player.x)||!Number.isFinite(player.y)||!areaId)return null;
  const level=sampleLevel?.(player.x,player.y);if(!Number.isFinite(level))return null;
  let best=null,distance=Infinity;
  for(const object of objects??[]){
   const i=object.overrides?.interaction,t=object.transform;
-  if(!i?.enabled||i.action==='pickup'||!t||i.once&&consumed.has(objectInteractionKeyV1(areaId,object.id)))continue;
+  if(!i?.enabled||!t)continue;
+  if(i.action==='pickup'){
+   if(canPickup?.(object)!==true)continue;
+  }else if(i.once&&consumed.has(objectInteractionKeyV1(areaId,object.id)))continue;
   const d=Math.hypot(t.x-player.x,t.y-player.y);
   if(d>i.radius||d>=distance||sampleLevel(t.x,t.y)!==level)continue;
   best=object;distance=d;
