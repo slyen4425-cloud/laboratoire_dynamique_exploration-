@@ -1,3 +1,7 @@
+# 2026-12-06 — Arts des dix champions et référence marchands (NON GREEN)
+- START 4834af66209a84a3eb3567c631c4696bfa7fdefd, branche work/exploration-champion-arts-20261206. Deux dépôts auteur confirmés : ZIP champions 0018c25b et planche marchands 14d77ccb. Dix PNG natifs validés ; récupération de 8 lignes Air depuis la planche originale + marge transparente. Références documentaires sans duplication.
+- Raccord bibliothèque PNJ, catégorie Champions vers le champ portrait indépendant, conservation des sprites de carte, des rôles et du contrat d'arène. Tests catalogue/PNG/filtre/liaison portrait. CI et publication SHA exact à confirmer ; aucun autre dépôt modifié. Runs main 47687154398 et 47687154363 laissés intacts.
+
 # 2026-12-06 — Six marchands statiques validés (NON GREEN)
 - START 7305a3d24dd01de99f7c622c1d3149b380a5fe5e, branche work/exploration-merchant-visuals-20261206. ZIP original déposé par l’auteur dans assets/exploration/actors/GenSRPG_6_marchands_face.zip ; six PNG RGBA 512×512 extraits sans réencodage, empreintes Git identiques aux sources validées. +1 128 306 octets de PNG (hors catalogue/code) ; conserver le ZIP source hors publication navigateur conformément à LAB_CHARTE.
 - Périmètre : onglet Marchands dans la galerie PNJ existante ; catalogue statique canonique, sélection par le chemin image PNG déjà pris en charge, aucune animation ni modification du rôle ou des fiches PNJ existants. Aucun autre dépôt modifié.

@@ -1,3 +1,7 @@
+# 2026-12-06 — Arts des dix champions et référence marchands (NON GREEN)
+- START 4834af66209a84a3eb3567c631c4696bfa7fdefd, branche work/exploration-champion-arts-20261206. Deux dépôts auteur confirmés : ZIP champions 0018c25b et planche marchands 14d77ccb. Dix PNG natifs validés ; récupération de 8 lignes Air depuis la planche originale + marge transparente. Références documentaires sans duplication.
+- Raccord bibliothèque PNJ, catégorie Champions vers le champ portrait indépendant, conservation des sprites de carte, des rôles et du contrat d'arène. Tests catalogue/PNG/filtre/liaison portrait. CI et publication SHA exact à confirmer ; aucun autre dépôt modifié. Runs main 47687154398 et 47687154363 laissés intacts.
+
 # 2026-12-06 — Immersion visuelle des objets (NON GREEN)
 - START fa6f9c0ef2cc3587923300ffec8ca62f044de395, checkpoint/exploration-start-object-immersion-20261206, branche work/exploration-object-immersion-20261206. Lecture LAB_CHARTE, règles et checkpoint ; PR #644, #592, #576 et autres travaux conservés. Aucun run actif relevé dans les 30 derniers runs Exploration et PWA. Aucun autre dépôt modifié.
 - Autorité : WorldObjectPlacement.overrides, WorldArea.sculptTerrain (eau, matériau, altitude) en lecture seule, renderer Sculpt canonique et historique objet. Effet opt-in, absent par défaut, sec ou lave inchangé ; ponts/escaliers/rampes exclus pour préserver leurs passages. Aucune collision, Z, asset ou sauvegarde concurrente ; caches statiques exclus pour les seuls objets concernés.
