@@ -61,7 +61,19 @@ function surfaceClip(ctx,rect,angle,flipX,below){
  ctx.save();surfaceSpace(ctx,angle,flipX);
  const r=Math.hypot(rect.width,rect.height)*3+20;
  const y=(rect.y+rect.height)*Math.cos(angle);
- ctx.beginPath();ctx.rect(-r,below?y:y-r,r*2,r);ctx.restore();ctx.clip();
+ // A shallow curved meniscus in projected surface space, shared by both
+ // complementary clips. Keep the water mask, immersion depth and sprite
+ // transform unchanged. Smooth tangents at each end avoid visible corners.
+ const span=Math.max(1,(Math.abs(Math.cos(angle))*rect.width+
+   Math.abs(Math.sin(angle))*rect.height)*.5);
+ const bow=Math.min(7,span*.16,rect.height*.07);
+ const edge=below?y+r:y-r;
+ ctx.beginPath();
+ ctx.moveTo(-r,y);ctx.lineTo(-span,y);
+ ctx.bezierCurveTo(-span*.65,y,-span*.45,y+bow,0,y+bow);
+ ctx.bezierCurveTo(span*.45,y+bow,span*.65,y,span,y);
+ ctx.lineTo(r,y);ctx.lineTo(r,edge);ctx.lineTo(-r,edge);ctx.closePath();
+ ctx.restore();ctx.clip();
 }
 function waterContact(ctx,rect,settings,material,time,angle,flipX,front){
  const rx=Math.max(2,rect.width*.30),ry=Math.max(1,rx*.20);
