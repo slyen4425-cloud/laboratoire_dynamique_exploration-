@@ -424,6 +424,11 @@ body.sculpt-immersive #surface-palette{top:calc(env(safe-area-inset-top,0px) + 5
 #npc-dialogue-overlay:not([hidden]){position:fixed;inset:0;z-index:90;display:block;background:rgba(0,0,0,.18);padding:0}
 .npc-dialogue-panel{position:fixed;width:min(380px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow-y:auto;box-sizing:border-box;background:#152d38;border:1px solid #86c8bd;border-radius:12px;padding:12px;display:grid;gap:9px;color:#f5f9f8;box-shadow:0 8px 25px #0009}
 .npc-dialogue-panel p{white-space:pre-wrap;line-height:1.5;margin:0}
+/* Optional native game-window skin, provided by the owning Capture universe. */
+html[data-sculpt-game-window-theme] :is(.npc-dialogue-panel,#object-interact-notice:not([hidden]),#peer-greet-notice:not([hidden])){
+ background-color:color-mix(in srgb,var(--sculpt-game-window-bg,#152d38) calc(var(--sculpt-game-window-opacity,1)*100%),transparent);
+ background-image:var(--sculpt-game-window-image,none);background-size:cover;background-position:center;
+}
 /* V79: small area breadcrumb, not a replacement of the existing editor. */
 .interior-area-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;
  padding:6px 10px;border:1px solid #ab9070;border-radius:10px;
