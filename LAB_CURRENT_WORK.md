@@ -1,3 +1,7 @@
+# 2026-12-07 — Proximité et position des interactions PNJ (NON GREEN)
+- START 1aa05c5f054614011ccc262fb5fc448c2125fb17, checkpoint/exploration-start-npc-nearby-ui-20261207, branche work/exploration-npc-nearby-ui-20261207 ; CI main 47837505148 et Pages 47800532871 success. Charte lue ; aucun changement arènes ou immersion, aucune annulation de run.
+- Portée des interactions manuelles proposée 36 unités au lieu de 65 ; déclenchement agressif 65 et sauvage inchangés. Position des boutons et dialogues d'après le sprite préparé et sa projection native, préférence latérale et repli sous/au-dessus, minimisation du recouvrement si écran insuffisant. Aucun changement de modèle, collision, quête ou combat. Tests de proximité et position ; CI, vrai navigateur et recette PC/mobile requises. Aucune publication PWA.
+
 # 2026-12-07 — Bibliothèque aquatique (NON GREEN)
 - START 6e69fe89d8a3e643f5460304b1ea9011765ac298, branche work/exploration-aquatic-library-20261207. Archive auteur exacte 4fd82217edfbfc345f95c46df040129982041b5d : 50 PNG RGBA, sept familles. Matérialisation byte-identique, identités dérivées des chemins, catalogue WorldObject natif, ZIP exclu de Pages. Dimensions et chemins testés. Aucun changement de moteur, collision existante, Z ou sauvegarde ; végétation passable et pontons/navigation décoratifs. Tailles initiales proposées et réglables. CI/Pages et recette PC/mobile requises avant GREEN ; raccord PWA distinct après certification.
 
