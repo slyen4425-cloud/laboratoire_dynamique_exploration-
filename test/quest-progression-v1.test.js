@@ -363,3 +363,45 @@ test('quick quest authoring selects existing PNJ and asset, generates IDs and pr
  assert.deepEqual(two.questProgression.quests[1].requires,completed(q.id));
  assert.throws(()=>appendQuickQuestV1(world,{...input,targetId:'missing'},{catalog,cryptoApi}),/existants/);
 });
+
+test('advanced authoring keeps IDs, appends ordered steps and opens the correct obstacle',async()=>{
+ const {normalizeWorldDocument}=await import('../src/world/world-document-model.js');
+ const {quickQuestChoicesV1,appendQuickQuestV1,editQuestV1,appendQuestObjectiveV1,appendQuickGateV1}=await import('../src/builder/world-quick-quest-v1.js');
+ const {compileWorldQuestProgressionV1,projectWorldQuestAreaV1}=await import('../src/world/world-quest-progression-v1.js');
+ const world=normalizeWorldDocument({id:'story',areas:[{id:'village',label:'Village',width:1000,height:1000,
+  spawns:[{id:'start',x:200,y:200}],
+  actors:[{id:'npc',actorDefinitionId:'npc.example',x:200,y:200,npc:{kind:'quest',name:'Jardinier',dialogue:'Bonjour'}}],
+  objects:[{id:'flower',objectDefinitionId:'flower.blue',transform:{x:50,y:50},overrides:{interaction:{
+   enabled:true,action:'pickup',label:'Ramasser',message:'Fleur récupérée',radius:30,once:true}}},
+   {id:'rock',objectDefinitionId:'objectdef.rock.moss.wide_boulder.01',transform:{x:70,y:50}}]}]});
+ const catalog={get:id=>({label:id})};
+ let seq=0;const options={catalog,cryptoApi:{randomUUID:()=> 'e3b0c442-98fc-4c14-9afb-'+String(++seq).padStart(12,'0')}};
+ const choices=quickQuestChoicesV1(world,catalog),giverId=choices.npcs[0].id,itemId=choices.items[0].id;
+ assert.equal(choices.obstacles.length,1);
+ let w=appendQuickQuestV1(world,{name:'Les fleurs',giverId,kind:'collect',targetId:itemId,quantity:1,returnToGiver:true,consume:true},options);
+ const original=w.questProgression.quests[0],id=original.id;
+ w=editQuestV1(w,id,{name:'Le passage fleuri'},options);
+ w=appendQuestObjectiveV1(w,id,{kind:'collect',targetId:itemId,quantity:2,consume:true},options);
+ w=appendQuestObjectiveV1(w,id,{kind:'visit',targetId:'village'},options);
+ const q=w.questProgression.quests[0];
+ assert.equal(q.name,'Le passage fleuri');assert.equal(q.id,id);
+ assert.deepEqual(q.objectives[0],original.objectives[0]);
+ assert.equal(q.objectives.length,3);assert.deepEqual(q.turnInItems,[{itemId,quantity:3}]);
+ const gateInput={targetKind:'object',targetId:choices.obstacles[0].id,conditionKind:'questCompleted',conditionTargetId:id};
+ w=appendQuickGateV1(w,gateInput,options);
+ assert.throws(()=>appendQuickGateV1(w,gateInput,options),/déjà/);
+ const d=compileWorldQuestProgressionV1(w);
+ let s=apply(d,fresh(),{id:'accept',kind:'accept',questId:id,actorId:giverId}).state;
+ s=apply(d,s,{id:'early-visit',kind:'visit',targetId:'village'}).state;
+ assert.deepEqual(s.quests[0].progress,[0,0,0]);
+ s=apply(d,s,{id:'first',kind:'collect',targetId:itemId}).state;
+ s=apply(d,s,{id:'second',kind:'collect',targetId:itemId,quantity:2}).state;
+ s=apply(d,s,{id:'visit',kind:'visit',targetId:'village'}).state;
+ assert.equal(projectWorldQuestAreaV1(w,d,s,'village',100).objects.length,2);
+ s=apply(d,s,{id:'return',kind:'turnIn',questId:id,actorId:giverId},inventory({[itemId]:3})).state;
+ assert.deepEqual(projectWorldQuestAreaV1(w,d,s,'village',100).objects.map(o=>o.id),['flower']);
+ assert.equal(world.areas[0].objects.length,2);
+ const keyWorld=appendQuickGateV1(world,{targetKind:'object',targetId:choices.obstacles[0].id,conditionKind:'hasItem',conditionTargetId:itemId,consume:true},options);
+ const keyDef=compileWorldQuestProgressionV1(keyWorld),gate=keyDef.gates[0];
+ assert.equal(gate.trigger,'interaction');assert.deepEqual(gate.consume,[{itemId,quantity:1}]);
+});
