@@ -272,3 +272,14 @@ test('pickup adapter uses native proximity, altitude and committed state, not a 
  assert.equal(proposeWorldPickupV1({...base,committedState:proposal.state}).reason,'duplicate');
  assert.equal(proposeWorldPickupV1({...base,committedState:proposal.state,eventId:'retry-new'}).reason,'unavailable');
 });
+
+test('World Builder rejects dangling scenario targets instead of exporting a broken quest world',async()=>{
+ const {normalizeWorldDocument}=await import('../src/world/world-document-model.js');
+ const {worldProgressionPlacementRefV1:placed}=await import('../src/world/world-quest-progression-v1.js');
+ const {validateWorldBuilderDraft}=await import('../src/builder/world-builder-draft.js');
+ const draft=normalizeWorldDocument({id:'broken',areas:[{id:'forest',width:1000,height:1000,spawns:[{id:'start',x:200,y:200}]}],
+  questProgression:{gates:[{id:'gate',targetKind:'object',targetId:placed('object','forest','deleted'),trigger:'automatic',requires:item('key')}]}});
+ const checked=validateWorldBuilderDraft(draft);
+ assert.equal(checked.valid,false);
+ assert.ok(checked.errors.some(e=>e.startsWith('quest-progression-invalid:Unknown object')));
+});
