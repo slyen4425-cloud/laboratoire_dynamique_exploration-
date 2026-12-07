@@ -57,11 +57,23 @@ function surfaceSpace(ctx,angle,flipX){
  if(flipX)ctx.scale(-1,1);
  ctx.rotate(-angle);
 }
-function surfaceClip(ctx,rect,angle,flipX,below){
+function surfaceClip(ctx,rect,angle,flipX,below,rounded=true){
  ctx.save();surfaceSpace(ctx,angle,flipX);
  const r=Math.hypot(rect.width,rect.height)*3+20;
  const y=(rect.y+rect.height)*Math.cos(angle);
- ctx.beginPath();ctx.rect(-r,below?y:y-r,r*2,r);ctx.restore();ctx.clip();
+ // A shallow curved meniscus in projected surface space, shared by both
+ // complementary clips. Keep the water mask, immersion depth and sprite
+ // transform unchanged. Smooth tangents at each end avoid visible corners.
+ const span=Math.max(1,(Math.abs(Math.cos(angle))*rect.width+
+   Math.abs(Math.sin(angle))*rect.height)*.5);
+ const bow=rounded?Math.min(7,span*.16,rect.height*.07):0;
+ const edge=below?y+r:y-r;
+ ctx.beginPath();
+ ctx.moveTo(-r,y);ctx.lineTo(-span,y);
+ ctx.bezierCurveTo(-span*.65,y,-span*.45,y+bow,0,y+bow);
+ ctx.bezierCurveTo(span*.45,y+bow,span*.65,y,span,y);
+ ctx.lineTo(r,y);ctx.lineTo(r,edge);ctx.lineTo(-r,edge);ctx.closePath();
+ ctx.restore();ctx.clip();
 }
 function waterContact(ctx,rect,settings,material,time,angle,flipX,front){
  const rx=Math.max(2,rect.width*.30),ry=Math.max(1,rx*.20);
@@ -110,8 +122,18 @@ export function drawImmersedWorldObjectV1(ctx,{image,asset,rect,settings,materia
    else drawWorldObjectSprite(layer,image,asset,shifted,time);
    layer.restore();
   }
+  // The curved exposed strip extends below the historical contact plane.
+  // Keep that strip inside the native water mask as well, so it cannot
+  // leak onto dry land when an immersed object touches a bank.
+  if(waterMask){
+   layer.save();
+   surfaceClip(layer,rect,angle,flipX,true,false);
+   surfaceClip(layer,rect,angle,flipX,false);
+   drawWorldObjectSprite(layer,image,asset,shifted,time);
+   layer.restore();
+  }
  });
- ctx.save();surfaceClip(ctx,rect,angle,flipX,false);
+ ctx.save();surfaceClip(ctx,rect,angle,flipX,false,!waterMask);
  drawWorldObjectSprite(ctx,image,asset,shifted,time);ctx.restore();
  if(!foregroundOnly&&(settings.ripplePct||settings.foamPct))paintMaskedWater(ctx,waterMask,rect,layer=>waterContact(layer,rect,settings,material,time,angle,flipX,true));
 }
