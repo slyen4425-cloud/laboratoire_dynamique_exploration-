@@ -1,13 +1,14 @@
 // Read-only client of the Adventure save owner. No persistence or local grant.
-import {compileWorldQuestProgressionV1,projectWorldQuestAreaV1} from '../world/world-quest-progression-v1.js';
+import {compileWorldQuestProgressionV1,projectWorldQuestAreaV1,worldProgressionPlacementRefV1} from '../world/world-quest-progression-v1.js';
 import {readQuestProgressionStateV1,progressionTargetBlockedV1,worldPickupAvailableV1} from '../world/quest-progression-v1.js';
-import {questJournalV1} from '../world/quest-journal-v1.js';
+import {questJournalV1,questActorOffersV1,normalizeQuestOfferAvailabilityV1} from '../world/quest-journal-v1.js';
 export const QUEST_PROGRESSION_SNAPSHOT_SCHEMA_V1='gensrpg.capture.v2.quest-progression.snapshot.v1';
 
 export function createQuestProgressionClientV1({world,sessionId,worldFingerprint}){
  const definition=compileWorldQuestProgressionV1(world);
  const enabled=definition.quests.length+definition.gates.length+definition.pickups.length>0;
- let snapshot=null;
+ let snapshot=null,actorOffers=new Map(),talkTargets=new Set();
+ const interactionGates=new Map(definition.gates.filter(g=>g.targetKind==='object'&&g.trigger==='interaction').map(g=>[g.targetId,g]));
  return Object.freeze({
   enabled,
   ready:()=>snapshot!==null,
@@ -21,9 +22,35 @@ export function createQuestProgressionClientV1({world,sessionId,worldFingerprint
     const state=readQuestProgressionStateV1(definition,raw.state);
     // Same revision cannot rewrite progression. Time may advance for respawns.
     if(snapshot&&raw.revision===snapshot.revision&&JSON.stringify(state)!==JSON.stringify(snapshot.state))return false;
-    snapshot={revision:raw.revision,now:raw.now,state};
+    const availability=raw.availability===undefined?null:normalizeQuestOfferAvailabilityV1(definition,state,raw.availability);
+    if(snapshot&&raw.revision===snapshot.revision&&snapshot.availability&&
+      JSON.stringify(availability)!==JSON.stringify(snapshot.availability))return false;
+    const offers=new Map(),talks=new Set();
+    if(availability){
+     for(const actorId of new Set(definition.quests.flatMap(q=>[q.giverId,q.turnInId]).filter(Boolean))){
+      const rows=questActorOffersV1(definition,state,actorId,null,availability);
+      if(rows.length)offers.set(actorId,rows);
+     }
+     for(const entry of state.quests){
+      if(entry.status!=='active')continue;
+      const q=definition.quests.find(q=>q.id===entry.id);
+      const i=q.objectives.findIndex((o,index)=>entry.progress[index]<o.quantity);
+      if(q.objectives[i]?.kind==='talk')talks.add(q.objectives[i].targetId);
+     }
+    }
+    snapshot={revision:raw.revision,now:raw.now,state,availability};
+    actorOffers=offers;talkTargets=talks;
     return true;
    }catch{return false;}
+  },
+  actorOffers(areaId,actorId){
+   return actorOffers.get(worldProgressionPlacementRefV1('actor',areaId,actorId))??[];
+  },
+  needsTalk(areaId,actorId){return talkTargets.has(worldProgressionPlacementRefV1('actor',areaId,actorId));},
+  objectGate(areaId,objectId){
+   const targetId=worldProgressionPlacementRefV1('object',areaId,objectId),gate=interactionGates.get(targetId);
+   if(!gate||snapshot?.state.openedGateIds.includes(gate.id))return null;
+   return {id:gate.id,targetId,label:'Examiner l’obstacle',blockedMessage:gate.blockedMessage};
   },
   hasEvent(eventId){return !!snapshot&&snapshot.state.eventIds.includes(eventId);},
   journal(){return snapshot?questJournalV1(definition,snapshot.state):null;},
