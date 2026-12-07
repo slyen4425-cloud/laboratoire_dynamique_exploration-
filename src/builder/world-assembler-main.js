@@ -25,6 +25,7 @@ import {SCULPT_INTERIOR_SIZE} from '../world/sculpt-interior-area-link.js';
 import {objectDefinitionCatalogV1} from '../objects/object-definition-catalog.js?rev=collision-boundary-worldobject-obstacles-v1';
 
 import {installWorldExternalBackupPanelV1} from '../storage/world-document-external-backup-panel-v1.js';
+import {mountWorldQuickQuestV1} from './world-quick-quest-ui-v1.js';
 
 const byId=id=>document.getElementById(id);
 const pretty=id=>String(id??'').replace(/[-_]+/g,' ').replace(/\b\p{L}/gu,c=>c.toUpperCase());
@@ -772,7 +773,10 @@ export async function installWorldAssembler({owner=null,store=null}={}){
       byId('world-map-preset-info').textContent='Bibliothèque indisponible : '+error.message;
     }
   }
+  const quickQuestRoot=byId('world-quick-quest');
+  const quickQuest=quickQuestRoot?mountWorldQuickQuestV1({root:quickQuestRoot,readWorld:()=>draft,apply,catalog:objectDefinitionCatalogV1}):null;
   function render(){
+    quickQuest?.refresh();
     if(!draft.areas.some(a=>a.id===selectedId))selectedId=draft.initialAreaId;
     if(document.activeElement!==byId('world-name'))byId('world-name').value=draft.id;
     renderAreaSummary();renderGraph();renderInspector();refreshMapPresets();
