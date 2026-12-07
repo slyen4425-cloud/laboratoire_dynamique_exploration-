@@ -11,7 +11,13 @@ export function normalizeChampionArena(raw) {
       !Number.isSafeInteger(protectionMinutes * 60000)) {
     throw new RangeError('Indique un délai entier en minutes, positif ou nul.');
   }
-  return Object.freeze({interiorId, guardianId, protectionMinutes});
+  const rewardIntervalMinutes = raw.rewardIntervalMinutes ?? 0;
+  if (!Number.isSafeInteger(rewardIntervalMinutes) || rewardIntervalMinutes < 0 ||
+      !Number.isSafeInteger(rewardIntervalMinutes * 60000)) {
+    throw new RangeError('Indique un intervalle de récompense entier en minutes, positif ou nul.');
+  }
+  return Object.freeze({interiorId, guardianId, protectionMinutes,
+    ...(rewardIntervalMinutes ? {rewardIntervalMinutes} : {})});
 }
 
 export function buildingGuardianChoices(world, areaId, buildingId, resolveDefinition) {
