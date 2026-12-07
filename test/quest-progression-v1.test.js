@@ -405,3 +405,43 @@ test('advanced authoring keeps IDs, appends ordered steps and opens the correct 
  const keyDef=compileWorldQuestProgressionV1(keyWorld),gate=keyDef.gates[0];
  assert.equal(gate.trigger,'interaction');assert.deepEqual(gate.consume,[{itemId,quantity:1}]);
 });
+
+test('native quest client exposes only confirmed snapshots for the exact saved world and session',async()=>{
+ const {normalizeWorldDocument}=await import('../src/world/world-document-model.js');
+ const {compileWorldQuestProgressionV1,worldProgressionPlacementRefV1:placed}=await import('../src/world/world-quest-progression-v1.js');
+ const {createQuestProgressionClientV1,QUEST_PROGRESSION_SNAPSHOT_SCHEMA_V1:schema}=await import('../src/play/quest-progression-client-v1.js');
+ const world=normalizeWorldDocument({id:'story',areas:[
+  {id:'forest',width:1000,height:1000,spawns:[{id:'start',x:200,y:200}],
+   actors:[{id:'npc',actorDefinitionId:'npc.example',x:200,y:200,npc:{kind:'quest',name:'Jardinier'}}],
+   objects:[{id:'flower',objectDefinitionId:'flower.blue',transform:{x:50,y:50},overrides:{interaction:{
+    enabled:true,action:'pickup',label:'Ramasser',message:'Fleur récupérée',radius:30,once:false,respawn:'delay',delaySeconds:5}}}]},
+  {id:'mountain',width:1000,height:1000,spawns:[{id:'arrival',x:200,y:200}]}],
+  portals:[{id:'exit',sourceAreaId:'forest',targetAreaId:'mountain',targetSpawnId:'arrival',trigger:{kind:'point',x:500,y:500,radius:20}}],
+  questProgression:{quests:[{id:'q',name:'Les fleurs',giverId:placed('actor','forest','npc'),objectives:[
+   {id:'o',kind:'collect',targetId:'asset:flower.blue',label:'Ramasser une fleur'}]}],
+   gates:[{id:'gate',targetKind:'portal',targetId:'exit',trigger:'automatic',requires:completed('q')}]}});
+ const definition=compileWorldQuestProgressionV1(world),initial=fresh();
+ const client=createQuestProgressionClientV1({world,sessionId:'session-a',worldFingerprint:'fingerprint-a'});
+ const snapshot={schema,sessionId:'session-a',worldId:'story',worldFingerprint:'fingerprint-a',revision:0,now:1000,state:initial};
+ assert.equal(client.ready(),false);assert.equal(client.journal(),null);assert.equal(client.portalAllowed('exit'),false);
+ assert.equal(client.accept({...snapshot,sessionId:'session-b'}),false);
+ assert.equal(client.accept({...snapshot,worldFingerprint:'old-world'}),false);
+ assert.equal(client.accept(snapshot),true);assert.equal(client.pickupAllowed('forest','flower'),true);
+ let s=apply(definition,initial,{id:'accept',kind:'accept',questId:'q',actorId:placed('actor','forest','npc')}).state;
+ assert.equal(client.accept({...snapshot,revision:0,state:s}),false);
+ assert.equal(client.accept({...snapshot,revision:1,state:s}),true);
+ s=apply(definition,s,{id:'pickup-request',kind:'pickup',areaId:'forest',placementId:'flower',now:1000}).state;
+ assert.equal(client.projectArea('forest').objects.length,1);
+ assert.equal(client.accept({...snapshot,revision:2,state:s}),true);
+ assert.equal(client.hasEvent('pickup-request'),true);
+ assert.equal(client.projectArea('forest').objects.length,0);
+ assert.equal(client.portalAllowed('exit'),true);assert.equal(client.journal().completed.length,1);
+ assert.equal(client.nextPickupRefreshMs('forest'),5000);
+ assert.equal(client.accept(snapshot),false);
+ assert.equal(client.accept({...snapshot,revision:2,state:s,now:6000}),true);
+ assert.equal(client.projectArea('forest').objects.length,1);
+ assert.equal(client.nextPickupRefreshMs('forest'),null);
+ assert.equal(world.areas[0].objects.length,1);
+ const legacy=createQuestProgressionClientV1({world:normalizeWorldDocument({id:'old'}),sessionId:'old',worldFingerprint:'old'});
+ assert.equal(legacy.enabled,false);assert.equal(legacy.portalAllowed('exit'),true);assert.equal(legacy.accept(snapshot),false);
+});
