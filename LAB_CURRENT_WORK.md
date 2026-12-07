@@ -1,3 +1,7 @@
+## 7 décembre 2026 — Récompense périodique d’arène
+
+START `1aa05c5f054614011ccc262fb5fc448c2125fb17`, checkpoint `checkpoint/gensrpg-start-exploration-arene-recompense-20261207`. Le bâtiment définit une cadence en minutes. Zéro désactive la récompense. Capture lit la monnaie et les objets de la récompense du gardien lors de la conquête, puis conserve ces valeurs pendant le mandat. Le délai de protection reste indépendant.
+
 # 2026-12-07 — Bibliothèque aquatique (NON GREEN)
 - START 6e69fe89d8a3e643f5460304b1ea9011765ac298, branche work/exploration-aquatic-library-20261207. Archive auteur exacte 4fd82217edfbfc345f95c46df040129982041b5d : 50 PNG RGBA, sept familles. Matérialisation byte-identique, identités dérivées des chemins, catalogue WorldObject natif, ZIP exclu de Pages. Dimensions et chemins testés. Aucun changement de moteur, collision existante, Z ou sauvegarde ; végétation passable et pontons/navigation décoratifs. Tailles initiales proposées et réglables. CI/Pages et recette PC/mobile requises avant GREEN ; raccord PWA distinct après certification.
 

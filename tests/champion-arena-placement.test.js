@@ -39,3 +39,16 @@ test('le sélecteur résout aussi les fiches de dresseur réutilisables dans le 
   ]);
   assert.deepEqual(buildingGuardianChoices(world,'ville','ouest',resolve),[]);
 });
+
+test('la cadence facultative reste propre à chaque bâtiment et indépendante de sa protection',()=>{
+  const configured={...arena,rewardIntervalMinutes:15};
+  const edited=updateSculptPreviewObject(placements,'est',{championArena:configured});
+  const restored=normalizeWorldObjectPlacements(JSON.parse(JSON.stringify(edited)));
+  assert.deepEqual(restored[0].overrides.championArena,configured);
+  assert.equal(restored[1].overrides.championArena,undefined);
+  for(const rewardIntervalMinutes of [-1,0.5,Number.MAX_SAFE_INTEGER]){
+    assert.throws(()=>updateSculptPreviewObject(placements,'est',{championArena:{...arena,rewardIntervalMinutes}}));
+  }
+  const off=updateSculptPreviewObject(edited,'est',{championArena:{...configured,rewardIntervalMinutes:0}});
+  assert.deepEqual(off[0].overrides.championArena,arena);
+});
