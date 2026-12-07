@@ -62,7 +62,24 @@ function quest(raw){
   return {id:ref(raw.id),name:label(raw.name),giverId:ref(raw.giverId),
     turnInId:raw.turnInId==null?null:ref(raw.turnInId),objectives,
     requires:raw.requires==null?null:condition(raw.requires),
+    turnInItems:items(raw.turnInItems),
     reward:{currency:currency(raw.reward?.currency),items:items(raw.reward?.items)}};
+}
+// Inventory identity is derived from the canonical object definition, not the placement.
+// Aventure resolves this namespaced reference to the original catalog visual.
+export function assetQuestItemIdV1(objectDefinitionId){return ref('asset:'+ref(objectDefinitionId));}
+function pickupKey(p){return JSON.stringify([p.areaId,p.placementId]);}
+function pickup(raw){
+  const respawn=raw.respawn??'never';
+  if(!['never','delay','areaChange'].includes(respawn))throw new Error('Invalid pickup respawn');
+  const objectDefinitionId=ref(raw.objectDefinitionId);
+  return {areaId:ref(raw.areaId),placementId:ref(raw.placementId),objectDefinitionId,
+    itemId:assetQuestItemIdV1(objectDefinitionId),quantity:count(raw.quantity),respawn,
+    ...(respawn==='delay'?{delaySeconds:count(raw.delaySeconds)}:{})};
+}
+function timestamp(n){
+  if(!Number.isSafeInteger(n)||n<0)throw new Error('Invalid trusted timestamp');
+  return n;
 }
 function gate(raw){
   if(!targetKinds.includes(raw.targetKind))throw new Error('Unknown gate target');
@@ -82,6 +99,9 @@ function checkConditionRefs(c,quests,gates){
 export function normalizeQuestProgressionV1(raw={}){
   if(raw.schema!=null&&raw.schema!==QUEST_PROGRESSION_SCHEMA_V1)throw new Error('Unknown progression schema');
   const quests=list(raw.quests).map(quest),gates=list(raw.gates).map(gate);
+  const pickups=list(raw.pickups).map(pickup);
+  distinct(pickups.map(pickupKey));
+  if(quests.some(q=>q.turnInItems.length&&!q.turnInId))throw new Error('Item delivery needs a turn-in NPC');
   distinct([...quests,...gates].map(x=>x.id));
   distinct(gates.map(g=>g.targetKind+':'+g.targetId));
   const q=new Set(quests.map(x=>x.id)),g=new Set(gates.map(x=>x.id));
@@ -101,14 +121,14 @@ export function normalizeQuestProgressionV1(raw={}){
     walk(nodes.get(id).requires);visiting.delete(id);done.add(id);
   }
   nodes.forEach((_,id)=>visit(id));
-  return {schema:QUEST_PROGRESSION_SCHEMA_V1,quests,gates};
+  return {schema:QUEST_PROGRESSION_SCHEMA_V1,quests,gates,pickups};
 }
 export function newQuestProgressionStateV1(){
-  return {schema:QUEST_PROGRESSION_SCHEMA_V1,quests:[],openedGateIds:[],eventIds:[],facts:[]};
+  return {schema:QUEST_PROGRESSION_SCHEMA_V1,quests:[],openedGateIds:[],eventIds:[],facts:[],collectedPickups:[]};
 }
 // Strict validation avoids silently losing progress if a world is incompatible.
 export function readQuestProgressionStateV1(def,state){
-  if(state?.schema!==QUEST_PROGRESSION_SCHEMA_V1||![state.quests,state.openedGateIds,state.eventIds,state.facts].every(Array.isArray))throw new Error('Invalid progression save');
+  if(state?.schema!==QUEST_PROGRESSION_SCHEMA_V1||![state.quests,state.openedGateIds,state.eventIds,state.facts,state.collectedPickups].every(Array.isArray))throw new Error('Invalid progression save');
   const quests=list(state.quests).map(entry=>{
     const q=def.quests.find(x=>x.id===entry.id);
     if(!q||!['active','ready','completed'].includes(entry.status))throw new Error('Unknown quest state');
@@ -128,7 +148,21 @@ export function readQuestProgressionStateV1(def,state){
     return {kind:f.kind,targetId:f.targetId};
   });
   distinct(facts.map(f=>f.kind+':'+f.targetId));
-  return {schema:QUEST_PROGRESSION_SCHEMA_V1,quests,openedGateIds,eventIds,facts};
+  const collectedPickups=state.collectedPickups.map(p=>{
+    const definition=def.pickups.find(x=>pickupKey(x)===pickupKey(p));
+    if(!definition)throw new Error('Unknown collected placement');
+    return {areaId:definition.areaId,placementId:definition.placementId,pickedAt:timestamp(p.pickedAt)};
+  });
+  distinct(collectedPickups.map(pickupKey));
+  return {schema:QUEST_PROGRESSION_SCHEMA_V1,quests,openedGateIds,eventIds,facts,collectedPickups};
+}
+// Pure read projection: no timer, and never mutate the world authoring data.
+export function worldPickupAvailableV1(def,state,areaId,placementId,now){
+  const p=def.pickups.find(x=>x.areaId===areaId&&x.placementId===placementId);
+  if(!p)return false;
+  const collected=state.collectedPickups.find(x=>pickupKey(x)===pickupKey(p));
+  if(!collected)return true;
+  return p.respawn==='delay'&&timestamp(now)-collected.pickedAt>=p.delaySeconds*1000;
 }
 function tracksEvent(def,kind,targetId){
   function matches(c){return Boolean(c&&(c.conditions?c.conditions.some(matches):c.kind==='eventOccurred'&&c.eventKind===kind&&c.targetId===targetId));}
@@ -180,6 +214,8 @@ export function applyQuestProgressionV1(def,previous,command,inventory){
   }else if(command.kind==='turnIn'){
     const q=def.quests.find(x=>x.id===command.questId),entry=state.quests.find(x=>x.id===command.questId);
     if(!q||!entry||entry.status!=='ready'||q.turnInId!==command.actorId)return reject('not-ready');
+    if(!q.turnInItems.every(i=>enough(inventory,i.itemId,i.quantity)))return reject('missing-items');
+    if(q.turnInItems.length)effects.push({kind:'consume',questId:q.id,items:q.turnInItems});
     complete(q,entry);
   }else if(command.kind==='openGate'){
     const g=def.gates.find(x=>x.id===command.gateId);
@@ -187,15 +223,31 @@ export function applyQuestProgressionV1(def,previous,command,inventory){
     if(!progressionConditionMetV1(g.requires,state,inventory)||!g.consume.every(i=>enough(inventory,i.itemId,i.quantity)))return reject('blocked');
     if(g.consume.length)effects.push({kind:'consume',gateId:g.id,items:g.consume});
     state.openedGateIds.push(g.id);
-  }else if(eventKinds.includes(command.kind)){
-    const targetId=ref(command.targetId),quantity=count(command.quantity);
-    if(tracksEvent(def,command.kind,targetId)&&!state.facts.some(f=>f.kind===command.kind&&f.targetId===targetId))state.facts.push({kind:command.kind,targetId});
+  }else if(command.kind==='areaChanged'){
+    const from=ref(command.fromAreaId),to=ref(command.toAreaId);
+    if(from===to)return reject('same-area');
+    state.collectedPickups=state.collectedPickups.filter(p=>p.areaId!==from||
+      def.pickups.find(x=>pickupKey(x)===pickupKey(p)).respawn!=='areaChange');
+  }else if(eventKinds.includes(command.kind)||command.kind==='pickup'){
+    let kind=command.kind,targetId,quantity;
+    if(kind==='pickup'){
+      const p=def.pickups.find(x=>x.areaId===command.areaId&&x.placementId===command.placementId);
+      if(!p||!worldPickupAvailableV1(def,state,p.areaId,p.placementId,command.now))return reject('unavailable');
+      const pickedAt=timestamp(command.now);
+      state.collectedPickups=state.collectedPickups.filter(x=>pickupKey(x)!==pickupKey(p));
+      state.collectedPickups.push({areaId:p.areaId,placementId:p.placementId,pickedAt});
+      effects.push({kind:'grantPickup',areaId:p.areaId,placementId:p.placementId,items:[{itemId:p.itemId,quantity:p.quantity}]});
+      kind='collect';targetId=p.itemId;quantity=p.quantity;
+    }else{
+      targetId=ref(command.targetId);quantity=count(command.quantity);
+    }
+    if(tracksEvent(def,kind,targetId)&&!state.facts.some(f=>f.kind===kind&&f.targetId===targetId))state.facts.push({kind,targetId});
     for(const entry of state.quests){
       if(entry.status!=='active')continue;
       const q=def.quests.find(x=>x.id===entry.id);
       const index=q.objectives.findIndex((o,i)=>entry.progress[i]<o.quantity);
       const o=q.objectives[index];
-      if(o.kind!==command.kind||o.targetId!==targetId)continue;
+      if(o.kind!==kind||o.targetId!==targetId)continue;
       entry.progress[index]=Math.min(o.quantity,entry.progress[index]+quantity);
       if(entry.progress.every((n,i)=>n===q.objectives[i].quantity)){
         if(q.turnInId)entry.status='ready';else complete(q,entry);
