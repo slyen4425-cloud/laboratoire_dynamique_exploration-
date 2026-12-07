@@ -63,6 +63,11 @@ test('Dialogue trigger chooses only nearest valid authored NPC and respects rang
  ];
  assert.equal(nearestDialogNpcV1(actors,{x:37,y:20})?.id,'two');
  assert.equal(nearestDialogNpcV1(actors,{x:900,y:900}),null);
+ assert.equal(nearestDialogNpcV1(actors,{x:77,y:20}),null);
+ assert.equal(nearestDialogNpcV1(actors,{x:76,y:20})?.id,'two');
+ assert.equal(nearestDialogNpcV1([actors[0]],{x:56,y:20})?.id,'one');
+ assert.equal(nearestDialogNpcV1([actors[0]],{x:57,y:20}),null);
+ assert.equal(nearestDialogNpcV1([actors[0]],{x:80,y:20},65)?.id,'one');
 });
 test('a trainer with no dialogue remains reachable to explain why Adventure cannot challenge them',()=>{
  const trainer=normalizeWorldActorPlacement({id:'trainer',actorDefinitionId:'actor.1',x:20,y:20,
@@ -96,8 +101,9 @@ test('only eligible aggressive trainers attack on entering interaction range',()
  assert.equal(nearestAggressiveTrainerV1(actors,inside,nearby,()=>true),null);
  assert.equal(nearestAggressiveTrainerV1(actors,inside,outside,()=>true),null);
  assert.equal(nearestAggressiveTrainerV1(actors,outside,inside,()=>false),null);
- assert.equal(nearestDialogNpcV1(actors,inside,undefined,()=>true),friendly);
- assert.equal(nearestDialogNpcV1([hostile],inside,undefined,()=>false),hostile);
+ assert.equal(nearestDialogNpcV1(actors,inside,undefined,()=>true),null);
+ assert.equal(nearestDialogNpcV1(actors,{x:55,y:20},undefined,()=>true),friendly);
+ assert.equal(nearestDialogNpcV1([hostile],{x:55,y:20},undefined,()=>false),hostile);
 });
 test('Native Sculpt editor wires NPC inputs and gameplay dialogue, not a second world model',async()=>{
  const html=await readFile(new URL('../sculpt-lab.html',import.meta.url),'utf8');

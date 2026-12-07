@@ -135,11 +135,12 @@ try{
  const point=await evalJs(`(()=>{
   document.querySelector('#sculpt-canvas').scrollIntoView({block:'center',behavior:'instant'});
   const p=window.__sculptLabProbe(),rect=document.querySelector('#sculpt-canvas').getBoundingClientRect();
-  const x=rect.left+p.cameraPan.x+3.5*28*p.zoom;
-  const y=rect.top+p.cameraPan.y+3.5*21*p.zoom;
-  return {x,y,hit:document.elementFromPoint(x,y)?.id};
+  const x=rect.left+p.cameraPan.x+4.5*28*p.zoom;
+  // The flat terrain has canonical height 2, not zero: project its top face.
+  const y=rect.top+p.cameraPan.y+(3.5*21-2*18)*p.zoom;
+  return {x,y,hit:document.elementFromPoint(x,y)?.id,cell:window.__sculptLabProbe({x,y}).probedCell};
  })()`);
- if(point.hit!=='sculpt-canvas')throw Error('Canvas placement not reachable '+JSON.stringify(point));
+ if(point.hit!=='sculpt-canvas'||point.cell?.x!==4||point.cell?.y!==3)throw Error('Canvas placement not reachable '+JSON.stringify(point));
  for(const type of ['mouseMoved','mousePressed','mouseReleased'])
   await cmd('Input.dispatchMouseEvent',{type,x:point.x,y:point.y,button:'left',clickCount:1});
  const placement=await evalJs(`(()=>{
@@ -224,6 +225,12 @@ try{
    restore.actor?.npc!==undefined)
   throw Error('Sculpt JSON roundtrip duplicates actor data '+JSON.stringify(restore));
  await evalJs("document.querySelector('#navigation-toggle').click()");
+ const proximity=await evalJs(`(()=>{
+  const player=window.__sculptNavProbe().player,actor=window.__sculptActorsProbe().actors[0];
+  return {player,actor,distance:player&&actor?Math.hypot(player.x-actor.x,player.y-actor.y):null};
+ })()`);
+ console.log('Native PNJ proximity fixture:',JSON.stringify(proximity));
+ if(proximity.distance===null||proximity.distance>36)throw Error('Fixture outside close interaction range '+JSON.stringify(proximity));
  await until("document.querySelector('#npc-talk')?.hidden===false",'talk button from linked NPC profile');
  const talk=await evalJs(`(()=>{
   const caption=document.querySelector('#npc-talk').textContent;
@@ -258,6 +265,27 @@ try{
  })()`);
  if(!missing.text.includes('Aucune boutique associée')||!missing.tradeHidden)
   throw Error('Unlinked merchant did not show the native repair message '+JSON.stringify(missing));
+ // Real native iframe receives the declared window skin from its same-origin
+ // host. No fixture injects CSS directly into the dialogue document.
+ await evalJs(`(async()=>{
+  const frame=document.createElement('iframe');frame.id='native-theme-test';
+  frame.style.cssText='position:fixed;left:0;top:0;width:400px;height:300px;visibility:hidden';
+  frame.src=new URL('./sculpt-lab.html',location.href).href;
+  document.body.append(frame);
+  await new Promise((resolve,reject)=>{frame.addEventListener('load',resolve,{once:true});frame.addEventListener('error',reject,{once:true});});
+  const image=document.createElement('canvas');image.width=image.height=2;
+  const ctx=image.getContext('2d');ctx.fillStyle='#ff0000';ctx.fillRect(0,0,2,2);
+  const blob=await new Promise(resolve=>image.toBlob(resolve,'image/png'));
+  frame.contentWindow.postMessage({schema:'gensrpg.exploration.game-window-theme.v1',
+   theme:{windowBg:'#123456',opacity:65,windowImage:blob}},location.origin);
+ })()`);
+ await until(`(()=>{
+  const f=document.querySelector('#native-theme-test'),d=f.contentDocument;
+  return d.documentElement.dataset.sculptGameWindowTheme==='true'&&
+   f.contentWindow.getComputedStyle(d.querySelector('.npc-dialogue-panel')).backgroundImage.includes('blob:')&&
+   d.documentElement.style.getPropertyValue('--sculpt-game-window-opacity')==='0.65';
+ })()`,'native dialogue skin from parent');
+ await evalJs("document.querySelector('#native-theme-test').remove()");
  // Screenshot is captured from the REAL Chromium page, never rendered by a mock.
  await mkdir('artifacts',{recursive:true});
  const shot=await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});

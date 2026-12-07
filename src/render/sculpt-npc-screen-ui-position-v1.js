@@ -5,7 +5,7 @@ const finite=n=>typeof n==='number'&&Number.isFinite(n);
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 export function sculptNpcScreenUiPositionV1({
  projected,pan,zoom,canvasRect,viewportWidth,viewportHeight,
- boxWidth=340,boxHeight=170,aboveGap=20
+ boxWidth=340,boxHeight=170,aboveGap=20,avoidActor=null
 }={}){
  if(!finite(projected?.x)||!finite(projected?.y)||
   !finite(pan?.x)||!finite(pan?.y)||!finite(zoom)||zoom<=0||
@@ -17,6 +17,31 @@ export function sculptNpcScreenUiPositionV1({
  const height=Math.min(Math.max(1,boxHeight),Math.max(1,viewportHeight-margin*2));
  const x=canvasRect.left+pan.x+projected.x*zoom;
  const y=canvasRect.top+pan.y+projected.y*zoom;
+ // A close interaction may reserve the sprite footprint. Try both sides,
+ // then below and above; choose the smallest overlap after viewport clamping.
+ // This keeps the character visible whenever the viewport permits it.
+ if(avoidActor){
+  const half=Math.max(0,Number(avoidActor.halfWidth)||0);
+  const above=Math.max(0,Number(avoidActor.above)||0);
+  const below=Math.max(0,Number(avoidActor.below)||0);
+  const bounds={left:x-half,right:x+half,top:y-above,bottom:y+below};
+  const gap=8,center=y+(below-above)/2;
+  const options=[
+   [bounds.right+gap,center-height/2],
+   [bounds.left-gap-width,center-height/2],
+   [x-width/2,bounds.bottom+gap],
+   [x-width/2,bounds.top-gap-height]
+  ];
+  let best=null,score=Infinity;
+  for(const [rawLeft,rawTop] of options){
+   const left=clamp(rawLeft,margin,Math.max(margin,viewportWidth-width-margin));
+   const top=clamp(rawTop,margin,Math.max(margin,viewportHeight-height-margin));
+   const overlap=Math.max(0,Math.min(left+width,bounds.right)-Math.max(left,bounds.left))*
+    Math.max(0,Math.min(top+height,bounds.bottom)-Math.max(top,bounds.top));
+   if(overlap<score){score=overlap;best={left,top,width,height};}
+  }
+  return Object.freeze(best);
+ }
  // Prefer an actual speech bubble above the NPC. Flip below the NPC when
  // there is not enough room at the top, never conceal the entire viewport.
  const preferred=y-height-aboveGap;
