@@ -224,7 +224,7 @@ try{
     form.closest('details').open=true;mode.value='local';mode.dispatchEvent(new Event('change'));
     const boxes=[...$('area-music-tracks').querySelectorAll('input[type=checkbox]')];
     const visible=!$('area-music-selection').hidden;
-    for(const box of boxes)box.checked=['gensrpg:music:exploration:05','gensrpg:music:exploration:11'].includes(box.value);
+    for(const box of boxes)box.checked=['gensrpg:music:exploration:12','gensrpg:music:exploration:13'].includes(box.value);
     order.value='sequence';form.requestSubmit();
     const read=(await import('./src/builder/world-assembler-handoff.js')).readWorldAssemblerDraft;
     let saved;
@@ -240,8 +240,8 @@ try{
     const restored=mode.value==='local'&&order.value==='sequence'&&boxes.filter(b=>b.checked).length===2;
     return {before,visible,count:boxes.length,local,neighborDefault,restored,otherMusic:saved?.areas.filter(a=>a.id!=='area-principale'&&a.music).length};
   })()`);
-  if(music.before!=='default'||!music.visible||music.count!==11||music.local?.order!=='sequence'||
-     JSON.stringify(music.local?.tracks)!==JSON.stringify(['gensrpg:music:exploration:05','gensrpg:music:exploration:11'])||
+  if(music.before!=='default'||!music.visible||music.count!==13||music.local?.order!=='sequence'||
+     JSON.stringify(music.local?.tracks)!==JSON.stringify(['gensrpg:music:exploration:12','gensrpg:music:exploration:13'])||
      !music.neighborDefault||!music.restored||music.otherMusic!==0)
     throw Error('Real map music authoring / persistence / area isolation failed '+JSON.stringify(music));
   console.log('Area-specific music saved in real WorldDocument:',JSON.stringify(music));

@@ -19,7 +19,7 @@ const server=createServer(async(req,res)=>{
     const path=resolve(root,'.'+pathname);
     if(!path.startsWith(root+sep)){res.writeHead(403).end();return;}
     const data=await readFile(path);
-    if(req.method==='GET'&&data.length>0&&/^\/assets\/runtime\/audio\/exploration-v1\/exploration-(?:0[1-9]|1[01])\.mp3$/.test(pathname)){
+    if(req.method==='GET'&&data.length>0&&/^\/assets\/runtime\/audio\/exploration-v1\/exploration-(?:0[1-9]|1[0-3])\.mp3$/.test(pathname)){
       res.once('finish',()=>servedTracks.add(pathname));
     }
     res.writeHead(200,{'Content-Type':mime[extname(path)]??'application/octet-stream',
