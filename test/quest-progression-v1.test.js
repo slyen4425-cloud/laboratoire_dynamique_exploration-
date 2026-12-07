@@ -83,3 +83,16 @@ test('invalid references, cyclic dependencies and corrupt saves are rejected',()
  assert.throws(()=>read(scenario(),{...fresh(),openedGateIds:['missing']}),/Unknown opened/);
  assert.match(mintProgressionIdV1({randomUUID:()=> 'e3b0c442-98fc-4c14-9afb-123456789abc'}),/^progression\./);
 });
+
+test('guardian victory opens passage without requiring a quest',()=>{
+ const d=normalize({gates:[
+  {id:'guardian',targetKind:'actor',targetId:'guardian1',trigger:'automatic',
+   requires:{kind:'eventOccurred',eventKind:'victory',targetId:'guardian1'}},
+  {id:'exit',targetKind:'portal',targetId:'north',trigger:'automatic',requires:opened('guardian')}]});
+ const s=fresh();
+ assert.equal(apply(d,s,{id:'wrong',kind:'victory',targetId:'other'}).state.facts.length,0);
+ assert.equal(apply(d,s,{id:'loss',kind:'defeat',targetId:'guardian1'}).accepted,false);
+ const out=apply(d,s,{id:'win',kind:'victory',targetId:'guardian1'});
+ assert.equal(blocked(d,out.state,'actor','guardian1'),false);
+ assert.equal(blocked(d,read(d,JSON.parse(JSON.stringify(out.state))),'portal','north'),false);
+});
