@@ -1,3 +1,7 @@
+# 2026-12-07 — Récepteur thème natif prêt au chargement (NON GREEN)
+- START main 1ea231d59faea5865ba9b36abb8cdbb4b0580a6e, checkpoint/exploration-start-window-theme-early-ready-20261207. #651 fusionné à la demande auteur, arbre identique au candidat vert. CI main 47886257935 : échec native-https-pixels job 146864045589 uniquement sur le nouveau test thème, dialogue PNJ de proximité validé à 28 unités. Hypothèse causale vérifiée dans le source : listener auparavant après top-level await de l'accès WorldDocument, donc message de parent à iframe load potentiellement perdu.
+- Récepteur déplacé dans un module de présentation indépendant chargé par sculpt-lab.html, avant bootstrap moteur asynchrone ; signal de disponibilité explicite, nettoyage pagehide, mêmes règles de validation et origine. Le test exige que le signal soit présent à load, puis contrôle le vrai PNG et l'opacité sans délai ajouté. Aucun changement de sauvegarde, PNJ, immersion, combat ni arènes. Gate exacte et main Pages requises avant raccord PWA.
+
 # 2026-12-07 — Réconciliation immersion et PNJ
 - #650 fusionné sur main 69fe0ae66ea5d97fad14b50aba51164936fbcf6c après CI exacte verte. #651 certifié sur 7715c02a60b476845a780805649a51b5cef588df (4 workflows SUCCESS), réconciliation sans modification des fichiers métier. Historique des deux lots conservé. Certification main immersion et nouvelle CI du candidat combiné nécessaires avant fusion PNJ ; aucun raccord PWA.
 
