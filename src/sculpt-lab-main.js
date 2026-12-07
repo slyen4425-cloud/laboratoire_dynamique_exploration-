@@ -1,5 +1,7 @@
 import {mountChampionArenaControls} from './ui/champion-arena-controls.js';
 import {createSculptObjectInteractionControlsV1} from './ui/sculpt-object-interaction-controls-v1.js';
+import {createQuestProgressionClientV1} from './play/quest-progression-client-v1.js';
+import {mountSculptQuestJournalV1} from './ui/sculpt-quest-journal-v1.js';
 import {nearestSculptObjectInteractionV1,objectInteractionPreviewV1,objectInteractionKeyV1,createObjectInteractionStateQueryV1,EXPLORATION_OBJECT_INTERACTION_COMMITTED_V1} from './play/sculpt-object-interaction-runtime-v1.js';
 import {mountNpcWildBehaviorControlsV1} from './actors/npc-wild-behavior-controls-v1.js';
 import {projectDefeatedPlacedWildV1} from './actors/npc-wild-defeat-projection-v1.js';
@@ -4074,9 +4076,34 @@ window.addEventListener('resize',()=>{
 let interactionSource=null,interactivePlacements=[],interactionNoticeTimer=null;
 const testerObjectInteractions=new Set(),savedObjectInteractions=new Set();
 let pendingObjectInteraction=null,objectInteractionStateReady=false;
+let questProgressionClient=null,questWorldFingerprint=null,questRespawnTimer=null;
+const questJournalHud=mountSculptQuestJournalV1({get:$});
+function applyConfirmedQuestProjection(){
+ if(!sculptPlayRequested||!questProgressionClient?.ready()||!sculptMountedWorldScene)return;
+ const view=questProgressionClient.projectArea(sculptWorldAreaId);
+ const objectIds=new Set(view.objects.map(p=>p.id)),actorIds=new Set(view.actors.map(p=>p.id));
+ // Canonical scene and WorldDocument untouched; active lists already feed renderer and collision.
+ const objects=sculptMountedWorldScene.objects.filter(o=>objectIds.has(o.id));
+ const actors=sculptMountedWorldScene.actors.filter(a=>actorIds.has(a.id));
+ if(objects.length!==placedObjects.length||objects.some((o,i)=>o!==placedObjects[i])){
+  placedObjects=Object.freeze(objects);updateObjectCount();
+ }
+ if(actors.length!==placedActors.length||actors.some((a,i)=>a!==placedActors[i])){
+  placedActors=Object.freeze(actors);scheduleDraw();
+ }
+ questJournalHud?.render(questProgressionClient.journal());
+}
+function scheduleQuestRespawnRefresh(){
+ clearTimeout(questRespawnTimer);questRespawnTimer=null;
+ const delay=questProgressionClient?.nextPickupRefreshMs(sculptWorldAreaId);
+ if(delay!=null&&sculptPlayActive)questRespawnTimer=setTimeout(()=>{
+  questRespawnTimer=null;requestObjectInteractionState();
+ },Math.min(Math.max(100,delay),2147483647));
+}
+window.addEventListener('pagehide',()=>clearTimeout(questRespawnTimer),{once:true});
 const objectInteractionStateQuery=createObjectInteractionStateQueryV1({
  createId:()=>crypto.randomUUID(),
- send:({sessionId,requestId})=>window.parent.postMessage({schema:'gensrpg.exploration.object-interaction.state.request.v1',sessionId,requestId},window.location.origin),
+ send:({sessionId,requestId})=>window.parent.postMessage({schema:'gensrpg.exploration.object-interaction.state.request.v1',sessionId,requestId,...(questProgressionClient?.enabled?{questProgression:true,worldId:sculptWorldDraft.id,worldFingerprint:questWorldFingerprint}: {})},window.location.origin),
  schedule:(fn,ms)=>setTimeout(fn,ms),cancel:id=>clearTimeout(id),
  onUnavailable:()=>{
   if(sculptPlayActive&&navigationTesting&&placedObjects.some(o=>o.overrides?.interaction?.enabled))
@@ -4103,6 +4130,12 @@ window.addEventListener('message',event=>{
    savedObjectInteractions.add(objectInteractionKeyV1(entry.areaId,entry.objectId));
   objectInteractionStateReady=true;
  }
+ const questConfirmed=!!(data.ok&&data.progression&&questProgressionClient?.accept(data.progression));
+ if(questConfirmed){applyConfirmedQuestProjection();scheduleQuestRespawnRefresh();updateNpcInteraction();updateSculptWorldPortalAction();}
+ if(action?.action==='pickup'&&!isState&&data.ok&&(!questConfirmed||!questProgressionClient.hasEvent(action.requestId))){
+  showSculptObjectInteractionNotice('Collecte non confirmée : vérification de la sauvegarde.');
+  requestObjectInteractionState();updateSculptObjectInteraction();return;
+ }
  if(isState&&!objectInteractionStateReady&&placedObjects.some(o=>o.overrides?.interaction?.enabled))
   showSculptObjectInteractionNotice('Interactions indisponibles : état de la partie non confirmé.');
  if(!isState){
@@ -4125,6 +4158,7 @@ function nearbySculptObjectInteraction(){
  return nearestSculptObjectInteractionV1(interactivePlacements,navActor,{
   areaId:activeInteriorId??sculptWorldAreaId??'standalone',
   consumed:sculptPlayRequested?savedObjectInteractions:testerObjectInteractions,
+   canPickup:object=>sculptPlayRequested&&questProgressionClient?.pickupAllowed(sculptWorldAreaId,object.id)===true,
   sampleLevel:(x,y)=>sculptNavigationSample(terrain,x,y,{cellWidth:SCULPT_TILE.width,cellHeight:SCULPT_TILE.height})?.level
  });
 }
@@ -4152,8 +4186,8 @@ $('object-interact')?.addEventListener('click',()=>{
   if(pendingObjectInteraction)return;
   if(!persistPlayNavigationCheckpoint()){showSculptObjectInteractionNotice('Position non enregistrée : action annulée.');return;}
   const requestId=crypto.randomUUID(),areaId=sculptWorldAreaId,objectId=object.id;
-  pendingObjectInteraction={requestId,areaId,objectId};
-  window.parent.postMessage({schema:'gensrpg.exploration.object-interaction.request.v1',sessionId:playOptions.sessionId,requestId,areaId,objectId},window.location.origin);
+  pendingObjectInteraction={requestId,areaId,objectId,action:i.action};
+  window.parent.postMessage({schema:'gensrpg.exploration.object-interaction.request.v1',sessionId:playOptions.sessionId,requestId,areaId,objectId,...(i.action==='pickup'?{action:'pickup',worldId:sculptWorldDraft.id,worldFingerprint:questWorldFingerprint}:{})},window.location.origin);
   // A lost response cannot permanently block the UI. Requery the owner;
   // retries are safe because the same canonical placement is consumed once.
   setTimeout(()=>{if(pendingObjectInteraction?.requestId===requestId){pendingObjectInteraction=null;requestObjectInteractionState();showSculptObjectInteractionNotice('Réponse non reçue : vérification de la sauvegarde.');updateSculptObjectInteraction();}},5000);
@@ -8292,6 +8326,7 @@ function mountWorldSculptArea(areaId,validatedScene=null){
   activeInteriorId=null;sculptInteriors=Object.freeze([]);
   outsideAreaSnapshot=null;
   mountSculptArea(scene);
+  if(sculptPlayRequested)applyConfirmedQuestProjection();
   if($('scenery-fringe-panel'))$('scenery-fringe-panel').hidden=true;
   // The Encounter editor follows the selected Area's actual terrain family.
   // It edits the same single saved EncounterConfig, never a local duplicate.
@@ -8400,6 +8435,10 @@ async function traverseSculptWorldPortal(sourcePoint=null){
     }catch(error){sculptWorldStatus('Raccord refusé : '+error.message,true);}
     return;
   }
+  if(sculptPlayActive&&questProgressionClient?.portalAllowed(portal.id)===false){
+    const feedback=$('world-portal-feedback');feedback.textContent=questProgressionClient.blockedMessage(portal.id);
+    feedback.dataset.error='true';feedback.hidden=false;return;
+  }
   const overlay=sculptPlayActive?$('play-area-loading'):null;
   let crossfade=null;
   const source=sculptPlayActive?{areaId:sculptWorldAreaId,scene:sculptMountedWorldScene,
@@ -8496,6 +8535,14 @@ async function traverseSculptWorldPortal(sourcePoint=null){
       await withSculptReadinessDeadlineV1(awaitSculptPlayArtReady);
       if(!persistPlayNavigationCheckpoint({areaId:sculptWorldAreaId,x:navActor.x,y:navActor.y}))
         throw Error('Arrivée non enregistrée');
+    }
+    if(sculptPlayActive&&questProgressionClient?.enabled){
+      if(playOptions?.sessionId&&window.parent!==window&&source?.areaId!==sculptWorldAreaId)
+       window.parent.postMessage({schema:'gensrpg.exploration.quest-progression.area-changed.v1',
+        sessionId:playOptions.sessionId,worldId:sculptWorldDraft.id,worldFingerprint:questWorldFingerprint,
+        requestId:crypto.randomUUID(),fromAreaId:source.areaId,toAreaId:sculptWorldAreaId,portalId:portal.id},window.location.origin);
+      requestObjectInteractionState();
+      scheduleQuestRespawnRefresh();
     }
     sculptWorldStatus('Passage franchi : '+sculptWorldArea().label+
       ' · arrivée par Spawn '+portal.targetSpawnId);
@@ -8673,6 +8720,9 @@ async function installSculptPlayMode(access=sculptWorldAccess){
     // scene graph, competing world graph or authored area copy in save.
     freezeSculptPlayWorldV1(world); // Only the validated gameplay document, never the author draft.
     sculptWorldDraft=world;
+    questWorldFingerprint=checkpoint.worldFingerprint;
+    if(world.questProgression||world.areas.some(a=>a.objects.some(o=>o.overrides?.interaction?.action==='pickup')))
+     questProgressionClient=createQuestProgressionClientV1({world,sessionId:playOptions?.sessionId,worldFingerprint:questWorldFingerprint});
     sculptEncounterConfig=world.encounterConfig;
     document.body.classList.add('world-area-editing');
     mountWorldSculptArea(checkpoint.currentAreaId);
