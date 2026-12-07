@@ -54,6 +54,29 @@
      <output id="world-encounters-status" role="status" aria-live="polite">Vérification des rencontres du monde…</output>
      <button id="world-encounters-initialize" type="button">🐾 Initialiser les rencontres de ce monde</button>
     </section>
+    <details id="world-quick-quest" class="world-library-controls">
+     <summary>📜 Quêtes et progression</summary>
+     <div class="world-library-content">
+      <small>Création rapide · choisis les éléments déjà placés dans ton monde. Jouabilité en cours de raccordement.</small>
+      <p data-quest="empty">Aucune quête créée.</p>
+      <ul data-quest="list" aria-label="Quêtes du monde"></ul>
+      <form data-quest="form">
+       <label class="field">Nom de la quête <input data-quest="name" required maxlength="120" placeholder="Les fleurs du village"></label>
+       <label class="field">PNJ donneur <select data-quest="giver" required><option value="">Choisir un PNJ</option></select></label>
+       <label class="field">Objectif <select data-quest="kind"><option value="collect">Ramasser un objet</option><option value="talk">Parler à un PNJ</option><option value="victory">Vaincre un gardien</option><option value="visit">Explorer une zone</option></select></label>
+       <label class="field">Cible <select data-quest="target" required><option value="">Choisir un objectif</option></select></label>
+       <label class="field" data-quest="quantity-row">Quantité <input data-quest="quantity" type="number" min="1" max="999" step="1" value="1" required></label>
+       <label><input data-quest="return" type="checkbox" checked> Revenir voir le PNJ</label>
+       <label data-quest="consume-row"><input data-quest="consume" type="checkbox" checked> Remettre les objets collectés</label>
+       <details><summary>Options avancées</summary>
+        <label class="field">Récompense (monnaie) <input data-quest="currency" type="number" min="0" max="999999" step="1" value="0"></label>
+        <label class="field">Quête précédente <select data-quest="previous"><option value="">Aucune</option></select></label>
+       </details>
+       <button data-quest="submit" class="accent" type="submit">＋ Créer la quête</button>
+       <output data-quest="status" role="status" aria-live="polite"></output>
+      </form>
+     </div>
+    </details>
     <details class="world-library-controls" aria-labelledby="world-library-title">
      <summary id="world-library-title">📂 Charger</summary>
      <div class="world-library-content">
