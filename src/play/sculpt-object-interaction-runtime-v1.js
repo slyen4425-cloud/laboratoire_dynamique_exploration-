@@ -1,12 +1,19 @@
 // Read-only proximity query over the current placed objects. The area and
 // placement identities are canonical, never manually authored or generated.
 export function objectInteractionKeyV1(areaId,objectId){return JSON.stringify([areaId,objectId]);}
-export function nearestSculptObjectInteractionV1(objects,player,{sampleLevel,areaId,consumed=new Set(),canPickup}={}){
+// A scenario lock is a transient interaction descriptor, never a new placement.
+export function objectInteractionDescriptorV1(object,gate){
+ const authored=object?.overrides?.interaction;
+ if(gate)return {enabled:true,action:'openGate',gateId:gate.id,label:gate.label,
+  message:gate.blockedMessage,radius:authored?.enabled?authored.radius:120,once:false};
+ return authored??null;
+}
+export function nearestSculptObjectInteractionV1(objects,player,{sampleLevel,areaId,consumed=new Set(),canPickup,gateFor}={}){
  if(!player||!Number.isFinite(player.x)||!Number.isFinite(player.y)||!areaId)return null;
  const level=sampleLevel?.(player.x,player.y);if(!Number.isFinite(level))return null;
  let best=null,distance=Infinity;
  for(const object of objects??[]){
-  const i=object.overrides?.interaction,t=object.transform;
+  const i=objectInteractionDescriptorV1(object,gateFor?.(object)),t=object.transform;
   if(!i?.enabled||!t)continue;
   if(i.action==='pickup'){
    if(canPickup?.(object)!==true)continue;
