@@ -258,6 +258,27 @@ try{
  })()`);
  if(!missing.text.includes('Aucune boutique associée')||!missing.tradeHidden)
   throw Error('Unlinked merchant did not show the native repair message '+JSON.stringify(missing));
+ // Real native iframe receives the declared window skin from its same-origin
+ // host. No fixture injects CSS directly into the dialogue document.
+ await evalJs(`(async()=>{
+  const frame=document.createElement('iframe');frame.id='native-theme-test';
+  frame.style.cssText='position:fixed;left:0;top:0;width:400px;height:300px;visibility:hidden';
+  frame.src=new URL('./sculpt-lab.html',location.href).href;
+  document.body.append(frame);
+  await new Promise((resolve,reject)=>{frame.addEventListener('load',resolve,{once:true});frame.addEventListener('error',reject,{once:true});});
+  const image=document.createElement('canvas');image.width=image.height=2;
+  const ctx=image.getContext('2d');ctx.fillStyle='#ff0000';ctx.fillRect(0,0,2,2);
+  const blob=await new Promise(resolve=>image.toBlob(resolve,'image/png'));
+  frame.contentWindow.postMessage({schema:'gensrpg.exploration.game-window-theme.v1',
+   theme:{windowBg:'#123456',opacity:65,windowImage:blob}},location.origin);
+ })()`);
+ await until(`(()=>{
+  const f=document.querySelector('#native-theme-test'),d=f.contentDocument;
+  return d.documentElement.dataset.sculptGameWindowTheme==='true'&&
+   f.contentWindow.getComputedStyle(d.querySelector('.npc-dialogue-panel')).backgroundImage.includes('blob:')&&
+   d.documentElement.style.getPropertyValue('--sculpt-game-window-opacity')==='0.65';
+ })()`,'native dialogue skin from parent');
+ await evalJs("document.querySelector('#native-theme-test').remove()");
  // Screenshot is captured from the REAL Chromium page, never rendered by a mock.
  await mkdir('artifacts',{recursive:true});
  const shot=await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
