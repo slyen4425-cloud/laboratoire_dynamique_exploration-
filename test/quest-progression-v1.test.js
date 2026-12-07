@@ -211,3 +211,64 @@ test('pickup editor uses existing placement commit and restores each placement i
   assert.equal(commits,2);assert.match(el('status').textContent,/invalide/);
  }finally{if(priorOption===undefined)delete globalThis.Option;else globalThis.Option=priorOption;}
 });
+
+test('native area projection removes only the correct obstacle and guardian, preserves world and portal geometry',async()=>{
+ const {normalizeWorldDocument}=await import('../src/world/world-document-model.js');
+ const {compileWorldQuestProgressionV1,worldProgressionPlacementRefV1:placed,projectWorldQuestAreaV1}=await import('../src/world/world-quest-progression-v1.js');
+ const {resolveWorldAreaObjects}=await import('../src/world/world-area-model.js');
+ const {worldObjectObstacleRect}=await import('../src/world/world-object-model.js');
+ const {resolveWorldQuestPortalIntentV1}=await import('../src/play/world-quest-progression-runtime-v1.js');
+ const rock=placed('object','forest','rock'),guardian=placed('actor','forest','guard');
+ const area=id=>({id,width:1000,height:1000,spawns:[{id:'arrival',x:200,y:300}],
+  objects:[{id:'rock',objectDefinitionId:'objectdef.rock.moss.wide_boulder.01',transform:{x:50,y:50}}],
+  actors:[{id:'guard',actorDefinitionId:'npc.example',x:80,y:80}]});
+ const world=normalizeWorldDocument({id:'story',areas:[area('forest'),area('mountain')],
+  portals:[{id:'exit',sourceAreaId:'forest',targetAreaId:'mountain',targetSpawnId:'arrival',trigger:{kind:'point',x:500,y:500,radius:20}}],
+  questProgression:{gates:[
+   {id:'rockgate',targetKind:'object',targetId:rock,trigger:'interaction',requires:item('hammer')},
+   {id:'guardgate',targetKind:'actor',targetId:guardian,trigger:'automatic',requires:{kind:'eventOccurred',eventKind:'victory',targetId:guardian}},
+   {id:'exitgate',targetKind:'portal',targetId:'exit',trigger:'automatic',requires:{kind:'all',conditions:[opened('rockgate'),opened('guardgate')]}}
+  ]}});
+ const d=compileWorldQuestProgressionV1(world),initial=fresh(),nav={currentAreaId:'forest',x:500,y:500};
+ const original=JSON.stringify(world);
+ const collisionRects=area=>resolveWorldAreaObjects(area).map(worldObjectObstacleRect).filter(Boolean);
+ assert.equal(collisionRects(projectWorldQuestAreaV1(world,d,initial,'forest',100)).length,1);
+ assert.equal(resolveWorldQuestPortalIntentV1({world,definition:d,committedState:initial,navigation:nav,portalId:'exit'}),null);
+ const s=apply(d,initial,{id:'hammer-use',kind:'openGate',gateId:'rockgate',targetKind:'object',targetId:rock},inventory({hammer:1})).state;
+ assert.equal(collisionRects(projectWorldQuestAreaV1(world,d,s,'forest',100)).length,0);
+ assert.equal(collisionRects(projectWorldQuestAreaV1(world,d,s,'mountain',100)).length,1);
+ assert.equal(projectWorldQuestAreaV1(world,d,s,'forest',100).actors.length,1);
+ const wrong=apply(d,s,{id:'wrong-win',kind:'victory',targetId:placed('actor','mountain','guard')}).state;
+ assert.equal(resolveWorldQuestPortalIntentV1({world,definition:d,committedState:wrong,navigation:nav,portalId:'exit'}),null);
+ const done=apply(d,wrong,{id:'win',kind:'victory',targetId:guardian}).state;
+ assert.equal(projectWorldQuestAreaV1(world,d,done,'forest',100).actors.length,0);
+ assert.equal(projectWorldQuestAreaV1(world,d,done,'mountain',100).actors.length,1);
+ assert.deepEqual(resolveWorldQuestPortalIntentV1({world,definition:d,committedState:done,navigation:nav,portalId:'exit'}),
+  {currentAreaId:'mountain',x:200,y:300,viaPortalId:'exit'});
+ assert.equal(JSON.stringify(world),original);
+ assert.throws(()=>compileWorldQuestProgressionV1({...world,questProgression:{gates:[
+  {id:'missing',targetKind:'object',targetId:placed('object','mountain','missing'),trigger:'automatic',requires:item('hammer')}]}}),/Unknown object/);
+ assert.notEqual(placed('object','a:b','c'),placed('object','a','b:c'));
+});
+test('pickup adapter uses native proximity, altitude and committed state, not a local fake inventory',async()=>{
+ const {normalizeWorldDocument}=await import('../src/world/world-document-model.js');
+ const {compileWorldQuestProgressionV1,projectWorldQuestAreaV1}=await import('../src/world/world-quest-progression-v1.js');
+ const {proposeWorldPickupV1}=await import('../src/play/world-quest-progression-runtime-v1.js');
+ const world=normalizeWorldDocument({id:'flowers',areas:[{id:'forest',width:1000,height:1000,objects:[
+  {id:'flower',objectDefinitionId:'flower.blue',transform:{x:100,y:100},overrides:{interaction:{
+   enabled:true,action:'pickup',label:'Ramasser',message:'Fleur récupérée',radius:30,once:true,quantity:1,respawn:'never'}}}
+ ]}]});
+ const definition=compileWorldQuestProgressionV1(world),committedState=fresh(),base={world,definition,committedState,
+  navigation:{currentAreaId:'forest',x:110,y:100},placementId:'flower',eventId:'pickup-1',now:100,sampleLevel:()=>0,inventory:inventory({})};
+ assert.equal(proposeWorldPickupV1({...base,navigation:{...base.navigation,x:500}}).reason,'too-far');
+ assert.equal(proposeWorldPickupV1({...base,sampleLevel:x=>x>105?1:0}).reason,'too-far');
+ assert.equal(proposeWorldPickupV1({...base,placementId:'fake'}).reason,'unavailable');
+ const proposal=proposeWorldPickupV1(base);
+ assert.equal(proposal.accepted,true);
+ assert.deepEqual(proposal.effects[0].items,[{itemId:'asset:flower.blue',quantity:1}]);
+ // Before the host commits, the flower remains available and visible.
+ assert.equal(projectWorldQuestAreaV1(world,definition,committedState,'forest',100).objects.length,1);
+ assert.equal(projectWorldQuestAreaV1(world,definition,proposal.state,'forest',100).objects.length,0);
+ assert.equal(proposeWorldPickupV1({...base,committedState:proposal.state}).reason,'duplicate');
+ assert.equal(proposeWorldPickupV1({...base,committedState:proposal.state,eventId:'retry-new'}).reason,'unavailable');
+});
