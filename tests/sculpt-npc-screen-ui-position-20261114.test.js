@@ -49,3 +49,13 @@ test('NPC UI reuses existing camera, dialogue state, and close/duel buttons',()=
   }
  }
 });
+
+test('nearby NPC controls choose a free side instead of covering the sprite',()=>{
+ const avoidActor={halfWidth:40,above:96,below:8};
+ for(const projected of [{x:220,y:190},{x:75,y:90},{x:500,y:160}]){
+  const p=sculptNpcScreenUiPositionV1({...camera,projected,boxWidth:300,boxHeight:150,avoidActor});
+  const x=camera.canvasRect.left+camera.pan.x+projected.x*camera.zoom;
+  const y=camera.canvasRect.top+camera.pan.y+projected.y*camera.zoom;
+  assert.ok(p.left+p.width<=x-avoidActor.halfWidth||p.left>=x+avoidActor.halfWidth||p.top+p.height<=y-avoidActor.above||p.top>=y+avoidActor.below);
+ }
+});
