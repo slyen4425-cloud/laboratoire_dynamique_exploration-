@@ -136,10 +136,11 @@ try{
   document.querySelector('#sculpt-canvas').scrollIntoView({block:'center',behavior:'instant'});
   const p=window.__sculptLabProbe(),rect=document.querySelector('#sculpt-canvas').getBoundingClientRect();
   const x=rect.left+p.cameraPan.x+4.5*28*p.zoom;
-  const y=rect.top+p.cameraPan.y+3.5*21*p.zoom;
-  return {x,y,hit:document.elementFromPoint(x,y)?.id};
+  // The flat terrain has canonical height 2, not zero: project its top face.
+  const y=rect.top+p.cameraPan.y+(3.5*21-2*18)*p.zoom;
+  return {x,y,hit:document.elementFromPoint(x,y)?.id,cell:window.__sculptLabProbe({x,y}).probedCell};
  })()`);
- if(point.hit!=='sculpt-canvas')throw Error('Canvas placement not reachable '+JSON.stringify(point));
+ if(point.hit!=='sculpt-canvas'||point.cell?.x!==4||point.cell?.y!==3)throw Error('Canvas placement not reachable '+JSON.stringify(point));
  for(const type of ['mouseMoved','mousePressed','mouseReleased'])
   await cmd('Input.dispatchMouseEvent',{type,x:point.x,y:point.y,button:'left',clickCount:1});
  const placement=await evalJs(`(()=>{
@@ -224,6 +225,12 @@ try{
    restore.actor?.npc!==undefined)
   throw Error('Sculpt JSON roundtrip duplicates actor data '+JSON.stringify(restore));
  await evalJs("document.querySelector('#navigation-toggle').click()");
+ const proximity=await evalJs(`(()=>{
+  const player=window.__sculptNavProbe().player,actor=window.__sculptActorsProbe().actors[0];
+  return {player,actor,distance:player&&actor?Math.hypot(player.x-actor.x,player.y-actor.y):null};
+ })()`);
+ console.log('Native PNJ proximity fixture:',JSON.stringify(proximity));
+ if(proximity.distance===null||proximity.distance>36)throw Error('Fixture outside close interaction range '+JSON.stringify(proximity));
  await until("document.querySelector('#npc-talk')?.hidden===false",'talk button from linked NPC profile');
  const talk=await evalJs(`(()=>{
   const caption=document.querySelector('#npc-talk').textContent;
