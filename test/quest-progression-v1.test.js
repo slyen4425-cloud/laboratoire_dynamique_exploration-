@@ -142,3 +142,31 @@ test('respawn is per placement and per save; delay and actual area departure are
  assert.equal(apply(d,s,{id:'bflower',kind:'pickup',areaId:'b',placementId:'flower',now:2000}).reason,'duplicate');
  assert.equal(apply(d,s,{id:'new',kind:'pickup',areaId:'b',placementId:'flower',now:2000}).accepted,true);
 });
+
+test('native WorldDocument retains pickup settings and scenario rules without duplicate pickup definitions',async()=>{
+ const {normalizeWorldDocument}=await import('../src/world/world-document-model.js');
+ const {compileWorldQuestProgressionV1}=await import('../src/world/world-quest-progression-v1.js');
+ const {nearestSculptObjectInteractionV1,objectInteractionPreviewV1}=await import('../src/play/sculpt-object-interaction-runtime-v1.js');
+ const raw={id:'world',areas:[{id:'forest',width:1000,height:1000,objects:[
+  {id:'flower1',objectDefinitionId:'flower.blue',transform:{x:50,y:50},
+   overrides:{interaction:{enabled:true,action:'pickup',label:'Ramasser',message:'Fleur récupérée',radius:30,once:true,quantity:1,respawn:'never'}}},
+  {id:'flower2',objectDefinitionId:'flower.blue',transform:{x:60,y:50},
+   overrides:{interaction:{enabled:true,action:'pickup',label:'Ramasser',message:'Fleur récupérée',radius:30,once:false,quantity:1,respawn:'delay',delaySeconds:20}}}
+ ]}],questProgression:{quests:[],gates:[]}};
+ const world=normalizeWorldDocument(raw);
+ const restored=normalizeWorldDocument(JSON.parse(JSON.stringify(world)));
+ assert.deepEqual(restored,world);
+ assert.equal(Object.hasOwn(restored.questProgression,'pickups'),false);
+ const d=compileWorldQuestProgressionV1(restored);
+ assert.equal(d.pickups.length,2);
+ assert.equal(d.pickups[0].itemId,d.pickups[1].itemId);
+ assert.equal(d.pickups[1].delaySeconds,20);
+ const objects=restored.areas[0].objects;
+ // The legacy handler must not grant a fake success or consume these objects.
+ assert.equal(nearestSculptObjectInteractionV1(objects,{x:50,y:50},{areaId:'forest',sampleLevel:()=>0}),null);
+ const consumed=new Set();
+ assert.equal(objectInteractionPreviewV1(objects[0],{areaId:'forest',consumed}),null);
+ assert.equal(consumed.size,0);
+ assert.equal(Object.hasOwn(normalizeWorldDocument({id:'old'}),'questProgression'),false);
+ assert.throws(()=>normalizeWorldDocument({...raw,questProgression:{pickups:[]}}),/placements/);
+});
