@@ -334,3 +334,32 @@ test('journal hides unavailable quests and NPC offers reflect real inventory at 
  assert.equal(questJournalV1(definition,s).current.length,0);
  assert.equal(questActorOffersV1(definition,s,'npc')[0].questId,'next');
 });
+
+test('quick quest authoring selects existing PNJ and asset, generates IDs and preserves prior scenario',async()=>{
+ const {normalizeWorldDocument}=await import('../src/world/world-document-model.js');
+ const {quickQuestChoicesV1,appendQuickQuestV1}=await import('../src/builder/world-quick-quest-v1.js');
+ const {compileWorldQuestProgressionV1}=await import('../src/world/world-quest-progression-v1.js');
+ const world=normalizeWorldDocument({id:'story',areas:[{id:'village',label:'Village',width:1000,height:1000,spawns:[{id:'start',x:200,y:200}],
+  actors:[{id:'npc',actorDefinitionId:'npc.example',x:200,y:200,npc:{kind:'quest',name:'Jardinier',dialogue:'Bonjour'}}],
+  objects:['a','b'].map(id=>({id,objectDefinitionId:'flower.blue',transform:{x:50,y:50},overrides:{interaction:{
+   enabled:true,action:'pickup',label:'Ramasser',message:'Fleur récupérée',radius:30,once:true}}}))}]});
+ const catalog={get:()=>({label:'Fleur bleue'})};
+ const choices=quickQuestChoicesV1(world,catalog);
+ assert.equal(choices.npcs.length,1);assert.equal(choices.items.length,1);
+ assert.equal(choices.npcs[0].label,'Jardinier · Village');
+ let sequence=0;const cryptoApi={randomUUID:()=> 'e3b0c442-98fc-4c14-9afb-'+String(++sequence).padStart(12,'0')};
+ const input={name:'Les fleurs',giverId:choices.npcs[0].id,kind:'collect',targetId:choices.items[0].id,quantity:2,
+  returnToGiver:true,consume:true,currency:15};
+ const one=appendQuickQuestV1(world,input,{catalog,cryptoApi});
+ const q=one.questProgression.quests[0];
+ assert.match(q.id,/^progression\./);assert.notEqual(q.id,q.objectives[0].id);
+ assert.equal(q.objectives[0].label,'Ramasser 2 × Fleur bleue');
+ assert.deepEqual(q.turnInItems,[{itemId:'asset:flower.blue',quantity:2}]);
+ assert.equal(compileWorldQuestProgressionV1(one).pickups.length,2);
+ assert.equal(Object.hasOwn(world,'questProgression'),false);
+ const two=appendQuickQuestV1(one,{...input,name:'Suite',kind:'visit',targetId:'village',consume:false,previousQuestId:q.id},{catalog,cryptoApi});
+ assert.equal(two.questProgression.quests.length,2);
+ assert.deepEqual(two.questProgression.quests[0],q);
+ assert.deepEqual(two.questProgression.quests[1].requires,completed(q.id));
+ assert.throws(()=>appendQuickQuestV1(world,{...input,targetId:'missing'},{catalog,cryptoApi}),/existants/);
+});
