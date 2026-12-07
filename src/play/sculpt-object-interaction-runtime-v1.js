@@ -7,7 +7,7 @@ export function nearestSculptObjectInteractionV1(objects,player,{sampleLevel,are
  let best=null,distance=Infinity;
  for(const object of objects??[]){
   const i=object.overrides?.interaction,t=object.transform;
-  if(!i?.enabled||!t||i.once&&consumed.has(objectInteractionKeyV1(areaId,object.id)))continue;
+  if(!i?.enabled||i.action==='pickup'||!t||i.once&&consumed.has(objectInteractionKeyV1(areaId,object.id)))continue;
   const d=Math.hypot(t.x-player.x,t.y-player.y);
   if(d>i.radius||d>=distance||sampleLevel(t.x,t.y)!==level)continue;
   best=object;distance=d;
@@ -16,7 +16,9 @@ export function nearestSculptObjectInteractionV1(objects,player,{sampleLevel,are
 }
 export function objectInteractionPreviewV1(object,{areaId,consumed}){
  const i=object?.overrides?.interaction;
- if(!i?.enabled||!areaId)return null;
+ // Pickup requires the authoritative progression transaction adapter; the legacy
+ // reward/preview handler must not acknowledge or consume it.
+ if(!i?.enabled||i.action==='pickup'||!areaId)return null;
  const key=objectInteractionKeyV1(areaId,object.id);
  if(i.once&&consumed.has(key))return null;
  if(i.once)consumed.add(key);
