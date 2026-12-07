@@ -1,3 +1,8 @@
+# 2026-12-07 — Proximité et position des fenêtres PNJ (NON GREEN)
+- START 1aa05c5f054614011ccc262fb5fc448c2125fb17, checkpoint/exploration-start-npc-nearby-ui-20261207. Charte docs/LAB_CHARTE.md lue ; aucun autre lot modifié.
+- Interaction manuelle ramenée de 65 à 36 unités monde (valeur initiale à valider), détection des dresseurs agressifs inchangée. Réutilisation de la projection caméra et des dimensions du sprite natif ; placement latéral privilégié, alternatives sous/au-dessus et recouvrement minimisé lorsque le viewport est trop petit. Aucune modification du dialogue, des règles de combat, des collisions, des sauvegardes ni des assets.
+- Tests de proximité et de géométrie ajoutés. CI et recette navigateur PC/mobile nécessaires avant GREEN ; aucune publication PWA.
+
 # 2026-12-07 — Proximité et position des interactions PNJ (NON GREEN)
 - START 1aa05c5f054614011ccc262fb5fc448c2125fb17, checkpoint/exploration-start-npc-nearby-ui-20261207, branche work/exploration-npc-nearby-ui-20261207 ; CI main 47837505148 et Pages 47800532871 success. Charte lue ; aucun changement arènes ou immersion, aucune annulation de run.
 - Portée des interactions manuelles proposée 36 unités au lieu de 65 ; déclenchement agressif 65 et sauvage inchangés. Position des boutons et dialogues d'après le sprite préparé et sa projection native, préférence latérale et repli sous/au-dessus, minimisation du recouvrement si écran insuffisant. Aucun changement de modèle, collision, quête ou combat. Tests de proximité et position ; CI, vrai navigateur et recette PC/mobile requises. Aucune publication PWA.
