@@ -5,7 +5,7 @@ import {worldProgressionPlacementRefV1,compileWorldQuestProgressionV1} from '../
 import {createWorldBuilderDraft} from './world-builder-draft.js';
 
 export function quickQuestChoicesV1(world,catalog){
- const npcs=[],guardians=[],areas=[],items=new Map();
+ const npcs=[],guardians=[],areas=[],obstacles=[],items=new Map();
  for(const area of world.areas){
   const areaName=area.label||area.id;
   areas.push({id:area.id,label:areaName});
@@ -17,12 +17,17 @@ export function quickQuestChoicesV1(world,catalog){
    if(['trainer','wild'].includes(actor.npc.kind))guardians.push(choice);
   }
   for(const object of area.objects??[]){
-   if(object.overrides?.interaction?.action!=='pickup')continue;
+   const label=catalog?.get?.(object.objectDefinitionId)?.label||object.objectDefinitionId;
+   if(object.overrides?.interaction?.action!=='pickup'){
+    const anchored=(area.spawns??[]).some(s=>s.anchor?.objectId===object.id)||(world.portals??[]).some(p=>p.sourceAreaId===area.id&&p.trigger?.objectId===object.id);
+    if(!anchored)obstacles.push({id:worldProgressionPlacementRefV1('object',area.id,object.id),label:label+' · '+areaName});
+    continue;
+   }
    const id=assetQuestItemIdV1(object.objectDefinitionId);
    if(!items.has(id))items.set(id,{id,label:catalog?.get?.(object.objectDefinitionId)?.label||object.objectDefinitionId});
   }
  }
- return {npcs,guardians,areas,items:[...items.values()],quests:(world.questProgression?.quests??[]).map(q=>({id:q.id,label:q.name}))};
+ return {npcs,guardians,areas,obstacles,portals:(world.portals??[]).map(p=>({id:p.id,label:(areas.find(a=>a.id===p.sourceAreaId)?.label??p.sourceAreaId)+' → '+(areas.find(a=>a.id===p.targetAreaId)?.label??p.targetAreaId)})),items:[...items.values()],quests:(world.questProgression?.quests??[]).map(q=>({id:q.id,label:q.name}))};
 }
 export function quickQuestTargetsV1(choices,kind){
  return ({collect:choices.items,talk:choices.npcs,victory:choices.guardians,visit:choices.areas})[kind]??[];
@@ -54,4 +59,61 @@ export function appendQuickQuestV1(world,input,{catalog,cryptoApi=globalThis.cry
  const next=createWorldBuilderDraft({...world,questProgression:{...scenario,quests:[...scenario.quests,quest]}});
  compileWorldQuestProgressionV1(next);
  return next;
+}
+
+function replaceScenario(world,scenario){
+ const next=createWorldBuilderDraft({...world,questProgression:scenario});
+ compileWorldQuestProgressionV1(next);
+ return next;
+}
+export function editQuestV1(world,questId,{name},{catalog}={}){
+ const scenario=world.questProgression;
+ if(!scenario?.quests.some(q=>q.id===questId))throw new Error('Quête introuvable.');
+ const title=String(name??'').trim();
+ if(!title||title.length>120)throw new Error('Donne un nom à la quête.');
+ return replaceScenario(world,{...scenario,quests:scenario.quests.map(q=>q.id===questId?{...q,name:title}:q)});
+}
+export function appendQuestObjectiveV1(world,questId,input,{catalog,cryptoApi=globalThis.crypto}={}){
+ const scenario=world.questProgression;
+ const quest=scenario?.quests.find(q=>q.id===questId);
+ if(!quest)throw new Error('Quête introuvable.');
+ const choices=quickQuestChoicesV1(world,catalog),target=quickQuestTargetsV1(choices,input.kind).find(t=>t.id===input.targetId);
+ if(!target)throw new Error('Choisis un objectif existant.');
+ const quantity=input.kind==='collect'?Number(input.quantity):1;
+ if(!Number.isSafeInteger(quantity)||quantity<1||quantity>999)throw new Error('Quantité invalide.');
+ if(input.consume&&(input.kind!=='collect'||!quest.turnInId))throw new Error('La remise nécessite une collecte et un PNJ de retour.');
+ const action={collect:'Ramasser '+quantity+' × ',talk:'Parler à ',victory:'Vaincre ',visit:'Explorer '};
+ const objective={id:mintProgressionIdV1(cryptoApi),kind:input.kind,targetId:target.id,
+  label:(action[input.kind]+target.label).slice(0,240),quantity};
+ const items=[...quest.turnInItems];
+ if(input.consume){
+  const existing=items.findIndex(i=>i.itemId===target.id);
+  if(existing<0)items.push({itemId:target.id,quantity});
+  else items[existing]={...items[existing],quantity:items[existing].quantity+quantity};
+ }
+ return replaceScenario(world,{...scenario,quests:scenario.quests.map(q=>q.id===questId?
+  {...q,objectives:[...q.objectives,objective],turnInItems:items}:q)});
+}
+export function quickGateTargetsV1(choices,kind){
+ return ({object:choices.obstacles,actor:choices.guardians,portal:choices.portals})[kind]??[];
+}
+export function quickGateConditionsV1(choices,kind){
+ return ({questCompleted:choices.quests,hasItem:choices.items,victory:choices.guardians})[kind]??[];
+}
+export function appendQuickGateV1(world,input,{catalog,cryptoApi=globalThis.crypto}={}){
+ const choices=quickQuestChoicesV1(world,catalog);
+ const target=quickGateTargetsV1(choices,input.targetKind).find(t=>t.id===input.targetId);
+ const condition=quickGateConditionsV1(choices,input.conditionKind).find(t=>t.id===input.conditionTargetId);
+ if(!target||!condition)throw new Error('Choisis un obstacle et une condition existants.');
+ const scenario=world.questProgression??{quests:[],gates:[]};
+ if(scenario.gates.some(g=>g.targetKind===input.targetKind&&g.targetId===target.id))throw new Error('Ce placement possède déjà un verrou.');
+ const hasItem=input.conditionKind==='hasItem';
+ const trigger=hasItem&&input.targetKind==='object'?'interaction':'automatic';
+ if(input.consume&&(!hasItem||trigger!=='interaction'))throw new Error('La consommation nécessite un objet activé manuellement.');
+ const requires=input.conditionKind==='victory'?{kind:'eventOccurred',eventKind:'victory',targetId:condition.id}:
+  {kind:input.conditionKind,targetId:condition.id,...(hasItem?{quantity:1}:{})};
+ const gate={id:mintProgressionIdV1(cryptoApi),targetKind:input.targetKind,targetId:target.id,trigger,requires,
+  blockedMessage:String(input.blockedMessage??'').trim()||'Le passage est bloqué.',
+  consume:input.consume?[{itemId:condition.id,quantity:1}]:[]};
+ return replaceScenario(world,{...scenario,gates:[...scenario.gates,gate]});
 }
