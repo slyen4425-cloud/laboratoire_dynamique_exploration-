@@ -24,6 +24,7 @@ import {clampSculptNavigationCameraToTerrainV1,sculptExteriorFringeCameraBoundsV
 import {sculptPlayableBoundaryOutlineV1} from './render/sculpt-playable-boundary-outline-v1.js';
 import {sculptFringeResolvedPaintSurfaceV1} from './render/sculpt-fringe-visual-surface-v1.js';
 import {sculptNpcScreenUiPositionV1} from './render/sculpt-npc-screen-ui-position-v1.js';
+import {attachSculptGameWindowThemeV1} from './ui/sculpt-game-window-theme-v1.js';
 import {
   createSculptDecorativeFringeV1,normalizeSculptDecorativeFringeV1,
   paintSculptDecorativeFringeV1,paintSculptDecorativeFringeSurfaceV1,
@@ -3736,6 +3737,8 @@ function navigationSpawn(){
 }
 let npcDialogueOpen=false,npcDialogueLines=[],npcDialogueIndex=0,npcDialogueMerchant=null,npcDialogueTrainer=null;
 let npcDialogueAnchor=null;
+// Optional parent-supplied presentation. Standalone Lab retains its native skin.
+if($('npc-dialogue-overlay'))attachSculptGameWindowThemeV1(window);
 // Every DOM widget follows the currently selected NPC via the EXISTING 2.5D
 // camera projection; it never receives a second actor coordinate authority.
 function placeNpcScreenUi(actor,element,{panel=false}={}){
