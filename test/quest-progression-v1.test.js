@@ -494,3 +494,33 @@ test('confirmed quest offers support NPCs without dialogue, exact session availa
  assert.equal(client.projectArea('forest').objects.length,0);
  assert.equal(client.accept({...base,revision:6,state,availability:{availableQuestIds:['missing'],turnInReadyQuestIds:[]}}),false);
 });
+
+test('host command adapter refuses forged victory, wrong area and distant PNJ or obstacle',async()=>{
+ const {normalizeWorldDocument}=await import('../src/world/world-document-model.js');
+ const {compileWorldQuestProgressionV1,worldProgressionPlacementRefV1:placed}=await import('../src/world/world-quest-progression-v1.js');
+ const {proposeWorldQuestCommandV1}=await import('../src/play/world-quest-progression-runtime-v1.js');
+ const giver=placed('actor','forest','giver'),rock=placed('object','forest','rock');
+ const world=normalizeWorldDocument({id:'story',areas:[
+  {id:'forest',width:1000,height:1000,actors:[{id:'giver',actorDefinitionId:'npc.example',x:10,y:10,npc:{kind:'quest',name:'Jardinier'}}],
+   objects:[{id:'rock',objectDefinitionId:'objectdef.rock.moss.wide_boulder.01',transform:{x:200,y:200}}]},
+  {id:'other',width:1000,height:1000}],
+  questProgression:{quests:[{id:'q',name:'La mission',giverId:giver,objectives:[{id:'o',kind:'visit',targetId:'other',label:'Explorer'}]}],
+   gates:[{id:'gate',targetKind:'object',targetId:rock,trigger:'interaction',requires:item('key')}]}});
+ const definition=compileWorldQuestProgressionV1(world),initial=fresh();
+ const actorViews=[{id:'giver',x:50,y:10,npc:{kind:'quest',name:'Jardinier'}}];
+ const base={world,definition,committedState:initial,areaId:'forest',eventId:'request',now:100,
+  navigation:{currentAreaId:'forest',x:50,y:10},actorViews,sampleLevel:()=>0,inventory:inventory({key:1})};
+ const command={kind:'accept',questId:'q',actorId:'giver'};
+ assert.equal(proposeWorldQuestCommandV1({...base,command}).accepted,true);
+ assert.equal(proposeWorldQuestCommandV1({...base,command,areaId:'other'}).reason,'position-unavailable');
+ assert.equal(proposeWorldQuestCommandV1({...base,command,actorViews:[]}).reason,'unavailable');
+ assert.equal(proposeWorldQuestCommandV1({...base,command,navigation:{currentAreaId:'forest',x:300,y:300}}).reason,'too-far');
+ assert.equal(proposeWorldQuestCommandV1({...base,command:{kind:'victory',actorId:'giver'}}).reason,'invalid-command');
+ const unlock={kind:'openGate',targetKind:'object',gateId:'gate',areaId:'forest',objectId:'rock'};
+ assert.equal(proposeWorldQuestCommandV1({...base,command:unlock}).reason,'too-far');
+ const near={...base,navigation:{currentAreaId:'forest',x:250,y:200},command:unlock};
+ assert.equal(proposeWorldQuestCommandV1({...near,inventory:inventory({})}).reason,'blocked');
+ assert.equal(proposeWorldQuestCommandV1(near).accepted,true);
+ assert.equal(proposeWorldQuestCommandV1({...near,sampleLevel:x=>x>200?1:0}).reason,'too-far');
+ assert.equal(initial.openedGateIds.length,0);
+});
