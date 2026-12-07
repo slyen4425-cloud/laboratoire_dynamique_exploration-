@@ -72,6 +72,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Materialize approved aquatic PNGs for browser tests
+        run: npm run build:aquatic-assets
       - name: Verify runtime ownership and native adapter contracts
         run: |
           node scripts/audit-combat-preview.mjs combat-preview
@@ -136,6 +138,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Materialize approved aquatic PNGs for browser tests
+        run: npm run build:aquatic-assets
       - name: Install screenshot decoder for black-frame regression proof
         run: npm install --no-save --no-package-lock pngjs@7.0.0
       - name: Real Chromium NPC library to native WorldArea and dialogue without duplicate definitions
