@@ -58,7 +58,7 @@ function worldReferenceIndex(world){
 }
 export function validateWorldQuestReferencesV1(world,definition){
  // Legacy worlds with no authored scenario must remain unaffected.
- if(!definition.quests.length&&!definition.gates.length)return;
+ if(!definition.quests.length&&!definition.gates.length&&!definition.pickups.length)return;
  const index=worldReferenceIndex(world);
  function requireTarget(kind,id){
   const valid=kind==='object'?index.objects.has(id):kind==='actor'?index.actors.has(id):index.portals.has(id);
@@ -76,6 +76,10 @@ export function validateWorldQuestReferencesV1(world,definition){
   if(!c)return;
   if(c.conditions)c.conditions.forEach(checkCondition);
   else if(c.kind==='eventOccurred')checkEvent(c.eventKind,c.targetId);
+ }
+ for(const p of definition.pickups){
+  if(index.anchoredObjects.has(worldProgressionPlacementRefV1('object',p.areaId,p.placementId)))
+   throw new Error('An anchored building cannot be picked up: '+p.placementId);
  }
  for(const q of definition.quests){
   requireTarget('actor',q.giverId);
@@ -99,14 +103,14 @@ export function projectWorldQuestAreaV1(world,definition,committedState,areaId,n
  if(!area)throw new Error('Unknown progression area');
  if(!Number.isSafeInteger(now)||now<0)throw new Error('Invalid trusted timestamp');
  const state=readQuestProgressionStateV1(definition,committedState);
- const pickupIds=new Set(definition.pickups.filter(p=>p.areaId===areaId).map(p=>p.placementId));
+ const collectedIds=new Set(state.collectedPickups.filter(p=>p.areaId===areaId).map(p=>p.placementId));
  const opened= new Set(state.openedGateIds);
  const removedObjects=new Set(definition.gates.filter(g=>g.targetKind==='object'&&opened.has(g.id)).map(g=>g.targetId));
  const removedActors=new Set(definition.gates.filter(g=>g.targetKind==='actor'&&opened.has(g.id)).map(g=>g.targetId));
  const objects=(area.objects??[]).filter(p=>
-  !removedObjects.has(worldProgressionPlacementRefV1('object',areaId,p.id))&&
-  (!pickupIds.has(p.id)||worldPickupAvailableV1(definition,state,areaId,p.id,now)));
- const actors=(area.actors??[]).filter(p=>!removedActors.has(worldProgressionPlacementRefV1('actor',areaId,p.id)));
+  (!removedObjects.size||!removedObjects.has(worldProgressionPlacementRefV1('object',areaId,p.id)))&&
+  (!collectedIds.has(p.id)||worldPickupAvailableV1(definition,state,areaId,p.id,now)));
+ const actors=(area.actors??[]).filter(p=>!removedActors.size||!removedActors.has(worldProgressionPlacementRefV1('actor',areaId,p.id)));
  return Object.freeze({...area,objects:Object.freeze(objects),actors:Object.freeze(actors)});
 }
 // Keep the canonical portal graph intact (including reverse doors and spawns).
