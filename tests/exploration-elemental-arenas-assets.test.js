@@ -25,7 +25,7 @@ test('10 elemental arenas have one official native definition and visual each', 
     assert.equal(definition.library.folderId, folderId);
     assert.equal(definition.visual.assetId, assetId);
     assert.equal(definition.footprint?.enabled, false, 'Arena art must not create an invented collision');
-    assert.deepEqual(definition.doorAnchors ?? [], [], 'No fake usable portals');
+    assert.deepEqual(definition.doorAnchors.map(a=>a.id), ['main-door'], 'Authorable door, no automatically created portal');
     assert.equal(asset?.kind, 'building-visual', assetId);
     const entry = items.find(item => item.assetId === assetId);
     assert.ok(entry, assetId);

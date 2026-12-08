@@ -310,9 +310,10 @@ const DEFINITIONS = frozen([
       ]
     },
     baseSize: { width: 300, height: 320 },
-    // Visual only: do not synthesize a portal or obstacle shape from alpha sprites.
+    // Authorable entrance: no portal is created until the editor explicitly links an interior.
+    // Initial front anchor can be refined with the existing canonical door waypoint.
     footprint: { enabled: false },
-    doorAnchors: []
+    doorAnchors: [{ id: 'main-door', x: 0, y: 0.46 }]
   },
   {
     schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION,
@@ -342,9 +343,10 @@ const DEFINITIONS = frozen([
     library: { categoryId: 'buildings', folderId: 'buildings/arenas/elemental', provenance: 'native' },
     visual: { assetId: 'object.building.arena.element.nature.01' },
     baseSize: { width: 370, height: 360 },
-    // Art-only object: no invented battle, doors or collision.
+    // Authorable entrance: no portal is created until the editor explicitly links an interior.
+    // Initial front anchor can be refined with the existing canonical door waypoint.
     footprint: { enabled: false },
-    doorAnchors: []
+    doorAnchors: [{ id: 'main-door', x: 0, y: 0.46 }]
   },
   {
     schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION,
@@ -354,9 +356,10 @@ const DEFINITIONS = frozen([
     library: { categoryId: 'buildings', folderId: 'buildings/arenas/elemental', provenance: 'native' },
     visual: { assetId: 'object.building.arena.element.feu.01' },
     baseSize: { width: 370, height: 360 },
-    // Art-only object: no invented battle, doors or collision.
+    // Authorable entrance: no portal is created until the editor explicitly links an interior.
+    // Initial front anchor can be refined with the existing canonical door waypoint.
     footprint: { enabled: false },
-    doorAnchors: []
+    doorAnchors: [{ id: 'main-door', x: 0, y: 0.46 }]
   },
   {
     schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION,
@@ -366,9 +369,10 @@ const DEFINITIONS = frozen([
     library: { categoryId: 'buildings', folderId: 'buildings/arenas/elemental', provenance: 'native' },
     visual: { assetId: 'object.building.arena.element.eau.01' },
     baseSize: { width: 370, height: 360 },
-    // Art-only object: no invented battle, doors or collision.
+    // Authorable entrance: no portal is created until the editor explicitly links an interior.
+    // Initial front anchor can be refined with the existing canonical door waypoint.
     footprint: { enabled: false },
-    doorAnchors: []
+    doorAnchors: [{ id: 'main-door', x: 0, y: 0.46 }]
   },
   {
     schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION,
@@ -378,9 +382,10 @@ const DEFINITIONS = frozen([
     library: { categoryId: 'buildings', folderId: 'buildings/arenas/elemental', provenance: 'native' },
     visual: { assetId: 'object.building.arena.element.air.01' },
     baseSize: { width: 370, height: 360 },
-    // Art-only object: no invented battle, doors or collision.
+    // Authorable entrance: no portal is created until the editor explicitly links an interior.
+    // Initial front anchor can be refined with the existing canonical door waypoint.
     footprint: { enabled: false },
-    doorAnchors: []
+    doorAnchors: [{ id: 'main-door', x: 0, y: 0.46 }]
   },
   {
     schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION,
@@ -390,9 +395,10 @@ const DEFINITIONS = frozen([
     library: { categoryId: 'buildings', folderId: 'buildings/arenas/elemental', provenance: 'native' },
     visual: { assetId: 'object.building.arena.element.terre.01' },
     baseSize: { width: 370, height: 360 },
-    // Art-only object: no invented battle, doors or collision.
+    // Authorable entrance: no portal is created until the editor explicitly links an interior.
+    // Initial front anchor can be refined with the existing canonical door waypoint.
     footprint: { enabled: false },
-    doorAnchors: []
+    doorAnchors: [{ id: 'main-door', x: 0, y: 0.46 }]
   },
   {
     schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION,
@@ -402,9 +408,10 @@ const DEFINITIONS = frozen([
     library: { categoryId: 'buildings', folderId: 'buildings/arenas/elemental', provenance: 'native' },
     visual: { assetId: 'object.building.arena.element.foudre.01' },
     baseSize: { width: 370, height: 360 },
-    // Art-only object: no invented battle, doors or collision.
+    // Authorable entrance: no portal is created until the editor explicitly links an interior.
+    // Initial front anchor can be refined with the existing canonical door waypoint.
     footprint: { enabled: false },
-    doorAnchors: []
+    doorAnchors: [{ id: 'main-door', x: 0, y: 0.46 }]
   },
   {
     schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION,
@@ -414,9 +421,10 @@ const DEFINITIONS = frozen([
     library: { categoryId: 'buildings', folderId: 'buildings/arenas/elemental', provenance: 'native' },
     visual: { assetId: 'object.building.arena.element.glace.01' },
     baseSize: { width: 370, height: 360 },
-    // Art-only object: no invented battle, doors or collision.
+    // Authorable entrance: no portal is created until the editor explicitly links an interior.
+    // Initial front anchor can be refined with the existing canonical door waypoint.
     footprint: { enabled: false },
-    doorAnchors: []
+    doorAnchors: [{ id: 'main-door', x: 0, y: 0.46 }]
   },
   {
     schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION,
@@ -426,9 +434,10 @@ const DEFINITIONS = frozen([
     library: { categoryId: 'buildings', folderId: 'buildings/arenas/elemental', provenance: 'native' },
     visual: { assetId: 'object.building.arena.element.lumiere.01' },
     baseSize: { width: 370, height: 360 },
-    // Art-only object: no invented battle, doors or collision.
+    // Authorable entrance: no portal is created until the editor explicitly links an interior.
+    // Initial front anchor can be refined with the existing canonical door waypoint.
     footprint: { enabled: false },
-    doorAnchors: []
+    doorAnchors: [{ id: 'main-door', x: 0, y: 0.46 }]
   },
   {
     schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION,
@@ -438,9 +447,10 @@ const DEFINITIONS = frozen([
     library: { categoryId: 'buildings', folderId: 'buildings/arenas/elemental', provenance: 'native' },
     visual: { assetId: 'object.building.arena.element.tenebres.01' },
     baseSize: { width: 370, height: 360 },
-    // Art-only object: no invented battle, doors or collision.
+    // Authorable entrance: no portal is created until the editor explicitly links an interior.
+    // Initial front anchor can be refined with the existing canonical door waypoint.
     footprint: { enabled: false },
-    doorAnchors: []
+    doorAnchors: [{ id: 'main-door', x: 0, y: 0.46 }]
   },
   {
     schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION,
@@ -450,9 +460,10 @@ const DEFINITIONS = frozen([
     library: { categoryId: 'buildings', folderId: 'buildings/arenas/elemental', provenance: 'native' },
     visual: { assetId: 'object.building.arena.element.arcane.01' },
     baseSize: { width: 370, height: 360 },
-    // Art-only object: no invented battle, doors or collision.
+    // Authorable entrance: no portal is created until the editor explicitly links an interior.
+    // Initial front anchor can be refined with the existing canonical door waypoint.
     footprint: { enabled: false },
-    doorAnchors: []
+    doorAnchors: [{ id: 'main-door', x: 0, y: 0.46 }]
   },
   {
     schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION,

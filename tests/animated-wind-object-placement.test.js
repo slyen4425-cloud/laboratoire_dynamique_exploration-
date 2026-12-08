@@ -19,7 +19,7 @@ test('moulin et éolienne sont sélectionnables, animés en 3 vues sans doubler 
     assert.equal(def.kind,'building');
     assert.equal(def.library.folderId,folder.id);
     assert.equal(def.footprint?.enabled,false);
-    assert.deepEqual(def.doorAnchors,[]);
+    assert.deepEqual(def.doorAnchors.map(a=>a.id),family==='windmill'?['main-door']:[]);
     assert.ok(listSculptPlaceableDefinitions().some(o=>o.id===defId));
     assert.equal(def.visual.variants.length,3);
     const placement=appendSculptPreviewObject([],{definitionId:defId,x:100,y:100});
