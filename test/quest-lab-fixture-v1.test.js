@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createQuestLabFixtureV1} from '../src/play/quest-lab-fixture-v1.js';
+import {createAdventureQuestOwnerAdapterV1} from '../src/play/adventure-quest-owner-adapter-v1.js';
+import {createQuestProgressionClientV1} from '../src/play/quest-progression-client-v1.js';
+import {createNewExplorationPlay,createExplorationPlayProgressWriter,readExplorationPlay,playWorldFingerprint} from '../src/play/exploration-play-session.js';
+import {serializeWorldBuilderDraft,importWorldBuilderDocument} from '../src/builder/world-builder-draft.js';
+import {quickQuestChoicesV1} from '../src/builder/world-quick-quest-v1.js';
+import {USER_NPC_SCHEMA_V1} from '../src/actors/user-npc-definition-v1.js';
+import {applyPortalTransition} from '../src/world/portal-model.js';
+test('disposable lab fixture roundtrips and completes flowers, gate, native arrival and replay',()=>{
+ const original=createQuestLabFixtureV1({actorDefinitionId:'capture:creature:fixture'});
+ const world=importWorldBuilderDocument(serializeWorldBuilderDraft(original));
+ assert.equal(serializeWorldBuilderDraft(world),serializeWorldBuilderDraft(original));
+ const fp=playWorldFingerprint(world),sessionId='quest-lab-test';
+ const owner=createAdventureQuestOwnerAdapterV1({world,worldFingerprint:fp});
+ const client=createQuestProgressionClientV1({world,sessionId,worldFingerprint:fp});
+ const initial=world.areas.find(a=>a.id===world.initialAreaId),giver=initial.actors[0];
+ const portal=world.portals.find(p=>p.sourceAreaId===initial.id),q=owner.definition.quests[0],follow=owner.definition.quests[1];
+ const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+ createNewExplorationPlay(storage,world,{sessionId});
+ const write=createExplorationPlayProgressWriter(storage,world,{sessionId});
+ let save={schema:'gensrpg-capture-adventure-save-v1',version:1,sessionId,status:'playing',world:{mapRef:world.id},inventory:{currency:0,items:{}},rules:{loot:{items:[]}}};
+ const store={load:()=>structuredClone(save),save:s=>{save=structuredClone(s);}};
+ let navigation=readExplorationPlay(storage,world,{sessionId});
+ const now=1000;
+ const command=(eventId,command)=>owner.transact({store,kind:'command',eventId,now,areaId:initial.id,navigation,actorViews:[giver],sampleLevel:()=>2,command});
+ assert.equal(client.accept(owner.readConfirmed({store,now,eventId:'initial'})),true);
+ assert.equal(client.portalAllowed(portal.id),false);
+ assert.equal(command('accept',{kind:'accept',questId:q.id,actorId:giver.id}).ok,true);
+ for(const placement of initial.objects.filter(p=>p.overrides?.interaction?.action==='pickup')){
+  navigation=write({currentAreaId:initial.id,x:placement.transform.x,y:placement.transform.y});
+  const result=owner.transact({store,kind:'pickup',eventId:'pickup:'+placement.id,now,navigation,areaId:initial.id,objectId:placement.id,sampleLevel:()=>2});
+  assert.equal(result.ok,true);assert.equal(client.accept(result.progression),true);
+ }
+ assert.equal(save.questProgression.state.quests[0].status,'ready');
+ assert.equal(client.projectArea(initial.id).objects.length,1);
+ navigation=write({currentAreaId:initial.id,x:giver.x,y:giver.y});
+ const turn=command('turn',{kind:'turnIn',questId:q.id,actorId:giver.id});
+ assert.equal(turn.ok,true);assert.equal(client.accept(turn.progression),true);
+ assert.deepEqual(save.inventory,{currency:15,items:{}});
+ assert.equal(client.projectArea(initial.id).objects.length,0);assert.equal(client.portalAllowed(portal.id),true);
+ assert.equal(command('next',{kind:'accept',questId:follow.id,actorId:giver.id}).ok,true);
+ const target=applyPortalTransition(world,navigation,portal);
+ const receipt={requestId:crypto.randomUUID(),fromAreaId:initial.id,toAreaId:target.currentAreaId,portalId:portal.id};
+ navigation=write({...target,questArrival:receipt});
+ // Ordinary movement and fresh native reader retain the exact receipt.
+ navigation=write({currentAreaId:target.currentAreaId,x:target.x,y:target.y});
+ assert.deepEqual(readExplorationPlay(storage,world,{sessionId}).questArrival,receipt);
+ const arrival={store,kind:'confirmedArrival',eventId:receipt.requestId,now,navigation,arrival:{...receipt,confirmed:true,sessionId,worldFingerprint:fp}};
+ const result=owner.transact(arrival);
+ assert.equal(result.ok,true);assert.equal(client.accept(result.progression),true);assert.equal(client.journal().completed.length,2);
+ assert.equal(owner.transact(arrival).ok,false);
+ assert.equal(save.inventory.currency,15);
+});
+test('quest authoring resolves shared NPCs without persisting duplicate profile',()=>{
+ const world=createQuestLabFixtureV1({actorDefinitionId:'npc.user.test'});
+ const area=world.areas[0],actor=area.actors[0],{npc,...bare}=actor;
+ const copy={...world,areas:world.areas.map(a=>a.id===area.id?{...a,actors:[bare]}:a)};
+ assert.equal(quickQuestChoicesV1(copy).npcs.length,0);
+ const choices=quickQuestChoicesV1(copy,null,id=>id===bare.actorDefinitionId?{schema:USER_NPC_SCHEMA_V1,npc}:null);
+ assert.equal(choices.npcs.length,1);assert.match(choices.npcs[0].label,/Jardinier/);
+ assert.equal(Object.hasOwn(copy.areas[0].actors[0],'npc'),false);
+});
