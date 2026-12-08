@@ -1,0 +1,45 @@
+name: Materialize and verify Mouton PNJ
+on:
+  push:
+    branches: [work/exploration-animal-mouton-20261208]
+    paths:
+      - '.github/workflows/materialize-animals-mouton.yml'
+      - 'scripts/materialize-official-animal-mouton.py'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'assets/exploration/actors/animals/**'
+      - 'scripts/materialize-official-animal-mouton.py'
+      - 'tests/official-animal-mouton.test.js'
+      - '.github/workflows/materialize-animals-mouton.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && github.ref || github.event.pull_request.head.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'Pillow>=11,<13'
+      - run: python scripts/materialize-official-animal-mouton.py ${{ github.event_name == 'pull_request' && '--verify-only' || '' }}
+      - run: python scripts/materialize-official-animal-poule-20261204.py --verify-only
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/official-animal-mouton.test.js tests/official-animal-presets-v1.test.js
+      - name: Commit only approved runtime assets
+        if: github.event_name == 'push' && github.ref == 'refs/heads/work/exploration-animal-mouton-20261208'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- assets/exploration/actors/animals/mouton assets/exploration/actors/animals/catalog.json
+          git diff --cached --check
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'assets(exploration): ajouter les 40 PNG du mouton valide'
+          git push origin HEAD:refs/heads/work/exploration-animal-mouton-20261208

@@ -129,6 +129,122 @@
         "sha256": "d1d1995d1a7b9a89e4a1aee24a620c1bd72993016f31d8f7e033258b5abb4a60",
         "approval": "2026-12-04"
       }
+    },
+    {
+      "slug": "mouton",
+      "name": "Mouton",
+      "category": "Quadrupèdes",
+      "fps": 8,
+      "targetHeight": 36,
+      "frameSize": [
+        512,
+        512
+      ],
+      "directions": {
+        "N": [
+          "assets/exploration/actors/animals/mouton/N/01.png",
+          "assets/exploration/actors/animals/mouton/N/02.png",
+          "assets/exploration/actors/animals/mouton/N/03.png",
+          "assets/exploration/actors/animals/mouton/N/04.png",
+          "assets/exploration/actors/animals/mouton/N/05.png"
+        ],
+        "NE": [
+          "assets/exploration/actors/animals/mouton/NE/01.png",
+          "assets/exploration/actors/animals/mouton/NE/02.png",
+          "assets/exploration/actors/animals/mouton/NE/03.png",
+          "assets/exploration/actors/animals/mouton/NE/04.png",
+          "assets/exploration/actors/animals/mouton/NE/05.png"
+        ],
+        "E": [
+          "assets/exploration/actors/animals/mouton/E/01.png",
+          "assets/exploration/actors/animals/mouton/E/02.png",
+          "assets/exploration/actors/animals/mouton/E/03.png",
+          "assets/exploration/actors/animals/mouton/E/04.png",
+          "assets/exploration/actors/animals/mouton/E/05.png"
+        ],
+        "SE": [
+          "assets/exploration/actors/animals/mouton/SE/01.png",
+          "assets/exploration/actors/animals/mouton/SE/02.png",
+          "assets/exploration/actors/animals/mouton/SE/03.png",
+          "assets/exploration/actors/animals/mouton/SE/04.png",
+          "assets/exploration/actors/animals/mouton/SE/05.png"
+        ],
+        "S": [
+          "assets/exploration/actors/animals/mouton/S/01.png",
+          "assets/exploration/actors/animals/mouton/S/02.png",
+          "assets/exploration/actors/animals/mouton/S/03.png",
+          "assets/exploration/actors/animals/mouton/S/04.png",
+          "assets/exploration/actors/animals/mouton/S/05.png"
+        ],
+        "SW": [
+          "assets/exploration/actors/animals/mouton/SW/01.png",
+          "assets/exploration/actors/animals/mouton/SW/02.png",
+          "assets/exploration/actors/animals/mouton/SW/03.png",
+          "assets/exploration/actors/animals/mouton/SW/04.png",
+          "assets/exploration/actors/animals/mouton/SW/05.png"
+        ],
+        "W": [
+          "assets/exploration/actors/animals/mouton/W/01.png",
+          "assets/exploration/actors/animals/mouton/W/02.png",
+          "assets/exploration/actors/animals/mouton/W/03.png",
+          "assets/exploration/actors/animals/mouton/W/04.png",
+          "assets/exploration/actors/animals/mouton/W/05.png"
+        ],
+        "NW": [
+          "assets/exploration/actors/animals/mouton/NW/01.png",
+          "assets/exploration/actors/animals/mouton/NW/02.png",
+          "assets/exploration/actors/animals/mouton/NW/03.png",
+          "assets/exploration/actors/animals/mouton/NW/04.png",
+          "assets/exploration/actors/animals/mouton/NW/05.png"
+        ]
+      },
+      "hashes": {
+        "assets/exploration/actors/animals/mouton/N/01.png": "abf53e8d88203f08642441f688ddb4559ccdf4c61e9c78d18f5649c99dfca7d4",
+        "assets/exploration/actors/animals/mouton/N/02.png": "aa838abe62162848459f882edf58cd60d21238485b6a7a26b1e8db895f2a6724",
+        "assets/exploration/actors/animals/mouton/N/03.png": "190541c373acb383a2dac89ab1cbeb7052a359061fc3b2d9bc9bc7b3c74547f2",
+        "assets/exploration/actors/animals/mouton/N/04.png": "d5d1615fe7a6d3ff6de4dc8dd6c92b2d537d9d0b8d11704d6bd56d23b8ee4608",
+        "assets/exploration/actors/animals/mouton/N/05.png": "38e231d059efecfc84d4e33b2f056cf86aa188ce3a4c1b69b07ade762a0c6094",
+        "assets/exploration/actors/animals/mouton/NE/01.png": "effc20904e177841c52c0839c04f53710b679207df9fed2be6a6396e61cc9922",
+        "assets/exploration/actors/animals/mouton/NE/02.png": "cd14c83eed942d51e399f3f5f1d41451ed2f12a37d0fdfe9b6459358cddb01aa",
+        "assets/exploration/actors/animals/mouton/NE/03.png": "4211e6fb300620e9ee7671d32ee78aea7a8df77cd2187f38018b3ea8ea6c164a",
+        "assets/exploration/actors/animals/mouton/NE/04.png": "95dde3f2bb30dda12d7e3219fdf46aeeca04856a1973c9e69a806383825125eb",
+        "assets/exploration/actors/animals/mouton/NE/05.png": "9df86b9e417b28018e09b3628c6ac1341e6f6c417909393cce034cface48d4a9",
+        "assets/exploration/actors/animals/mouton/E/01.png": "3fcf9cbeafebb89fb8ced25fcddbbbdd4c3ff7465dabea45db3a185f1ea90805",
+        "assets/exploration/actors/animals/mouton/E/02.png": "568eba035a5c963c58015c59f44f75dc3510c5366873805c6cc076b6738db1dd",
+        "assets/exploration/actors/animals/mouton/E/03.png": "ec81fffe1a22388a99a8effb75fef9aedc74c87fbc0048083bfc76451ea8ce3c",
+        "assets/exploration/actors/animals/mouton/E/04.png": "d18e6ae9827b4072e23ba65b5af920756a576a0a20942889ed19bd0ab5649ab7",
+        "assets/exploration/actors/animals/mouton/E/05.png": "85ae7304e23dfb1023ac084c3b8c6de3d295f1dec90444fb10c63c98e0644419",
+        "assets/exploration/actors/animals/mouton/SE/01.png": "e815fd7c150eee15df931f52af6a8f6ddeab0570471b6d8e7164cc5de8f30dae",
+        "assets/exploration/actors/animals/mouton/SE/02.png": "4a0b9b8620d1fe675182c60666005925aa133f76cc24beb7aca0d8246c5421e9",
+        "assets/exploration/actors/animals/mouton/SE/03.png": "6ac661be3e1c542c063bdcb1baeaf0ad7e7bb6eb5ef8ec01f9a769ad3d4ff3ae",
+        "assets/exploration/actors/animals/mouton/SE/04.png": "98d250e104e54bfdae969fd8924d4925775724241caa07baaa8abdb9e696b3ca",
+        "assets/exploration/actors/animals/mouton/SE/05.png": "69c0fcf15ba236b52a44e58bf50c4c398392ce97c20260891b89033a909daec8",
+        "assets/exploration/actors/animals/mouton/S/01.png": "bb4f28dd7b83660d80d8a3e1199c4ec859b98e0974270cc466fef97b3556bc4b",
+        "assets/exploration/actors/animals/mouton/S/02.png": "742d1dbf1294fb5662745e3fa7c8e5091af3bcf80bbc7ceaeee1c1b275d8c5f6",
+        "assets/exploration/actors/animals/mouton/S/03.png": "86655a5be80b224ebdff2a81982b94d3eccb5c0314d35516164daa9a71b75e86",
+        "assets/exploration/actors/animals/mouton/S/04.png": "b7125029237a9eb6d8bb163bfdab74749c16668c30ae9e9d0c83e2a191ef4120",
+        "assets/exploration/actors/animals/mouton/S/05.png": "273e62e73dba9e0dd49f7c055799ef2c851d14f653fab1e82a5d324efe8078c3",
+        "assets/exploration/actors/animals/mouton/SW/01.png": "4ec4736cc5b79841bddd85458322672be5155d9d0f083de03a8fd91689242bd2",
+        "assets/exploration/actors/animals/mouton/SW/02.png": "29454e46fff472c021a1357562747b74dbfd3dbeab35913c4b06da3e921fc37c",
+        "assets/exploration/actors/animals/mouton/SW/03.png": "11045e2f219d8115a92459e18047d0fa0339bcbb543947be5c2e95adfc4836bb",
+        "assets/exploration/actors/animals/mouton/SW/04.png": "f69c000455722eb113295c4cbc169d4756ab78d5df87ae1c36bbd68e503122be",
+        "assets/exploration/actors/animals/mouton/SW/05.png": "659f859bed8674498187a7ce49a7fde1e170385eebe3c09a15dd5b21f71869be",
+        "assets/exploration/actors/animals/mouton/W/01.png": "d7edecc7f7d904f50df913b403ae4f029c3d418cc6af337dfb3b50bb5433a062",
+        "assets/exploration/actors/animals/mouton/W/02.png": "d8fe6b4a678a935a35c76c149db1a08869d4c66aa4d2afe67314454a4794430a",
+        "assets/exploration/actors/animals/mouton/W/03.png": "f04068da8fee4640a99ae79703a1ae431dca4bc71077fac1390ba946fd843b54",
+        "assets/exploration/actors/animals/mouton/W/04.png": "8b23593a6d2c062957424712b494362fa412ea078e41d363a88bcef752b1082b",
+        "assets/exploration/actors/animals/mouton/W/05.png": "670ce0232d025efdb73098fc040bd3d2307fc8ae8979b3075e5097f3fe583ea5",
+        "assets/exploration/actors/animals/mouton/NW/01.png": "4020cd7f4c078bd899236dd48ed8ee4c55dab39c4c9118ce6d34a4c7ec925afe",
+        "assets/exploration/actors/animals/mouton/NW/02.png": "358783799e87f5ccde272fd5a252282a29fc1446ebdec42e585d35be04dacf40",
+        "assets/exploration/actors/animals/mouton/NW/03.png": "ef6fe0b9fca183f18633179588242eca727f880589177d95da8c5302d0bbd6da",
+        "assets/exploration/actors/animals/mouton/NW/04.png": "bb165304a04211b556da18ccf53f876b9b76f59f8329fd9bed81969b4e8e8e41",
+        "assets/exploration/actors/animals/mouton/NW/05.png": "19a5ff0aafc37821b6d049601c57843d84e2f5cdb9604d58ac24e4f6d30bcd47"
+      },
+      "source": {
+        "url": "https://raw.githubusercontent.com/slyen4425-cloud/GenSrpg_labo_combat_dynamique/278c28923920fe777ae190570b4ca928eac5a211/atelier-animations/styles/quadrupede/GensRPG_reference_quadrupede_mouton%20%281%29.zip",
+        "sha256": "52a4138a5c1cba9a42e228661be2f6ed7fcc8dedcc4cec95e7ab01b5b372fc8d",
+        "approval": "2026-12-07"
+      }
     }
   ]
 }
