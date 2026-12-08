@@ -27,6 +27,7 @@ import {objectDefinitionCatalogV1} from '../objects/object-definition-catalog.js
 import {installWorldExternalBackupPanelV1} from '../storage/world-document-external-backup-panel-v1.js';
 import {mountWorldQuickQuestV1} from './world-quick-quest-ui-v1.js';
 import {materialPackV1} from '../materials/material-pack-v1.js';
+import {loadCombatArenaOptionsV1} from '../capture/combat-arena-options-v1.js';
 
 const byId=id=>document.getElementById(id);
 const pretty=id=>String(id??'').replace(/[-_]+/g,' ').replace(/\b\p{L}/gu,c=>c.toUpperCase());
@@ -671,13 +672,12 @@ export async function installWorldAssembler({owner=null,store=null}={}){
     renderBuildingArena(area);
   }
   on(arenaPanel, 'toggle', async () => {
-    if (!arenaPanel.open || arenaOptions || loadingArenaOptions) return;
+    if (!arenaPanel.open || loadingArenaOptions) return;
     loadingArenaOptions = true;
     const output = byId('combat-arena-catalog-status');
     output.textContent = 'Chargement du catalogue du Labo Combat…';
     try {
-      const {demoPresentationAssets} = await import('../../combat-preview/examples/dom-demo/demo-assets.js');
-      arenaOptions = demoPresentationAssets.arenaOptions();
+      arenaOptions = await loadCombatArenaOptionsV1();
       renderCombatArenas(getSelected());
       output.textContent = '';
     } catch {

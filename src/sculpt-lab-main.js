@@ -135,6 +135,7 @@ import {createSculptEncounterArea,sculptPreviewEncounterConfig} from './encounte
 import {snapshotFromEncounterIntent} from './encounters/encounter-bridge.js';
 import {createCaptureEncounterSnapshot} from './encounters/capture-encounter-contract.js';
 import {resolveEncounterCombatArenaIdsV1} from './encounters/encounter-combat-arena-v1.js';
+import {loadCombatArenaOptionsV1} from './capture/combat-arena-options-v1.js';
 import {launchCombatHandoffNavigation} from './encounters/combat-handoff-navigation.js';
 import {resolveExplorationCombatReturn} from './encounters/combat-return.js';
 import {createImmersiveEncounterHostV1} from './encounters/immersive-encounter-host-v1.js';
@@ -510,8 +511,8 @@ if(sculptEncounterController){
 const sculptEncounterRandom=sculptEncounterTest?()=>0:Math.random;
 // Load only catalog metadata from the same authoritative Combat module as the assembler.
 // A missing optional backdrop catalog never disables navigation or encounters.
-const sculptAvailableArenaIds=sculptEncounterController ? await import('../combat-preview/examples/dom-demo/demo-assets.js')
-  .then(({demoPresentationAssets})=>new Set(demoPresentationAssets.arenaOptions().map(entry=>entry.id)))
+const sculptAvailableArenaIds=sculptEncounterController ? await loadCombatArenaOptionsV1()
+  .then(options=>new Set(options.map(entry=>entry.id)))
   .catch(()=>null) : null;
 const sculptArenaRandom=sculptEncounterTest?()=>0:Math.random;
 let sculptPendingEncounter=null;

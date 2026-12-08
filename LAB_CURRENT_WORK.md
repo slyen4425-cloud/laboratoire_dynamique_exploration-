@@ -1,3 +1,7 @@
+# 2026-12-08 — Bibliothèque d’arènes C3 (NON GREEN)
+- C1 88b6bb16 : CI 48091962776, browser 48091962960, workflow 48091962849 SUCCESS. Main a avancé sur les quêtes (3c3aab85) : réconciliation explicite requise avant fusion.
+- Raccord du catalogue personnel Combat #418 aux sélecteurs et au snapshot Sculpt, via module optionnel rétrocompatible. Combat embarqué résout uniquement le fond personnel référencé dans le snapshot en Blob URL natif, libéré à la fermeture ; fonds officiels inchangés. Aucun changement de règles, tirage ou sauvegarde de gameplay. Certifier ensemble avec le candidat Combat C3 ; CI sur ancien pin ne suffit pas. Export portable, 25 fonds et défauts temples, menu Créateur restent à faire.
+
 # 2026-12-08 — Bibliothèque d'arènes C1 (NON GREEN)
 - Raccord du tirage au point de rencontre Sculpt (sauvage, PNJ sauvage, dresseur), réutilisation du résolveur de texture et du catalogue Combat officiel. Décor explicite prioritaire, tirage unique dans snapshot, aucun changement de rareté ou de chance. Si catalogue absent, chaîne historique conservée. UI intermédiaire dans le panneau Décors de combat existant de l'assembleur ; sélection multiple texture/famille et sauvegarde native WorldDocument. Tests ajoutés, CI et vrai navigateur à vérifier. Import d'images, bibliothèque Créateur, miniatures, 25 assets et raccord PWA encore à faire. Aucun changement de main.
 

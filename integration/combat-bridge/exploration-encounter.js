@@ -25,6 +25,7 @@ const $ = selector => document.querySelector(selector);
 const host = $('[data-capture-preview-host]');
 const status = $('[data-bridge-status]');
 let mountedVisuals = null, mountedCombat = null, watchId = null, completed = false;
+let personalArenaCatalog=null;
 let soundtrack = null;
 let announcedResultSoundtrack = null;
 const fullButton = $('[data-encounter-fullscreen]');
@@ -152,6 +153,8 @@ function presentationAssetsForSource(source, assetCatalog) {
       // resolve ONLY its media ID through the same certified, already staged
       // Global Visual Catalog as every creature. Never fetch a moving remote
       // global-assets branch while the offline-capable PWA is starting.
+      const personal=personalArenaCatalog?.presentationForArena(id);
+      if(personal)return personal; // Already validated local Blob; never resolve through official remote catalog.
       const preset=demoPresentationAssets.presentationForArena(id);
       if(!preset?.background?.assetId)return preset;
       const background=resolveAsset(preset.background.assetId);
@@ -353,6 +356,20 @@ async function launch() {
   const skillTransfers=authorBundle.skillTransfers;
   const {terrainFamilyId, combatArenaIds} = handoff.snapshot.context;
   const publishedArenas = new Set(demoPresentationAssets.arenaOptions().map(arena => arena.id));
+  // Load the imported media only when the frozen encounter actually references it.
+  // Missing module on an older Combat pin or missing local media leaves the
+  // canonical fallback chain intact; never change the encounter snapshot.
+  if(combatArenaIds?.some(id=>id.startsWith('user-arena:'))){
+    try{
+      const {createPersonalArenaCatalogV1}=await import('../../src/assets/personal-arena-catalog-v1.js');
+      personalArenaCatalog=createPersonalArenaCatalogV1();
+      await personalArenaCatalog.refresh();
+      for(const entry of personalArenaCatalog.arenaOptions())publishedArenas.add(entry.id);
+    }catch(error){
+      personalArenaCatalog?.dispose();personalArenaCatalog=null;
+      console.warn('Arène personnelle indisponible : décor de secours',error);
+    }
+  }
   const terrainArena = new Map([['snow','snow'], ['volcano','lava'], ['mountain','cave']]);
   const arenaId = combatArenaIds?.find(id => publishedArenas.has(id)) ?? terrainArena.get(terrainFamilyId) ?? 'forest';
   const nativeCombatSource=buildExplorationNativeCombatSourceV1({
@@ -466,6 +483,7 @@ function dispose() {
   if (watchId !== null) { cancelAnimationFrame(watchId); watchId = null; }
   mountedCombat?.dispose(); mountedCombat = null;
   mountedVisuals?.dispose(); mountedVisuals = null;
+  personalArenaCatalog?.dispose(); personalArenaCatalog=null;
 }
 // The parent Aventure result dialog is the only owner of its dismissal.
 function stopSoundtrackAfterResult(event) {
