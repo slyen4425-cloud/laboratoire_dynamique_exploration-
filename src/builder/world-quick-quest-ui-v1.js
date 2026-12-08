@@ -1,5 +1,7 @@
+import {createUserWorldObjectStore} from '../storage/user-world-object-store.js';
+import {resolveWorldObjectAsset} from '../assets/world-object-asset-adapter.js';
 import {createUserNpcStoreV1} from '../storage/user-npc-store-v1.js';
-import {quickQuestChoicesV1,quickQuestTargetsV1,appendQuickQuestV1,editQuestV1,appendQuestObjectiveV1,quickGateTargetsV1,quickGateConditionsV1,appendQuickGateV1} from './world-quick-quest-v1.js';
+import {quickQuestChoicesV1,quickQuestTargetsV1,appendQuickQuestV1,editQuestV1,appendQuestObjectiveV1,quickGateTargetsV1,quickGateConditionsV1,appendQuickGateV1,editQuestRewardV1} from './world-quick-quest-v1.js';
 
 export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
  const el=id=>root.querySelector('[data-quest="'+id+'"]');
@@ -8,19 +10,37 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
   select.replaceChildren(new Option(placeholder,''),...choices.map(x=>new Option(x.label,x.id)));
   if(choices.some(x=>x.id===prior)||optional&&prior==='')select.value=prior;
  };
- let worldId=null,choices=null,busy=false,npcDefs=new Map(),catalogLoading=false;
+ let worldId=null,choices=null,busy=false,npcDefs=new Map(),userObjects=new Map(),catalogLoading=false;
+ const displayCatalog={get:id=>catalog?.get?.(id)??userObjects.get(id)??null};
+ const previewUrls=new Map();
+ function clearPreviews(){for(const url of previewUrls.values())URL.revokeObjectURL(url);previewUrls.clear();}
+ function renderPreview(selectId,rows){
+  const preview=el(selectId+'-preview');if(!preview)return;
+  preview.replaceChildren();const row=rows.find(x=>x.id===el(selectId).value);
+  preview.hidden=!row?.definitionId;if(preview.hidden)return;
+  const def=displayCatalog.get(row.definitionId),user=userObjects.get(row.definitionId);
+  let src=resolveWorldObjectAsset(def?.visual?.assetId)?.path;
+  if(user?.blob instanceof Blob){if(!previewUrls.has(row.definitionId))previewUrls.set(row.definitionId,URL.createObjectURL(user.blob));src=previewUrls.get(row.definitionId);}
+  if(src){const img=document.createElement('img');img.src=src;img.alt=row.label;img.width=56;img.height=56;img.style.objectFit='contain';preview.append(img);}
+  const label=document.createElement('span');label.textContent=row.label+(row.location?' · '+row.location:'')+(row.count?' · '+row.count+' placement(s)':'');preview.append(label);
+ }
  const resolveNpcDefinition=id=>npcDefs.get(id)??null;
  async function refreshNpcCatalog(){
   if(catalogLoading)return;catalogLoading=true;
   try{const rows=await createUserNpcStoreV1().list();npcDefs=new Map(rows.map(n=>[n.id,n]));}
   catch(error){console.warn('Catalogue PNJ de quêtes indisponible',error);}
-  finally{catalogLoading=false;refresh();}
+  finally{
+   try{const rows=await createUserWorldObjectStore().list();clearPreviews();userObjects=new Map(rows.filter(o=>o.definitionId).map(o=>[o.definitionId,o]));}
+   catch(error){console.warn('Catalogue objets de quête indisponible',error);}
+   catalogLoading=false;refresh();
+  }
  }
  const feedback=message=>{el('status').textContent=message;};
  function refreshTargets(){
   if(!choices)return;
   const kind=el('kind').value,collect=kind==='collect';
   fill(el('target'),quickQuestTargetsV1(choices,kind),'Choisir un objectif');
+  renderPreview('target',quickQuestTargetsV1(choices,kind));
   el('quantity-row').hidden=!collect;el('quantity').disabled=!collect;
   el('consume-row').hidden=!collect||!el('return').checked;
   el('submit').disabled=busy||!choices.npcs.length||!quickQuestTargetsV1(choices,kind).length;
@@ -30,10 +50,17 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
  function refreshEdit(force=false){
   if(!choices)return;
   const quest=readWorld().questProgression?.quests.find(q=>q.id===el('edit-select').value);
-  if(force||editId!==quest?.id){editId=quest?.id??null;el('edit-name').value=quest?.name??'';}
+  if(force||editId!==quest?.id){editId=quest?.id??null;el('edit-name').value=quest?.name??'';if(el('reward-currency'))el('reward-currency').value=String(quest?.reward.currency??0);}
   const kind=el('step-kind').value,collect=kind==='collect';
   const targets=quickQuestTargetsV1(choices,kind);
-  fill(el('step-target'),targets,'Choisir un objectif');
+  fill(el('step-target'),targets,'Choisir un objectif');renderPreview('step-target',targets);
+  if(el('reward-item')){
+   const rewardRows=[...choices.items,...(quest?.reward.items??[]).filter(i=>!choices.items.some(x=>x.id===i.itemId)).map((i,index)=>({id:i.itemId,label:'Objet de récompense existant nº '+(index+1)}))];
+   fill(el('reward-item'),rewardRows,'Aucun changement d’objet',true);
+   renderPreview('reward-item',rewardRows);
+   el('reward-save').disabled=busy||!quest;
+   el('reward-summary').textContent=quest?(quest.reward.currency+' pièces'+quest.reward.items.map(i=>' · '+(rewardRows.find(x=>x.id===i.itemId)?.label??'Objet')+' × '+i.quantity).join('')):'';
+  }
   el('step-quantity-row').hidden=!collect;el('step-quantity').disabled=!collect;
   el('step-consume-row').hidden=!collect||!quest?.turnInId;
   el('rename').disabled=busy||!quest;el('step-submit').disabled=busy||!quest||!targets.length;
@@ -44,8 +71,8 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
   const existing=readWorld().questProgression?.gates??[];
   const targets=quickGateTargetsV1(choices,kind).filter(t=>!existing.some(g=>g.targetKind===kind&&g.targetId===t.id));
   const conditions=quickGateConditionsV1(choices,condition);
-  fill(el('gate-target'),targets,'Choisir un élément');
-  fill(el('gate-condition-target'),conditions,'Choisir une condition');
+  fill(el('gate-target'),targets,'Choisir un élément');renderPreview('gate-target',targets);
+  fill(el('gate-condition-target'),conditions,'Choisir une condition');renderPreview('gate-condition-target',conditions);
   el('gate-consume-row').hidden=!(kind==='object'&&condition==='hasItem');
   el('gate-submit').disabled=busy||!targets.length||!conditions.length;
   el('gate-list').replaceChildren();
@@ -73,7 +100,7 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
   try{
   const world=readWorld();
   if(worldId!==world.id){worldId=world.id;editId=null;el('form').reset();el('step-form').reset();el('gate-form').reset();feedback('');advancedFeedback('');}
-  choices=quickQuestChoicesV1(world,catalog,resolveNpcDefinition);
+  choices=quickQuestChoicesV1(world,displayCatalog,resolveNpcDefinition);
   fill(el('giver'),choices.npcs,'Choisir un PNJ');
   fill(el('previous'),choices.quests,'Aucune',true);
   refreshTargets();
@@ -89,8 +116,19 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
   if(!choices.npcs.length)feedback('Place d’abord un PNJ sur une carte.');
   }catch(error){choices=null;for(const id of ['submit','rename','step-submit','gate-submit'])el(id).disabled=true;feedback('Configuration indisponible : '+error.message);}
  }
- root.addEventListener('toggle',()=>{refresh();if(root.open)void refreshNpcCatalog();});
+ root.addEventListener('toggle',()=>{refresh();if(root.open)void refreshNpcCatalog();else clearPreviews();});
  window.addEventListener('focus',()=>{if(root.open)void refreshNpcCatalog();});
+ window.addEventListener('pagehide',clearPreviews,{once:true});
+ for(const field of ['target','step-target','gate-target','gate-condition-target','reward-item'])el(field)?.addEventListener('change',()=>{
+  if(!choices)return;
+  const rows=field==='target'?quickQuestTargetsV1(choices,el('kind').value):field==='step-target'?quickQuestTargetsV1(choices,el('step-kind').value):field==='gate-target'?quickGateTargetsV1(choices,el('gate-kind').value):field==='gate-condition-target'?quickGateConditionsV1(choices,el('gate-condition').value):choices.items;
+  renderPreview(field,rows);
+ });
+ el('reward-form')?.addEventListener('submit',event=>{
+  event.preventDefault();const id=el('edit-select').value;
+  const input={currency:el('reward-currency').value,itemId:el('reward-item').value||null,quantity:el('reward-quantity').value};
+  return advancedAction(world=>editQuestRewardV1(world,id,input,{catalog:displayCatalog,resolveNpcDefinition}),'Récompenses enregistrées.',()=>refreshEdit(true));
+ });
  el('kind').addEventListener('change',refreshTargets);
  el('return').addEventListener('change',refreshTargets);
  el('form').addEventListener('submit',async event=>{
@@ -102,7 +140,7 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
    consume:kind==='collect'&&el('return').checked&&el('consume').checked,
    currency:el('currency').value,previousQuestId:el('previous').value};
   try{
-   const next=appendQuickQuestV1(readWorld(),input,{catalog,resolveNpcDefinition});
+   const next=appendQuickQuestV1(readWorld(),input,{catalog:displayCatalog,resolveNpcDefinition});
    const ok=await apply(()=>next,'Quête créée et sauvegardée.');
    if(ok){el('form').reset();feedback('Quête enregistrée.');}
    else{
@@ -118,7 +156,7 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
  el('gate-condition').addEventListener('change',refreshGate);
  el('rename').addEventListener('click',()=>{
   const id=el('edit-select').value,name=el('edit-name').value;
-  return advancedAction(world=>editQuestV1(world,id,{name},{catalog,resolveNpcDefinition}),'Nom enregistré.',()=>refreshEdit(true));
+  return advancedAction(world=>editQuestV1(world,id,{name},{catalog:displayCatalog,resolveNpcDefinition}),'Nom enregistré.',()=>refreshEdit(true));
  });
  el('step-form').addEventListener('submit',event=>{
   event.preventDefault();
@@ -126,7 +164,7 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
   const q=readWorld().questProgression?.quests.find(q=>q.id===id);
   const input={kind,targetId:el('step-target').value,quantity:el('step-quantity').value,
    consume:kind==='collect'&&!!q?.turnInId&&el('step-consume').checked};
-  return advancedAction(world=>appendQuestObjectiveV1(world,id,input,{catalog,resolveNpcDefinition}),'Étape ajoutée.',()=>el('step-form').reset());
+  return advancedAction(world=>appendQuestObjectiveV1(world,id,input,{catalog:displayCatalog,resolveNpcDefinition}),'Étape ajoutée.',()=>el('step-form').reset());
  });
  el('gate-form').addEventListener('submit',event=>{
   event.preventDefault();
@@ -134,7 +172,7 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
   const input={targetKind,conditionKind,targetId:el('gate-target').value,conditionTargetId:el('gate-condition-target').value,
    consume:targetKind==='object'&&conditionKind==='hasItem'&&el('gate-consume').checked,
    blockedMessage:el('gate-message').value};
-  return advancedAction(world=>appendQuickGateV1(world,input,{catalog,resolveNpcDefinition}),'Verrou enregistré.',()=>el('gate-form').reset());
+  return advancedAction(world=>appendQuickGateV1(world,input,{catalog:displayCatalog,resolveNpcDefinition}),'Verrou enregistré.',()=>el('gate-form').reset());
  });
  return Object.freeze({refresh});
 }
