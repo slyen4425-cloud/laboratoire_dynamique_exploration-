@@ -62,3 +62,54 @@ test('quest authoring resolves shared NPCs without persisting duplicate profile'
  assert.equal(choices.npcs.length,1);assert.match(choices.npcs[0].label,/Jardinier/);
  assert.equal(Object.hasOwn(copy.areas[0].actors[0],'npc'),false);
 });
+
+test('completed quest never returns as an offer and native conversation no longer repeats original request',()=>{
+ const world=createQuestLabFixtureV1({actorDefinitionId:'capture:creature:fixture'});
+ const fp=playWorldFingerprint(world),sessionId='quest-feedback-test';
+ const owner=createAdventureQuestOwnerAdapterV1({world,worldFingerprint:fp});
+ const client=createQuestProgressionClientV1({world,sessionId,worldFingerprint:fp});
+ const area=world.areas[0],actor=area.actors[0],q=owner.definition.quests[0],next=owner.definition.quests[1];
+ let save={schema:'gensrpg-capture-adventure-save-v1',version:1,sessionId,status:'playing',world:{mapRef:world.id},inventory:{currency:0,items:{}},rules:{loot:{items:[]}}};
+ const store={load:()=>structuredClone(save),save:s=>{save=structuredClone(s);}};
+ const base={store,now:1000,areaId:area.id,navigation:{currentAreaId:area.id,x:actor.x,y:actor.y},actorViews:[actor],sampleLevel:()=>2};
+ assert.equal(client.accept(owner.readConfirmed({store,now:1000,eventId:'initial'})),true);
+ assert.equal(client.actorDialogue(area.id,actor.id),null);
+ const send=(eventId,command)=>{
+  const reply=owner.transact({...base,kind:'command',eventId,command});
+  assert.equal(client.accept(reply.progression),true);return reply;
+ };
+ assert.equal(send('accept',{kind:'accept',questId:q.id,actorId:actor.id}).ok,true);
+ assert.match(client.actorDialogue(area.id,actor.id),/Mission en cours/);
+ for(const p of area.objects.filter(x=>x.overrides?.interaction?.action==='pickup')){
+  const result=owner.transact({...base,kind:'pickup',eventId:'pickup:'+p.id,objectId:p.id,navigation:{currentAreaId:area.id,x:p.transform.x,y:p.transform.y}});
+  assert.equal(result.ok,true);assert.equal(client.accept(result.progression),true);
+ }
+ assert.match(client.actorDialogue(area.id,actor.id),/valider la mission/);
+ assert.equal(send('turn',{kind:'turnIn',questId:q.id,actorId:actor.id}).ok,true);
+ assert.equal(client.actorOffers(area.id,actor.id).some(o=>o.questId===q.id),false);
+ assert.match(client.actorDialogue(area.id,actor.id),/nouvelle mission/);
+ assert.equal(client.actorOffers(area.id,actor.id)[0].questId,next.id);
+ assert.equal(send('again',{kind:'accept',questId:q.id,actorId:actor.id}).ok,false);
+ assert.equal(send('turn-again',{kind:'turnIn',questId:q.id,actorId:actor.id}).ok,false);
+ assert.equal(save.inventory.currency,15);
+ const reloaded=createQuestProgressionClientV1({world,sessionId,worldFingerprint:fp});
+ assert.equal(reloaded.accept(owner.readConfirmed({store,now:1000,eventId:'reload'})),true);
+ assert.equal(reloaded.actorOffers(area.id,actor.id).some(o=>o.questId===q.id),false);
+ assert.match(reloaded.actorDialogue(area.id,actor.id),/nouvelle mission/);
+});
+test('quest asset choices display canonical friendly labels and reward edits preserve quest identity',async()=>{
+ const {editQuestRewardV1}=await import('../src/builder/world-quick-quest-v1.js');
+ const world=createQuestLabFixtureV1({actorDefinitionId:'capture:creature:fixture'});
+ const q=world.questProgression.quests[0],catalog={get:()=>({label:'Bleuet des champs'})};
+ const choice=quickQuestChoicesV1(world,catalog).items[0];
+ assert.equal(choice.label,'Bleuet des champs');assert.equal(choice.count,3);assert.equal(choice.location,'Le village');
+ assert.equal(quickQuestChoicesV1(world).items[0].label.includes('asset:'),false);
+ const edited=editQuestRewardV1(world,q.id,{currency:25,itemId:choice.id,quantity:2},{catalog});
+ assert.deepEqual(edited.questProgression.quests[0].reward,{currency:25,items:[{itemId:choice.id,quantity:2}]});
+ assert.equal(edited.questProgression.quests[0].id,q.id);
+ assert.deepEqual(edited.questProgression.quests[0].objectives,q.objectives);
+ assert.equal(q.reward.currency,15);
+ const removed=editQuestRewardV1(edited,q.id,{currency:25,itemId:choice.id,quantity:0},{catalog});
+ assert.deepEqual(removed.questProgression.quests[0].reward.items,[]);
+ assert.throws(()=>editQuestRewardV1(world,q.id,{currency:25,itemId:'unknown',quantity:1},{catalog}),/disponible/);
+});
