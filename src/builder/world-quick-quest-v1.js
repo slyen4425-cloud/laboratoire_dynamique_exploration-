@@ -17,18 +17,19 @@ export function quickQuestChoicesV1(world,catalog,resolveNpcDefinition=()=>null)
    if(actor.npc.kind!=='wild')npcs.push(choice);
    if(['trainer','wild'].includes(actor.npc.kind))guardians.push(choice);
   }
-  for(const object of area.objects??[]){
-   const label=catalog?.get?.(object.objectDefinitionId)?.label||object.objectDefinitionId;
+  for(const [index,object] of (area.objects??[]).entries()){
+   const label=catalog?.get?.(object.objectDefinitionId)?.label||'Objet sans nom · '+areaName+' nº '+(index+1);
    if(object.overrides?.interaction?.action!=='pickup'){
     const anchored=(area.spawns??[]).some(s=>s.anchor?.objectId===object.id)||(world.portals??[]).some(p=>p.sourceAreaId===area.id&&p.trigger?.objectId===object.id);
-    if(!anchored)obstacles.push({id:worldProgressionPlacementRefV1('object',area.id,object.id),label:label+' · '+areaName});
+    if(!anchored)obstacles.push({id:worldProgressionPlacementRefV1('object',area.id,object.id),label:label+' · '+areaName+' · nº '+(index+1),definitionId:object.objectDefinitionId});
     continue;
    }
    const id=assetQuestItemIdV1(object.objectDefinitionId);
-   if(!items.has(id))items.set(id,{id,label:catalog?.get?.(object.objectDefinitionId)?.label||object.objectDefinitionId});
+   if(!items.has(id))items.set(id,{id,label,definitionId:object.objectDefinitionId,count:0,areas:[]});
+   const row=items.get(id);row.count++;if(!row.areas.includes(areaName))row.areas.push(areaName);
   }
  }
- return {npcs,guardians,areas,obstacles,portals:(world.portals??[]).map(p=>({id:p.id,label:(areas.find(a=>a.id===p.sourceAreaId)?.label??p.sourceAreaId)+' → '+(areas.find(a=>a.id===p.targetAreaId)?.label??p.targetAreaId)})),items:[...items.values()],quests:(world.questProgression?.quests??[]).map(q=>({id:q.id,label:q.name}))};
+ return {npcs,guardians,areas,obstacles,portals:(world.portals??[]).map(p=>({id:p.id,label:(areas.find(a=>a.id===p.sourceAreaId)?.label??p.sourceAreaId)+' → '+(areas.find(a=>a.id===p.targetAreaId)?.label??p.targetAreaId)})),items:[...items.values()].map(({areas,...row})=>({...row,location:areas.join(', ')})).sort((a,b)=>a.label.localeCompare(b.label,'fr')),quests:(world.questProgression?.quests??[]).map(q=>({id:q.id,label:q.name}))};
 }
 export function quickQuestTargetsV1(choices,kind){
  return ({collect:choices.items,talk:choices.npcs,victory:choices.guardians,visit:choices.areas})[kind]??[];
@@ -117,4 +118,22 @@ export function appendQuickGateV1(world,input,{catalog,resolveNpcDefinition,cryp
   blockedMessage:String(input.blockedMessage??'').trim()||'Le passage est bloqué.',
   consume:input.consume?[{itemId:condition.id,quantity:1}]:[]};
  return replaceScenario(world,{...scenario,gates:[...scenario.gates,gate]});
+}
+
+// Reward editing changes only scenario data; the existing Adventure owner
+// still applies it atomically at completion. Existing official rewards are retained.
+export function editQuestRewardV1(world,questId,{currency,itemId=null,quantity=0},{catalog,resolveNpcDefinition}={}){
+ const scenario=world.questProgression,quest=scenario?.quests.find(q=>q.id===questId);
+ if(!quest)throw new Error('Quête introuvable.');
+ const amount=Number(currency);
+ if(!Number.isSafeInteger(amount)||amount<0||amount>999999)throw new Error('Récompense monétaire invalide.');
+ let items=quest.reward.items;
+ if(itemId){
+  const n=Number(quantity);
+  if(!Number.isSafeInteger(n)||n<0||n>999)throw new Error('Quantité de récompense invalide.');
+  if(!items.some(i=>i.itemId===itemId)&&!quickQuestChoicesV1(world,catalog,resolveNpcDefinition).items.some(i=>i.id===itemId))throw new Error('Choisis un objet disponible.');
+  items=items.filter(i=>i.itemId!==itemId);
+  if(n)items=[...items,{itemId,quantity:n}];
+ }
+ return replaceScenario(world,{...scenario,quests:scenario.quests.map(q=>q.id===questId?{...q,reward:{...q.reward,currency:amount,items}}:q)});
 }
