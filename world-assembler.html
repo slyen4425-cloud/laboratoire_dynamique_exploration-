@@ -6,6 +6,7 @@
  <meta name="theme-color" content="#0b1822">
  <title>GenSrpG — Constructeur de mondes</title>
  <link rel="stylesheet" href="./src/builder/world-assembler.css?rev=world-assembler-compact-mobile-20261109-v1-region-only-20261115-library-ux-20261118">
+<style>.quest-asset-preview:not([hidden]){display:flex;align-items:center;gap:8px;margin:6px 0;font-size:.85em;overflow-wrap:anywhere}.quest-asset-preview img{flex:none}</style>
 </head>
 <body>
  <div class="app-shell">
@@ -66,6 +67,7 @@
        <label class="field">PNJ donneur <select data-quest="giver" required><option value="">Choisir un PNJ</option></select></label>
        <label class="field">Objectif <select data-quest="kind"><option value="collect">Ramasser un objet</option><option value="talk">Parler à un PNJ</option><option value="victory">Vaincre un gardien</option><option value="visit">Explorer une zone</option></select></label>
        <label class="field">Cible <select data-quest="target" required><option value="">Choisir un objectif</option></select></label>
+       <div data-quest="target-preview" hidden class="quest-asset-preview"></div>
        <label class="field" data-quest="quantity-row">Quantité <input data-quest="quantity" type="number" min="1" max="999" step="1" value="1" required></label>
        <label><input data-quest="return" type="checkbox" checked> Revenir voir le PNJ</label>
        <label data-quest="consume-row"><input data-quest="consume" type="checkbox" checked> Remettre les objets collectés</label>
@@ -81,9 +83,21 @@
        <label class="field">Quête <select data-quest="edit-select"></select></label>
        <label class="field">Nom <input data-quest="edit-name" maxlength="120"></label>
        <button type="button" data-quest="rename">Enregistrer le nom</button>
+       <details><summary>🎁 Récompenses de la quête</summary>
+        <p data-quest="reward-summary"></p>
+        <form data-quest="reward-form">
+         <label class="field">Monnaie <input data-quest="reward-currency" type="number" min="0" max="999999" step="1" value="0" required></label>
+         <label class="field">Objet récupérable à offrir <select data-quest="reward-item"></select></label>
+         <div data-quest="reward-item-preview" hidden class="quest-asset-preview"></div>
+         <label class="field">Quantité de cet objet (0 pour retirer) <input data-quest="reward-quantity" type="number" min="0" max="999" step="1" value="1" required></label>
+         <button type="submit" data-quest="reward-save">Enregistrer les récompenses</button>
+        </form>
+        <small>Les objets de la bibliothèque de jeu et l'XP seront raccordés via Aventure. La recette prend en charge les objets récupérables de ce monde.</small>
+       </details>
        <form data-quest="step-form">
         <label class="field">Étape suivante <select data-quest="step-kind"><option value="collect">Ramasser un objet</option><option value="talk">Parler à un PNJ</option><option value="victory">Vaincre un gardien</option><option value="visit">Explorer une zone</option></select></label>
         <label class="field">Cible <select data-quest="step-target" required></select></label>
+       <div data-quest="step-target-preview" hidden class="quest-asset-preview"></div>
         <label class="field" data-quest="step-quantity-row">Quantité <input data-quest="step-quantity" type="number" min="1" max="999" value="1" required></label>
         <label data-quest="step-consume-row"><input data-quest="step-consume" type="checkbox"> Remettre les objets au PNJ final</label>
         <button data-quest="step-submit" type="submit">＋ Ajouter cette étape</button>
@@ -96,8 +110,10 @@
        <form data-quest="gate-form">
         <label class="field">Bloquer <select data-quest="gate-kind"><option value="object">Objet / obstacle</option><option value="actor">Créature gardienne</option><option value="portal">Passage entre zones</option></select></label>
         <label class="field">Élément <select data-quest="gate-target" required></select></label>
+       <div data-quest="gate-target-preview" hidden class="quest-asset-preview"></div>
         <label class="field">Débloquer si <select data-quest="gate-condition"><option value="questCompleted">Quête terminée</option><option value="hasItem">Objet possédé</option><option value="victory">Gardien vaincu</option></select></label>
         <label class="field">Condition <select data-quest="gate-condition-target" required></select></label>
+       <div data-quest="gate-condition-target-preview" hidden class="quest-asset-preview"></div>
         <label data-quest="gate-consume-row"><input type="checkbox" data-quest="gate-consume"> Consommer l’objet utilisé</label>
         <label class="field">Message si bloqué <input data-quest="gate-message" maxlength="240" placeholder="Le passage est bloqué."></label>
         <button data-quest="gate-submit" type="submit">＋ Créer le verrou</button>
