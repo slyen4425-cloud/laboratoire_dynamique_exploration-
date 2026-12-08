@@ -1,7 +1,7 @@
 // Read-only client of the Adventure save owner. No persistence or local grant.
 import {compileWorldQuestProgressionV1,projectWorldQuestAreaV1,worldProgressionPlacementRefV1} from '../world/world-quest-progression-v1.js';
 import {readQuestProgressionStateV1,progressionTargetBlockedV1,worldPickupAvailableV1} from '../world/quest-progression-v1.js';
-import {questJournalV1,questActorOffersV1,normalizeQuestOfferAvailabilityV1} from '../world/quest-journal-v1.js';
+import {questJournalV1,questActorOffersV1,normalizeQuestOfferAvailabilityV1,questActorDialogueV1} from '../world/quest-journal-v1.js';
 export const QUEST_PROGRESSION_SNAPSHOT_SCHEMA_V1='gensrpg.capture.v2.quest-progression.snapshot.v1';
 
 export function createQuestProgressionClientV1({world,sessionId,worldFingerprint}){
@@ -45,6 +45,11 @@ export function createQuestProgressionClientV1({world,sessionId,worldFingerprint
   },
   actorOffers(areaId,actorId){
    return actorOffers.get(worldProgressionPlacementRefV1('actor',areaId,actorId))??[];
+  },
+  actorDialogue(areaId,actorId){
+   if(!snapshot?.availability)return null;
+   const id=worldProgressionPlacementRefV1('actor',areaId,actorId);
+   return questActorDialogueV1(definition,snapshot.state,id,actorOffers.get(id)??[]);
   },
   needsTalk(areaId,actorId){return talkTargets.has(worldProgressionPlacementRefV1('actor',areaId,actorId));},
   objectGate(areaId,objectId){
