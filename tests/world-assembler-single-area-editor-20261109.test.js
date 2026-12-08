@@ -89,6 +89,8 @@ test('battle backdrops use the staged Combat catalog alongside the placed buildi
   assert.match(html,/select id="area-combat-arena"/);
   assert.match(html,/select id="world-combat-arena"/);
   assert.match(html,/select id="building-combat-arena"/);
-  assert.match(js,/import\('\.\.\/\.\.\/combat-preview\/examples\/dom-demo\/demo-assets\.js'\)/);
-  assert.match(js,/demoPresentationAssets\.arenaOptions\(\)/);
+  assert.match(js,/arenaOptions\s*=\s*await loadCombatArenaOptionsV1\(\)/);
+  const loader=read('src/capture/combat-arena-options-v1.js');
+  assert.match(loader,/import\('\.\.\/\.\.\/combat-preview\/examples\/dom-demo\/demo-assets\.js'\)/);
+  assert.match(loader,/demoPresentationAssets\.arenaOptions\(\)/);
 });
