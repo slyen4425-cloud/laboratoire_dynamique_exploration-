@@ -3,13 +3,14 @@
 import {mintProgressionIdV1,assetQuestItemIdV1} from '../world/quest-progression-v1.js';
 import {worldProgressionPlacementRefV1,compileWorldQuestProgressionV1} from '../world/world-quest-progression-v1.js';
 import {createWorldBuilderDraft} from './world-builder-draft.js';
+import {resolvePlacedNpcDefinitionsV1} from '../actors/user-npc-definition-v1.js';
 
-export function quickQuestChoicesV1(world,catalog){
+export function quickQuestChoicesV1(world,catalog,resolveNpcDefinition=()=>null){
  const npcs=[],guardians=[],areas=[],obstacles=[],items=new Map();
  for(const area of world.areas){
   const areaName=area.label||area.id;
   areas.push({id:area.id,label:areaName});
-  for(const actor of area.actors??[]){
+  for(const actor of resolvePlacedNpcDefinitionsV1(area.actors??[],resolveNpcDefinition)){
    if(!actor.npc)continue;
    const choice={id:worldProgressionPlacementRefV1('actor',area.id,actor.id),
     label:(actor.npc.name||actor.actorDefinitionId)+' · '+areaName};
@@ -32,8 +33,8 @@ export function quickQuestChoicesV1(world,catalog){
 export function quickQuestTargetsV1(choices,kind){
  return ({collect:choices.items,talk:choices.npcs,victory:choices.guardians,visit:choices.areas})[kind]??[];
 }
-export function appendQuickQuestV1(world,input,{catalog,cryptoApi=globalThis.crypto}={}){
- const choices=quickQuestChoicesV1(world,catalog);
+export function appendQuickQuestV1(world,input,{catalog,resolveNpcDefinition,cryptoApi=globalThis.crypto}={}){
+ const choices=quickQuestChoicesV1(world,catalog,resolveNpcDefinition);
  const giver=choices.npcs.find(n=>n.id===input.giverId);
  const target=quickQuestTargetsV1(choices,input.kind).find(t=>t.id===input.targetId);
  if(!giver||!target)throw new Error('Choisis un PNJ et un objectif existants.');
@@ -73,11 +74,11 @@ export function editQuestV1(world,questId,{name},{catalog}={}){
  if(!title||title.length>120)throw new Error('Donne un nom à la quête.');
  return replaceScenario(world,{...scenario,quests:scenario.quests.map(q=>q.id===questId?{...q,name:title}:q)});
 }
-export function appendQuestObjectiveV1(world,questId,input,{catalog,cryptoApi=globalThis.crypto}={}){
+export function appendQuestObjectiveV1(world,questId,input,{catalog,resolveNpcDefinition,cryptoApi=globalThis.crypto}={}){
  const scenario=world.questProgression;
  const quest=scenario?.quests.find(q=>q.id===questId);
  if(!quest)throw new Error('Quête introuvable.');
- const choices=quickQuestChoicesV1(world,catalog),target=quickQuestTargetsV1(choices,input.kind).find(t=>t.id===input.targetId);
+ const choices=quickQuestChoicesV1(world,catalog,resolveNpcDefinition),target=quickQuestTargetsV1(choices,input.kind).find(t=>t.id===input.targetId);
  if(!target)throw new Error('Choisis un objectif existant.');
  const quantity=input.kind==='collect'?Number(input.quantity):1;
  if(!Number.isSafeInteger(quantity)||quantity<1||quantity>999)throw new Error('Quantité invalide.');
@@ -100,8 +101,8 @@ export function quickGateTargetsV1(choices,kind){
 export function quickGateConditionsV1(choices,kind){
  return ({questCompleted:choices.quests,hasItem:choices.items,victory:choices.guardians})[kind]??[];
 }
-export function appendQuickGateV1(world,input,{catalog,cryptoApi=globalThis.crypto}={}){
- const choices=quickQuestChoicesV1(world,catalog);
+export function appendQuickGateV1(world,input,{catalog,resolveNpcDefinition,cryptoApi=globalThis.crypto}={}){
+ const choices=quickQuestChoicesV1(world,catalog,resolveNpcDefinition);
  const target=quickGateTargetsV1(choices,input.targetKind).find(t=>t.id===input.targetId);
  const condition=quickGateConditionsV1(choices,input.conditionKind).find(t=>t.id===input.conditionTargetId);
  if(!target||!condition)throw new Error('Choisis un obstacle et une condition existants.');
