@@ -3,6 +3,7 @@ import {isUserWorldObjectDefinitionId} from '../objects/user-object-library.js';
 import {buildingDoorCounterpart} from '../world/portal-model.js';
 import {normalizeWorldEncounterStatProfileV1} from '../encounters/wild-stat-profile-contract-v1.js';
 import {normalizeCombatArenaIdV1} from '../world/world-combat-arena-v1.js';
+import {normalizeTerrainCombatArenaPoolsV1} from '../world/terrain-combat-arena-pools-v1.js';
 import {compileWorldQuestProgressionV1} from '../world/world-quest-progression-v1.js';
 import {
   normalizeWorldDocument
@@ -834,6 +835,21 @@ export function setAreaEncounterWildStatProfile(draft,areaId,rawProfile){
  area.encounters??={};
  area.encounters.wildStatProfile=profile;
  return next;
+}
+
+// Replaces only the selected texture/family's pool; empty removes its override.
+export function setWorldTerrainCombatArenaPool(draft, {kind, targetId, arenaIds} = {}) {
+  if (!['material','family'].includes(kind) || typeof targetId !== 'string' ||
+      !targetId.trim() || targetId.trim().length > 256 || !Array.isArray(arenaIds))
+    throw new RangeError('Association sol / arènes invalide');
+  const next = clone(draft);
+  const target = targetId.trim();
+  const remaining = normalizeTerrainCombatArenaPoolsV1(next.terrainCombatArenaPools)
+    .filter(pool => pool.kind !== kind || pool.targetId !== target);
+  const pools = normalizeTerrainCombatArenaPoolsV1([...remaining, {kind,targetId:target,arenaIds}]);
+  if (pools.length) next.terrainCombatArenaPools = pools;
+  else delete next.terrainCombatArenaPools;
+  return next;
 }
 
 export function setWorldCombatArena(draft, {areaId, buildingId, arenaId} = {}) {

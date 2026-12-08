@@ -1,3 +1,22 @@
+# 2026-12-08 — Défauts naturels et temples, autorité unique (NON GREEN)
+- Autorisation auteur de publier sous réserve d’une autorité unique. Combat #418 fusionné sur fbef66a7751b99cea04310e7e54465ac6ea0969e ; assets #419 sur 1a22f542cfe9436bfc1edb90ea344adb0120f5d4. Exploration dérive ses associations naturelles du catalogue Combat disponible ; aucun catalogue secondaire. Le temple utilise le bâtiment réellement lié par les portails, sans modifier la déclaration champion. Priorité : choix local explicite, temple lié, pool auteur, défaut monde explicite, puis biome extérieur. Pas de modification des règles ou sauvegardes. CI combinée, raccord PWA et recette exigés.
+
+# 2026-12-08 — Réconciliation arènes / quêtes (NON GREEN)
+- Main 3c3aab8511768045e0ad4a057b3064845ffd96e1 réconcilié avec candidat C4 f5b065b7494c77600ea131d962984d0ec16f6176 ; 11 commits main conservés, deux fichiers communs fusionnés par hunks disjoints et vérifiés dans les deux sens. Aucun changement de règles ni suppression. Nouvelle CI du candidat combiné et raccord Combat officiel requis avant promotion.
+
+# 2026-12-08 — Arènes C4 (NON GREEN)
+- C3 Combat vert, Exploration 1832/1833 : seul test sentinelle du catalogue direct devenu obsolète, corrigé sans retirer la vérification de source. Export manuel monde JSON enrichi uniquement si médias personnels référencés, restauration additive vérifiée avant appliquer le WorldDocument ; anciens JSON intacts. Sauvegardes automatiques, import projet et recette réelle à vérifier séparément. Combat #418 fournit le codec. Aucun changement de main.
+
+# 2026-12-08 — Bibliothèque d’arènes C3 (NON GREEN)
+- C1 88b6bb16 : CI 48091962776, browser 48091962960, workflow 48091962849 SUCCESS. Main a avancé sur les quêtes (3c3aab85) : réconciliation explicite requise avant fusion.
+- Raccord du catalogue personnel Combat #418 aux sélecteurs et au snapshot Sculpt, via module optionnel rétrocompatible. Combat embarqué résout uniquement le fond personnel référencé dans le snapshot en Blob URL natif, libéré à la fermeture ; fonds officiels inchangés. Aucun changement de règles, tirage ou sauvegarde de gameplay. Certifier ensemble avec le candidat Combat C3 ; CI sur ancien pin ne suffit pas. Export portable, 25 fonds et défauts temples, menu Créateur restent à faire.
+
+# 2026-12-08 — Bibliothèque d'arènes C1 (NON GREEN)
+- Raccord du tirage au point de rencontre Sculpt (sauvage, PNJ sauvage, dresseur), réutilisation du résolveur de texture et du catalogue Combat officiel. Décor explicite prioritaire, tirage unique dans snapshot, aucun changement de rareté ou de chance. Si catalogue absent, chaîne historique conservée. UI intermédiaire dans le panneau Décors de combat existant de l'assembleur ; sélection multiple texture/famille et sauvegarde native WorldDocument. Tests ajoutés, CI et vrai navigateur à vérifier. Import d'images, bibliothèque Créateur, miniatures, 25 assets et raccord PWA encore à faire. Aucun changement de main.
+
+# 2026-12-08 — Bibliothèque d'arènes, fondation C0 (NON GREEN)
+- dcb7cecd398c1710ec2733e749f84d27e3046c32 ; branche work/exploration-combat-arena-library-20261208. Associations WorldDocument par texture et famille, tirage pur et tests de roundtrip. Raccord runtime, import médias et UI à suivre. PR #649/#655 intactes. Voir docs/checkpoints/EXPLORATION_COMBAT_ARENA_LIBRARY_START_20261208.md.
+
 # 2026-12-07 — Récepteur thème natif prêt au chargement (NON GREEN)
 - START main 1ea231d59faea5865ba9b36abb8cdbb4b0580a6e, checkpoint/exploration-start-window-theme-early-ready-20261207. #651 fusionné à la demande auteur, arbre identique au candidat vert. CI main 47886257935 : échec native-https-pixels job 146864045589 uniquement sur le nouveau test thème, dialogue PNJ de proximité validé à 28 unités. Hypothèse causale vérifiée dans le source : listener auparavant après top-level await de l'accès WorldDocument, donc message de parent à iframe load potentiellement perdu.
 - Récepteur déplacé dans un module de présentation indépendant chargé par sculpt-lab.html, avant bootstrap moteur asynchrone ; signal de disponibilité explicite, nettoyage pagehide, mêmes règles de validation et origine. Le test exige que le signal soit présent à load, puis contrôle le vrai PNG et l'opacité sans délai ajouté. Aucun changement de sauvegarde, PNJ, immersion, combat ni arènes. Gate exacte et main Pages requises avant raccord PWA.

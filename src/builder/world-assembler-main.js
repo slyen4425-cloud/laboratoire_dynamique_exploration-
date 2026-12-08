@@ -3,7 +3,7 @@ import {
   addWorldArea,removeWorldArea,connectWorldAreas,setWorldInitialArea,
   deletePortal,createBlankWorldBuilderDraft,createWorldBuilderDraft,
   initializeWorldPresetEncounters,setAreaEncounterLevelRange,setAreaEncounterWildStatProfile,setAreaMusicV1,
-  setWorldCombatArena,createBuildingInteriorLink,
+  setWorldCombatArena,setWorldTerrainCombatArenaPool,createBuildingInteriorLink,
   setWorldAssemblerNodePosition,resetWorldAssemblerNodePositions,
   serializeWorldBuilderDraft,importWorldBuilderDocument
 } from './world-builder-draft.js?rev=preset-travel-encounters-v2';
@@ -26,6 +26,9 @@ import {objectDefinitionCatalogV1} from '../objects/object-definition-catalog.js
 
 import {installWorldExternalBackupPanelV1} from '../storage/world-document-external-backup-panel-v1.js';
 import {mountWorldQuickQuestV1} from './world-quick-quest-ui-v1.js';
+import {materialPackV1} from '../materials/material-pack-v1.js';
+import {loadCombatArenaOptionsV1} from '../capture/combat-arena-options-v1.js';
+import {exportWorldWithArenasV1,importWorldWithArenasV1} from './world-arena-portable-export-v1.js';
 
 const byId=id=>document.getElementById(id);
 const pretty=id=>String(id??'').replace(/[-_]+/g,' ').replace(/\b\p{L}/gu,c=>c.toUpperCase());
@@ -607,7 +610,54 @@ export async function installWorldAssembler({owner=null,store=null}={}){
       portal.sourceAreaId === area.id && portal.trigger.kind === 'object-anchor' &&
       portal.trigger.objectId === building.id);
   }
+  function renderArenaPoolChoices() {
+    const kind=byId('arena-pool-kind').value,targetId=byId('arena-pool-target').value;
+    const saved=draft.terrainCombatArenaPools?.find(p=>p.kind===kind&&p.targetId===targetId)?.arenaIds??[];
+    const choices=byId('arena-pool-choices');
+    choices.replaceChildren();
+    const available=arenaOptions??[];
+    for(const entry of [...available,...saved.filter(id=>!available.some(a=>a.id===id)).map(id=>({id,label:id+' (indisponible)'}))]){
+      const label=document.createElement('label');
+      label.style.display='block';
+      const input=document.createElement('input');
+      input.type='checkbox';input.value=entry.id;input.checked=saved.includes(entry.id);
+      input.disabled=!arenaOptions||!targetId;
+      label.append(input,document.createTextNode(' '+entry.label));
+      choices.append(label);
+    }
+    byId('arena-pool-save').disabled=!available.length||!targetId;
+  }
+  function renderArenaPoolTargets() {
+    const kind=byId('arena-pool-kind').value,picker=byId('arena-pool-target'),previous=picker.value;
+    const targets=new Map();
+    if(kind==='family'){
+      for(const family of draft.terrainFamilies??[])targets.set(family.id,family.label);
+    }else{
+      for(const material of materialPackV1.materials)targets.set(material.id,material.label);
+      for(const family of draft.terrainFamilies??[])for(const id of family.surfaceMaterialIds??[])
+        if(!targets.has(id))targets.set(id,id);
+      for(const area of draft.areas??[]){
+        const surface=area.surface;
+        for(const id of [surface?.baseMaterialId,...['zones','routes','rivers'].flatMap(k=>(surface?.[k]??[]).map(f=>f.materialId))])
+          if(id&&!targets.has(id))targets.set(id,id);
+      }
+    }
+    for(const pool of draft.terrainCombatArenaPools??[])if(pool.kind===kind&&!targets.has(pool.targetId))
+      targets.set(pool.targetId,pool.targetId);
+    picker.replaceChildren(...[...targets].map(([id,label])=>new Option(label,id)));
+    if(targets.has(previous))picker.value=previous;
+    renderArenaPoolChoices();
+  }
+  on(byId('arena-pool-kind'),'change',renderArenaPoolTargets);
+  on(byId('arena-pool-target'),'change',renderArenaPoolChoices);
+  on(byId('arena-pool-save'),'click',()=>{
+    if(byId('arena-pool-save').disabled)return;
+    const kind=byId('arena-pool-kind').value,targetId=byId('arena-pool-target').value;
+    const arenaIds=[...byId('arena-pool-choices').querySelectorAll('input:checked')].map(input=>input.value);
+    apply(()=>setWorldTerrainCombatArenaPool(draft,{kind,targetId,arenaIds}),'Association des arènes au sol enregistrée.');
+  });
   function renderCombatArenas(area) {
+    renderArenaPoolTargets();
     renderArenaSelect('world-combat-arena', draft.defaultCombatArenaId, 'Selon le terrain');
     renderArenaSelect('area-combat-arena', area.encounters.combatArenaId,
       area.kind === 'interior' ? 'Hériter du bâtiment ou de la zone' : 'Hériter du monde');
@@ -623,13 +673,12 @@ export async function installWorldAssembler({owner=null,store=null}={}){
     renderBuildingArena(area);
   }
   on(arenaPanel, 'toggle', async () => {
-    if (!arenaPanel.open || arenaOptions || loadingArenaOptions) return;
+    if (!arenaPanel.open || loadingArenaOptions) return;
     loadingArenaOptions = true;
     const output = byId('combat-arena-catalog-status');
     output.textContent = 'Chargement du catalogue du Labo Combat…';
     try {
-      const {demoPresentationAssets} = await import('../../combat-preview/examples/dom-demo/demo-assets.js');
-      arenaOptions = demoPresentationAssets.arenaOptions();
+      arenaOptions = await loadCombatArenaOptionsV1();
       renderCombatArenas(getSelected());
       output.textContent = '';
     } catch {
@@ -1017,15 +1066,15 @@ export async function installWorldAssembler({owner=null,store=null}={}){
       status('Export de carte impossible : '+error.message+' · utilise « Exporter le monde complet » pour conserver toutes les zones et passages.',true);
     }
   });
-  on(byId('export-world'),'click',()=>{
+  on(byId('export-world'),'click',async()=>{
     try{
-      const json=serializeWorldBuilderDraft(draft);
+      const json=await exportWorldWithArenasV1(draft);
       const blob=new Blob([json],{type:'application/json'});
       const url=URL.createObjectURL(blob);
       const link=document.createElement('a');link.href=url;
       link.download=(draft.id.replace(/[^a-z0-9-_]+/gi,'-')||'monde')+'.world.json';
       document.body.append(link);link.click();link.remove();
-      URL.revokeObjectURL(url);status('Monde complet exporté au format WorldDocument JSON.');
+      URL.revokeObjectURL(url);status('Monde complet exporté au format JSON, avec les arènes personnelles référencées si nécessaire.');
     }catch(error){status(error.message,true);}
   });
   on(byId('import-world'),'change',async event=>{
@@ -1033,7 +1082,7 @@ export async function installWorldAssembler({owner=null,store=null}={}){
     if(!file)return;
     try{
       if(worldProjects)throw new Error('Importe une carte via la fonction de copie validée du projet, sans écraser la carte courante');
-      const imported=importWorldBuilderDocument(await file.text());
+      const imported=await importWorldWithArenasV1(await file.text());
       await apply(()=>imported,'Monde importé et validé. Les passages et zones sont conservés.',
         {onAccepted:()=>{selectedId=draft.initialAreaId;}});
     }catch(error){status('Import refusé : '+error.message,true);}
