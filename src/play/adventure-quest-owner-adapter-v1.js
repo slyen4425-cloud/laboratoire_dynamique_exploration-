@@ -118,11 +118,16 @@ export function createAdventureQuestOwnerAdapterV1({world,worldFingerprint}){
   // These two entrypoints must execute INSIDE the original Adventure lock.
   readConfirmed({store,now,eventId}){
    const session=store.load();assertSession(session);integer(now,'host timestamp');
+   if(session.status!=='playing')throw Error('Inactive AdventureSession');
    const next=refresh(session,now,eventId);
    return snapshot(commit(store,session,next),now);
   },
   transact({store,...input}){
-   const session=store.load(),result=propose(session,input);
+   const session=store.load();assertSession(session);
+   if(!enabled||session.status!=='playing')return {ok:false,reason:'inactive',effects:[],progression:null};
+   integer(input.now,'host timestamp');
+   const prepared=refresh(session,input.now,'refresh:'+input.eventId);
+   const result=propose(prepared,input);
    const stored=commit(store,session,result.session);
    return {ok:result.accepted,reason:result.reason,effects:result.effects??[],progression:snapshot(stored,input.now)};
   },
