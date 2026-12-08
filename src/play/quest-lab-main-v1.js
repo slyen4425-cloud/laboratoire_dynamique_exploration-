@@ -9,6 +9,8 @@ import {createQuestLabFixtureV1} from './quest-lab-fixture-v1.js';
 import {compileWorldQuestProgressionV1} from '../world/world-quest-progression-v1.js';
 import {createCaptureActorLibraryProviderV1} from '../capture/capture-actor-preview-loader-v1.js';
 import {objectDefinitionCatalogV1} from '../objects/object-definition-catalog.js';
+import {createUserNpcStoreV1} from '../storage/user-npc-store-v1.js';
+import {resolvePlacedNpcDefinitionsV1} from '../actors/user-npc-definition-v1.js';
 import {createSculptTerrain,importSculptTerrain} from '../world/sculpt-height-model.js';
 import {sculptNavigationSample} from '../core/sculpt-navigation-collision.js';
 import {SCULPT_WORLD_TILE} from '../builder/sculpt-world-area-link.js';
@@ -17,7 +19,7 @@ const $=id=>document.getElementById(id),frame=$('native-play');
 const status=text=>{$('test-error').textContent=text;};
 let draft=null,active=null,starting=false;
 const archive=createPlayWorldRevisionArchiveV1();
-const options=new Map();
+const options=new Map();let npcDefs=new Map();
 function addChoice(id,label){
  if(!id||options.has(id))return;
  options.set(id,label);$('npc-choice').append(new Option(label,id));
@@ -95,7 +97,7 @@ window.addEventListener('message',event=>{
   if(nav.currentAreaId!==d.areaId||a.lastAreaId!==d.areaId)throw Error('Zone de recette incompatible.');
   const area=a.world.areas.find(x=>x.id===d.areaId);
   const common={store:a.store,now,eventId:d.requestId,navigation:nav,areaId:d.areaId,
-   sampleLevel:(x,y)=>sampleLevel(a,area,x,y),actorViews:area.actors.filter(p=>p.npc&&(p.npc.movement?.mode??'static')==='static')};
+   sampleLevel:(x,y)=>sampleLevel(a,area,x,y),actorViews:resolvePlacedNpcDefinitionsV1(area.actors,id=>npcDefs.get(id)??null).filter(p=>p.npc&&(p.npc.movement?.mode??'static')==='static')};
   if(d.schema===pickupRequest&&d.action!=='pickup')throw Error('Cette recette ne traite que les collectes de quête.');
   const result=a.owner.transact(d.schema===commandRequest?{...common,kind:'command',command:d.command}:{...common,kind:'pickup',objectId:d.objectId});
   send({ok:result.ok,progression:result.progression,applied:result.ok,committed:result.ok,
@@ -119,6 +121,11 @@ try{
   if(actor.npc?.kind!=='wild')addChoice(actor.actorDefinitionId,actor.npc?.name??actor.actorDefinitionId);
  $('current').disabled=!draft||!hasScenario(draft);
 }catch(error){status('Monde auteur indisponible : '+error.message);}
+try{
+ const rows=await createUserNpcStoreV1().list();npcDefs=new Map(rows.map(n=>[n.id,n]));
+ for(const row of rows)if(row.archived!==true)addChoice(row.id,row.name);
+}catch(error){console.warn('Bibliothèque PNJ indisponible',error);}
+$('sample').disabled=!options.size;
 try{
  const provider=await createCaptureActorLibraryProviderV1();
  for(const def of provider.listDefinitions())addChoice(def.id,def.displayName+' (visuel officiel)');
