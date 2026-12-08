@@ -26,7 +26,6 @@ import {clampSculptNavigationCameraToTerrainV1,sculptExteriorFringeCameraBoundsV
 import {sculptPlayableBoundaryOutlineV1} from './render/sculpt-playable-boundary-outline-v1.js';
 import {sculptFringeResolvedPaintSurfaceV1} from './render/sculpt-fringe-visual-surface-v1.js';
 import {sculptNpcScreenUiPositionV1} from './render/sculpt-npc-screen-ui-position-v1.js';
-import {attachSculptGameWindowThemeV1} from './ui/sculpt-game-window-theme-v1.js';
 import {
   createSculptDecorativeFringeV1,normalizeSculptDecorativeFringeV1,
   paintSculptDecorativeFringeV1,paintSculptDecorativeFringeSurfaceV1,
@@ -171,9 +170,7 @@ import {makePlayableZoneRoute,playableExteriorArea} from './builder/sculpt-playa
 import {encounterConfigNeedsExplicitInitialization} from './builder/preset-encounter-defaults.js';
 
 const $=id=>document.getElementById(id);
-// Listen before asynchronous world boot: the parent can send its presentation on iframe load.
-// Optional parent-supplied presentation. Standalone Lab retains its native skin.
-if($('npc-dialogue-overlay'))attachSculptGameWindowThemeV1(window);
+
 // One visible toolbar entry opens the EXISTING atelier accordion; no duplicate
 // controls or secondary settings state is stored outside the HTML details.
 const sculptSettingsPanel=$('sculpt-settings');
