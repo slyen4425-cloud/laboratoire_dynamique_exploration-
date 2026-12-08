@@ -56,7 +56,7 @@ if "--verify-only" not in sys.argv:
         check(manifest["artisticApproval"]=="2026-12-07" and manifest["totalFrames"]==40 and manifest["frameMs"]==125,"Wrong reference")
         sha_by_file={a["file"]:a["sha256"] for a in manifest["assets"]}
         item=dict(slug="mouton",name="Mouton",category="Quadrupèdes",fps=8,targetHeight=36,frameSize=[512,512],
-                  directions={},hashes={},source=dict(url=SOURCE,sha256=SHA,approval="2026-12-04"))
+                  directions={},hashes={},source=dict(url=SOURCE,sha256=SHA,approval="2026-12-07"))
         for d,source in MAPPING.items():
             item["directions"][d]=[]
             for i in range(1,COUNTS[d]+1):
