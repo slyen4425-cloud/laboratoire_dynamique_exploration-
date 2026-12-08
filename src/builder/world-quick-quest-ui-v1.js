@@ -50,7 +50,10 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
  function refreshEdit(force=false){
   if(!choices)return;
   const quest=readWorld().questProgression?.quests.find(q=>q.id===el('edit-select').value);
-  if(force||editId!==quest?.id){editId=quest?.id??null;el('edit-name').value=quest?.name??'';if(el('reward-currency'))el('reward-currency').value=String(quest?.reward.currency??0);}
+  if(force||editId!==quest?.id){editId=quest?.id??null;el('edit-name').value=quest?.name??'';if(el('reward-currency'))el('reward-currency').value=String(quest?.reward.currency??0);
+   el('reward-item').value='';el('reward-quantity').value='1';
+   el('xp-stone-quantity').value=String(quest?.reward.xpStones?.quantity??0);
+   el('xp-stone-xp').value=String(quest?.reward.xpStones?.xp??100);}
   const kind=el('step-kind').value,collect=kind==='collect';
   const targets=quickQuestTargetsV1(choices,kind);
   fill(el('step-target'),targets,'Choisir un objectif');renderPreview('step-target',targets);
@@ -59,7 +62,7 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
    fill(el('reward-item'),rewardRows,'Aucun changement d’objet',true);
    renderPreview('reward-item',rewardRows);
    el('reward-save').disabled=busy||!quest;
-   el('reward-summary').textContent=quest?(quest.reward.currency+' pièces'+quest.reward.items.map(i=>' · '+(rewardRows.find(x=>x.id===i.itemId)?.label??'Objet')+' × '+i.quantity).join('')):'';
+   el('reward-summary').textContent=quest?(quest.reward.currency+' pièces'+quest.reward.items.map(i=>' · '+(rewardRows.find(x=>x.id===i.itemId)?.label??'Objet')+' × '+i.quantity).join('')+(quest.reward.xpStones?' · '+quest.reward.xpStones.quantity+' pierre(s) d’XP de '+quest.reward.xpStones.xp+' XP':'')):'';
   }
   el('step-quantity-row').hidden=!collect;el('step-quantity').disabled=!collect;
   el('step-consume-row').hidden=!collect||!quest?.turnInId;
@@ -122,11 +125,15 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
  for(const field of ['target','step-target','gate-target','gate-condition-target','reward-item'])el(field)?.addEventListener('change',()=>{
   if(!choices)return;
   const rows=field==='target'?quickQuestTargetsV1(choices,el('kind').value):field==='step-target'?quickQuestTargetsV1(choices,el('step-kind').value):field==='gate-target'?quickGateTargetsV1(choices,el('gate-kind').value):field==='gate-condition-target'?quickGateConditionsV1(choices,el('gate-condition').value):choices.items;
+  if(field==='reward-item'){
+   const q=readWorld().questProgression?.quests.find(x=>x.id===el('edit-select').value);
+   el('reward-quantity').value=String(q?.reward.items.find(i=>i.itemId===el(field).value)?.quantity??1);
+  }
   renderPreview(field,rows);
  });
  el('reward-form')?.addEventListener('submit',event=>{
   event.preventDefault();const id=el('edit-select').value;
-  const input={currency:el('reward-currency').value,itemId:el('reward-item').value||null,quantity:el('reward-quantity').value};
+  const input={currency:el('reward-currency').value,itemId:el('reward-item').value||null,quantity:el('reward-quantity').value,xpStoneQuantity:el('xp-stone-quantity').value,xpStoneXp:el('xp-stone-xp').value};
   return advancedAction(world=>editQuestRewardV1(world,id,input,{catalog:displayCatalog,resolveNpcDefinition}),'Récompenses enregistrées.',()=>refreshEdit(true));
  });
  el('kind').addEventListener('change',refreshTargets);

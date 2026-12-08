@@ -90,9 +90,11 @@
          <label class="field">Objet récupérable à offrir <select data-quest="reward-item"></select></label>
          <div data-quest="reward-item-preview" hidden class="quest-asset-preview"></div>
          <label class="field">Quantité de cet objet (0 pour retirer) <input data-quest="reward-quantity" type="number" min="0" max="999" step="1" value="1" required></label>
+         <label class="field">Pierres d’XP (0 = aucune) <input data-quest="xp-stone-quantity" type="number" min="0" max="99" step="1" value="0" required></label>
+         <label class="field">XP par pierre <input data-quest="xp-stone-xp" type="number" min="1" max="100000000" step="1" value="100" required></label>
          <button type="submit" data-quest="reward-save">Enregistrer les récompenses</button>
         </form>
-        <small>Les objets de la bibliothèque de jeu et l'XP seront raccordés via Aventure. La recette prend en charge les objets récupérables de ce monde.</small>
+        <small>Les pierres d’XP sont des récompenses à utiliser sur la créature de son choix, jamais un gain direct. Les autres objets de la bibliothèque de jeu et les fragments nécessitent le raccord Aventure.</small>
        </details>
        <form data-quest="step-form">
         <label class="field">Étape suivante <select data-quest="step-kind"><option value="collect">Ramasser un objet</option><option value="talk">Parler à un PNJ</option><option value="victory">Vaincre un gardien</option><option value="visit">Explorer une zone</option></select></label>

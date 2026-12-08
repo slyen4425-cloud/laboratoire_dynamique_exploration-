@@ -52,6 +52,12 @@ function currency(value=0){
   if(!Number.isSafeInteger(value)||value<0||value>100000000)throw new RangeError('Invalid reward currency');
   return value;
 }
+function xpStoneReward(raw){
+  if(raw==null)return null;
+  if(!Number.isSafeInteger(raw.quantity)||raw.quantity<1||raw.quantity>99||
+    !Number.isSafeInteger(raw.xp)||raw.xp<1||raw.xp>100000000)throw new RangeError('Invalid XP stone reward');
+  return {quantity:raw.quantity,xp:raw.xp};
+}
 function objective(raw){
   if(!eventKinds.includes(raw.kind))throw new Error('Unknown objective');
   return {id:ref(raw.id),label:label(raw.label),kind:raw.kind,targetId:ref(raw.targetId),quantity:count(raw.quantity)};
@@ -60,11 +66,12 @@ function quest(raw){
   const objectives=list(raw.objectives).map(objective);
   if(!objectives.length)throw new Error('Quest needs objectives');
   distinct(objectives.map(o=>o.id));
+  const xpStones=xpStoneReward(raw.reward?.xpStones);
   return {id:ref(raw.id),name:label(raw.name),giverId:ref(raw.giverId),
     turnInId:raw.turnInId==null?null:ref(raw.turnInId),objectives,
     requires:raw.requires==null?null:condition(raw.requires),
     turnInItems:items(raw.turnInItems),
-    reward:{currency:currency(raw.reward?.currency),items:items(raw.reward?.items)}};
+    reward:{currency:currency(raw.reward?.currency),items:items(raw.reward?.items),...(xpStones?{xpStones}:{})}};
 }
 // Inventory identity is derived from the canonical object definition, not the placement.
 // Aventure resolves this namespaced reference to the original catalog visual.
@@ -206,7 +213,7 @@ export function applyQuestProgressionV1(def,previous,command,inventory){
   const reject=reason=>({state:readQuestProgressionStateV1(def,previous),effects:[],accepted:false,reason});
   const complete=(q,entry)=>{
     entry.status='completed';
-    if(q.reward.currency||q.reward.items.length)effects.push({kind:'reward',questId:q.id,...q.reward});
+    if(q.reward.currency||q.reward.items.length||q.reward.xpStones)effects.push({kind:'reward',questId:q.id,...q.reward});
   };
   const advanceEvent=(kind,targetId,quantity)=>{
     if(tracksEvent(def,kind,targetId)&&!state.facts.some(f=>f.kind===kind&&f.targetId===targetId))state.facts.push({kind,targetId});

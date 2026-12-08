@@ -122,7 +122,7 @@ export function appendQuickGateV1(world,input,{catalog,resolveNpcDefinition,cryp
 
 // Reward editing changes only scenario data; the existing Adventure owner
 // still applies it atomically at completion. Existing official rewards are retained.
-export function editQuestRewardV1(world,questId,{currency,itemId=null,quantity=0},{catalog,resolveNpcDefinition}={}){
+export function editQuestRewardV1(world,questId,{currency,itemId=null,quantity=0,xpStoneQuantity,xpStoneXp},{catalog,resolveNpcDefinition}={}){
  const scenario=world.questProgression,quest=scenario?.quests.find(q=>q.id===questId);
  if(!quest)throw new Error('Quête introuvable.');
  const amount=Number(currency);
@@ -135,5 +135,14 @@ export function editQuestRewardV1(world,questId,{currency,itemId=null,quantity=0
   items=items.filter(i=>i.itemId!==itemId);
   if(n)items=[...items,{itemId,quantity:n}];
  }
- return replaceScenario(world,{...scenario,quests:scenario.quests.map(q=>q.id===questId?{...q,reward:{...q.reward,currency:amount,items}}:q)});
+ const reward={...quest.reward,currency:amount,items};
+ if(xpStoneQuantity!==undefined){
+  const n=Number(xpStoneQuantity),xp=Number(xpStoneXp);
+  if(!Number.isSafeInteger(n)||n<0||n>99)throw new Error('Nombre de pierres d’XP invalide.');
+  if(n){
+   if(!Number.isSafeInteger(xp)||xp<1||xp>100000000)throw new Error('Valeur d’une pierre d’XP invalide.');
+   reward.xpStones={quantity:n,xp};
+  }else delete reward.xpStones;
+ }
+ return replaceScenario(world,{...scenario,quests:scenario.quests.map(q=>q.id===questId?{...q,reward}:q)});
 }

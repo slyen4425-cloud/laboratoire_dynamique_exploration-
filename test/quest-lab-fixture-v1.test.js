@@ -113,3 +113,33 @@ test('quest asset choices display canonical friendly labels and reward edits pre
  assert.deepEqual(removed.questProgression.quests[0].reward.items,[]);
  assert.throws(()=>editQuestRewardV1(world,q.id,{currency:25,itemId:'unknown',quantity:1},{catalog}),/disponible/);
 });
+
+test('quest XP stones are authored, roundtrip and awarded once, without direct creature XP',async()=>{
+ const {editQuestRewardV1}=await import('../src/builder/world-quick-quest-v1.js');
+ const original=createQuestLabFixtureV1({actorDefinitionId:'capture:creature:fixture'});
+ const questId=original.questProgression.quests[0].id;
+ assert.throws(()=>editQuestRewardV1(original,questId,{currency:0,xpStoneQuantity:2,xpStoneXp:0}),/pierre/);
+ const authored=editQuestRewardV1(original,questId,{currency:0,xpStoneQuantity:2,xpStoneXp:500});
+ const world=importWorldBuilderDocument(serializeWorldBuilderDraft(authored));
+ assert.deepEqual(world.questProgression.quests[0].reward.xpStones,{quantity:2,xp:500});
+ assert.deepEqual(editQuestRewardV1(world,questId,{currency:0,xpStoneQuantity:0}).questProgression.quests[0].reward,{currency:0,items:[]});
+ const fp=playWorldFingerprint(world),sessionId='xp-stone-recipe',area=world.areas[0],actor=area.actors[0];
+ const owner=createAdventureQuestOwnerAdapterV1({world,worldFingerprint:fp});
+ let save={schema:'gensrpg-capture-adventure-save-v1',version:1,sessionId,status:'playing',world:{mapRef:world.id},inventory:{currency:0,items:{}},rules:{loot:{items:[]}},party:{active:{xp:20},reserve:[]}};
+ const store={load:()=>structuredClone(save),save:s=>{save=structuredClone(s);}};
+ const base={store,now:1000,areaId:area.id,navigation:{currentAreaId:area.id,x:actor.x,y:actor.y},actorViews:[actor],sampleLevel:()=>2};
+ const send=(eventId,kind)=>owner.transact({...base,kind:'command',eventId,command:{kind,questId,actorId:actor.id}});
+ assert.equal(send('accept','accept').ok,true);
+ for(const placement of area.objects.filter(p=>p.overrides?.interaction?.action==='pickup')){
+  assert.equal(owner.transact({...base,kind:'pickup',eventId:'pickup:'+placement.id,objectId:placement.id,navigation:{currentAreaId:area.id,x:placement.transform.x,y:placement.transform.y}}).ok,true);
+ }
+ assert.equal(send('turn','turnIn').ok,true);
+ assert.equal(save.party.active.xp,20);
+ assert.equal(save.inventory.xpStones.length,2);
+ assert.equal(new Set(save.inventory.xpStones.map(s=>s.sourceInstanceId)).size,2);
+ assert.ok(save.inventory.xpStones.every(s=>s.sourceQuestId===questId&&s.xp===500&&!Object.hasOwn(s,'sourceSpeciesId')));
+ assert.equal(send('repeat','turnIn').ok,false);
+ assert.equal(save.inventory.xpStones.length,2);
+ owner.readConfirmed({store,now:1000,eventId:'reload'});
+ assert.equal(save.inventory.xpStones.length,2);
+});
