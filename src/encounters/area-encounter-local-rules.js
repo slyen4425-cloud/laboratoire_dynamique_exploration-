@@ -46,7 +46,7 @@ export function normalizeAreaEncounterLocalRules(raw){
 
 // Use the existing surface hit result, so route/river/zone precedence and
 // brush geometry stay identical to the semantic terrain resolver.
-function materialAt(surface,family){
+export function terrainEncounterMaterialAt(surface,family){
  const kind=family.featureKind;
  const features=kind==='route'?surface.routes:kind==='river'?surface.rivers:kind==='zone'?surface.zones:null;
  return features?features.find(f=>f.id===family.featureId)?.materialId:surface.baseMaterialId;
@@ -56,7 +56,7 @@ export function resolveAreaEncounterProfile(area,family,x,y,config){
  if(!rules)return null;
  const inherited=findTerrainFamilyEncounterProfile(config,family.terrainFamilyId);
  if(!inherited)return null;
- const materialId=materialAt(area.surface,family);
+ const materialId=terrainEncounterMaterialAt(area.surface,family);
  const texture=rules.textures.find(t=>t.materialId===materialId)?.profile;
  let zoneProfile;
  for(let i=rules.zones.length-1;i>=0;i--){

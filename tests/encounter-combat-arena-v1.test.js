@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {resolveEncounterCombatArenaIdsV1} from '../src/encounters/encounter-combat-arena-v1.js';
+import {normalizeWorldSurface} from '../src/world/surface-model.js';
+
+const world={defaultCombatArenaId:'default',terrainCombatArenaPools:[
+  {kind:'material',targetId:'grass.forest',arenaIds:['a','b','c','d']},
+  {kind:'material',targetId:'ground.snow',arenaIds:['snow']},
+  {kind:'material',targetId:'road.dirt',arenaIds:['road']},
+  {kind:'family',targetId:'forest',arenaIds:['fallback']}
+]};
+const area={id:'map',kind:'exterior',encounters:{},surface:normalizeWorldSurface({
+  baseTerrainFamilyId:'forest',baseMaterialId:'grass.forest',
+  zones:[{id:'snow-zone',terrainFamilyId:'snow',materialId:'ground.snow',width:20,points:[{x:100,y:100},{x:200,y:100}]}],
+  routes:[{id:'road',terrainFamilyId:'road',materialId:'road.dirt',width:10,points:[{x:100,y:100},{x:200,y:100}]}]
+})};
+const availableIds=new Set(['a','b','c','d','snow','road','fallback','default','forced','host','outside']);
+const select=(a=area,host,options={})=>resolveEncounterCombatArenaIdsV1(world,a,host,{x:10,y:10,availableIds,random:()=>.75,...options});
+test('exact terrain under the player, with existing painted route and zone priority',()=>{
+  assert.deepEqual(select(),['d','default']);
+  assert.deepEqual(select(area,undefined,{x:150,y:108}),['snow','default']);
+  assert.deepEqual(select(area,undefined,{x:150,y:100}),['road','default']);
+});
+test('explicit overrides win without using arena randomness',()=>{
+  const inner={...area,kind:'interior',encounters:{combatArenaId:'forced'}};
+  const host={building:{overrides:{combatArenaId:'host'}},exteriorArea:{encounters:{combatArenaId:'outside'}}};
+  const random=()=>{throw Error('must not roll')};
+  assert.deepEqual(select(inner,host,{random}),['forced','host','outside','default']);
+  assert.deepEqual(select({...inner,encounters:{}},host,{random}),['host','outside','default']);
+  assert.deepEqual(select({...inner,encounters:{}},{exteriorArea:host.exteriorArea},{random}),['outside','default']);
+});
+test('missing catalog preserves legacy; invalid explicit IDs do not crowd out texture and world default',()=>{
+  const inner={...area,kind:'interior',encounters:{combatArenaId:'missing1'}};
+  const host={building:{overrides:{combatArenaId:'missing2'}},exteriorArea:{encounters:{combatArenaId:'missing3'}}};
+  assert.deepEqual(select(inner,host,{availableIds:null}),['missing1','missing2','missing3','default']);
+  assert.deepEqual(select(inner,host),['d','default']);
+  assert.deepEqual(select(area,undefined,{availableIds:new Set(['fallback','default'])}),['fallback','default']);
+  assert.deepEqual(select(area,undefined,{availableIds:new Set(['default'])}),['default']);
+});

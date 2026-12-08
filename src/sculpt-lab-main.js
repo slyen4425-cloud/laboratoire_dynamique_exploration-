@@ -134,7 +134,7 @@ import {setAreaEncounterRandomEnabled,updateTerrainFamilyEncounterProfile,
 import {createSculptEncounterArea,sculptPreviewEncounterConfig} from './encounters/sculpt-encounter-area-adapter.js';
 import {snapshotFromEncounterIntent} from './encounters/encounter-bridge.js';
 import {createCaptureEncounterSnapshot} from './encounters/capture-encounter-contract.js';
-import {worldCombatArenaIdsV1} from './world/world-combat-arena-v1.js';
+import {resolveEncounterCombatArenaIdsV1} from './encounters/encounter-combat-arena-v1.js';
 import {launchCombatHandoffNavigation} from './encounters/combat-handoff-navigation.js';
 import {resolveExplorationCombatReturn} from './encounters/combat-return.js';
 import {createImmersiveEncounterHostV1} from './encounters/immersive-encounter-host-v1.js';
@@ -508,6 +508,12 @@ if(sculptEncounterController){
   }
 }
 const sculptEncounterRandom=sculptEncounterTest?()=>0:Math.random;
+// Load only catalog metadata from the same authoritative Combat module as the assembler.
+// A missing optional backdrop catalog never disables navigation or encounters.
+const sculptAvailableArenaIds=sculptEncounterController ? await import('../combat-preview/examples/dom-demo/demo-assets.js')
+  .then(({demoPresentationAssets})=>new Set(demoPresentationAssets.arenaOptions().map(entry=>entry.id)))
+  .catch(()=>null) : null;
+const sculptArenaRandom=sculptEncounterTest?()=>0:Math.random;
 let sculptPendingEncounter=null;
 let sculptEncounterSetupOffered=false;
 let sculptEncounterAreaCache=null;
@@ -900,7 +906,9 @@ function sculptBattleArenaIds(area){
     building: outsideAreaSnapshot?.objects.find(object => object.id === interior.buildingId),
     exteriorArea: {encounters:sculptExteriorEncounters}
   } : undefined;
-  return worldCombatArenaIdsV1(sculptWorldDraft, area, host);
+  return resolveEncounterCombatArenaIdsV1(sculptWorldDraft,area,host,{
+    x:navActor?.x,y:navActor?.y,availableIds:sculptAvailableArenaIds,random:sculptArenaRandom
+  });
 }
 function presentSculptEncounter(snapshot,recovered=false){
   sculptPendingEncounter=snapshot;

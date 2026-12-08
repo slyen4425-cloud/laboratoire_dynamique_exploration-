@@ -1,3 +1,6 @@
+# 2026-12-08 — Bibliothèque d'arènes C1 (NON GREEN)
+- Raccord du tirage au point de rencontre Sculpt (sauvage, PNJ sauvage, dresseur), réutilisation du résolveur de texture et du catalogue Combat officiel. Décor explicite prioritaire, tirage unique dans snapshot, aucun changement de rareté ou de chance. Si catalogue absent, chaîne historique conservée. UI intermédiaire dans le panneau Décors de combat existant de l'assembleur ; sélection multiple texture/famille et sauvegarde native WorldDocument. Tests ajoutés, CI et vrai navigateur à vérifier. Import d'images, bibliothèque Créateur, miniatures, 25 assets et raccord PWA encore à faire. Aucun changement de main.
+
 # 2026-12-08 — Bibliothèque d'arènes, fondation C0 (NON GREEN)
 - dcb7cecd398c1710ec2733e749f84d27e3046c32 ; branche work/exploration-combat-arena-library-20261208. Associations WorldDocument par texture et famille, tirage pur et tests de roundtrip. Raccord runtime, import médias et UI à suivre. PR #649/#655 intactes. Voir docs/checkpoints/EXPLORATION_COMBAT_ARENA_LIBRARY_START_20261208.md.
 
