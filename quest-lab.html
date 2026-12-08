@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GenSRPG — Recette des quêtes</title><style>
+*{box-sizing:border-box}body{margin:0;background:#14252c;color:#f1f7f4;font:16px system-ui}main{max-width:760px;margin:auto;padding:20px}button,select{font:inherit;padding:12px;border:1px solid #89cdb7;border-radius:9px;color:inherit;background:#234b49}button:disabled{opacity:.5}button{cursor:pointer}select{max-width:100%}a{color:#b4e9cf}p{line-height:1.45}#game{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr;background:#14252c}#game[hidden]{display:none}header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:6px 12px}header button{padding:7px 10px}iframe{width:100%;height:100%;border:0;min-height:0}output{color:#bbebce}#test-error{color:#ffd2b8}
+</style></head><body>
+<main id="setup"><a href="./world-assembler.html">← Éditeur de monde</a><h1>Recette des quêtes</h1>
+<p>Test isolé avec le vrai moteur d'exploration. Aucun monde auteur modifié, aucune sauvegarde Aventure créée. L'inventaire de test vit uniquement dans cette page. Recharger la carte conserve la recette ; quitter la page termine la session de test. Combat et multijoueur non activés.</p>
+<h2>Scénario de recette</h2><p>Parle au jardinier, accepte la mission, ramasse les trois bleuets, retourne valider, accepte la suite et traverse le passage ouvert. Vérifie le journal à chaque étape.</p>
+<label>Visuel du jardinier <select id="npc-choice"></select></label>
+<p><button id="sample" disabled>Lancer le scénario fleurs et passage</button></p>
+<h2>Ton monde</h2><p>Tu peux aussi tester les quêtes de la version enregistrée de ton monde courant, sans l'écraser. Les PNJ statiques avec dialogue sont pris en charge ; les combats restent désactivés dans cette recette.</p>
+<button id="current" disabled>Tester le monde courant</button>
+<p><output id="test-error" role="status"></output></p>
+</main><section id="game" hidden>
+<header><strong>Recette isolée</strong><output id="test-inventory" aria-live="polite"></output><button id="reload">Recharger la carte</button><button id="leave">Terminer le test</button></header>
+<iframe id="native-play" title="Exploration — test des quêtes" allow="fullscreen"></iframe>
+</section>
+<script type="module" src="./src/play/quest-lab-main-v1.js"></script></body></html>
