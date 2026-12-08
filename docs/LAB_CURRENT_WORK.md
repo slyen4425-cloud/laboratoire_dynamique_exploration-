@@ -1,3 +1,6 @@
+# 2026-12-08 — Noms de quête et fragments (NON GREEN)
+- Noms affichés par monde, alias optionnels dans les définitions de quête ; aucun renommage de fichier/ID/placement, seul le texte généré automatiquement est rafraîchi. Choix de fragments réutilisant le catalogue officiel Combat et validation de l’espèce par le propriétaire Aventure ; même inventaire et même transaction. Recette isolée : affichage des fragments et des pierres dans le sac de test (consommation réelle uniquement dans Aventure). Catalogue des objets Aventure : réutilisation du protocole NPC officiel si le parent répond, sans copie de catalogue. Tests ajoutés, CI et recette à vérifier. Aucune PWA.
+
 # 2026-12-08 — Pierres d’XP de quête (NON GREEN)
 - Direction auteur : aucune XP directe ; nombre et valeur de pierres configurables, même inventaire xpStones et même action de consommation Aventure. Provenance sourceQuestId distincte de sourceSpeciesId, UUID automatiques ; ne jamais simuler une créature perdue. Contrat et attribution atomique de recette Exploration, test anti-rejeu. Raccord de validation/affichage/utilisation côté PR Aventure #789 requis avant toute promotion PWA. Fragments et renommage global encore à traiter. Aucun changement de main.
 

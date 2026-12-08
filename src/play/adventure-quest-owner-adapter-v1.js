@@ -10,7 +10,8 @@ import {QUEST_PROGRESSION_SNAPSHOT_SCHEMA_V1} from './quest-progression-client-v
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const integer=(n,label)=>{if(!Number.isSafeInteger(n)||n<0)throw Error('Invalid '+label);return n;};
 const inventoryOf=session=>({quantityOf:id=>Object.hasOwn(session.inventory.items,id)?session.inventory.items[id]:0});
-export function createAdventureQuestOwnerAdapterV1({world,worldFingerprint}){
+export function createAdventureQuestOwnerAdapterV1({world,worldFingerprint,fragmentSpeciesIds=[]}){
+ const speciesIds=new Set(fragmentSpeciesIds);
  if(typeof worldFingerprint!=='string'||!worldFingerprint)throw Error('Immutable world fingerprint required');
  const definition=compileWorldQuestProgressionV1(world);
  const enabled=definition.quests.length+definition.gates.length+definition.pickups.length>0;
@@ -56,7 +57,9 @@ export function createAdventureQuestOwnerAdapterV1({world,worldFingerprint}){
    for(const entry of effect.items??[]){
     const id=entry.itemId;
     if(typeof id!=='string'||!/^[a-z0-9][a-z0-9_:.-]{0,129}$/i.test(id)||
-      (!known.has(id)&&!assetItems.has(id)))throw Error('Unknown Adventure quest item: '+id);
+      (!known.has(id)&&!assetItems.has(id)&&!id.startsWith('fragment:')))throw Error('Unknown Adventure quest item: '+id);
+    if(id.startsWith('fragment:')&&(!session.rules.fragmentRecruitment?.enabled||!speciesIds.has(id.slice('fragment:'.length))))
+     throw Error('Fragment de quête indisponible : '+id);
     const count=integer(entry.quantity,'item quantity');
     if(count===0)throw Error('Empty quest effect');
     const before=Object.hasOwn(items,id)?integer(items[id],'item balance'):0;

@@ -143,3 +143,42 @@ test('quest XP stones are authored, roundtrip and awarded once, without direct c
  owner.readConfirmed({store,now:1000,eventId:'reload'});
  assert.equal(save.inventory.xpStones.length,2);
 });
+
+test('quest asset alias roundtrips without changing placements or hand-written objective text',async()=>{
+ const {editQuestAssetLabelV1,quickQuestChoicesV1}=await import('../src/builder/world-quick-quest-v1.js');
+ const original=createQuestLabFixtureV1({actorDefinitionId:'capture:creature:fixture'});
+ const asset=quickQuestChoicesV1(original).items[0],quest=original.questProgression.quests[0];
+ const next=editQuestAssetLabelV1(original,asset.definitionId,'Fleur lunaire');
+ const restored=importWorldBuilderDocument(serializeWorldBuilderDraft(next));
+ assert.equal(quickQuestChoicesV1(restored).items[0].label,'Fleur lunaire');
+ assert.equal(quickQuestChoicesV1(restored).items[0].id,asset.id);
+ assert.deepEqual(restored.areas,original.areas);
+ assert.deepEqual(restored.questProgression.quests[0].objectives,quest.objectives);
+ assert.equal(quickQuestChoicesV1(editQuestAssetLabelV1(restored,asset.definitionId,'',{catalog:{get:()=>({label:'Bleuet'})}}),{get:()=>({label:'Bleuet'})}).items[0].label,'Bleuet');
+});
+test('quest fragments use official species selection and the same atomic reward transaction',async()=>{
+ const {editQuestRewardV1}=await import('../src/builder/world-quick-quest-v1.js');
+ const original=createQuestLabFixtureV1({actorDefinitionId:'capture:creature:fixture'});
+ const questId=original.questProgression.quests[0].id;
+ const creatures=[{id:'species.fixture',name:'Créature de test'}],itemId='fragment:'+creatures[0].id;
+ assert.throws(()=>editQuestRewardV1(original,questId,{currency:15,itemId,quantity:3}),/disponible/);
+ const world=editQuestRewardV1(original,questId,{currency:15,itemId,quantity:3},{creatures});
+ const fp=playWorldFingerprint(world),area=world.areas[0],actor=area.actors[0];
+ const owner=createAdventureQuestOwnerAdapterV1({world,worldFingerprint:fp,fragmentSpeciesIds:creatures.map(c=>c.id)});
+ let save={schema:'gensrpg-capture-adventure-save-v1',version:1,sessionId:'fragment-test',status:'playing',world:{mapRef:world.id},inventory:{currency:0,items:{}},rules:{loot:{items:[]},fragmentRecruitment:{enabled:true}}};
+ const store={load:()=>structuredClone(save),save:s=>{save=structuredClone(s);}};
+ const base={store,now:1000,areaId:area.id,navigation:{currentAreaId:area.id,x:actor.x,y:actor.y},actorViews:[actor],sampleLevel:()=>2};
+ const send=(engine,eventId,kind)=>engine.transact({...base,kind:'command',eventId,command:{kind,questId,actorId:actor.id}});
+ assert.equal(send(owner,'accept','accept').ok,true);
+ for(const placement of area.objects.filter(p=>p.overrides?.interaction?.action==='pickup')){
+  assert.equal(owner.transact({...base,kind:'pickup',eventId:'pickup:'+placement.id,objectId:placement.id,navigation:{currentAreaId:area.id,x:placement.transform.x,y:placement.transform.y}}).ok,true);
+ }
+ const before=structuredClone(save);
+ const unknown=createAdventureQuestOwnerAdapterV1({world,worldFingerprint:fp});
+ assert.throws(()=>send(unknown,'turn','turnIn'),/Fragment de quête indisponible/);
+ assert.deepEqual(save,before);
+ assert.equal(send(owner,'turn','turnIn').ok,true);
+ assert.equal(save.inventory.items[itemId],3);
+ assert.equal(send(owner,'repeat','turnIn').ok,false);
+ assert.equal(save.inventory.items[itemId],3);
+});

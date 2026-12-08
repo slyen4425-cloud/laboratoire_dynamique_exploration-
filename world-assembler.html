@@ -84,17 +84,18 @@
        <label class="field">Nom <input data-quest="edit-name" maxlength="120"></label>
        <button type="button" data-quest="rename">Enregistrer le nom</button>
        <details><summary>🎁 Récompenses de la quête</summary>
+        <p data-quest="reward-catalog-status" role="status">Chargement du bestiaire…</p>
         <p data-quest="reward-summary"></p>
         <form data-quest="reward-form">
          <label class="field">Monnaie <input data-quest="reward-currency" type="number" min="0" max="999999" step="1" value="0" required></label>
-         <label class="field">Objet récupérable à offrir <select data-quest="reward-item"></select></label>
+         <label class="field">Objet ou fragment à offrir <select data-quest="reward-item"></select></label>
          <div data-quest="reward-item-preview" hidden class="quest-asset-preview"></div>
          <label class="field">Quantité de cet objet (0 pour retirer) <input data-quest="reward-quantity" type="number" min="0" max="999" step="1" value="1" required></label>
          <label class="field">Pierres d’XP (0 = aucune) <input data-quest="xp-stone-quantity" type="number" min="0" max="99" step="1" value="0" required></label>
          <label class="field">XP par pierre <input data-quest="xp-stone-xp" type="number" min="1" max="100000000" step="1" value="100" required></label>
          <button type="submit" data-quest="reward-save">Enregistrer les récompenses</button>
         </form>
-        <small>Les pierres d’XP sont des récompenses à utiliser sur la créature de son choix, jamais un gain direct. Les autres objets de la bibliothèque de jeu et les fragments nécessitent le raccord Aventure.</small>
+        <small>Les pierres d’XP sont des récompenses à utiliser sur la créature de son choix, jamais un gain direct. Les fragments proviennent du bestiaire officiel. Les objets de jeu sont proposés lorsque le catalogue Aventure est disponible.</small>
        </details>
        <form data-quest="step-form">
         <label class="field">Étape suivante <select data-quest="step-kind"><option value="collect">Ramasser un objet</option><option value="talk">Parler à un PNJ</option><option value="victory">Vaincre un gardien</option><option value="visit">Explorer une zone</option></select></label>
@@ -103,6 +104,16 @@
         <label class="field" data-quest="step-quantity-row">Quantité <input data-quest="step-quantity" type="number" min="1" max="999" value="1" required></label>
         <label data-quest="step-consume-row"><input data-quest="step-consume" type="checkbox"> Remettre les objets au PNJ final</label>
         <button data-quest="step-submit" type="submit">＋ Ajouter cette étape</button>
+       </form>
+      </details>
+      <details>
+       <summary>🏷 Noms des assets pour ce monde</summary>
+       <p>Personnalise leur nom dans les quêtes et le sac, sans renommer le fichier ni modifier les placements. Un nom vide rétablit le nom du catalogue.</p>
+       <form data-quest="asset-label-form">
+        <label class="field">Asset placé <select data-quest="asset-label-target" required></select></label>
+        <div data-quest="asset-label-target-preview" hidden class="quest-asset-preview"></div>
+        <label class="field">Nom affiché <input data-quest="asset-label-name" maxlength="80"></label>
+        <button data-quest="asset-label-save" type="submit">Enregistrer le nom de l’asset</button>
        </form>
       </details>
       <details>

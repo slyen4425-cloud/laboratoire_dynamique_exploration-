@@ -1,7 +1,8 @@
 import {createUserWorldObjectStore} from '../storage/user-world-object-store.js';
 import {resolveWorldObjectAsset} from '../assets/world-object-asset-adapter.js';
 import {createUserNpcStoreV1} from '../storage/user-npc-store-v1.js';
-import {quickQuestChoicesV1,quickQuestTargetsV1,appendQuickQuestV1,editQuestV1,appendQuestObjectiveV1,quickGateTargetsV1,quickGateConditionsV1,appendQuickGateV1,editQuestRewardV1} from './world-quick-quest-v1.js';
+import {loadCaptureShowcaseEncounterSourceV1} from '../capture/capture-showcase-encounter-source-v1.js';
+import {quickQuestChoicesV1,quickQuestTargetsV1,appendQuickQuestV1,editQuestV1,appendQuestObjectiveV1,quickGateTargetsV1,quickGateConditionsV1,appendQuickGateV1,editQuestRewardV1,editQuestAssetLabelV1,quickQuestRewardChoicesV1} from './world-quick-quest-v1.js';
 
 export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
  const el=id=>root.querySelector('[data-quest="'+id+'"]');
@@ -10,7 +11,21 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
   select.replaceChildren(new Option(placeholder,''),...choices.map(x=>new Option(x.label,x.id)));
   if(choices.some(x=>x.id===prior)||optional&&prior==='')select.value=prior;
  };
- let worldId=null,choices=null,busy=false,npcDefs=new Map(),userObjects=new Map(),catalogLoading=false;
+ let worldId=null,choices=null,busy=false,npcDefs=new Map(),userObjects=new Map(),catalogLoading=false,creatures=[],officialItems=[],rewardRequest=null;
+ const rewardChoices=()=>quickQuestRewardChoicesV1(choices,creatures,officialItems);
+ function requestOfficialRewards(){
+  if(window.parent===window)return;
+  rewardRequest=crypto.randomUUID();
+  window.parent.postMessage({schema:'gensrpg.exploration.npc.reward.catalog.request.v1',requestId:rewardRequest},window.location.origin);
+ }
+ window.addEventListener('message',event=>{
+  if(event.origin!==window.location.origin||event.source!==window.parent||!rewardRequest||
+   event.data?.schema!=='gensrpg.capture.v2.npc.reward.catalog.response.v1'||event.data.requestId!==rewardRequest)return;
+  rewardRequest=null;
+  officialItems=Array.isArray(event.data.items)?event.data.items.filter(i=>typeof i?.name==='string'&&i.name.length<=80&&typeof i.id==='string'&&!i.id.startsWith('fragment:')):[];
+  refresh();
+ });
+
  const displayCatalog={get:id=>catalog?.get?.(id)??userObjects.get(id)??null};
  const previewUrls=new Map();
  function clearPreviews(){for(const url of previewUrls.values())URL.revokeObjectURL(url);previewUrls.clear();}
@@ -32,7 +47,11 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
   finally{
    try{const rows=await createUserWorldObjectStore().list();clearPreviews();userObjects=new Map(rows.filter(o=>o.definitionId).map(o=>[o.definitionId,o]));}
    catch(error){console.warn('Catalogue objets de quête indisponible',error);}
-   catalogLoading=false;refresh();
+   try{
+    creatures=(await loadCaptureShowcaseEncounterSourceV1()).creatures;
+    el('reward-catalog-status').textContent=creatures.length+' créatures du bestiaire officiel disponibles pour les fragments.';
+   }catch(error){creatures=[];el('reward-catalog-status').textContent='Bestiaire indisponible : les nouveaux fragments ne peuvent pas être sélectionnés.';}
+   catalogLoading=false;refresh();requestOfficialRewards();
   }
  }
  const feedback=message=>{el('status').textContent=message;};
@@ -58,7 +77,8 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
   const targets=quickQuestTargetsV1(choices,kind);
   fill(el('step-target'),targets,'Choisir un objectif');renderPreview('step-target',targets);
   if(el('reward-item')){
-   const rewardRows=[...choices.items,...(quest?.reward.items??[]).filter(i=>!choices.items.some(x=>x.id===i.itemId)).map((i,index)=>({id:i.itemId,label:'Objet de récompense existant nº '+(index+1)}))];
+   const available=rewardChoices();
+   const rewardRows=[...available,...(quest?.reward.items??[]).filter(i=>!available.some(x=>x.id===i.itemId)).map((i,index)=>({id:i.itemId,label:'Récompense indisponible nº '+(index+1)+' — référence conservée'}))];
    fill(el('reward-item'),rewardRows,'Aucun changement d’objet',true);
    renderPreview('reward-item',rewardRows);
    el('reward-save').disabled=busy||!quest;
@@ -102,8 +122,11 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
   if(!root.open)return;
   try{
   const world=readWorld();
-  if(worldId!==world.id){worldId=world.id;editId=null;el('form').reset();el('step-form').reset();el('gate-form').reset();feedback('');advancedFeedback('');}
+  if(worldId!==world.id){worldId=world.id;editId=null;el('form').reset();el('step-form').reset();el('gate-form').reset();el('asset-label-form').reset();feedback('');advancedFeedback('');}
   choices=quickQuestChoicesV1(world,displayCatalog,resolveNpcDefinition);
+  fill(el('asset-label-target'),choices.assets,'Choisir un asset placé');
+  el('asset-label-save').disabled=busy||!el('asset-label-target').value;
+  renderPreview('asset-label-target',choices.assets);
   fill(el('giver'),choices.npcs,'Choisir un PNJ');
   fill(el('previous'),choices.quests,'Aucune',true);
   refreshTargets();
@@ -124,7 +147,7 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
  window.addEventListener('pagehide',clearPreviews,{once:true});
  for(const field of ['target','step-target','gate-target','gate-condition-target','reward-item'])el(field)?.addEventListener('change',()=>{
   if(!choices)return;
-  const rows=field==='target'?quickQuestTargetsV1(choices,el('kind').value):field==='step-target'?quickQuestTargetsV1(choices,el('step-kind').value):field==='gate-target'?quickGateTargetsV1(choices,el('gate-kind').value):field==='gate-condition-target'?quickGateConditionsV1(choices,el('gate-condition').value):choices.items;
+  const rows=field==='target'?quickQuestTargetsV1(choices,el('kind').value):field==='step-target'?quickQuestTargetsV1(choices,el('step-kind').value):field==='gate-target'?quickGateTargetsV1(choices,el('gate-kind').value):field==='gate-condition-target'?quickGateConditionsV1(choices,el('gate-condition').value):rewardChoices();
   if(field==='reward-item'){
    const q=readWorld().questProgression?.quests.find(x=>x.id===el('edit-select').value);
    el('reward-quantity').value=String(q?.reward.items.find(i=>i.itemId===el(field).value)?.quantity??1);
@@ -134,7 +157,18 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
  el('reward-form')?.addEventListener('submit',event=>{
   event.preventDefault();const id=el('edit-select').value;
   const input={currency:el('reward-currency').value,itemId:el('reward-item').value||null,quantity:el('reward-quantity').value,xpStoneQuantity:el('xp-stone-quantity').value,xpStoneXp:el('xp-stone-xp').value};
-  return advancedAction(world=>editQuestRewardV1(world,id,input,{catalog:displayCatalog,resolveNpcDefinition}),'Récompenses enregistrées.',()=>refreshEdit(true));
+  return advancedAction(world=>editQuestRewardV1(world,id,input,{catalog:displayCatalog,resolveNpcDefinition,creatures,officialItems}),'Récompenses enregistrées.',()=>refreshEdit(true));
+ });
+ el('asset-label-target').addEventListener('change',()=>{
+  const id=el('asset-label-target').value;
+  el('asset-label-name').value=readWorld().questProgression?.assetLabels?.find(x=>x.definitionId===id)?.label??choices?.assets.find(x=>x.id===id)?.label??'';
+  el('asset-label-save').disabled=busy||!id;
+  renderPreview('asset-label-target',choices?.assets??[]);
+ });
+ el('asset-label-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  const id=el('asset-label-target').value,name=el('asset-label-name').value;
+  return advancedAction(world=>editQuestAssetLabelV1(world,id,name,{catalog:displayCatalog,resolveNpcDefinition}),'Nom de quête de l’asset enregistré.');
  });
  el('kind').addEventListener('change',refreshTargets);
  el('return').addEventListener('change',refreshTargets);
