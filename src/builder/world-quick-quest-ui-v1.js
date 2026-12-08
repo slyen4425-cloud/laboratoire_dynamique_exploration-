@@ -1,3 +1,4 @@
+import {createUserNpcStoreV1} from '../storage/user-npc-store-v1.js';
 import {quickQuestChoicesV1,quickQuestTargetsV1,appendQuickQuestV1,editQuestV1,appendQuestObjectiveV1,quickGateTargetsV1,quickGateConditionsV1,appendQuickGateV1} from './world-quick-quest-v1.js';
 
 export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
@@ -7,7 +8,14 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
   select.replaceChildren(new Option(placeholder,''),...choices.map(x=>new Option(x.label,x.id)));
   if(choices.some(x=>x.id===prior)||optional&&prior==='')select.value=prior;
  };
- let worldId=null,choices=null,busy=false;
+ let worldId=null,choices=null,busy=false,npcDefs=new Map(),catalogLoading=false;
+ const resolveNpcDefinition=id=>npcDefs.get(id)??null;
+ async function refreshNpcCatalog(){
+  if(catalogLoading)return;catalogLoading=true;
+  try{const rows=await createUserNpcStoreV1().list();npcDefs=new Map(rows.map(n=>[n.id,n]));}
+  catch(error){console.warn('Catalogue PNJ de quêtes indisponible',error);}
+  finally{catalogLoading=false;refresh();}
+ }
  const feedback=message=>{el('status').textContent=message;};
  function refreshTargets(){
   if(!choices)return;
@@ -65,7 +73,7 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
   try{
   const world=readWorld();
   if(worldId!==world.id){worldId=world.id;editId=null;el('form').reset();el('step-form').reset();el('gate-form').reset();feedback('');advancedFeedback('');}
-  choices=quickQuestChoicesV1(world,catalog);
+  choices=quickQuestChoicesV1(world,catalog,resolveNpcDefinition);
   fill(el('giver'),choices.npcs,'Choisir un PNJ');
   fill(el('previous'),choices.quests,'Aucune',true);
   refreshTargets();
@@ -81,7 +89,8 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
   if(!choices.npcs.length)feedback('Place d’abord un PNJ sur une carte.');
   }catch(error){choices=null;for(const id of ['submit','rename','step-submit','gate-submit'])el(id).disabled=true;feedback('Configuration indisponible : '+error.message);}
  }
- root.addEventListener('toggle',refresh);
+ root.addEventListener('toggle',()=>{refresh();if(root.open)void refreshNpcCatalog();});
+ window.addEventListener('focus',()=>{if(root.open)void refreshNpcCatalog();});
  el('kind').addEventListener('change',refreshTargets);
  el('return').addEventListener('change',refreshTargets);
  el('form').addEventListener('submit',async event=>{
@@ -93,7 +102,7 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
    consume:kind==='collect'&&el('return').checked&&el('consume').checked,
    currency:el('currency').value,previousQuestId:el('previous').value};
   try{
-   const next=appendQuickQuestV1(readWorld(),input,{catalog});
+   const next=appendQuickQuestV1(readWorld(),input,{catalog,resolveNpcDefinition});
    const ok=await apply(()=>next,'Quête créée et sauvegardée.');
    if(ok){el('form').reset();feedback('Quête enregistrée.');}
    else{
@@ -109,7 +118,7 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
  el('gate-condition').addEventListener('change',refreshGate);
  el('rename').addEventListener('click',()=>{
   const id=el('edit-select').value,name=el('edit-name').value;
-  return advancedAction(world=>editQuestV1(world,id,{name},{catalog}),'Nom enregistré.',()=>refreshEdit(true));
+  return advancedAction(world=>editQuestV1(world,id,{name},{catalog,resolveNpcDefinition}),'Nom enregistré.',()=>refreshEdit(true));
  });
  el('step-form').addEventListener('submit',event=>{
   event.preventDefault();
@@ -117,7 +126,7 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
   const q=readWorld().questProgression?.quests.find(q=>q.id===id);
   const input={kind,targetId:el('step-target').value,quantity:el('step-quantity').value,
    consume:kind==='collect'&&!!q?.turnInId&&el('step-consume').checked};
-  return advancedAction(world=>appendQuestObjectiveV1(world,id,input,{catalog}),'Étape ajoutée.',()=>el('step-form').reset());
+  return advancedAction(world=>appendQuestObjectiveV1(world,id,input,{catalog,resolveNpcDefinition}),'Étape ajoutée.',()=>el('step-form').reset());
  });
  el('gate-form').addEventListener('submit',event=>{
   event.preventDefault();
@@ -125,7 +134,7 @@ export function mountWorldQuickQuestV1({root,readWorld,apply,catalog}){
   const input={targetKind,conditionKind,targetId:el('gate-target').value,conditionTargetId:el('gate-condition-target').value,
    consume:targetKind==='object'&&conditionKind==='hasItem'&&el('gate-consume').checked,
    blockedMessage:el('gate-message').value};
-  return advancedAction(world=>appendQuickGateV1(world,input,{catalog}),'Verrou enregistré.',()=>el('gate-form').reset());
+  return advancedAction(world=>appendQuickGateV1(world,input,{catalog,resolveNpcDefinition}),'Verrou enregistré.',()=>el('gate-form').reset());
  });
  return Object.freeze({refresh});
 }
