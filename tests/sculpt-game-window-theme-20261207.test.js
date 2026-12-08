@@ -14,6 +14,7 @@ test('native window theme accepts only immediate same-origin parent and releases
   URL:{createObjectURL:()=> 'blob:local',revokeObjectURL:v=>revoked.push(v)},
   addEventListener:(k,v)=>handlers.set(k,v),removeEventListener:k=>handlers.delete(k)};
  const view=attachSculptGameWindowThemeV1(root),send=(source,origin,theme)=>handlers.get('message')({source,origin,data:{schema:SCULPT_GAME_WINDOW_THEME_SCHEMA_V1,theme}});
+ assert.equal(target.dataset.sculptGameWindowThemeReady,'true');
  send({},root.location.origin,{windowBg:'#ffffff'});assert.equal(values.size,0);
  send(parent,'https://other.test',{windowBg:'#ffffff'});assert.equal(values.size,0);
  send(parent,root.location.origin,{windowBg:'#123456',opacity:65,windowImage:new Blob(['sample'],{type:'image/png'})});
@@ -21,5 +22,5 @@ test('native window theme accepts only immediate same-origin parent and releases
  assert.equal(values.get('--sculpt-game-window-opacity'),'0.65');
  assert.ok(values.get('--sculpt-game-window-image').includes('blob:local'));
  send(parent,root.location.origin,{});assert.equal(values.size,0);assert.deepEqual(revoked,['blob:local']);
- view.dispose();assert.equal(handlers.has('message'),false);
+ view.dispose();assert.equal(handlers.has('message'),false);assert.equal(target.dataset.sculptGameWindowThemeReady,undefined);
 });

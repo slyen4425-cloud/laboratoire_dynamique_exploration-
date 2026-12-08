@@ -41,8 +41,9 @@ export function attachSculptGameWindowThemeV1(root=window){
   }
   if(Object.keys(theme).length)target.dataset.sculptGameWindowTheme='true';
  };
- const dispose=()=>{root.removeEventListener('message',receive);clear();};
+ const dispose=()=>{root.removeEventListener('message',receive);clear();delete target.dataset.sculptGameWindowThemeReady;};
  root.addEventListener('message',receive);
+ target.dataset.sculptGameWindowThemeReady='true';
  root.addEventListener('pagehide',dispose,{once:true});
  return Object.freeze({dispose});
 }

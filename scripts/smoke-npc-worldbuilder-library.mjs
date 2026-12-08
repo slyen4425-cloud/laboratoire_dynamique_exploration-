@@ -273,6 +273,8 @@ try{
   frame.src=new URL('./sculpt-lab.html',location.href).href;
   document.body.append(frame);
   await new Promise((resolve,reject)=>{frame.addEventListener('load',resolve,{once:true});frame.addEventListener('error',reject,{once:true});});
+  if(frame.contentDocument.documentElement.dataset.sculptGameWindowThemeReady!=='true')
+   throw Error('Native presentation receiver not installed at iframe load');
   const image=document.createElement('canvas');image.width=image.height=2;
   const ctx=image.getContext('2d');ctx.fillStyle='#ff0000';ctx.fillRect(0,0,2,2);
   const blob=await new Promise(resolve=>image.toBlob(resolve,'image/png'));
