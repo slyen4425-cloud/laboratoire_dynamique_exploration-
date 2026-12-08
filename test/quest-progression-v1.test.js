@@ -534,3 +534,76 @@ test('confirmed area change advances visit exactly once and unlocks the followin
  assert.equal(s.quests[0].status,'completed');assert.deepEqual(s.openedGateIds,['g']);
  assert.equal(apply(d,s,event).accepted,false);
 });
+
+test('Adventure owner composes a single durable save for quest rewards, pickup and gate, with no second balance',async()=>{
+ const {normalizeWorldDocument}=await import('../src/world/world-document-model.js');
+ const {worldProgressionPlacementRefV1:placed}=await import('../src/world/world-quest-progression-v1.js');
+ const {createAdventureQuestOwnerAdapterV1}=await import('../src/play/adventure-quest-owner-adapter-v1.js');
+ const {createQuestProgressionClientV1}=await import('../src/play/quest-progression-client-v1.js');
+ const giver=placed('actor','forest','giver'),rock=placed('object','forest','rock');
+ const world=normalizeWorldDocument({id:'story',areas:[{id:'forest',width:1000,height:1000,
+  actors:[{id:'giver',actorDefinitionId:'npc.example',x:10,y:10,npc:{kind:'quest',name:'Jardinier'}}],
+  objects:[{id:'flower',objectDefinitionId:'flower.blue',transform:{x:10,y:10},overrides:{interaction:{
+   enabled:true,action:'pickup',label:'Ramasser',message:'Fleur récupérée',radius:30,once:true}}},
+   {id:'rock',objectDefinitionId:'objectdef.rock.moss.wide_boulder.01',transform:{x:70,y:50}}]}],
+  questProgression:{quests:[{id:'q',name:'Les fleurs',giverId:giver,turnInId:giver,
+   objectives:[{id:'o',kind:'collect',targetId:'asset:flower.blue',label:'Ramasser une fleur'}],
+   turnInItems:[{itemId:'asset:flower.blue',quantity:1}],reward:{currency:15,items:[{itemId:'key',quantity:1}]}}],
+   gates:[{id:'g',targetKind:'object',targetId:rock,trigger:'interaction',requires:item('key'),consume:[{itemId:'key',quantity:1}]}]}});
+ const owner=createAdventureQuestOwnerAdapterV1({world,worldFingerprint:'finger'});
+ const client=createQuestProgressionClientV1({world,sessionId:'save-a',worldFingerprint:'finger'});
+ let stored={schema:'gensrpg-capture-adventure-save-v1',version:1,sessionId:'save-a',status:'playing',world:{mapRef:'story'},
+  inventory:{currency:5,items:{}},rules:{loot:{items:[{id:'key'}]}},party:{active:{hp:30}},processedEncounterKeys:[]};
+ let writes=0,fail=false;
+ const store={load:()=>structuredClone(stored),save:next=>{if(fail)throw Error('disk failed');writes++;stored=structuredClone(next);}};
+ const base={store,now:100,areaId:'forest',navigation:{currentAreaId:'forest',x:10,y:10},sampleLevel:()=>0,
+  actorViews:[{id:'giver',x:10,y:10,npc:{kind:'quest',name:'Jardinier'}}]};
+ assert.equal(client.accept(owner.readConfirmed({store,now:100,eventId:'read1'})),true);
+ assert.equal(writes,1);assert.equal(client.actorOffers('forest','giver')[0].action,'accept');
+ owner.readConfirmed({store,now:100,eventId:'read2'});assert.equal(writes,1);
+ let reply=owner.transact({...base,kind:'command',eventId:'accept',command:{kind:'accept',questId:'q',actorId:'giver'}});
+ assert.equal(reply.ok,true);assert.equal(writes,2);
+ fail=true;assert.throws(()=>owner.transact({...base,kind:'pickup',eventId:'pick',objectId:'flower'}),/disk failed/);
+ assert.equal(stored.inventory.items['asset:flower.blue'],undefined);assert.equal(stored.questProgression.state.collectedPickups.length,0);
+ fail=false;reply=owner.transact({...base,kind:'pickup',eventId:'pick',objectId:'flower'});
+ assert.equal(reply.ok,true);assert.equal(writes,3);assert.equal(stored.inventory.items['asset:flower.blue'],1);
+ assert.equal(client.accept(reply.progression),true);assert.equal(client.projectArea('forest').objects.length,1);
+ assert.equal(owner.transact({...base,kind:'pickup',eventId:'pick',objectId:'flower'}).ok,false);
+ assert.equal(writes,3);
+ reply=owner.transact({...base,kind:'command',eventId:'turn',command:{kind:'turnIn',questId:'q',actorId:'giver'}});
+ assert.equal(reply.ok,true);assert.equal(writes,4);
+ assert.deepEqual(stored.inventory,{currency:20,items:{key:1}});
+ assert.equal(stored.questProgression.state.quests[0].status,'completed');
+ reply=owner.transact({...base,kind:'command',eventId:'open',navigation:{currentAreaId:'forest',x:70,y:50},
+  command:{kind:'openGate',targetKind:'object',areaId:'forest',objectId:'rock',gateId:'g'}});
+ assert.equal(reply.ok,true);assert.equal(writes,5);assert.deepEqual(stored.inventory,{currency:20,items:{}});
+ assert.equal(client.accept(reply.progression),true);assert.equal(client.projectArea('forest').objects.length,0);
+ assert.deepEqual(stored.party,{active:{hp:30}});
+ const incompatible=createAdventureQuestOwnerAdapterV1({world,worldFingerprint:'other'});
+ assert.throws(()=>incompatible.readConfirmed({store,now:100,eventId:'read'}),/another world revision/);
+});
+test('Adventure owner composes guardian quest victory with the canonical Combat proposal before one save',async()=>{
+ const {normalizeWorldDocument}=await import('../src/world/world-document-model.js');
+ const {worldProgressionPlacementRefV1:placed}=await import('../src/world/world-quest-progression-v1.js');
+ const {createAdventureQuestOwnerAdapterV1}=await import('../src/play/adventure-quest-owner-adapter-v1.js');
+ const guard=placed('actor','forest','guard');
+ const world=normalizeWorldDocument({id:'story',areas:[{id:'forest',width:1000,height:1000,
+  actors:[{id:'guard',actorDefinitionId:'npc.example',x:10,y:10,npc:{kind:'trainer',name:'Gardien'}}]}],
+  questProgression:{gates:[{id:'g',targetKind:'actor',targetId:guard,trigger:'automatic',
+   requires:{kind:'eventOccurred',eventKind:'victory',targetId:guard}}]}});
+ const owner=createAdventureQuestOwnerAdapterV1({world,worldFingerprint:'finger'});
+ const previous={schema:'gensrpg-capture-adventure-save-v1',version:1,sessionId:'save-a',status:'playing',world:{mapRef:'story'},
+  inventory:{currency:5,items:{}},rules:{loot:{items:[]}},processedEncounterKeys:[]};
+ const result={applied:true,session:{...previous,inventory:{currency:25,items:{}},processedEncounterKeys:['battle:token'],
+  trainerVictories:[{areaId:'forest',actorId:'guard'}]}};
+ const envelope={snapshot:{source:'npc-trainer',encounterId:'battle',returnToken:'token',context:{areaId:'forest',trainerActorId:'guard'}},
+  result:{outcome:'victory'}};
+ const composed=owner.composeCombat({previous,result,envelope,now:100});
+ assert.equal(composed.session.inventory.currency,25);
+ assert.deepEqual(composed.session.questProgression.state.openedGateIds,['g']);
+ assert.equal(Object.hasOwn(previous,'questProgression'),false);
+ assert.equal(Object.hasOwn(result.session,'questProgression'),false);
+ assert.equal(owner.composeCombat({previous,result:{...result,applied:false},envelope,now:100}).applied,false);
+ assert.equal(owner.composeCombat({previous,result,envelope:{...envelope,result:{outcome:'defeat'}},now:100}),result);
+ assert.throws(()=>owner.composeCombat({previous,result:{...result,session:{...result.session,processedEncounterKeys:[]}},envelope,now:100}),/Unconfirmed/);
+});
