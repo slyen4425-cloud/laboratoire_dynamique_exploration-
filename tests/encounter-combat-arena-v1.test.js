@@ -37,3 +37,24 @@ test('missing catalog preserves legacy; invalid explicit IDs do not crowd out te
   assert.deepEqual(select(area,undefined,{availableIds:new Set(['fallback','default'])}),['fallback','default']);
   assert.deepEqual(select(area,undefined,{availableIds:new Set(['default'])}),['default']);
 });
+
+test('automatic defaults use only official catalog IDs and respect explicit world choice',()=>{
+ const ids=new Set(['forest','forest-02','forest-03','snow','snow-02','champion-feu-01','user-arena:'+'a'.repeat(64)]);
+ const resolve=(w,a=area,host,options={})=>resolveEncounterCombatArenaIdsV1(w,a,host,{x:10,y:10,availableIds:ids,random:()=>.99,...options});
+ assert.deepEqual(resolve({}),['forest-03']);
+ assert.deepEqual(resolve({},area,undefined,{x:150,y:108}),['snow-02']);
+ assert.deepEqual(resolve({defaultCombatArenaId:'snow'}),['snow']);
+ assert.deepEqual(resolve({},area,undefined,{availableIds:new Set(['champion-feu-01'])}),[]);
+ assert.deepEqual(resolve({}, {...area,kind:'interior'}),[]);
+});
+test('elemental temple comes from the actual linked building and explicit decor still wins',()=>{
+ const building={id:'temple',objectDefinitionId:'objectdef.building.arena.element.feu.01',overrides:{}};
+ const hall={...area,id:'hall',kind:'interior'};
+ const w={areas:[{id:'outside',kind:'exterior',objects:[building]},hall],portals:[{enabled:true,sourceAreaId:'outside',targetAreaId:'hall',trigger:{kind:'object-anchor',objectId:'temple'}}]};
+ const ids=new Set(['champion-feu-01','forest']);
+ const resolve=(world,a,host)=>resolveEncounterCombatArenaIdsV1(world,a,host,{x:10,y:10,availableIds:ids,random:()=>{throw Error('must not roll');}});
+ assert.deepEqual(resolve(w,hall),['champion-feu-01']);
+ assert.deepEqual(resolve(w,hall,{building}),['champion-feu-01']);
+ assert.deepEqual(resolve(w,{...hall,encounters:{combatArenaId:'forest'}}),['forest']);
+ assert.deepEqual(resolve({...w,portals:[]},hall),[]);
+});

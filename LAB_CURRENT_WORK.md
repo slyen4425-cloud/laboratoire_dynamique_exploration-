@@ -1,3 +1,6 @@
+# 2026-12-08 — Défauts naturels et temples, autorité unique (NON GREEN)
+- Autorisation auteur de publier sous réserve d’une autorité unique. Combat #418 fusionné sur fbef66a7751b99cea04310e7e54465ac6ea0969e ; assets #419 sur 1a22f542cfe9436bfc1edb90ea344adb0120f5d4. Exploration dérive ses associations naturelles du catalogue Combat disponible ; aucun catalogue secondaire. Le temple utilise le bâtiment réellement lié par les portails, sans modifier la déclaration champion. Priorité : choix local explicite, temple lié, pool auteur, défaut monde explicite, puis biome extérieur. Pas de modification des règles ou sauvegardes. CI combinée, raccord PWA et recette exigés.
+
 # 2026-12-08 — Réconciliation arènes / quêtes (NON GREEN)
 - Main 3c3aab8511768045e0ad4a057b3064845ffd96e1 réconcilié avec candidat C4 f5b065b7494c77600ea131d962984d0ec16f6176 ; 11 commits main conservés, deux fichiers communs fusionnés par hunks disjoints et vérifiés dans les deux sens. Aucun changement de règles ni suppression. Nouvelle CI du candidat combiné et raccord Combat officiel requis avant promotion.
 

@@ -42,3 +42,15 @@ export function selectTerrainCombatArenaV1(pools, {materialId, terrainFamilyId,
   }
   return null;
 }
+
+// Biome semantics belong to Exploration; asset availability and identity belong
+// exclusively to Combat. No copied list of media, filenames or paths here.
+// An unclassified terrain deliberately inherits the existing world fallback.
+export function defaultTerrainCombatArenaIdsV1({materialId,terrainFamilyId,availableIds}={}){
+  if(!(availableIds instanceof Set))return [];
+  const exact=materialId==='water.lava'?'lava':materialId==='ground.sea'?'sea':null;
+  const prefix=exact??({plain:'plain',forest:'forest',sea:'sea',mountain:'mountain',volcano:'lava',snow:'snow',sand:'desert',cave:'cave',city:'city'})[terrainFamilyId];
+  if(typeof prefix!=='string')return [];
+  return [...availableIds].filter(id=>id===prefix||
+    (typeof id==='string'&&id.startsWith(prefix+'-')&&/^\d{2}$/.test(id.slice(prefix.length+1))));
+}

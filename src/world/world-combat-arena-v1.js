@@ -30,10 +30,15 @@ function interiorHost(world, area) {
   return {exteriorArea: exteriorAreas.size === 1 ? exteriorAreas.values().next().value : null};
 }
 
+// Both explicit and automatic temple choices resolve the same actual host.
+export function resolveWorldCombatArenaHostV1(world,area,host){
+  return host ?? (area?.kind === 'interior' ? interiorHost(world,area) : {});
+}
+
 // Exploration sets the precedence. Combat validates the ordered references
 // against its official catalog, including references from older imports.
 export function worldCombatArenaIdsV1(world, area, host) {
-  const {building, exteriorArea} = host ?? (area?.kind === 'interior' ? interiorHost(world, area) : {});
+  const {building, exteriorArea} = resolveWorldCombatArenaHostV1(world,area,host);
   return normalizeCombatArenaIdsV1([
     area?.encounters?.combatArenaId,
     building?.overrides?.combatArenaId,
