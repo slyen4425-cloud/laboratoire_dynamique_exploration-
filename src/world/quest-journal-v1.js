@@ -71,3 +71,18 @@ export function questActorOffersV1(definition,committedState,actorId,inventory,c
  }
  return Object.freeze(result);
 }
+
+// The original NPC introduction is appropriate only before acceptance. A
+// completed quest never reappears as an offer or repeats its opening request.
+export function questActorDialogueV1(definition,state,actorId,offers){
+ const related=definition.quests.filter(q=>q.giverId===actorId||q.turnInId===actorId);
+ if(!related.length)return null;
+ const completed=related.some(q=>state.quests.some(e=>e.id===q.id&&e.status==='completed'));
+ const ready=offers.find(o=>o.action==='turnIn');
+ if(ready)return ready.canTurnIn?'Tu as atteint ton objectif. Nous pouvons valider la mission.':'Il te manque encore des objets à remettre.';
+ const active=offers.find(o=>o.action==='remind');
+ if(active)return 'Mission en cours : '+active.objective.text+(active.objective.total>1?' ('+active.objective.current+'/'+active.objective.total+')':'')+'.';
+ const available=offers.find(o=>o.action==='accept');
+ if(available)return completed?'Merci pour ton aide ! J’ai une nouvelle mission : '+available.title+'.':null;
+ return completed?'Merci pour ton aide ! Notre mission est terminée.':'Je n’ai pas de mission à te proposer pour le moment.';
+}

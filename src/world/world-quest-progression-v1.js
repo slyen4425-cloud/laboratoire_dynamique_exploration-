@@ -17,7 +17,8 @@ export function compileWorldQuestProgressionV1(world){
     respawn:interaction.respawn,delaySeconds:interaction.delaySeconds});
   }
  }
- const definition=normalizeQuestProgressionV1({...scenario,pickups});
+ const assetLabels=normalizeQuestAssetLabelsV1(scenario.assetLabels);
+ const definition={...normalizeQuestProgressionV1({...scenario,pickups}),...(assetLabels.length?{assetLabels}:{})};
  validateWorldQuestReferencesV1(world,definition);
  return definition;
 }
@@ -29,12 +30,25 @@ export function normalizeWorldQuestDefinitionsV1(raw){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new Error('Invalid quest definitions');
  if(Object.hasOwn(raw,'pickups'))throw new Error('Pickup settings belong to object placements');
  const {schema,quests,gates}=normalizeQuestProgressionV1(raw);
- return Object.freeze({schema,quests:Object.freeze(quests),gates:Object.freeze(gates)});
+ const assetLabels=normalizeQuestAssetLabelsV1(raw.assetLabels);
+ return Object.freeze({schema,quests:Object.freeze(quests),gates:Object.freeze(gates),...(assetLabels.length?{assetLabels}:{})});
 }
 
 // Existing placement IDs are local to each area. Derive a collision-free
 // reference, including kind and length prefix, without minting another ID.
 const LOCAL_ID=/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,129}$/;
+// Optional display-only aliases scoped to the authored world. Legacy documents
+// omit the field; the canonical asset and placement references never change.
+export function normalizeQuestAssetLabelsV1(raw=[]){
+ if(!Array.isArray(raw))throw Error('Invalid quest asset labels');
+ const seen=new Set();
+ return Object.freeze(raw.map(entry=>{
+  const id=entry?.definitionId,name=entry?.label;
+  if(typeof id!=='string'||!LOCAL_ID.test(id)||seen.has(id)||
+   typeof name!=='string'||!name.trim()||name.trim().length>80)throw Error('Invalid quest asset label');
+  seen.add(id);return Object.freeze({definitionId:id,label:name.trim()});
+ }));
+}
 export function worldProgressionPlacementRefV1(kind,areaId,placementId){
  if(!['object','actor'].includes(kind)||typeof areaId!=='string'||typeof placementId!=='string'||
     !LOCAL_ID.test(areaId)||!LOCAL_ID.test(placementId))throw new Error('Invalid world placement reference');
