@@ -3879,6 +3879,10 @@ function questNpcOffers(actor){
  return sculptPlayActive&&questProgressionClient?.ready()&&sculptWorldAreaId&&actor?
   questProgressionClient.actorOffers(sculptWorldAreaId,actor.id):[];
 }
+function questNpcDialogue(actor){
+ return sculptPlayActive&&questProgressionClient?.ready()&&sculptWorldAreaId&&actor?
+  questProgressionClient.actorDialogue(sculptWorldAreaId,actor.id):null;
+}
 function questNpcNeedsTalk(actor){
  return !!(sculptPlayActive&&questProgressionClient?.ready()&&sculptWorldAreaId&&actor&&
   questProgressionClient.needsTalk(sculptWorldAreaId,actor.id));
@@ -3886,7 +3890,7 @@ function questNpcNeedsTalk(actor){
 function nearbyNpcForDialogue(){
   return navigationTesting&&!sculptPendingEncounter&&navActor
     ?nearestDialogNpcV1(gameplayPlacedActors(),navActor,undefined,canChallengeSculptTrainer,canManuallyChallengeSculptWild,
-      actor=>questNpcOffers(actor).length>0||questNpcNeedsTalk(actor)):null;
+      actor=>questNpcOffers(actor).length>0||questNpcNeedsTalk(actor)||questNpcDialogue(actor)!==null):null;
 }
 function renderNpcQuestOffers(){
  const host=$('npc-quest-offers');if(!host)return;
@@ -4044,11 +4048,12 @@ $('npc-talk')?.addEventListener('click',()=>{
   const trainer=npc.npc.kind==='trainer';
   npcDialogueTrainerNotice=trainer?sculptTrainerChallengeNotice(npc):'';
   const canChallenge=trainer&&!npcDialogueTrainerNotice;
-  const hasQuest=questNpcOffers(npc).length>0||questNpcNeedsTalk(npc);
+  const questLine=questNpcDialogue(npc);
+  const hasQuest=questNpcOffers(npc).length>0||questNpcNeedsTalk(npc)||questLine!==null;
   if(canShop&&!npc.npc.dialogue.trim()&&!hasQuest){
     requestNpcMerchantShop(npc);return;
   }
-  npcDialogueLines=npc.npc.dialogue.split(/\r?\n/).map(t=>t.trim()).filter(Boolean);
+  npcDialogueLines=questLine!==null?[questLine]:npc.npc.dialogue.split(/\r?\n/).map(t=>t.trim()).filter(Boolean);
   // Missing links are a visible local interaction error, never a fallback shop.
   if(npc.npc.kind==='merchant'&&!canShop)
     npcDialogueLines.unshift('Aucune boutique associée à ce marchand : ouvre sa fiche PNJ, configure ses articles et enregistre. Aucune association séparée nécessaire.');
@@ -4136,7 +4141,10 @@ function applyConfirmedQuestProjection(){
  if(pendingQuestArrival&&questProgressionClient.hasEvent(pendingQuestArrival))pendingQuestArrival=null;
  interactionSource=null;
  questJournalHud?.render(questProgressionClient.journal());
- renderNpcQuestOffers();
+ const questLine=npcDialogueOpen?questNpcDialogue(npcDialogueAnchor):null;
+ if(questLine!==null&&(npcDialogueLines.length!==1||npcDialogueLines[0]!==questLine)){
+  npcDialogueLines=[questLine];npcDialogueIndex=0;renderNpcDialogueStep();
+ }else renderNpcQuestOffers();
 }
 function scheduleQuestRespawnRefresh(){
  clearTimeout(questRespawnTimer);questRespawnTimer=null;
