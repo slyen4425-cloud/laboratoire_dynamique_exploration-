@@ -20,6 +20,7 @@ import {
   worldEventReferencesAreValid
 } from './world-event-model.js?rev=world-event-contract-v1';
 import {normalizeCombatArenaIdV1} from './world-combat-arena-v1.js';
+import {normalizeTerrainCombatArenaPoolsV1} from './terrain-combat-arena-pools-v1.js';
 import {normalizeWorldObjectShadowProfilesV1} from './world-object-shadow-settings-v1.js';
 
 import {normalizeWorldQuestDefinitionsV1} from './world-quest-progression-v1.js';
@@ -125,6 +126,7 @@ export function normalizeWorldDocument(raw = {}) {
   const questProgression=normalizeWorldQuestDefinitionsV1(source.questProgression);
   const lighting=normalizeWorldLightingV1(source.lighting);
   const defaultCombatArenaId = normalizeCombatArenaIdV1(source.defaultCombatArenaId);
+  const terrainCombatArenaPools = normalizeTerrainCombatArenaPoolsV1(source.terrainCombatArenaPools);
   return Object.freeze({
     schemaVersion:
       WORLD_DOCUMENT_SCHEMA_VERSION,
@@ -137,6 +139,7 @@ export function normalizeWorldDocument(raw = {}) {
     ...(normalizeWorldObjectShadowProfilesV1(source.objectShadowProfiles).length?
       {objectShadowProfiles:normalizeWorldObjectShadowProfilesV1(source.objectShadowProfiles)}:{}),
     ...(defaultCombatArenaId ? {defaultCombatArenaId} : {}),
+    ...(terrainCombatArenaPools.length ? {terrainCombatArenaPools} : {}),
     encounterConfig:
       normalizeTerrainFamilyEncounterConfig(
         source.encounterConfig,
