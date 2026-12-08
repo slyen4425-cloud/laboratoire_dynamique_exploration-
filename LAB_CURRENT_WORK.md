@@ -212,3 +212,7 @@ Base exacte `fd13f8a4f292d867fdf9568aeb170811d5f187bb`, checkpoint `checkpoint/l
 
 ## Réconciliation du 04/12 — NON GREEN
 Candidat commun avec #633 (arènes, lot éditeur) et #636 (rencontres locales déjà fusionnées). Toutes les sources PNJ et les 46 PNG sont repris byte-à-byte; le seul chevauchement est le journal. Préserver la certification exacte, la publication officielle et la PWA séparée. Le contrôle précédent Pages a échoué car les deux checkouts Combat ont traversé une fusion concurrente; contrôle relancé sans assouplissement.
+
+
+## Mouton — modèle animal officiel (2026-12-08, NON GREEN)
+Base a4ce7e0cd9d318abd895da3d499701bf6d2d5ec8. Branche work/exploration-animal-mouton-20261208. Checkpoint `checkpoint/lab-start-animal-mouton-20261208`. Ajouter uniquement 40 PNG approuvés, 8 directions × 5 poses, 8 FPS, hauteur initiale éditable 36. Catalogue existant, aucun changement moteur ni Poule. Source auteur épinglée, aucun ZIP/atlas runtime. Vérifications SHA, alpha, marges, chargement, enregistrement PNJ, CI, navigateur et publication HTTPS avant GREEN. PWA séparée.
