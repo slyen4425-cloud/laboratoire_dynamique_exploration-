@@ -1,5 +1,5 @@
 // Optional authored data only. No inventory, RNG, save, or executable action.
-export const WORLD_OBJECT_INTERACTION_ACTIONS_V1=Object.freeze(['message','reward','rest']);
+export const WORLD_OBJECT_INTERACTION_ACTIONS_V1=Object.freeze(['message','reward','rest','pickup']);
 const bounded=(value,max)=>typeof value==='string'?value.trim().slice(0,max):'';
 const whole=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 export function normalizeWorldObjectInteractionV1(raw){
@@ -12,6 +12,15 @@ export function normalizeWorldObjectInteractionV1(raw){
  if(raw.action==='message')return Object.freeze(base);
  // Repos is repeatable and has no loot, no author-supplied HP and no inventory side effect.
  if(raw.action==='rest')return Object.freeze({...base,once:false});
+ // Pickup uses the placed definition as its canonical resource identity.
+ // No item picker, asset copy or separately authored inventory ID.
+ if(raw.action==='pickup'){
+  const respawn=raw.respawn??'never',quantity=raw.quantity??1;
+  if(!['never','delay','areaChange'].includes(respawn)||!whole(quantity,1,999)||
+     (respawn==='delay'&&!whole(raw.delaySeconds,1,999999)))throw Error('Récupération objet invalide');
+  return Object.freeze({...base,once:respawn==='never',quantity,respawn,
+   ...(respawn==='delay'?{delaySeconds:raw.delaySeconds}:{})});
+ }
  // Reward references only; the Capture owner must validate IDs/amounts and commit.
  if(!raw.once||!whole(raw.currency,0,999999)||!Array.isArray(raw.items)||raw.items.length>16)throw Error('Récompense objet invalide');
  const seen=new Set(),items=raw.items.map(entry=>{

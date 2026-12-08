@@ -135,7 +135,7 @@ function isMapPosition(position){
 function mapDistance(a,b){
   return Math.hypot(a.x-b.x,a.y-b.y);
 }
-export function nearestDialogNpcV1(actors,position,range=NPC_DIALOGUE_RANGE_V1,canChallengeTrainer,canChallengeWild){
+export function nearestDialogNpcV1(actors,position,range=NPC_DIALOGUE_RANGE_V1,canChallengeTrainer,canChallengeWild,canOfferQuest){
   if(!Array.isArray(actors)||!isMapPosition(position))return null;
   let closest=null,distance=Infinity;
   for(const actor of actors){
@@ -149,7 +149,7 @@ export function nearestDialogNpcV1(actors,position,range=NPC_DIALOGUE_RANGE_V1,c
     // A disabled or misconfigured trainer must remain interactable so the
     // existing dialogue can explain WHY a duel cannot start (missing roster,
     // defeated trainer, KO party, or inactive Adventure session).
-    if(!npc.dialogue&&npc.kind!=='merchant'&&npc.kind!=='trainer'&&!canChallenge&&!canWild)continue;
+    if(!npc.dialogue&&npc.kind!=='merchant'&&npc.kind!=='trainer'&&!canChallenge&&!canWild&&canOfferQuest?.(actor)!==true)continue;
     closest=actor;distance=d;
   }
   return closest;

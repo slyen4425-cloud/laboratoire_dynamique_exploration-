@@ -54,6 +54,59 @@
      <output id="world-encounters-status" role="status" aria-live="polite">Vérification des rencontres du monde…</output>
      <button id="world-encounters-initialize" type="button">🐾 Initialiser les rencontres de ce monde</button>
     </section>
+    <details id="world-quick-quest" class="world-library-controls">
+     <summary>📜 Quêtes et progression</summary>
+     <div class="world-library-content">
+      <small>Création rapide · choisis les éléments déjà placés dans ton monde.</small>
+      <p><a href="./quest-lab.html" target="_blank" rel="noopener">▶ Tester les quêtes (recette isolée)</a></p>
+      <p data-quest="empty">Aucune quête créée.</p>
+      <ul data-quest="list" aria-label="Quêtes du monde"></ul>
+      <form data-quest="form">
+       <label class="field">Nom de la quête <input data-quest="name" required maxlength="120" placeholder="Les fleurs du village"></label>
+       <label class="field">PNJ donneur <select data-quest="giver" required><option value="">Choisir un PNJ</option></select></label>
+       <label class="field">Objectif <select data-quest="kind"><option value="collect">Ramasser un objet</option><option value="talk">Parler à un PNJ</option><option value="victory">Vaincre un gardien</option><option value="visit">Explorer une zone</option></select></label>
+       <label class="field">Cible <select data-quest="target" required><option value="">Choisir un objectif</option></select></label>
+       <label class="field" data-quest="quantity-row">Quantité <input data-quest="quantity" type="number" min="1" max="999" step="1" value="1" required></label>
+       <label><input data-quest="return" type="checkbox" checked> Revenir voir le PNJ</label>
+       <label data-quest="consume-row"><input data-quest="consume" type="checkbox" checked> Remettre les objets collectés</label>
+       <details><summary>Options avancées</summary>
+        <label class="field">Récompense (monnaie) <input data-quest="currency" type="number" min="0" max="999999" step="1" value="0"></label>
+        <label class="field">Quête précédente <select data-quest="previous"><option value="">Aucune</option></select></label>
+       </details>
+       <button data-quest="submit" class="accent" type="submit">＋ Créer la quête</button>
+       <output data-quest="status" role="status" aria-live="polite"></output>
+      </form>
+      <details>
+       <summary>Modifier une quête / ajouter une étape</summary>
+       <label class="field">Quête <select data-quest="edit-select"></select></label>
+       <label class="field">Nom <input data-quest="edit-name" maxlength="120"></label>
+       <button type="button" data-quest="rename">Enregistrer le nom</button>
+       <form data-quest="step-form">
+        <label class="field">Étape suivante <select data-quest="step-kind"><option value="collect">Ramasser un objet</option><option value="talk">Parler à un PNJ</option><option value="victory">Vaincre un gardien</option><option value="visit">Explorer une zone</option></select></label>
+        <label class="field">Cible <select data-quest="step-target" required></select></label>
+        <label class="field" data-quest="step-quantity-row">Quantité <input data-quest="step-quantity" type="number" min="1" max="999" value="1" required></label>
+        <label data-quest="step-consume-row"><input data-quest="step-consume" type="checkbox"> Remettre les objets au PNJ final</label>
+        <button data-quest="step-submit" type="submit">＋ Ajouter cette étape</button>
+       </form>
+      </details>
+      <details>
+       <summary>🔒 Obstacles et passages</summary>
+       <p>Choisis ce qui bloque et ce qui lève le verrou.</p>
+       <ul data-quest="gate-list" aria-label="Verrous du monde"></ul>
+       <form data-quest="gate-form">
+        <label class="field">Bloquer <select data-quest="gate-kind"><option value="object">Objet / obstacle</option><option value="actor">Créature gardienne</option><option value="portal">Passage entre zones</option></select></label>
+        <label class="field">Élément <select data-quest="gate-target" required></select></label>
+        <label class="field">Débloquer si <select data-quest="gate-condition"><option value="questCompleted">Quête terminée</option><option value="hasItem">Objet possédé</option><option value="victory">Gardien vaincu</option></select></label>
+        <label class="field">Condition <select data-quest="gate-condition-target" required></select></label>
+        <label data-quest="gate-consume-row"><input type="checkbox" data-quest="gate-consume"> Consommer l’objet utilisé</label>
+        <label class="field">Message si bloqué <input data-quest="gate-message" maxlength="240" placeholder="Le passage est bloqué."></label>
+        <button data-quest="gate-submit" type="submit">＋ Créer le verrou</button>
+       </form>
+      </details>
+      <output data-quest="advanced-status" role="status" aria-live="polite"></output>
+
+     </div>
+    </details>
     <details class="world-library-controls" aria-labelledby="world-library-title">
      <summary id="world-library-title">📂 Charger</summary>
      <div class="world-library-content">

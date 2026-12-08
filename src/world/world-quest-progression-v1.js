@@ -1,0 +1,126 @@
+import {normalizeQuestProgressionV1,progressionTargetBlockedV1,worldPickupAvailableV1,readQuestProgressionStateV1} from './quest-progression-v1.js';
+import {normalizeWorldObjectInteractionV1} from './world-object-interaction-v1.js';
+
+// WorldDocument owns placements. Scenario pickup entries are a pure projection,
+// never a second authored list, inventory catalog, or persisted copy.
+export function compileWorldQuestProgressionV1(world){
+ if(!world||!Array.isArray(world.areas))throw new Error('WorldDocument required');
+ const scenario=world.questProgression??{};
+ if(Object.hasOwn(scenario,'pickups'))throw new Error('Pickup settings belong to object placements');
+ const pickups=[];
+ for(const area of world.areas){
+  for(const placement of area.objects??[]){
+   const interaction=normalizeWorldObjectInteractionV1(placement.overrides?.interaction);
+   if(interaction?.action!=='pickup')continue;
+   pickups.push({areaId:area.id,placementId:placement.id,
+    objectDefinitionId:placement.objectDefinitionId,quantity:interaction.quantity,
+    respawn:interaction.respawn,delaySeconds:interaction.delaySeconds});
+  }
+ }
+ const definition=normalizeQuestProgressionV1({...scenario,pickups});
+ validateWorldQuestReferencesV1(world,definition);
+ return definition;
+}
+
+// The authored world stores only scenario rules; pickups remain on placements.
+// Keep the field absent on legacy worlds so their normalized fingerprint stays stable.
+export function normalizeWorldQuestDefinitionsV1(raw){
+ if(raw==null)return null;
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new Error('Invalid quest definitions');
+ if(Object.hasOwn(raw,'pickups'))throw new Error('Pickup settings belong to object placements');
+ const {schema,quests,gates}=normalizeQuestProgressionV1(raw);
+ return Object.freeze({schema,quests:Object.freeze(quests),gates:Object.freeze(gates)});
+}
+
+// Existing placement IDs are local to each area. Derive a collision-free
+// reference, including kind and length prefix, without minting another ID.
+const LOCAL_ID=/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,129}$/;
+export function worldProgressionPlacementRefV1(kind,areaId,placementId){
+ if(!['object','actor'].includes(kind)||typeof areaId!=='string'||typeof placementId!=='string'||
+    !LOCAL_ID.test(areaId)||!LOCAL_ID.test(placementId))throw new Error('Invalid world placement reference');
+ return 'placed:'+kind+':'+areaId.length+':'+areaId+':'+placementId;
+}
+function worldReferenceIndex(world){
+ const objects=new Set(),actors=new Set(),areas=new Set(),portals=new Set();
+ const anchoredObjects=new Set();
+ for(const area of world.areas){
+  areas.add(area.id);
+  for(const p of area.objects??[])objects.add(worldProgressionPlacementRefV1('object',area.id,p.id));
+  for(const p of area.actors??[])actors.add(worldProgressionPlacementRefV1('actor',area.id,p.id));
+  for(const spawn of area.spawns??[])if(spawn.anchor?.objectId)
+   anchoredObjects.add(worldProgressionPlacementRefV1('object',area.id,spawn.anchor.objectId));
+ }
+ for(const p of world.portals??[]){
+  portals.add(p.id);
+  if(p.trigger?.objectId)anchoredObjects.add(worldProgressionPlacementRefV1('object',p.sourceAreaId,p.trigger.objectId));
+ }
+ return {objects,actors,areas,portals,anchoredObjects};
+}
+export function validateWorldQuestReferencesV1(world,definition){
+ // Legacy worlds with no authored scenario must remain unaffected.
+ if(!definition.quests.length&&!definition.gates.length&&!definition.pickups.length)return;
+ const index=worldReferenceIndex(world);
+ function requireTarget(kind,id){
+  const valid=kind==='object'?index.objects.has(id):kind==='actor'?index.actors.has(id):index.portals.has(id);
+  if(!valid)throw new Error('Unknown '+kind+' progression target: '+id);
+ }
+ function checkEvent(kind,id){
+  if(kind==='talk'||kind==='victory')requireTarget('actor',id);
+  else if(kind==='destroy')requireTarget('object',id);
+  else if(kind==='visit'&&!index.areas.has(id))throw new Error('Unknown visit area: '+id);
+  else if(kind==='interact'&&!index.objects.has(id)&&!index.actors.has(id))
+   throw new Error('Unknown interaction target: '+id);
+  // Capture species and inventory references are validated by their owner.
+ }
+ function checkCondition(c){
+  if(!c)return;
+  if(c.conditions)c.conditions.forEach(checkCondition);
+  else if(c.kind==='eventOccurred')checkEvent(c.eventKind,c.targetId);
+ }
+ const pickupRefs=new Set(definition.pickups.map(p=>worldProgressionPlacementRefV1('object',p.areaId,p.placementId)));
+ for(const p of definition.pickups){
+  if(index.anchoredObjects.has(worldProgressionPlacementRefV1('object',p.areaId,p.placementId)))
+   throw new Error('An anchored building cannot be picked up: '+p.placementId);
+ }
+ for(const q of definition.quests){
+  requireTarget('actor',q.giverId);
+  if(q.turnInId)requireTarget('actor',q.turnInId);
+  for(const o of q.objectives)checkEvent(o.kind,o.targetId);
+  checkCondition(q.requires);
+ }
+ for(const g of definition.gates){
+  requireTarget(g.targetKind,g.targetId);
+  // Removing a building that owns a portal/spawn would invalidate canonical
+  // navigation geometry. Author a portal gate for doors instead.
+  if(g.targetKind==='object'&&pickupRefs.has(g.targetId))
+   throw new Error('A removable gate cannot also be a pickup: '+g.targetId);
+  if(g.targetKind==='object'&&index.anchoredObjects.has(g.targetId))
+   throw new Error('Use a portal gate for an anchored building: '+g.targetId);
+  checkCondition(g.requires);
+ }
+}
+// Projection of committed state only. The caller passes the SAME projected
+// lists to the existing renderer and collision builder; never save this view.
+export function projectWorldQuestAreaV1(world,definition,committedState,areaId,now){
+ const area=world.areas.find(a=>a.id===areaId);
+ if(!area)throw new Error('Unknown progression area');
+ if(!Number.isSafeInteger(now)||now<0)throw new Error('Invalid trusted timestamp');
+ const state=readQuestProgressionStateV1(definition,committedState);
+ const collectedIds=new Set(state.collectedPickups.filter(p=>p.areaId===areaId).map(p=>p.placementId));
+ const opened= new Set(state.openedGateIds);
+ const removedObjects=new Set(definition.gates.filter(g=>g.targetKind==='object'&&opened.has(g.id)).map(g=>g.targetId));
+ const removedActors=new Set(definition.gates.filter(g=>g.targetKind==='actor'&&opened.has(g.id)).map(g=>g.targetId));
+ const objects=(area.objects??[]).filter(p=>
+  (!removedObjects.size||!removedObjects.has(worldProgressionPlacementRefV1('object',areaId,p.id)))&&
+  (!collectedIds.has(p.id)||worldPickupAvailableV1(definition,state,areaId,p.id,now)));
+ const actors=(area.actors??[]).filter(p=>!removedActors.size||!removedActors.has(worldProgressionPlacementRefV1('actor',areaId,p.id)));
+ return Object.freeze({...area,objects:Object.freeze(objects),actors:Object.freeze(actors)});
+}
+// Keep the canonical portal graph intact (including reverse doors and spawns).
+// The actual Portal owner checks this before accepting a transition.
+export function worldQuestPortalAllowedV1(world,definition,committedState,portalId){
+ const portal=world.portals?.find(p=>p.id===portalId);
+ if(!portal||portal.enabled!==true)return false;
+ const state=readQuestProgressionStateV1(definition,committedState);
+ return !progressionTargetBlockedV1(definition,state,'portal',portalId);
+}

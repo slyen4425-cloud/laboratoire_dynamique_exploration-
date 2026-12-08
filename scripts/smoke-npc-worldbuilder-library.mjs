@@ -292,6 +292,25 @@ try{
  await mkdir('artifacts',{recursive:true});
  const shot=await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
  await writeFile('artifacts/npc-worldbuilder-real-preview.png',Buffer.from(shot.result.data,'base64'));
+
+ // Exercise the new lab page through the native iframe and the existing
+ // IndexedDB NPC library. Do not write to the author draft or fake a quest.
+ await cmd('Page.navigate',{url:new URL('./quest-lab.html',url).href});
+ await until("location.pathname==='/quest-lab.html'&&[...document.querySelectorAll('#npc-choice option')].some(o=>o.value==='"+id+"')&&!document.querySelector('#sample').disabled",'quest lab loaded with existing NPC');
+ await evalJs("document.querySelector('#npc-choice').value='"+id+"';document.querySelector('#sample').click()");
+ const native=expression=>"(function(){const frame=document.querySelector('#native-play'),d=frame?.contentDocument,w=frame?.contentWindow;if(!d||!w)return false;return ("+expression+");})()";
+ await until(native("w.__sculptPlayProbe?.()?.active&&d.querySelector('#quest-journal-button')?.hidden===false"),'native quest lab confirmed journal');
+ await until(native("d.querySelector('#npc-talk')?.hidden===false"),'quest giver at native spawn');
+ await evalJs(native("d.querySelector('#npc-talk').click()"));
+ await until(native("[...d.querySelectorAll('#npc-quest-offers button')].some(b=>b.textContent==='Accepter la quête'&&!b.disabled)"),'quest offer from confirmed owner');
+ await evalJs(native("[...d.querySelectorAll('#npc-quest-offers button')].find(b=>b.textContent==='Accepter la quête').click()"));
+ await until(native("d.querySelector('#quest-journal-current')?.textContent.includes('Les bleuets du village')"),'quest accepted in native journal');
+ await evalJs(native("d.querySelector('#npc-dialogue-close').click()"));
+ await evalJs("document.querySelector('#reload').click()");
+ await until(native("w.__sculptPlayProbe?.()?.active&&d.querySelector('#quest-journal-current')?.textContent.includes('Les bleuets du village')"),'native quest resumed after iframe reload');
+ await evalJs("document.querySelector('#leave').click()");
+ await until("!document.querySelector('#setup').hidden&&document.querySelector('#game').hidden",'isolated quest session closed');
+ console.log('QUEST LAB GREEN: real native dialogue, accepted quest, journal and iframe resume');
  process.stdout.write('NPC WORLDBUILDER GREEN '+JSON.stringify({id,bytes:staged.bytes,
   placement:restore.actor,dialogue:talk})+'\n');
 }finally{

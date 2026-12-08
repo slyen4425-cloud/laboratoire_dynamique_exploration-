@@ -1,13 +1,23 @@
 // Read-only proximity query over the current placed objects. The area and
 // placement identities are canonical, never manually authored or generated.
 export function objectInteractionKeyV1(areaId,objectId){return JSON.stringify([areaId,objectId]);}
-export function nearestSculptObjectInteractionV1(objects,player,{sampleLevel,areaId,consumed=new Set()}={}){
+// A scenario lock is a transient interaction descriptor, never a new placement.
+export function objectInteractionDescriptorV1(object,gate){
+ const authored=object?.overrides?.interaction;
+ if(gate)return {enabled:true,action:'openGate',gateId:gate.id,label:gate.label,
+  message:gate.blockedMessage,radius:authored?.enabled?authored.radius:120,once:false};
+ return authored??null;
+}
+export function nearestSculptObjectInteractionV1(objects,player,{sampleLevel,areaId,consumed=new Set(),canPickup,gateFor}={}){
  if(!player||!Number.isFinite(player.x)||!Number.isFinite(player.y)||!areaId)return null;
  const level=sampleLevel?.(player.x,player.y);if(!Number.isFinite(level))return null;
  let best=null,distance=Infinity;
  for(const object of objects??[]){
-  const i=object.overrides?.interaction,t=object.transform;
-  if(!i?.enabled||!t||i.once&&consumed.has(objectInteractionKeyV1(areaId,object.id)))continue;
+  const i=objectInteractionDescriptorV1(object,gateFor?.(object)),t=object.transform;
+  if(!i?.enabled||!t)continue;
+  if(i.action==='pickup'){
+   if(canPickup?.(object)!==true)continue;
+  }else if(i.once&&consumed.has(objectInteractionKeyV1(areaId,object.id)))continue;
   const d=Math.hypot(t.x-player.x,t.y-player.y);
   if(d>i.radius||d>=distance||sampleLevel(t.x,t.y)!==level)continue;
   best=object;distance=d;
@@ -16,7 +26,9 @@ export function nearestSculptObjectInteractionV1(objects,player,{sampleLevel,are
 }
 export function objectInteractionPreviewV1(object,{areaId,consumed}){
  const i=object?.overrides?.interaction;
- if(!i?.enabled||!areaId)return null;
+ // Pickup requires the authoritative progression transaction adapter; the legacy
+ // reward/preview handler must not acknowledge or consume it.
+ if(!i?.enabled||i.action==='pickup'||!areaId)return null;
  const key=objectInteractionKeyV1(areaId,object.id);
  if(i.once&&consumed.has(key))return null;
  if(i.once)consumed.add(key);
