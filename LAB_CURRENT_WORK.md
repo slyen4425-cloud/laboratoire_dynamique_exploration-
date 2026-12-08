@@ -1,3 +1,6 @@
+# 2026-12-08 — Arènes C4 (NON GREEN)
+- C3 Combat vert, Exploration 1832/1833 : seul test sentinelle du catalogue direct devenu obsolète, corrigé sans retirer la vérification de source. Export manuel monde JSON enrichi uniquement si médias personnels référencés, restauration additive vérifiée avant appliquer le WorldDocument ; anciens JSON intacts. Sauvegardes automatiques, import projet et recette réelle à vérifier séparément. Combat #418 fournit le codec. Aucun changement de main.
+
 # 2026-12-08 — Bibliothèque d’arènes C3 (NON GREEN)
 - C1 88b6bb16 : CI 48091962776, browser 48091962960, workflow 48091962849 SUCCESS. Main a avancé sur les quêtes (3c3aab85) : réconciliation explicite requise avant fusion.
 - Raccord du catalogue personnel Combat #418 aux sélecteurs et au snapshot Sculpt, via module optionnel rétrocompatible. Combat embarqué résout uniquement le fond personnel référencé dans le snapshot en Blob URL natif, libéré à la fermeture ; fonds officiels inchangés. Aucun changement de règles, tirage ou sauvegarde de gameplay. Certifier ensemble avec le candidat Combat C3 ; CI sur ancien pin ne suffit pas. Export portable, 25 fonds et défauts temples, menu Créateur restent à faire.

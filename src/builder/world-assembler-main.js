@@ -28,6 +28,7 @@ import {installWorldExternalBackupPanelV1} from '../storage/world-document-exter
 import {mountWorldQuickQuestV1} from './world-quick-quest-ui-v1.js';
 import {materialPackV1} from '../materials/material-pack-v1.js';
 import {loadCombatArenaOptionsV1} from '../capture/combat-arena-options-v1.js';
+import {exportWorldWithArenasV1,importWorldWithArenasV1} from './world-arena-portable-export-v1.js';
 
 const byId=id=>document.getElementById(id);
 const pretty=id=>String(id??'').replace(/[-_]+/g,' ').replace(/\b\p{L}/gu,c=>c.toUpperCase());
@@ -1065,15 +1066,15 @@ export async function installWorldAssembler({owner=null,store=null}={}){
       status('Export de carte impossible : '+error.message+' · utilise « Exporter le monde complet » pour conserver toutes les zones et passages.',true);
     }
   });
-  on(byId('export-world'),'click',()=>{
+  on(byId('export-world'),'click',async()=>{
     try{
-      const json=serializeWorldBuilderDraft(draft);
+      const json=await exportWorldWithArenasV1(draft);
       const blob=new Blob([json],{type:'application/json'});
       const url=URL.createObjectURL(blob);
       const link=document.createElement('a');link.href=url;
       link.download=(draft.id.replace(/[^a-z0-9-_]+/gi,'-')||'monde')+'.world.json';
       document.body.append(link);link.click();link.remove();
-      URL.revokeObjectURL(url);status('Monde complet exporté au format WorldDocument JSON.');
+      URL.revokeObjectURL(url);status('Monde complet exporté au format JSON, avec les arènes personnelles référencées si nécessaire.');
     }catch(error){status(error.message,true);}
   });
   on(byId('import-world'),'change',async event=>{
@@ -1081,7 +1082,7 @@ export async function installWorldAssembler({owner=null,store=null}={}){
     if(!file)return;
     try{
       if(worldProjects)throw new Error('Importe une carte via la fonction de copie validée du projet, sans écraser la carte courante');
-      const imported=importWorldBuilderDocument(await file.text());
+      const imported=await importWorldWithArenasV1(await file.text());
       await apply(()=>imported,'Monde importé et validé. Les passages et zones sont conservés.',
         {onAccepted:()=>{selectedId=draft.initialAreaId;}});
     }catch(error){status('Import refusé : '+error.message,true);}
