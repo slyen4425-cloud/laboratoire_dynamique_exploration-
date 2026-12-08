@@ -4,9 +4,11 @@ import {mintProgressionIdV1,assetQuestItemIdV1} from '../world/quest-progression
 import {worldProgressionPlacementRefV1,compileWorldQuestProgressionV1} from '../world/world-quest-progression-v1.js';
 import {createWorldBuilderDraft} from './world-builder-draft.js';
 import {resolvePlacedNpcDefinitionsV1} from '../actors/user-npc-definition-v1.js';
+import {npcFragmentRewardChoicesV1} from '../actors/map-actor-npc-settings-v1.js';
 
 export function quickQuestChoicesV1(world,catalog,resolveNpcDefinition=()=>null){
- const npcs=[],guardians=[],areas=[],obstacles=[],items=new Map();
+ const npcs=[],guardians=[],areas=[],obstacles=[],items=new Map(),assets=new Map();
+ const aliases=new Map((world.questProgression?.assetLabels??[]).map(x=>[x.definitionId,x.label]));
  for(const area of world.areas){
   const areaName=area.label||area.id;
   areas.push({id:area.id,label:areaName});
@@ -17,18 +19,21 @@ export function quickQuestChoicesV1(world,catalog,resolveNpcDefinition=()=>null)
    if(actor.npc.kind!=='wild')npcs.push(choice);
    if(['trainer','wild'].includes(actor.npc.kind))guardians.push(choice);
   }
-  for(const object of area.objects??[]){
-   const label=catalog?.get?.(object.objectDefinitionId)?.label||object.objectDefinitionId;
+  for(const [index,object] of (area.objects??[]).entries()){
+   const label=aliases.get(object.objectDefinitionId)||catalog?.get?.(object.objectDefinitionId)?.label||'Objet sans nom · '+areaName+' nº '+(index+1);
+   if(!assets.has(object.objectDefinitionId))assets.set(object.objectDefinitionId,{id:object.objectDefinitionId,definitionId:object.objectDefinitionId,label});
+
    if(object.overrides?.interaction?.action!=='pickup'){
     const anchored=(area.spawns??[]).some(s=>s.anchor?.objectId===object.id)||(world.portals??[]).some(p=>p.sourceAreaId===area.id&&p.trigger?.objectId===object.id);
-    if(!anchored)obstacles.push({id:worldProgressionPlacementRefV1('object',area.id,object.id),label:label+' · '+areaName});
+    if(!anchored)obstacles.push({id:worldProgressionPlacementRefV1('object',area.id,object.id),label:label+' · '+areaName+' · nº '+(index+1),definitionId:object.objectDefinitionId});
     continue;
    }
    const id=assetQuestItemIdV1(object.objectDefinitionId);
-   if(!items.has(id))items.set(id,{id,label:catalog?.get?.(object.objectDefinitionId)?.label||object.objectDefinitionId});
+   if(!items.has(id))items.set(id,{id,label,definitionId:object.objectDefinitionId,count:0,areas:[]});
+   const row=items.get(id);row.count++;if(!row.areas.includes(areaName))row.areas.push(areaName);
   }
  }
- return {npcs,guardians,areas,obstacles,portals:(world.portals??[]).map(p=>({id:p.id,label:(areas.find(a=>a.id===p.sourceAreaId)?.label??p.sourceAreaId)+' → '+(areas.find(a=>a.id===p.targetAreaId)?.label??p.targetAreaId)})),items:[...items.values()],quests:(world.questProgression?.quests??[]).map(q=>({id:q.id,label:q.name}))};
+ return {npcs,guardians,areas,obstacles,assets:[...assets.values()].sort((a,b)=>a.label.localeCompare(b.label,'fr')),portals:(world.portals??[]).map(p=>({id:p.id,label:(areas.find(a=>a.id===p.sourceAreaId)?.label??p.sourceAreaId)+' → '+(areas.find(a=>a.id===p.targetAreaId)?.label??p.targetAreaId)})),items:[...items.values()].map(({areas,...row})=>({...row,location:areas.join(', ')})).sort((a,b)=>a.label.localeCompare(b.label,'fr')),quests:(world.questProgression?.quests??[]).map(q=>({id:q.id,label:q.name}))};
 }
 export function quickQuestTargetsV1(choices,kind){
  return ({collect:choices.items,talk:choices.npcs,victory:choices.guardians,visit:choices.areas})[kind]??[];
@@ -117,4 +122,56 @@ export function appendQuickGateV1(world,input,{catalog,resolveNpcDefinition,cryp
   blockedMessage:String(input.blockedMessage??'').trim()||'Le passage est bloqué.',
   consume:input.consume?[{itemId:condition.id,quantity:1}]:[]};
  return replaceScenario(world,{...scenario,gates:[...scenario.gates,gate]});
+}
+
+// Reward editing changes only scenario data; the existing Adventure owner
+// still applies it atomically at completion. Existing official rewards are retained.
+export function quickQuestRewardChoicesV1(choices,creatures=[],officialItems=[]){
+ const rows=new Map(choices.items.map(x=>[x.id,x]));
+ for(const item of [...npcFragmentRewardChoicesV1(creatures),...officialItems]){
+  if(typeof item?.id==='string'&&/^[a-z0-9][a-z0-9_:.-]{0,129}$/i.test(item.id)&&
+   typeof item.name==='string'&&item.name.trim()&&!rows.has(item.id))rows.set(item.id,{id:item.id,label:item.name});
+ }
+ return [...rows.values()].sort((a,b)=>a.label.localeCompare(b.label,'fr'));
+}
+export function editQuestAssetLabelV1(world,definitionId,name,{catalog,resolveNpcDefinition}={}){
+ const choices=quickQuestChoicesV1(world,catalog,resolveNpcDefinition);
+ const asset=choices.assets.find(x=>x.id===definitionId);
+ if(!asset)throw Error('Choisis un asset placé dans ce monde.');
+ const label=String(name??'').trim();
+ if(label.length>80)throw Error('Nom trop long (80 caractères maximum).');
+ const scenario=world.questProgression??{quests:[],gates:[]};
+ const assetLabels=(scenario.assetLabels??[]).filter(x=>x.definitionId!==definitionId);
+ if(label)assetLabels.push({definitionId,label});
+ // Only automatically generated objective text is revised, never authored prose.
+ const old=choices.items.find(x=>x.definitionId===definitionId);
+ const nextLabel=label||catalog?.get?.(definitionId)?.label;
+ const quests=scenario.quests.map(q=>({...q,objectives:q.objectives.map(o=>
+  old&&nextLabel&&o.kind==='collect'&&o.targetId===old.id&&o.label===('Ramasser '+o.quantity+' × '+old.label).slice(0,240)?
+   {...o,label:('Ramasser '+o.quantity+' × '+nextLabel).slice(0,240)}:o)}));
+ return replaceScenario(world,{...scenario,assetLabels,quests});
+}
+export function editQuestRewardV1(world,questId,{currency,itemId=null,quantity=0,xpStoneQuantity,xpStoneXp},{catalog,resolveNpcDefinition,creatures=[],officialItems=[]}={}){
+ const scenario=world.questProgression,quest=scenario?.quests.find(q=>q.id===questId);
+ if(!quest)throw new Error('Quête introuvable.');
+ const amount=Number(currency);
+ if(!Number.isSafeInteger(amount)||amount<0||amount>999999)throw new Error('Récompense monétaire invalide.');
+ let items=quest.reward.items;
+ if(itemId){
+  const n=Number(quantity);
+  if(!Number.isSafeInteger(n)||n<0||n>999)throw new Error('Quantité de récompense invalide.');
+  if(!items.some(i=>i.itemId===itemId)&&!quickQuestRewardChoicesV1(quickQuestChoicesV1(world,catalog,resolveNpcDefinition),creatures,officialItems).some(i=>i.id===itemId))throw new Error('Choisis un objet disponible.');
+  items=items.filter(i=>i.itemId!==itemId);
+  if(n)items=[...items,{itemId,quantity:n}];
+ }
+ const reward={...quest.reward,currency:amount,items};
+ if(xpStoneQuantity!==undefined){
+  const n=Number(xpStoneQuantity),xp=Number(xpStoneXp);
+  if(!Number.isSafeInteger(n)||n<0||n>99)throw new Error('Nombre de pierres d’XP invalide.');
+  if(n){
+   if(!Number.isSafeInteger(xp)||xp<1||xp>100000000)throw new Error('Valeur d’une pierre d’XP invalide.');
+   reward.xpStones={quantity:n,xp};
+  }else delete reward.xpStones;
+ }
+ return replaceScenario(world,{...scenario,quests:scenario.quests.map(q=>q.id===questId?{...q,reward}:q)});
 }

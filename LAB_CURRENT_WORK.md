@@ -1,3 +1,6 @@
+# 2026-12-08 — Réconciliation arènes / quêtes (NON GREEN)
+- Main 3c3aab8511768045e0ad4a057b3064845ffd96e1 réconcilié avec candidat C4 f5b065b7494c77600ea131d962984d0ec16f6176 ; 11 commits main conservés, deux fichiers communs fusionnés par hunks disjoints et vérifiés dans les deux sens. Aucun changement de règles ni suppression. Nouvelle CI du candidat combiné et raccord Combat officiel requis avant promotion.
+
 # 2026-12-08 — Arènes C4 (NON GREEN)
 - C3 Combat vert, Exploration 1832/1833 : seul test sentinelle du catalogue direct devenu obsolète, corrigé sans retirer la vérification de source. Export manuel monde JSON enrichi uniquement si médias personnels référencés, restauration additive vérifiée avant appliquer le WorldDocument ; anciens JSON intacts. Sauvegardes automatiques, import projet et recette réelle à vérifier séparément. Combat #418 fournit le codec. Aucun changement de main.
 
