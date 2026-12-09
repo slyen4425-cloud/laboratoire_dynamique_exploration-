@@ -875,7 +875,10 @@ export function setWorldCombatArena(draft, {areaId, buildingId, arenaId} = {}) {
     settings = building.placement.overrides ??= {};
   }
   const id = normalizeCombatArenaIdV1(arenaId);
-  if(areaId!==undefined&&buildingId===undefined)return setAreaCombatArenaSelection(draft,areaId,{mode:id?'fixed':'inherit',arenaId:id});
+  // Historical callers retain their established fallback policy; new editors
+  // use the explicit mode command. If a mode already exists, keep it coherent.
+  if(areaId!==undefined&&buildingId===undefined&&settings.combatArenaMode!==undefined)
+    return setAreaCombatArenaSelection(draft,areaId,{mode:id?'fixed':'inherit',arenaId:id});
   if (id) settings[key] = id;
   else delete settings[key];
   return next;

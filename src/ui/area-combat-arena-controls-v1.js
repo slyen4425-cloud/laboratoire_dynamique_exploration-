@@ -18,7 +18,7 @@ export function mountAreaCombatArenaControlsV1({mode,fixed,status,commit,read,op
   }
   fixed.value=raw.combatArenaId??'';
   fixed.disabled=mode.value!=='fixed'||!list.length;
-  status.textContent=pending?'Choisis un décor précis pour enregistrer ce mode.':explanation[mode.value];
+  status.textContent=pending?'Choisis un décor précis pour enregistrer ce mode.':raw.combatArenaId&&raw.combatArenaMode===undefined?'Décor enregistré (ancienne règle de secours). Sélectionne à nouveau un décor pour activer le mode exclusif.':explanation[mode.value];
  }
  mode.addEventListener('change',()=>{
   pending=mode.value==='fixed'&&!read()?.combatArenaId;

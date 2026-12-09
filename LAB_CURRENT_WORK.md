@@ -1,3 +1,5 @@
+- Recette : roundtrip des modes et conservation des groupes globaux/portails ; Chromium vérifie la désactivation du choix précis, l'explication et les trois modes dans le JSON d'un intérieur. Le septième volet intérieur est explicitement testé avec les six anciens ; l'API historique conserve son comportement sans mode explicite. CI à contrôler.
+
 - Implémentation : mode local optionnel exclusif dans WorldArea.encounters, commandes natives, résolution du snapshot sans roll concurrent, contrôle commun d’UI (assembleur + intérieur). Associations globales et anciens documents préservés ; mode fixe sans choix non enregistré. Tests de priorité ajoutés. Roundtrip et vrai navigateur à compléter ; aucun main modifié.
 
 # 2026-12-09 — Lot association des décors (NON GREEN)
