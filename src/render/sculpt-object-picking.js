@@ -1,6 +1,7 @@
 import {sculptObjectWaterImmersionV1} from '../world/world-object-immersion-v1.js';
 import {worldObjectImmersionOffsetV1} from './world-object-immersion-renderer-v1.js';
 import {worldObjectDrawDepthV1} from './world-object-depth-v1.js';
+import {sculptCameraProject,sculptInteriorBillboardKindV1} from './sculpt-camera-projection.js';
 // Visual-only hit testing for the SAME resolved WorldObject rectangles
 // used by the sculpt renderer. Never creates a gameplay collision shape.
 import {sculptHeightAt} from '../world/sculpt-height-model.js';
@@ -75,7 +76,7 @@ export function sculptObjectVisualRect(object,terrain,{tileWidth=28,tileHeight=2
   });
 }
 export function findSculptVisualObjectAtPoint(placements,terrain,{x,y},{
-  zoom=1,paddingPx=9,catalog=objectDefinitionCatalogV1
+  zoom=1,paddingPx=9,catalog=objectDefinitionCatalogV1,interiorView=null
 }={}){
   if(!Number.isFinite(x)||!Number.isFinite(y))return null;
   const padding=Math.min(22,Math.max(5,paddingPx/Math.max(.2,zoom)));
@@ -84,7 +85,9 @@ export function findSculptVisualObjectAtPoint(placements,terrain,{x,y},{
   let found=null,depth=-Infinity;
   for(const object of objects){
     const rect=sculptObjectVisualRect(object,terrain);
-    const dx=x-rect.x,dy=y-rect.y;
+    const upright=!!interiorView&&sculptInteriorBillboardKindV1(object.kind);
+    const delta=upright?sculptCameraProject(interiorView,x-rect.x,y-rect.y):{x:x-rect.x,y:y-rect.y};
+    const dx=delta.x,dy=delta.y;
     const cos=Math.cos(rect.angle),sin=Math.sin(rect.angle);
     const localX=dx*cos+dy*sin,localY=-dx*sin+dy*cos;
     // V67: bridge artwork is intentionally deck-centered in its visual
@@ -95,7 +98,7 @@ export function findSculptVisualObjectAtPoint(placements,terrain,{x,y},{
     const localCenterX=perspectiveStair?(object.transform.flipX===true?1:-1)*
       rect.stairArtFootOffsetX:0;
     const localCenterY=perspectiveStair?-rect.height*.5+rect.stairArtFootOffsetY:
-      deckShift>0?deckShift-rect.height*.5:0;
+      upright||deckShift>0?deckShift-rect.height*.5:0;
     const immersion=sculptObjectWaterImmersionV1(object,terrain);
     const offset=immersion?worldObjectImmersionOffsetV1(immersion.settings,rect.height,0,rect.angle,false):{x:0,y:0};
     const immersionCenterY=immersion?-rect.height/2:localCenterY;

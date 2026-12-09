@@ -1,3 +1,5 @@
+- CI 79cd0580 : core-tests, pixels HTTPS, immutable browser verts ; deux gates navigateur rouges sur l’absence de nouveaux champs dans le HTML historique V80 partagé. Correctif ciblé : champs optionnels dans le module commun sans éditer le HTML historique. Rendu éditeur des objets debout et acteurs intérieurs : déprojection locale au pied, sol/escaliers/ponts inchangés, sélection sur les mêmes dimensions projetées. Smoke navigateur vérifie 35° initial et réglage 90° ; test hit 35/90. Nouvelle CI exacte obligatoire.
+
 - Implémentation première passe : choix de dimension avant création (8–80 × 8–64) et carte intérieure existante via createBuildingInteriorLink, agrandissement rectangulaire sans déplacement/coupe et remap des couches terrain, caméra éditeur intérieur 35°, murs périphériques 4 niveaux (avant ouvert). Tests lien/agrandissement/export ajoutés. Vérification du rendu des sprites et sélection encore à faire. Pas de publication ni de changement main.
 
 # 2026-12-09 — Lot intérieurs : dimensions, caméra, murs (NON GREEN)

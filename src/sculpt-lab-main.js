@@ -19,7 +19,7 @@ import {drawSculptSphereCursor} from './render/sculpt-sphere-mesh.js?rev=real-sp
 import {resolveSculptCliffAtlasUrl} from './render/sculpt-cliff-atlas.js';
 import {resolveSculptCliffHDUrl,sculptCliffHDReady} from './render/sculpt-cliff-hd.js';
 import {shouldPaintSculptNavigationFrame} from './render/sculpt-navigation-frame-pacing.js';
-import {sculptCameraView,sculptCameraProject,sculptCameraProjectBridgeFoot,sculptCameraProjectBridgeCorridor,sculptCameraWorldInput,sculptCameraBounds,sculptCameraScreenToWorld,sculptCameraGameView,sculptCameraInteriorView,sculptCameraFollowActor,sculptPlayableCameraZoom} from './render/sculpt-camera-projection.js?rev=interior-v79-r3d-actor-follow';
+import {sculptCameraView,sculptCameraProject,sculptCameraProjectBridgeFoot,sculptCameraProjectBridgeCorridor,sculptCameraWorldInput,sculptCameraBounds,sculptCameraScreenToWorld,sculptCameraGameView,sculptCameraInteriorView,sculptInteriorBillboardKindV1,sculptCameraFollowActor,sculptPlayableCameraZoom} from './render/sculpt-camera-projection.js?rev=interior-v79-r3d-actor-follow';
 import {cameraInitialZoomFromAdventurePlayUrlV1,cameraMaxDezoomFromAdventurePlayUrlV1} from './play/exploration-creator-camera-v1.js';
 import {readCaptureLoadingArtSceneV1,createCaptureLoadingArtCycleV1,mountCaptureLoadingArtCrossfadeV1} from './play/exploration-loading-art-v1.js';
 import {clampSculptNavigationCameraToTerrainV1,sculptExteriorFringeCameraBoundsV1,sculptExteriorSouthEdgeAtActorV1} from './render/sculpt-navigation-camera-clamp-v1.js';
@@ -2827,7 +2827,8 @@ function begin(event){
     // Aim at what the finger SEES: elevated, rotated visible object artwork.
     // A touch never needs to hit the invisible ground cell/center.
     const at=screenToWorldPoint(event);
-    const hit=findSculptVisualObjectAtPoint(placedObjects,terrain,at,{zoom,catalog:activeSculptObjectCatalog()});
+    const hit=findSculptVisualObjectAtPoint(placedObjects,terrain,at,{zoom,catalog:activeSculptObjectCatalog(),
+      interiorView:activeInteriorId||sculptWorldCurrentInterior()?cameraView():null});
     event.preventDefault();canvas.setPointerCapture(event.pointerId);
     if($('object-action').value==='remove'){
       if(hit&&objectCommit(removeSculptPreviewObject(placedObjects,hit.id,activeSculptObjectCatalog()))){
@@ -4762,6 +4763,8 @@ function drawObjectsAndActorsByDepth(maxY=Infinity,minY=-Infinity,skipBridgeId=n
 }
 function drawPlacedActors(source){
   if(!captureActorProvider||!captureActorRenderer||!source.length)return;
+  const uprightEditor=!navigationTesting&&!!(activeInteriorId||sculptWorldCurrentInterior());
+  const view=cameraView();
   const renderActors=source
     .map(p=>{
       const view=createPlacedMapActorView(p,captureActorProvider.resolveDefinition);
@@ -4772,14 +4775,20 @@ function drawPlacedActors(source){
       const footY=actor.y-sculptHeightAt(terrain,
         Math.floor(actor.x/SCULPT_TILE.width),
         Math.floor(actor.y/SCULPT_TILE.height))*SCULPT_TILE.rise+3;
-      const point=navigationTesting
-        ?sculptCameraProject(cameraView(),actor.x,footY)
+      const point=navigationTesting||uprightEditor
+        ?sculptCameraProject(view,actor.x,footY)
         :{x:actor.x,y:footY};
       return {...actor,x:point.x,y:point.y};
     });
-  if(renderActors.length)
+  if(renderActors.length){
+    ctx.save();
+    // Interior editor ground is projected, but the actor is a standing sprite.
+    // Undo only the local interior pitch; the projected foot stays fixed.
+    if(uprightEditor)ctx.scale(1,1/view.pitch);
     captureActorRenderer.draw(ctx,{camera:{x:0,y:0},
       actors:renderActors,timeSeconds:navVisualTime});
+    ctx.restore();
+  }
 }
 const sculptPlayVisualRectCache=createSculptPlayVisualRectCacheV1((object,visualTerrain)=>{
   const rect=sculptObjectVisualRect(object,visualTerrain,{
@@ -4813,6 +4822,7 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
     matrix:navigationTesting?groundMatrix.multiply(new DOMMatrix([1,projection.shear,0,projection.pitch,0,0])):groundMatrix}:null;
   const immersionTime=immersion?performance.now()/1000:0;
   const immersionOffset=immersion?worldObjectImmersionOffsetV1(immersion.settings,height,immersionTime,rect.angle,object.transform?.flipX===true):{x:0,y:0};
+  const uprightEditor=!navigationTesting&&!!(activeInteriorId||sculptWorldCurrentInterior())&&sculptInteriorBillboardKindV1(object.kind);
   const point=navigationTesting?sculptCameraProject(projection,rect.x,rect.y):rect;
   const visiblePoint=navigationTesting?point:{
     x:rect.x,y:projection.shear*rect.x+projection.pitch*rect.y
@@ -4865,6 +4875,9 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
   // Native drawing (pre-#468): no upper-cap clipping of WorldObjects.
   ctx.save();
   ctx.translate(point.x,point.y);
+  // Keep the anchored interior artwork upright in the editor as in play.
+  // Ground structures retain their native terrain projection.
+  if(uprightEditor)ctx.scale(1,1/projection.pitch);
   // V78 R2: a stair is sloping GROUND, not an upright billboard.
   // The preview terrain already uses this exact camera matrix; match it
   // locally in Tester while leaving bridges, rails and buildings untouched.
@@ -4914,7 +4927,7 @@ function drawPreviewObject(object,{foregroundRailOnly=false,visualTerrain=terrai
   // The old selected-object path remains the sole explicit visual override.
   if(!immersion)if(!foregroundRailOnly)drawWorldObjectContactShadowV1(ctx,{
     kind:object.kind,width,height,footOffset:artShift,
-    pitch:navigationTesting?projection.pitch:1,image:art,asset:waterfallArt,
+    pitch:navigationTesting||uprightEditor?projection.pitch:1,image:art,asset:waterfallArt,
     lighting,objectAngle:rect.angle,flipX:object.transform?.flipX===true,
     shadow:objectEditing&&objectSelectedId===object.id&&$('object-shadow-details')?
       ($('object-shadow-scope').value==='object'?
@@ -5274,10 +5287,10 @@ function syncObjectSelectedControls(){
     // Legacy scene templates are for standalone Sculpt only. Never insert
     // their independent Portal graph into an authored world.
     $('object-interior-template').parentElement.hidden=!!sculptWorldDraft;
-    $('object-interior-template-hint').hidden=!!sculptWorldDraft;
+    if($('object-interior-template-hint'))$('object-interior-template-hint').hidden=!!sculptWorldDraft;
     const worldOptions=$('object-world-interior-options'),targetPicker=$('object-world-interior-target');
-    worldOptions.hidden=!sculptWorldDraft||linked;
-    if(!worldOptions.hidden){
+    if(worldOptions)worldOptions.hidden=!sculptWorldDraft||linked;
+    if(worldOptions&&!worldOptions.hidden&&targetPicker){
       const previous=targetPicker.value;
       const targets=sculptWorldDraft.areas.filter(a=>a.kind==='interior'&&a.id!==sculptWorldAreaId&&
         Number.isInteger(a.width/SCULPT_WORLD_TILE.width)&&Number.isInteger(a.height/SCULPT_WORLD_TILE.height)&&
@@ -6197,8 +6210,11 @@ function actorProjectedAnchor(actor){
 }
 function actorAtProjectedPoint(point){
   if(!Number.isFinite(point.x)||!Number.isFinite(point.y))return null;
-  const projected=placedActors.map(actor=>({...actor,...actorProjectedAnchor(actor)}));
-  const hit=findSculptPreviewActorNear(projected,point.x,point.y);
+  const view=activeInteriorId||sculptWorldCurrentInterior()?cameraView():null;
+  const project=p=>view?sculptCameraProject(view,p.x,p.y):p;
+  const projected=placedActors.map(actor=>({...actor,...project(actorProjectedAnchor(actor))}));
+  const at=project(point);
+  const hit=findSculptPreviewActorNear(projected,at.x,at.y);
   return placedActors.find(actor=>actor.id===hit?.id)??null;
 }
 function currentInteriorAreaForActorDrag(){
@@ -7517,8 +7533,9 @@ async function openSelectedSculptInterior(){
       commitCurrentSculptWorldArea();
       const link=linkSculptWorldBuildingInteriorV1(sculptWorldDraft,{
         sourceAreaId:sculptWorldAreaId,buildingId:resolved.id,
-        targetAreaId:$('object-world-interior-target').value||null,
-        width:Number($('object-world-interior-width').value),height:Number($('object-world-interior-height').value)
+        targetAreaId:$('object-world-interior-target')?.value||null,
+        width:$('object-world-interior-width')?Number($('object-world-interior-width').value):undefined,
+        height:$('object-world-interior-height')?Number($('object-world-interior-height').value):undefined
       });
       // Validate the destination BEFORE replacing the current displayed Area.
       const target=link.document.areas.find(a=>a.id===link.targetAreaId);
@@ -7747,7 +7764,7 @@ $('interior-template-apply').addEventListener('click',()=>{
     status('Modèle « '+template.name+' » appliqué à cette maison, modifiable librement.');
   }catch(e){status(e.message);}
 });
-$('object-world-interior-target').addEventListener('change',()=>{
+$('object-world-interior-target')?.addEventListener('change',()=>{
   $('object-world-interior-size').hidden=!!$('object-world-interior-target').value;
 });
 $('object-open-interior').addEventListener('click',openSelectedSculptInterior);

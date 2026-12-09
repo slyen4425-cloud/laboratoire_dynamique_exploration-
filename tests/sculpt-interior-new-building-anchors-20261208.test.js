@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBlankWorldBuilderDraft,addWorldObject,validateWorldBuilderDraft,serializeWorldBuilderDraft,importWorldBuilderDocument} from '../src/builder/world-builder-draft.js';
 import {linkSculptWorldBuildingInteriorV1,placeSculptWorldPortal,growSculptWorldInteriorV1,sculptWorldAreaScene} from '../src/builder/sculpt-world-area-link.js';
+import {sculptCameraInteriorView,sculptCameraProject,sculptInteriorBillboardKindV1} from '../src/render/sculpt-camera-projection.js';
+import {findSculptVisualObjectAtPoint,sculptObjectVisualRect} from '../src/render/sculpt-object-picking.js';
+import {resolveWorldObjectPlacements} from '../src/world/world-object-placement-model.js';
 import {buildingDoorCounterpart,resolvePortalWaypoint,applyPortalTransition} from '../src/world/portal-model.js';
 
 const definitions=['objectdef.building.windmill.01',...['nature','feu','eau','air','terre','foudre','glace','lumiere','tenebres','arcane'].map(e=>'objectdef.building.arena.element.'+e+'.01')];
@@ -67,4 +70,21 @@ test('existing interior can be the destination of a second building without copy
  assert.equal(second.document.areas.length,first.document.areas.length);
  assert.equal(second.document.portals.length,4);
  assert.equal(validateWorldBuilderDraft(second.document).valid,true);
+});
+
+test('standing artwork keeps its full hit area at 35 and 90 degrees without moving its foot',()=>{
+ let draft=createBlankWorldBuilderDraft({id:'interior-visual-test',width:2240,height:1260});
+ const sourceAreaId=draft.areas[0].id;
+ draft=addWorldObject(draft,sourceAreaId,{id:'visual-test',objectDefinitionId:definitions[0],transform:{x:980,y:500,rotationDeg:0,scaleX:1,scaleY:1}});
+ const area=draft.areas[0],terrain=sculptWorldAreaScene(area).terrain;
+ const object=resolveWorldObjectPlacements(area.objects)[0],rect=sculptObjectVisualRect(object,terrain);
+ assert.equal(sculptCameraInteriorView().angle,35);
+ assert.equal(sculptInteriorBillboardKindV1(object.kind),true);
+ assert.equal(sculptInteriorBillboardKindV1('stairs'),false);
+ for(const angle of [35,90]){
+  const view=sculptCameraInteriorView(angle);
+  const point={x:rect.x,y:rect.y-rect.height*.8/view.pitch};
+  assert.ok(Math.abs(sculptCameraProject(view,point.x-rect.x,point.y-rect.y).y+rect.height*.8)<1e-8);
+  assert.equal(findSculptVisualObjectAtPoint(area.objects,terrain,point,{interiorView:view})?.id,object.id);
+ }
 });

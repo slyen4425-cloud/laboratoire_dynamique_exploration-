@@ -4294,12 +4294,13 @@ try{
     throw Error('V79 browser interior did not open: '+JSON.stringify(v79Opened));
   const v79Angles=await run(`(()=>{
     const angle=document.querySelector('#interior-camera-angle');
+    const initial=Number(angle.value),initialPitch=window.__sculptLabProbe().liveCameraPitch;
     angle.value='35';angle.dispatchEvent(new Event('input',{bubbles:true}));
     const a=window.__sculptLabProbe().liveCameraPitch;
     angle.value='90';angle.dispatchEvent(new Event('input',{bubbles:true}));
-    return {a,b:window.__sculptLabProbe().liveCameraPitch};
+    return {initial,initialPitch,a,b:window.__sculptLabProbe().liveCameraPitch};
   })()`);
-  if(!(v79Angles.a<.60&&v79Angles.b>.99))
+  if(!(v79Angles.initial===35&&Math.abs(v79Angles.initialPitch-v79Angles.a)<1e-8&&v79Angles.a<.60&&v79Angles.b>.99))
     throw Error('V79 browser interior camera inclination not connected: '+
       JSON.stringify(v79Angles));
   const v79R2=await run(`(()=>{
