@@ -1349,8 +1349,8 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
   <option value="floor.tile.sandstone">Pierre sable</option>
   <option value="floor.concrete.gray">Béton gris</option>
  </select></label>
- <label>Inclinaison caméra <output id="interior-camera-value">55°</output>
-  <input type="range" id="interior-camera-angle" min="35" max="90" value="55" step="5"
+ <label>Inclinaison caméra <output id="interior-camera-value">35°</output>
+  <input type="range" id="interior-camera-angle" min="35" max="90" value="35" step="5"
     aria-label="Inclinaison de la caméra intérieure en degrés"></label>
  </div></details>
  <details class="interior-tool-group" name="interior-tool-group"><summary>📚 Modèles de pièces</summary><div class="interior-tool-fields">
@@ -1899,8 +1899,16 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
   <label>Intérieur à utiliser <select id="object-interior-template">
     <option value="">Pièce libre (ou intérieur déjà lié)</option>
   </select></label>
+  <div id="object-world-interior-options" hidden>
+   <label>Destination <select id="object-world-interior-target"><option value="">Créer une nouvelle carte intérieure</option></select></label>
+   <div id="object-world-interior-size">
+    <label>Largeur (cases) <input id="object-world-interior-width" type="number" min="8" max="80" step="1" value="18"></label>
+    <label>Profondeur (cases) <input id="object-world-interior-height" type="number" min="8" max="64" step="1" value="14"></label>
+   </div>
+   <small>Jusqu’à 80 × 64 cases. Une carte existante conserve son contenu ; le moteur crée les passages nécessaires.</small>
+  </div>
   <button id="object-open-interior" type="button" hidden>🏠 Lier / modifier l'intérieur 2,5D</button>
-  <small>Chaque maison reçoit sa propre pièce. Choisir un modèle existant puis ouvrir l'associe à cette maison sans partager son Portal.</small>
+  <small id="object-interior-template-hint">Chaque maison reçoit sa propre pièce. Choisir un modèle existant puis ouvrir l’associe à cette maison sans partager son Portal.</small>
  </section>
   <small id="interior-house-link-info" hidden>Cette maison possède son propre intérieur. Son entrée est liée à sa porte extérieure.</small>
  <div class="object-actions">

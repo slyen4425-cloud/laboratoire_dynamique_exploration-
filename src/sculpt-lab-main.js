@@ -147,7 +147,7 @@ import {createSculptMapPreset,saveSculptMapPreset,readSculptMapPresets,
   deleteSculptMapPreset,clearPersonalSculptMapPresets} from './builder/sculpt-map-preset-library.js?rev=author-maps-three-v1';
 import {sculptWorldAreaScene,saveSculptWorldArea,snapshotSculptWorldAreaForRecovery,
   placeSculptWorldPortal,placeSculptWorldSpawn,setSculptWorldPortalLabel,setSculptWorldPortalAppearance,
-  ensureFreeWorldInitialSpawnV1,linkSculptWorldBuildingInteriorV1} from './builder/sculpt-world-area-link.js';
+  ensureFreeWorldInitialSpawnV1,linkSculptWorldBuildingInteriorV1,growSculptWorldInteriorV1,SCULPT_WORLD_TILE,SCULPT_WORLD_LIMIT} from './builder/sculpt-world-area-link.js';
 import {markersForSculptWorldArea,pickSculptWorldEditorMarkerV1} from './builder/sculpt-world-portal-markers.js';
 import {describeWorldAreaSpawnsForEditorV1,describeWorldAreaIncomingPortalsForEditorV1} from './builder/sculpt-world-spawn-controls-v1.js';
 import {openWorldDocumentReleaseAccessV1} from './storage/world-document-release-access-v1.js';
@@ -5274,6 +5274,20 @@ function syncObjectSelectedControls(){
     // Legacy scene templates are for standalone Sculpt only. Never insert
     // their independent Portal graph into an authored world.
     $('object-interior-template').parentElement.hidden=!!sculptWorldDraft;
+    $('object-interior-template-hint').hidden=!!sculptWorldDraft;
+    const worldOptions=$('object-world-interior-options'),targetPicker=$('object-world-interior-target');
+    worldOptions.hidden=!sculptWorldDraft||linked;
+    if(!worldOptions.hidden){
+      const previous=targetPicker.value;
+      const targets=sculptWorldDraft.areas.filter(a=>a.kind==='interior'&&a.id!==sculptWorldAreaId&&
+        Number.isInteger(a.width/SCULPT_WORLD_TILE.width)&&Number.isInteger(a.height/SCULPT_WORLD_TILE.height)&&
+        a.width/SCULPT_WORLD_TILE.width>=8&&a.width/SCULPT_WORLD_TILE.width<=SCULPT_WORLD_LIMIT.width&&
+        a.height/SCULPT_WORLD_TILE.height>=8&&a.height/SCULPT_WORLD_TILE.height<=SCULPT_WORLD_LIMIT.height);
+      targetPicker.replaceChildren(new Option('Créer une nouvelle carte intérieure',''),
+        ...targets.map(a=>new Option(a.label??('Intérieur '+(sculptWorldDraft.areas.indexOf(a)+1)),a.id)));
+      if(targets.some(a=>a.id===previous))targetPicker.value=previous;
+      $('object-world-interior-size').hidden=!!targetPicker.value;
+    }
   }
   if(!selected){objectSelectedId=null;$('object-selected').textContent='Aucun objet sélectionné';return;}
   const def=selectedDef;
@@ -7401,16 +7415,16 @@ function updateSculptAreaControls(){
       level!==worldFloors.length-1||!worldInteriorHouseExit(sculptWorldDraft,sculptWorldAreaId);
     $('interior-width').value=String(terrain.width);
     $('interior-height').value=String(terrain.height);
-    $('interior-width').disabled=true;
-    $('interior-height').disabled=true;
-    $('interior-layout-apply').textContent='Appliquer la forme';
+    $('interior-width').disabled=false;
+    $('interior-height').disabled=false;
+    $('interior-layout-apply').textContent='Appliquer forme ou agrandissement';
     const shape=sculptInteriorShapeId(sculptWorldArea());
     $('interior-layout-apply').disabled=shape==='custom';
     $('interior-shape').value=shape==='custom'?'rectangle':shape;
     $('interior-shape').disabled=shape==='custom';
     $('interior-shape-hint').textContent=shape==='custom'?
       'Forme personnalisée déjà enregistrée. Modifie-la depuis World Builder sans l’écraser.':
-      'Forme du sol modifiable ici. Dimensions verrouillées dans la WorldArea pour protéger les portes, murs et points d’arrivée.';
+      'Agrandissement sans déplacer ni supprimer le contenu (rectangle uniquement). Modifie la forme séparément. Maximum 80 × 64 cases.';
     $('interior-wall-material').value=sculptWorldArea()?.wallMaterialId??'plaster';
     // Historical templates are tied to standalone interiors, never copied
     // into the playable world save behind a user's back.
@@ -7502,7 +7516,9 @@ async function openSelectedSculptInterior(){
       // door. An unsaved preview must never create an orphan Builder link.
       commitCurrentSculptWorldArea();
       const link=linkSculptWorldBuildingInteriorV1(sculptWorldDraft,{
-        sourceAreaId:sculptWorldAreaId,buildingId:resolved.id
+        sourceAreaId:sculptWorldAreaId,buildingId:resolved.id,
+        targetAreaId:$('object-world-interior-target').value||null,
+        width:Number($('object-world-interior-width').value),height:Number($('object-world-interior-height').value)
       });
       // Validate the destination BEFORE replacing the current displayed Area.
       const target=link.document.areas.find(a=>a.id===link.targetAreaId);
@@ -7630,9 +7646,25 @@ $('interior-shape').addEventListener('change',()=>{
   if(currentSculptInterior()||sculptWorldCurrentInterior())
     $('interior-layout-apply').click();
 });
-$('interior-layout-apply').addEventListener('click',()=>{
+$('interior-layout-apply').addEventListener('click',async ()=>{
   if(sculptWorldCurrentInterior()){
     try{
+      const width=Number($('interior-width').value),height=Number($('interior-height').value);
+      if(width!==terrain.width||height!==terrain.height){
+        if($('interior-shape').value!==sculptInteriorShapeId(sculptWorldArea()))
+          throw Error('Applique la forme et les dimensions séparément.');
+        if(sculptPlayRequested||navigationTesting)throw Error('Passe en édition pour agrandir.');
+        await sculptWorldPersistence.transition(async save=>{
+          commitCurrentSculptWorldArea();
+          const next=growSculptWorldInteriorV1(sculptWorldDraft,sculptWorldAreaId,{width,height});
+          const target=next.areas.find(a=>a.id===sculptWorldAreaId);
+          const scene=sculptWorldAreaScene(target,sculptGraphicContext());
+          await save(next);sculptWorldDraft=next;
+          mountWorldSculptArea(target.id,scene);
+          status('Intérieur agrandi : '+width+' × '+height+' cases. Contenu et passages conservés.');
+        });
+        return;
+      }
       const area=sculptWorldArea(),shape=$('interior-shape').value;
       const boundary=sculptInteriorBoundary(shape);
       const candidate=normalizeWorldArea({...area,boundary});
@@ -7714,6 +7746,9 @@ $('interior-template-apply').addEventListener('click',()=>{
     mountSculptArea(updated);updateSculptAreaControls();fit();
     status('Modèle « '+template.name+' » appliqué à cette maison, modifiable librement.');
   }catch(e){status(e.message);}
+});
+$('object-world-interior-target').addEventListener('change',()=>{
+  $('object-world-interior-size').hidden=!!$('object-world-interior-target').value;
 });
 $('object-open-interior').addEventListener('click',openSelectedSculptInterior);
 $('interior-area-return').addEventListener('click',()=>{

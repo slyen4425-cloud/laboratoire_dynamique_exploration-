@@ -39,7 +39,7 @@ function finish(ctx,key){
 // Back and side walls are visible; the south/front wall is cut away so the
 // hero and interior stay readable at camera 35–90°. No bitmap collision masks.
 export function drawSculptInteriorWalls(ctx,terrain,{tileWidth=28,tileHeight=21,
-  rise=18,wallLevels=2,doorway=null,doorScale=.58,walls=[],cameraPitch=1,
+  rise=18,wallLevels=4,doorway=null,doorScale=.58,walls=[],cameraPitch=1,
   stairPortals=[],boundaryPoints=null,wallMaterialId='plaster',doorImage=null,connectorImages=null}={}){
   if(!terrain)return;
   const w=terrain.width*tileWidth,h=terrain.height*tileHeight;
@@ -72,14 +72,18 @@ export function drawSculptInteriorWalls(ctx,terrain,{tileWidth=28,tileHeight=21,
   ctx.lineTo(w,-lift);ctx.lineTo(0,-lift);ctx.closePath();ctx.fill();
   ctx.strokeStyle='#cbb69b';ctx.lineWidth=3;
   ctx.beginPath();ctx.moveTo(0,-lift);ctx.lineTo(w,-lift);ctx.stroke();
-  // Left wall: a low, readable perimeter seen in oblique perspective.
+  // Side walls have the same upright height as the back; the front stays open.
   ctx.fillStyle=wallFinish;
   ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,h);
   ctx.lineTo(-14,h-lift);ctx.lineTo(-14,-lift);ctx.closePath();ctx.fill();
   ctx.strokeStyle='#d0b399';ctx.beginPath();
   ctx.moveTo(0,-lift);ctx.lineTo(0,h-lift);ctx.stroke();
-  // Right outline and front threshold only; do not paint opaque foreground
-  // walls over the actor or over indoor furniture.
+  // Right side face extends outside the floor, not over the actor.
+  ctx.fillStyle=wallFinish;
+  ctx.beginPath();ctx.moveTo(w,0);ctx.lineTo(w,h);
+  ctx.lineTo(w+14,h-lift);ctx.lineTo(w+14,-lift);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#d0b399';ctx.beginPath();ctx.moveTo(w+14,-lift);ctx.lineTo(w+14,h-lift);ctx.stroke();
+  // Keep the front threshold open.
   ctx.strokeStyle='rgba(237,208,173,.78)';ctx.lineWidth=2;
   ctx.beginPath();ctx.moveTo(w,0);ctx.lineTo(w,h);ctx.stroke();
   ctx.setLineDash([6,4]);ctx.strokeStyle='rgba(238,216,183,.45)';

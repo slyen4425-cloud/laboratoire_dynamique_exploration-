@@ -34,7 +34,7 @@ export function sculptCameraGameView(angle=SCULPT_GAME_CAMERA_ANGLE.default){
 }
 // Interior uses the SAME affine projector/inverse, without oblique horizontal
 // shear that made perpendicular walls lean unnaturally at the 35° limit.
-export function sculptCameraInteriorView(angle=SCULPT_GAME_CAMERA_ANGLE.default){
+export function sculptCameraInteriorView(angle=SCULPT_GAME_CAMERA_ANGLE.min){
   const view=sculptCameraGameView(angle);
   return Object.freeze({...view,shear:0,label:'Intérieur '+view.angle+'°'});
 }
