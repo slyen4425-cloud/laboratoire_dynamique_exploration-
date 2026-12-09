@@ -1,3 +1,7 @@
+# 2026-12-09 — Pierres XP dresseurs (NON GREEN)
+- START 2cbc8d992f0c77313e5373c011715cc443b60a72, PR #659 CI 48352454323 et navigateur 48352454289 SUCCESS ; main e402b3cb inchangé. Trois anciens runs queued (47900743629, 47900687805, 47900673404) laissés intacts, aucun in_progress. Lot séparé, aucune publication.
+- Périmètre Exploration : configuration facultative xpStones (quantity 1–99, xp 1–100000000) dans trainerReward, même format que les quêtes, deux éditeurs natifs, transport snapshot existant. Préserver monnaie/objets, anciennes fiches, références et export. Tests du contrat et roundtrip. Attribution et consommation réservées au propriétaire Aventure dans un lot distinct ; aucun inventaire ni calcul XP Exploration. NON GREEN jusqu'au raccord propriétaire et recette navigateur.
+
 # 2026-12-08 — Noms de quête et fragments (NON GREEN)
 - Noms affichés par monde, alias optionnels dans les définitions de quête ; aucun renommage de fichier/ID/placement, seul le texte généré automatiquement est rafraîchi. Choix de fragments réutilisant le catalogue officiel Combat et validation de l’espèce par le propriétaire Aventure ; même inventaire et même transaction. Recette isolée : affichage des fragments et des pierres dans le sac de test (consommation réelle uniquement dans Aventure). Catalogue des objets Aventure : réutilisation du protocole NPC officiel si le parent répond, sans copie de catalogue. Tests ajoutés, CI et recette à vérifier. Aucune PWA.
 
