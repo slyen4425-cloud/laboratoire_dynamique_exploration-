@@ -33,7 +33,7 @@ export function normalizeNpcTrainerRewardV1(raw){
  if(!raw||typeof raw!=='object'||Array.isArray(raw)||
     !Number.isSafeInteger(raw.currency)||raw.currency<0||raw.currency>100000000||
     !Array.isArray(raw.items)||raw.items.length>24||
-    Object.keys(raw).some(key=>!['currency','items'].includes(key)))
+    Object.keys(raw).some(key=>!['currency','items','xpStones'].includes(key)))
    throw new RangeError('NPC reward must contain currency and up to 24 canonical item references');
  const ids=new Set();
  const items=raw.items.map(entry=>{
@@ -46,7 +46,9 @@ export function normalizeNpcTrainerRewardV1(raw){
   ids.add(entry.itemId);
   return Object.freeze({itemId:entry.itemId,quantity:entry.quantity});
  });
- return Object.freeze({currency:raw.currency,items:Object.freeze(items)});
+ const stones=raw.xpStones;
+ if(stones!==undefined&&(!stones||typeof stones!=='object'||Array.isArray(stones)||Object.keys(stones).some(k=>!['quantity','xp'].includes(k))||!Number.isSafeInteger(stones.quantity)||stones.quantity<1||stones.quantity>99||!Number.isSafeInteger(stones.xp)||stones.xp<1||stones.xp>100000000))throw new RangeError('Invalid NPC XP stone reward');
+ return Object.freeze({currency:raw.currency,items:Object.freeze(items),...(stones?{xpStones:Object.freeze({quantity:stones.quantity,xp:stones.xp})}:{})});
 }
 function line(value,max,label){
   if(value===undefined||value===null||value==='')return '';

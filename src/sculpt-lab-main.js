@@ -5841,6 +5841,7 @@ function npcRewardCatalogRefresh(){
  $('npc-reward-add').disabled=picker.disabled;
  $('npc-reward-currency').value=String(reward.currency);
  $('npc-reward-currency').disabled=!selected||kind!=='trainer';
+ for(const [id,value] of [['npc-xp-stone-quantity',reward.xpStones?.quantity??0],['npc-xp-stone-value',reward.xpStones?.xp??100]]){const field=$(id);if(field){field.value=String(value);field.disabled=!selected||kind!=='trainer';}}
  const list=$('npc-reward-list');
  list.replaceChildren();
  for(const entry of reward.items){
@@ -5852,7 +5853,7 @@ function npcRewardCatalogRefresh(){
   remove.textContent='✕';remove.setAttribute('aria-label','Retirer la récompense objet');
   remove.disabled=!selected||kind!=='trainer';
   remove.addEventListener('click',()=>npcApplyAuthoringPatch({trainerReward:{
-   currency:reward.currency,items:reward.items.filter(item=>item.itemId!==entry.itemId)
+   ...reward,items:reward.items.filter(item=>item.itemId!==entry.itemId)
   }}));
   row.append(label,remove);list.append(row);
  }
@@ -6357,7 +6358,14 @@ $('npc-reward-reload')?.addEventListener('click',requestNpcRewardCatalog);
 $('npc-reward-currency')?.addEventListener('change',()=>{
  const amount=Number($('npc-reward-currency').value);
  const previous=npcSelectedActor()?.npc?.trainerReward??{currency:0,items:[]};
- npcApplyAuthoringPatch({trainerReward:{currency:amount,items:previous.items}});
+ npcApplyAuthoringPatch({trainerReward:{...previous,currency:amount}});
+});
+for(const id of ['npc-xp-stone-quantity','npc-xp-stone-value'])$(id)?.addEventListener('change',()=>{
+ const previous=npcSelectedActor()?.npc?.trainerReward??{currency:0,items:[]};
+ const quantity=Number($('npc-xp-stone-quantity').value),xp=Number($('npc-xp-stone-value').value);
+ if(!Number.isSafeInteger(quantity)||quantity<0||quantity>99||!Number.isSafeInteger(xp)||xp<1||xp>100000000){status('Pierres XP : quantité 0–99, XP 1–100000000.');npcRewardCatalogRefresh();return;}
+ const {xpStones:old,...rest}=previous;
+ npcApplyAuthoringPatch({trainerReward:{...rest,...(quantity?{xpStones:{quantity,xp}}:{})}});
 });
 function npcAddRewardChoice(itemId,quantity,choices){
  if(!choices.some(item=>item.id===itemId)){
@@ -6369,7 +6377,7 @@ function npcAddRewardChoice(itemId,quantity,choices){
  const items=matched?previous.items.map(item=>
   item.itemId===itemId?{itemId,quantity}:item):[...previous.items,{itemId,quantity}];
  if(items.length>24){status('Limite de 24 récompenses.');return;}
- npcApplyAuthoringPatch({trainerReward:{currency:previous.currency,items}});
+ npcApplyAuthoringPatch({trainerReward:{...previous,items}});
 }
 $('npc-reward-add')?.addEventListener('click',()=>npcAddRewardChoice($('npc-reward-item').value,Number($('npc-reward-quantity').value),npcRewardChoices));
 $('npc-fragment-add')?.addEventListener('click',()=>npcAddRewardChoice($('npc-fragment-item').value,Number($('npc-fragment-quantity').value),npcFragmentRewardChoicesV1(npcOfficialCreatures)));
