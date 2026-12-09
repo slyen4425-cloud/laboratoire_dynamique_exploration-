@@ -58,3 +58,13 @@ test('elemental temple comes from the actual linked building and explicit decor 
  assert.deepEqual(resolve(w,{...hall,encounters:{combatArenaId:'forest'}}),['forest']);
  assert.deepEqual(resolve({...w,portals:[]},hall),[]);
 });
+
+test('explicit local modes never use competing inherited or terrain choices',()=>{
+ const host={building:{overrides:{combatArenaId:'host'}},exteriorArea:{encounters:{combatArenaId:'outside'}}};
+ const inner={...area,kind:'interior'};
+ assert.deepEqual(select({...inner,encounters:{combatArenaMode:'fixed',combatArenaId:'forced'}},host,{random:()=>{throw Error('must not roll')}}),['forced']);
+ assert.deepEqual(select({...inner,encounters:{combatArenaMode:'material'}},host),['d']);
+ assert.deepEqual(select({...inner,encounters:{combatArenaMode:'family'}},host),['fallback']);
+ assert.deepEqual(select({...inner,encounters:{combatArenaMode:'material'}},host,{availableIds:new Set(['fallback','host','default'])}),[]);
+ assert.deepEqual(select({...inner,encounters:{combatArenaMode:'inherit'}},host),['host','outside','default']);
+});

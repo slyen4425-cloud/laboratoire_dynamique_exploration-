@@ -8,6 +8,18 @@ import {selectTerrainCombatArenaV1,defaultTerrainCombatArenaIdsV1} from '../worl
 export function resolveEncounterCombatArenaIdsV1(world,area,host,{
   x,y,availableIds,random=Math.random
 }={}){
+  const mode=area?.encounters?.combatArenaMode;
+  // Explicit local selection is exclusive. Old documents retain their chain.
+  if(mode==='fixed')return normalizeCombatArenaIdsV1([area.encounters.combatArenaId]);
+  if(mode==='material'||mode==='family'){
+    if(!(availableIds instanceof Set)||!area.surface||!Number.isFinite(x)||!Number.isFinite(y))return [];
+    const family=resolveTerrainFamilyAtPoint(area.surface,x,y);
+    const materialId=terrainEncounterMaterialAt(area.surface,family);
+    const selected=selectTerrainCombatArenaV1((world?.terrainCombatArenaPools??[]).filter(p=>p.kind===mode),{
+      materialId,terrainFamilyId:family.terrainFamilyId,isAvailable:id=>availableIds.has(id),random
+    });
+    return selected?[selected]:[];
+  }
   const legacy=worldCombatArenaIdsV1(world,area,host);
   if(!(availableIds instanceof Set) || !availableIds.size || !area)return legacy;
   const explicit=worldCombatArenaIdsV1({...world,defaultCombatArenaId:null},area,host);

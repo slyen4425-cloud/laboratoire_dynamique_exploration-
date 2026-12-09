@@ -303,9 +303,14 @@
      <details id="area-combat-arenas" class="area-editor-group">
       <summary>🏟 Décors de combat</summary>
       <div class="add-panel">
-       <label class="field">Décor de cette zone ou de cet intérieur
-        <select id="area-combat-arena" disabled><option value="">Hériter</option></select>
+       <strong id="area-combat-arena-heading">Décor de cette zone ou de cet intérieur</strong>
+       <label class="field">Mode actif (un seul)
+        <select id="area-combat-arena-mode"><option value="inherit">Hériter</option><option value="fixed">Arène précise</option><option value="material">Aléatoire par texture</option><option value="family">Aléatoire par famille</option></select>
        </label>
+       <label class="field">Arène précise
+        <select id="area-combat-arena" disabled><option value="">Choisir un décor…</option></select>
+       </label>
+       <output id="area-combat-arena-mode-status" role="status"></output>
        <label class="field">Décor par défaut du monde
         <select id="world-combat-arena" disabled><option value="">Selon le terrain</option></select>
        </label>
@@ -319,8 +324,8 @@
         <button id="create-combat-arena-interior" class="block secondary" type="button" hidden>Créer l’intérieur relié à la porte</button>
        </div>
        <details id="terrain-combat-arena-pools">
-        <summary>Arènes aléatoires par texture ou famille</summary>
-        <p class="help-note">Coche plusieurs arènes : une est tirée au hasard à chaque combat. Un décor imposé à la carte, au bâtiment ou à l’intérieur reste prioritaire. Sans association personnalisée, le décor du monde est respecté ; sinon les arènes officielles du biome sont proposées automatiquement en extérieur. Un temple élémentaire lié utilise son décor officiel sauf choix explicite.</p>
+        <summary>Associations globales de textures et familles (toutes les cartes)</summary>
+        <p class="help-note">Ces groupes restent disponibles pour les autres cartes, même si le mode local est Arène précise. Le mode local Texture ou Famille utilise uniquement le groupe correspondant. Le mode Hériter conserve la chaîne historique, dont les temples élémentaires.</p>
         <label class="field">Associer à
          <select id="arena-pool-kind"><option value="material">Texture précise</option><option value="family">Famille de terrain</option></select>
         </label>

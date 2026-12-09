@@ -1285,6 +1285,14 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
   <small id="interior-shape-hint">Choisir une forme l'applique directement. Le contour doré marque le sol autorisé. Pour la taille, utilise Appliquer.</small>
  </section>
  </details>
+ <details id="interior-combat-arena-panel" class="interior-tool-group" name="interior-tool-group"><summary>🏟 Décor de combat de cet intérieur</summary>
+  <section class="interior-layout-tools">
+   <label>Mode actif <select id="interior-combat-arena-mode"><option value="inherit">Hériter</option><option value="fixed">Arène précise</option><option value="material">Aléatoire par texture</option><option value="family">Aléatoire par famille</option></select></label>
+   <label>Arène précise <select id="interior-combat-arena" disabled><option value="">Choisir un décor…</option></select></label>
+   <output id="interior-combat-arena-status" role="status"></output>
+   <small>Les groupes de textures et familles sont configurés dans World Builder, Décors de combat.</small>
+  </section>
+ </details>
  <details class="interior-tool-group" name="interior-tool-group"><summary>🚪 Porte</summary>
  <section class="interior-door-tools" aria-label="Régler la porte du bâtiment">
   <label>Visuel de porte <select id="interior-door-asset">
