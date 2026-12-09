@@ -286,6 +286,8 @@ function loadGameplayFields(record){
  merchantIdDraft=record?.npc?.merchantId??'';
  wildCreatureDraft=record?.npc?.wildCreature?{...record.npc.wildCreature}:null;
  $('npc-reward-currency').value=String(record?.npc?.trainerReward?.currency??0);
+ $('npc-xp-stone-quantity').value=String(record?.npc?.trainerReward?.xpStones?.quantity??0);
+ $('npc-xp-stone-value').value=String(record?.npc?.trainerReward?.xpStones?.xp??100);
  $('npc-wild-level').value=String(wildCreatureDraft?.level??10);
  wildBehaviorControls.set(record?.npc?.wildBehavior);
  renderCreatureChoices();renderRewardChoices();roleSections();
@@ -542,7 +544,8 @@ async function draftFromForm({newId=false}={}){
     allowFlee:$('npc-allow-flee').checked,
     trainerRoster:trainerRosterDraft.map(slot=>({...slot})),
     trainerReward:{currency:number('npc-reward-currency'),
-      items:rewardItemsDraft.map(item=>({...item}))}
+      items:rewardItemsDraft.map(item=>({...item})),
+       ...(number('npc-xp-stone-quantity')!==0?{xpStones:{quantity:number('npc-xp-stone-quantity'),xp:number('npc-xp-stone-value')}}:{})}
   }:{}),
   ...(role==='merchant'?{merchantId:merchantIdDraft}:{}),
   ...(role==='wild'?{wildBehavior:wildBehaviorControls.read()}:{}),
