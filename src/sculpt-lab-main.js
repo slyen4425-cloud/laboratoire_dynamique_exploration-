@@ -136,6 +136,8 @@ import {snapshotFromEncounterIntent} from './encounters/encounter-bridge.js';
 import {createCaptureEncounterSnapshot} from './encounters/capture-encounter-contract.js';
 import {resolveEncounterCombatArenaIdsV1} from './encounters/encounter-combat-arena-v1.js';
 import {loadCombatArenaOptionsV1} from './capture/combat-arena-options-v1.js';
+import {mountAreaCombatArenaControlsV1} from './ui/area-combat-arena-controls-v1.js';
+import {editAreaCombatArenaSelectionV1} from './world/world-combat-arena-v1.js';
 import {launchCombatHandoffNavigation} from './encounters/combat-handoff-navigation.js';
 import {resolveExplorationCombatReturn} from './encounters/combat-return.js';
 import {createImmersiveEncounterHostV1} from './encounters/immersive-encounter-host-v1.js';
@@ -7380,7 +7382,22 @@ function mountSculptArea(snapshot,{preserveSharedLighting=false}={}){
   }else $('surface-material').value='road.dirt';
   setTheme();
 }
+let interiorArenaOptions=null,interiorArenaOwner=null;
+const interiorArenaControls=mountAreaCombatArenaControlsV1({mode:$('interior-combat-arena-mode'),fixed:$('interior-combat-arena'),status:$('interior-combat-arena-status'),read:()=>currentLocalEncounterSettings(),options:()=>interiorArenaOptions,commit:selection=>{
+ if(navigationTesting||sculptPlayRequested||!currentInteriorArea())return;
+ const encounters=editAreaCombatArenaSelectionV1(currentLocalEncounterSettings(),selection);
+ if(activeInteriorId){const entry=currentSculptInterior();const area=normalizeWorldArea({...entry.area,encounters});sculptInteriors=Object.freeze(sculptInteriors.map(e=>e===entry?updateSculptInterior(e,{area}):e));}
+ else sculptExteriorEncounters=encounters;
+ sculptEncounterAreaCache=null;scheduleDraw();status('Décor de cet intérieur enregistré dans les réglages de la carte.');
+}});
+$('interior-combat-arena-panel')?.addEventListener('toggle',async()=>{
+ if(!$('interior-combat-arena-panel').open||interiorArenaOptions)return;
+ try{interiorArenaOptions=await loadCombatArenaOptionsV1();interiorArenaControls?.refresh();}
+ catch(error){$('interior-combat-arena-status').textContent='Catalogue Combat indisponible : '+error.message;}
+});
 function updateSculptAreaControls(){
+ const arenaOwner=activeInteriorId??sculptWorldAreaId;
+ if(arenaOwner!==interiorArenaOwner){interiorArenaOwner=arenaOwner;interiorArenaControls?.reset();}else interiorArenaControls?.refresh();
   const entry=sculptInteriors.find(e=>e.area.id===activeInteriorId);
   const worldInterior=!entry&&sculptWorldCurrentInterior();
   const inInterior=!!entry||worldInterior;

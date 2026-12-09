@@ -46,3 +46,15 @@ export function worldCombatArenaIdsV1(world, area, host) {
     world?.defaultCombatArenaId
   ]);
 }
+
+export function normalizeAreaCombatArenaSelectionV1(raw={}){
+ const id=normalizeCombatArenaIdV1(raw.combatArenaId),mode=raw.combatArenaMode;
+ if(mode===undefined)return id?{combatArenaId:id}:{};
+ if(!['inherit','fixed','material','family'].includes(mode))throw RangeError('Mode de décor invalide');
+ if(mode==='fixed'&&!id)throw RangeError('Choisis un décor précis');
+ return {combatArenaMode:mode,...(mode==='fixed'?{combatArenaId:id}:{})};
+}
+export function editAreaCombatArenaSelectionV1(encounters,{mode,arenaId}={}){
+ const {combatArenaMode,combatArenaId,...other}=encounters??{};
+ return Object.freeze({...other,...normalizeAreaCombatArenaSelectionV1({combatArenaMode:mode,combatArenaId:arenaId})});
+}

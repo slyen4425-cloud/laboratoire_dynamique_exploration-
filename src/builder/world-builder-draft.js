@@ -2,7 +2,7 @@ import {normalizeAreaMusicV1} from '../audio/exploration-soundtrack-v1.js';
 import {isUserWorldObjectDefinitionId} from '../objects/user-object-library.js';
 import {buildingDoorCounterpart} from '../world/portal-model.js';
 import {normalizeWorldEncounterStatProfileV1} from '../encounters/wild-stat-profile-contract-v1.js';
-import {normalizeCombatArenaIdV1} from '../world/world-combat-arena-v1.js';
+import {normalizeCombatArenaIdV1,editAreaCombatArenaSelectionV1} from '../world/world-combat-arena-v1.js';
 import {normalizeTerrainCombatArenaPoolsV1} from '../world/terrain-combat-arena-pools-v1.js';
 import {compileWorldQuestProgressionV1} from '../world/world-quest-progression-v1.js';
 import {
@@ -852,6 +852,12 @@ export function setWorldTerrainCombatArenaPool(draft, {kind, targetId, arenaIds}
   return next;
 }
 
+export function setAreaCombatArenaSelection(draft,areaId,selection){
+ const next=clone(draft),area=findArea(next,areaId);
+ if(!area)throw RangeError('Zone introuvable pour ce décor de combat');
+ area.encounters=editAreaCombatArenaSelectionV1(area.encounters,selection);
+ return next;
+}
 export function setWorldCombatArena(draft, {areaId, buildingId, arenaId} = {}) {
   const next = clone(draft);
   let settings = next;
@@ -869,6 +875,7 @@ export function setWorldCombatArena(draft, {areaId, buildingId, arenaId} = {}) {
     settings = building.placement.overrides ??= {};
   }
   const id = normalizeCombatArenaIdV1(arenaId);
+  if(areaId!==undefined&&buildingId===undefined)return setAreaCombatArenaSelection(draft,areaId,{mode:id?'fixed':'inherit',arenaId:id});
   if (id) settings[key] = id;
   else delete settings[key];
   return next;

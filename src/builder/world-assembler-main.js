@@ -3,7 +3,7 @@ import {
   addWorldArea,removeWorldArea,connectWorldAreas,setWorldInitialArea,
   deletePortal,createBlankWorldBuilderDraft,createWorldBuilderDraft,
   initializeWorldPresetEncounters,setAreaEncounterLevelRange,setAreaEncounterWildStatProfile,setAreaMusicV1,
-  setWorldCombatArena,setWorldTerrainCombatArenaPool,createBuildingInteriorLink,
+  setWorldCombatArena,setAreaCombatArenaSelection,setWorldTerrainCombatArenaPool,createBuildingInteriorLink,
   setWorldAssemblerNodePosition,resetWorldAssemblerNodePositions,
   serializeWorldBuilderDraft,importWorldBuilderDocument
 } from './world-builder-draft.js?rev=preset-travel-encounters-v2';
@@ -28,6 +28,7 @@ import {installWorldExternalBackupPanelV1} from '../storage/world-document-exter
 import {mountWorldQuickQuestV1} from './world-quick-quest-ui-v1.js';
 import {materialPackV1} from '../materials/material-pack-v1.js';
 import {loadCombatArenaOptionsV1} from '../capture/combat-arena-options-v1.js';
+import {mountAreaCombatArenaControlsV1} from '../ui/area-combat-arena-controls-v1.js';
 import {exportWorldWithArenasV1,importWorldWithArenasV1} from './world-arena-portable-export-v1.js';
 
 const byId=id=>document.getElementById(id);
@@ -656,11 +657,13 @@ export async function installWorldAssembler({owner=null,store=null}={}){
     const arenaIds=[...byId('arena-pool-choices').querySelectorAll('input:checked')].map(input=>input.value);
     apply(()=>setWorldTerrainCombatArenaPool(draft,{kind,targetId,arenaIds}),'Association des arènes au sol enregistrée.');
   });
+  const localArenaControls=mountAreaCombatArenaControlsV1({mode:byId('area-combat-arena-mode'),fixed:byId('area-combat-arena'),status:byId('area-combat-arena-mode-status'),read:()=>getSelected()?.encounters,options:()=>arenaOptions,commit:selection=>apply(()=>setAreaCombatArenaSelection(draft,selectedId,selection),'Mode de décor enregistré.')});
+  let lastArenaArea=null;
   function renderCombatArenas(area) {
     renderArenaPoolTargets();
     renderArenaSelect('world-combat-arena', draft.defaultCombatArenaId, 'Selon le terrain');
-    renderArenaSelect('area-combat-arena', area.encounters.combatArenaId,
-      area.kind === 'interior' ? 'Hériter du bâtiment ou de la zone' : 'Hériter du monde');
+    if(lastArenaArea!==area.id){lastArenaArea=area.id;localArenaControls.reset();}else localArenaControls.refresh();
+    byId('area-combat-arena-heading').textContent=area.kind==='interior'?'Décor de cet intérieur — '+areaLabel(area):'Décor de cette carte — '+areaLabel(area);
     const buildings = area.kind === 'exterior' ? area.objects.map(placement => ({
       placement, definition: objectDefinitionCatalogV1.get(placement.objectDefinitionId)
     })).filter(({definition}) => definition?.kind === 'building' && definition.doorAnchors?.length) : [];
@@ -690,7 +693,6 @@ export async function installWorldAssembler({owner=null,store=null}={}){
   on(byId('combat-arena-building'), 'change', () => renderBuildingArena());
   for (const [id, scope] of [
     ['world-combat-arena', () => ({})],
-    ['area-combat-arena', () => ({areaId:selectedId})],
     ['building-combat-arena', () => ({areaId:selectedId, buildingId:selectedArenaBuilding()?.id})]
   ]) {
     on(byId(id), 'change', event => {
