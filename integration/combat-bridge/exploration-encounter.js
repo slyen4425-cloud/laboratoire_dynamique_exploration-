@@ -20,6 +20,7 @@ import { readCombatHandoff, saveCombatHandoff } from '../../../src/encounters/co
 import { createCaptureCombatResult,projectAdventureCombatMembersV1 } from '../../../src/encounters/capture-combat-result-contract.js';
 import {createCombatOutcomeHoldV1} from '../../../src/encounters/combat-outcome-hold-v1.js';
 import {captureEncounterVisualFilesV1} from '../../../src/encounters/capture-combat-warmup-v1.js';
+import {applyNativeArenaPresentationAnchorsV1} from '../../../src/encounters/combat-arena-presentation-bridge-v1.js';
 
 const $ = selector => document.querySelector(selector);
 const host = $('[data-capture-preview-host]');
@@ -202,6 +203,7 @@ function showOfficialCombatTemplate(source, templateResponse, arenaId, preset) {
       }
     }
     const arena = root.querySelector('[data-combat-arena]');
+    await applyNativeArenaPresentationAnchorsV1(arena,preset,()=>import('../../src/assets/arena-ground-anchors-v1.js'));
     if (preset?.background?.url) {
       arena.dataset.arenaBackground = 'image';
       arena.dataset.arenaTheme = arenaId;
