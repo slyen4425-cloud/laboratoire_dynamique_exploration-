@@ -1,5 +1,11 @@
+# 2026-12-10 — Recette commune des correctifs Exploration (NON GREEN)
+- Candidat uniquement, branche work/exploration-corrections-recette-20261210, main e402b3cb inchangé. Parents exacts #661 e5e5edc1 (2/2 SUCCESS) et #662 2b965f9e (CI SUCCESS), base commune #660 ecd8c6f3. Seul conflit documentaire résolu en conservant les deux périmètres. Les lots #658–660 sont hérités. Aucune fusion des PR ni publication. Le nouveau Combat #420 n'est pas encore certifié ni repiné ; ce candidat ne prouve pas le raccord réel avec les nouvelles métadonnées. Tests ciblés intérieurs, arènes, pierres XP, champions et retour de combat, puis recette avec pin Combat certifié et Aventure propriétaire.
+
 # 2026-12-10 — Informations champion (NON GREEN)
 - START ecd8c6f3 (#660 CI et navigateur SUCCESS), main e402b3cb. Checkpoint checkpoint/gensrpg-start-champion-information-2026-12-10, work/champion-arena-information-20261210. Propriétaire Exploration, projection en lecture seule du gardien lié et de sa fiche PNJ résolue (nom, équipe, niveau, récompenses, délai). Aucun titre dynamique, état de conquête ou nouvelle autorité Capture ; aucun changement du contrat bâtiment. Tests gardien lié, source réutilisable, absence de gardien et compatibilité. Recette réelle requise, aucune fusion.
+
+# 2026-12-10 — Raccord ancrages d’arène Combat (NON GREEN)
+- START ecd8c6f3 (#660 CI et navigateur SUCCESS), main e402b3cb. Checkpoint checkpoint/gensrpg-start-arena-anchor-bridge-2026-12-10. Branche indépendante de #661 ; réconciliation documentaire requise. Propriétaire de la projection : Combat #420, encore NON GREEN. Exploration transmet seulement le preset natif au projecteur Combat avant montage ; import conditionnel, anciens pins sans métadonnées inchangés. Aucun repin, copie de CSS ou calcul de coordonnées. Tests du passage de métadonnées, absence et erreur explicite. Recette intégrée après certification et raccord Combat, aucune fusion/publication.
 
 # 2026-12-09 — Pierres XP dresseurs (NON GREEN)
 - START 2cbc8d992f0c77313e5373c011715cc443b60a72, PR #659 CI 48352454323 et navigateur 48352454289 SUCCESS ; main e402b3cb inchangé. Trois anciens runs queued (47900743629, 47900687805, 47900673404) laissés intacts, aucun in_progress. Lot séparé, aucune publication.
