@@ -13,6 +13,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  isolated-cross-owner-recipe:
+    # Test-only candidate checkouts. Never stage or publish these sources.
+    if: ${{ github.head_ref == 'work/exploration-corrections-recette-20261210' || github.ref_name == 'work/exploration-corrections-recette-20261210' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          repository: slyen4425-cloud/GenSrpg_labo_combat_dynamique
+          ref: 2157624ee560c58bcfbaed349363b4e6f5cc41ed
+          path: recipe-combat
+          sparse-checkout: |
+            examples/dom-demo
+            src
+            package.json
+      - uses: actions/checkout@v4
+        with:
+          repository: slyen4425-cloud/Zombicide-40k
+          ref: b8bd62620965a48d9451851532b2b82baee35449
+          path: recipe-adventure
+          sparse-checkout: |
+            assets/gensrpg/capture-v2
+            assets/gensrpg/core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify the three exact candidate owners together
+        run: node scripts/recipe-cross-owner-20261210.mjs
+
   core-tests:
     runs-on: ubuntu-latest
     steps:

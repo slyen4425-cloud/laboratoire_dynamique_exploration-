@@ -1,3 +1,6 @@
+# 2026-12-10 — Exécution de la recette croisée (NON GREEN)
+- Combat #420 2157624e : CI 48605603758 et 48605603591 SUCCESS ; Aventure #802 b8bd6262 : 4/4 SUCCESS. Candidat #663 69ed8cb2 : 4/4 SUCCESS, publication Pages non exécutée (deploy skipped). Le workflow croisé autonome n’apparaît pas dans les runs ; raccord à la CI existante avec condition exacte sur la seule branche de recette. Entrée autonome conservée en manuel, aucune modification des pins ni publication. Le résultat du nouveau job est obligatoire avant de déclarer la recette croisée verte.
+
 # 2026-12-10 — Recette croisée des trois propriétaires (NON GREEN)
 - Candidat uniquement, CI dédiée sans déploiement, checkout de test éphémère des SHA Combat 2157624ee560c58bcfbaed349363b4e6f5cc41ed et Aventure b8bd62620965a48d9451851532b2b82baee35449. Vérifie PNJ → snapshot → stockage handoff → commit Aventure → consommation et rejeu, et projection des 25 fonds dans le projecteur natif. Aucun pin officiel modifié, aucune preuve de combat visuel ou de publication. Les SHA candidats ne sont pas déclarés GREEN par ce test seul. Workflow limité à la branche de recette.
 

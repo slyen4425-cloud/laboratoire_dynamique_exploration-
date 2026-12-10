@@ -1,13 +1,11 @@
 name: Isolated cross-owner corrections recipe
 on:
-  push:
-    branches:
-      - work/exploration-corrections-recette-20261210
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   exact-candidates:
+    # Retained manual entrypoint, automatic gate lives in Exploration CI.
     if: github.ref == 'refs/heads/work/exploration-corrections-recette-20261210'
     runs-on: ubuntu-latest
     timeout-minutes: 10
