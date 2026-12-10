@@ -1,3 +1,6 @@
+# 2026-12-10 — Recette native visuelle exacte (NON GREEN)
+- Préparation de 25 combats réels PC et 4 contrôles téléphone, capture PNG avant la première action, contrôle positions calculées et fonds réels. Job isolé, sans publication. Candidat Combat 4d15d1e2f14467c82e7a59d7c09c0dffd99392e7 (correctif 1v1 sur gabarit commun, certification à refaire), Aventure ba690b7bc6ca06cc08e32c00fb7c633266bc037f (4/4 SUCCESS), assets 1a22f542cfe9436bfc1edb90ea344adb0120f5d4. Recette croisée précédente SUCCESS sur 2157624e et b8bd6262, mise à jour des SHA de test uniquement. Aucun changement de pin officiel ; revue humaine des captures toujours requise.
+
 # 2026-12-10 — Exécution de la recette croisée (NON GREEN)
 - Combat #420 2157624e : CI 48605603758 et 48605603591 SUCCESS ; Aventure #802 b8bd6262 : 4/4 SUCCESS. Candidat #663 69ed8cb2 : 4/4 SUCCESS, publication Pages non exécutée (deploy skipped). Le workflow croisé autonome n’apparaît pas dans les runs ; raccord à la CI existante avec condition exacte sur la seule branche de recette. Entrée autonome conservée en manuel, aucune modification des pins ni publication. Le résultat du nouveau job est obligatoire avant de déclarer la recette croisée verte.
 

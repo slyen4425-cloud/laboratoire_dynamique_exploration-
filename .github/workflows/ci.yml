@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: slyen4425-cloud/GenSrpg_labo_combat_dynamique
-          ref: 2157624ee560c58bcfbaed349363b4e6f5cc41ed
+          ref: 4d15d1e2f14467c82e7a59d7c09c0dffd99392e7
           path: recipe-combat
           sparse-checkout: |
             examples/dom-demo
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: slyen4425-cloud/Zombicide-40k
-          ref: b8bd62620965a48d9451851532b2b82baee35449
+          ref: ba690b7bc6ca06cc08e32c00fb7c633266bc037f
           path: recipe-adventure
           sparse-checkout: |
             assets/gensrpg/capture-v2
@@ -44,6 +44,49 @@ jobs:
           node-version: '22'
       - name: Verify the three exact candidate owners together
         run: node scripts/recipe-cross-owner-20261210.mjs
+
+  isolated-native-arena-visual-recipe:
+    if: ${{ github.head_ref == 'work/exploration-corrections-recette-20261210' || github.ref_name == 'work/exploration-corrections-recette-20261210' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          repository: slyen4425-cloud/GenSrpg_labo_combat_dynamique
+          ref: 4d15d1e2f14467c82e7a59d7c09c0dffd99392e7
+          path: combat-preview
+      - uses: actions/checkout@v4
+        with:
+          repository: slyen4425-cloud/GenSrpg_labo_combat_dynamique
+          ref: 4d15d1e2f14467c82e7a59d7c09c0dffd99392e7
+          path: combat-author
+      - uses: actions/checkout@v4
+        with:
+          repository: slyen4425-cloud/GenSrpg_labo_combat_dynamique
+          ref: 1a22f542cfe9436bfc1edb90ea344adb0120f5d4
+          path: capture-assets
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Assemble candidate in ephemeral runner only
+        run: |
+          cp integration/combat-bridge/* combat-preview/examples/dom-demo/
+          git -C combat-preview rev-parse HEAD > combat-preview/.exploration-combat-source-sha
+          node scripts/stage-capture-author-showcase.mjs combat-author combat-preview
+      - name: Native rendered official arenas with actual creatures and screenshots
+        env:
+          ARENA_VISUAL_RECIPE: '1'
+        run: node scripts/smoke-modern-combat-preview.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-native-arena-recipe-${{ github.run_id }}
+          path: artifacts/arena-recipe-*.png
+          if-no-files-found: warn
+          retention-days: 14
 
   core-tests:
     runs-on: ubuntu-latest
