@@ -29,3 +29,13 @@ export function buildingGuardianChoices(world, areaId, buildingId, resolveDefini
   }
   return choices;
 }
+
+// Read-only view of the existing author-owned NPC.
+export function buildingGuardianInformation(world,areaId,buildingId,choice,resolveDefinition){
+ if(!choice||!buildingGuardianChoices(world,areaId,buildingId,resolveDefinition).some(c=>c.interiorId===choice.interiorId&&c.guardianId===choice.guardianId))return null;
+ const area=world.areas.find(a=>a.id===choice.interiorId);
+ const actor=resolvePlacedNpcDefinitionsV1(area.actors??[],resolveDefinition).find(a=>a.id===choice.guardianId);
+ if(!actor?.npc)return null;
+ const npc=actor.npc;
+ return {name:npc.name||actor.id,interiorName:area.name||area.id,team:npc.trainerRoster??[],reward:npc.trainerReward??{currency:0,items:[]}};
+}

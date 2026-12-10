@@ -1787,7 +1787,8 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
   <label>Protection après conquête (minutes) <input type="number" id="champion-arena-minutes" min="0" step="1"></label>
   <button type="button" id="champion-arena-save">Déclarer ou modifier l’arène</button>
   <button type="button" id="champion-arena-remove">Retirer la déclaration</button>
-  <p role="status" id="champion-arena-status"></p>
+  <div id="champion-arena-info" hidden aria-live="polite"></div>
+   <p role="status" id="champion-arena-status"></p>
  </details>
  <details id="object-interaction-details" hidden>
   <summary>✋ Interaction <small id="object-interaction-summary">Inactive</small></summary>

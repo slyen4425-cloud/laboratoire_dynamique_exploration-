@@ -5808,6 +5808,8 @@ window.addEventListener('message',event=>{
   status('Marchand configuré dans sa fiche, sans association de boutique séparée.');
 });
 const championArenaControls=mountChampionArenaControls({
+ resolveCreatureName:id=>npcOfficialCreatures.find(c=>c.id===id)?.name,
+ resolveItemName:id=>npcRewardChoices.find(c=>c.id===id)?.name??npcFragmentRewardChoicesV1(npcOfficialCreatures).find(c=>c.id===id)?.name,
  resolveDefinition:id=>captureActorProvider?.resolveDefinition(id),
  get:$,context:()=>{
   const selected=placedObjects.find(o=>o.id===objectSelectedId);
