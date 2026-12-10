@@ -1,3 +1,6 @@
+# 2026-12-10 — Recette croisée des trois propriétaires (NON GREEN)
+- Candidat uniquement, CI dédiée sans déploiement, checkout de test éphémère des SHA Combat 2157624ee560c58bcfbaed349363b4e6f5cc41ed et Aventure b8bd62620965a48d9451851532b2b82baee35449. Vérifie PNJ → snapshot → stockage handoff → commit Aventure → consommation et rejeu, et projection des 25 fonds dans le projecteur natif. Aucun pin officiel modifié, aucune preuve de combat visuel ou de publication. Les SHA candidats ne sont pas déclarés GREEN par ce test seul. Workflow limité à la branche de recette.
+
 # 2026-12-10 — Recette commune des correctifs Exploration (NON GREEN)
 - Candidat uniquement, branche work/exploration-corrections-recette-20261210, main e402b3cb inchangé. Parents exacts #661 e5e5edc1 (2/2 SUCCESS) et #662 2b965f9e (CI SUCCESS), base commune #660 ecd8c6f3. Seul conflit documentaire résolu en conservant les deux périmètres. Les lots #658–660 sont hérités. Aucune fusion des PR ni publication. Le nouveau Combat #420 n'est pas encore certifié ni repiné ; ce candidat ne prouve pas le raccord réel avec les nouvelles métadonnées. Tests ciblés intérieurs, arènes, pierres XP, champions et retour de combat, puis recette avec pin Combat certifié et Aventure propriétaire.
 
