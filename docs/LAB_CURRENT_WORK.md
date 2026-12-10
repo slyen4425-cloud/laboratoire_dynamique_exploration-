@@ -1,3 +1,6 @@
+# 2026-12-10 — Revue des 29 captures (NON GREEN visuel)
+- Combat #420 4d15d1e2 CI 2/2 SUCCESS ; Aventure #803 ba690b7b 4/4 SUCCESS ; recette #663 2ee0aa07 4/4 SUCCESS, jobs croisé et visuel SUCCESS. Archive 16436653617 téléchargée et 29 images examinées. Sols cohérents pour la paire Moussados/Grainou sur PC ; HUD recouvre l’adversaire dans les captures mobiles. Le PNG annoncé 932×430 est en réalité 932×287 (chrome navigateur). Correction de la seule recette : CDP fixe les dimensions exactes et active le tactile avant navigation ; vérifie viewport et IHDR PNG. Ne pas modifier le HUD sur cette base erronée. Revue des nouvelles captures avant validation artistique ; aucun repin ni publication.
+
 # 2026-12-10 — Recette native visuelle exacte (NON GREEN)
 - Préparation de 25 combats réels PC et 4 contrôles téléphone, capture PNG avant la première action, contrôle positions calculées et fonds réels. Job isolé, sans publication. Candidat Combat 4d15d1e2f14467c82e7a59d7c09c0dffd99392e7 (correctif 1v1 sur gabarit commun, certification à refaire), Aventure ba690b7bc6ca06cc08e32c00fb7c633266bc037f (4/4 SUCCESS), assets 1a22f542cfe9436bfc1edb90ea344adb0120f5d4. Recette croisée précédente SUCCESS sur 2157624e et b8bd6262, mise à jour des SHA de test uniquement. Aucun changement de pin officiel ; revue humaine des captures toujours requise.
 

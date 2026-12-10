@@ -209,7 +209,7 @@ async function dumpDom(url,{width=1600,height=900,shot=null}={}) {
       '--headless=new','--no-sandbox','--disable-gpu',
       '--window-size='+width+','+height,'--disable-dev-shm-usage',
       '--no-first-run','--disable-extensions',
-      '--remote-debugging-port=0','--user-data-dir='+profile,url
+      '--remote-debugging-port=0','--user-data-dir='+profile,shot?'about:blank':url
     ],{stdio:['ignore','ignore','pipe'],detached:process.platform!=='win32'});
     const port=await new Promise((done,fail)=>{
       let stderr='';
@@ -225,7 +225,7 @@ async function dumpDom(url,{width=1600,height=900,shot=null}={}) {
     let target=null;
     for(let i=0;i<50;i++){
       const tabs=await (await fetch('http://127.0.0.1:'+port+'/json')).json();
-      target=tabs.find(t=>t.type==='page'&&t.url.startsWith(url));
+      target=tabs.find(t=>t.type==='page'&&(shot?t.url==='about:blank':t.url.startsWith(url)));
       if(target)break;
       await new Promise(done=>setTimeout(done,150));
     }
@@ -257,6 +257,13 @@ async function dumpDom(url,{width=1600,height=900,shot=null}={}) {
       socket.send(JSON.stringify({id,method,params}));
     });
     const evaluate=async expression=>(await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true}))?.result?.value;
+    if(shot){
+      // --window-size includes Chromium chrome; it is not the page viewport.
+      // Configure exact CSS pixels before the first native Combat navigation.
+      await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<1000,screenWidth:width,screenHeight:height});
+      await cdp('Emulation.setTouchEmulationEnabled',{enabled:width<1000,maxTouchPoints:width<1000?5:1});
+      const nav=await cdp('Page.navigate',{url});if(nav.errorText)throw Error(nav.errorText);
+    }
     let evidence;
     // CDP can attach before the initial blank document gains documentElement.
     // Keep the existing finite READY deadline and all final native assertions.
@@ -279,7 +286,10 @@ async function dumpDom(url,{width=1600,height=900,shot=null}={}) {
     if(shot&&evidence?.layout==='OK'&&evidence.skill==='READY'&&!evidence.error){
       const png=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
       if(!png?.data)throw Error('Missing native arena screenshot');
-      await writeFile(shot,Buffer.from(png.data,'base64'));
+      const pixels=Buffer.from(png.data,'base64');
+      const viewport=await evaluate('({width:innerWidth,height:innerHeight,touch:navigator.maxTouchPoints})');
+      if(viewport.width!==width||viewport.height!==height||(width<1000&&viewport.touch<1)||pixels.readUInt32BE(16)!==width||pixels.readUInt32BE(20)!==height)throw Error('Incorrect native screenshot viewport: '+JSON.stringify(viewport));
+      await writeFile(shot,pixels);
     }
     return html;
   } finally {
