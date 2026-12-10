@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: slyen4425-cloud/GenSrpg_labo_combat_dynamique
-          ref: 4d15d1e2f14467c82e7a59d7c09c0dffd99392e7
+          ref: 7e14cd608f13bdad3686bdb7e1f7f7b9d2e043af
           path: recipe-combat
           sparse-checkout: |
             examples/dom-demo
@@ -56,12 +56,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: slyen4425-cloud/GenSrpg_labo_combat_dynamique
-          ref: 4d15d1e2f14467c82e7a59d7c09c0dffd99392e7
+          ref: 7e14cd608f13bdad3686bdb7e1f7f7b9d2e043af
           path: combat-preview
       - uses: actions/checkout@v4
         with:
           repository: slyen4425-cloud/GenSrpg_labo_combat_dynamique
-          ref: 4d15d1e2f14467c82e7a59d7c09c0dffd99392e7
+          ref: 7e14cd608f13bdad3686bdb7e1f7f7b9d2e043af
           path: combat-author
       - uses: actions/checkout@v4
         with:

@@ -1,3 +1,6 @@
+# 2026-12-10 — Remontée adversaires de 2 points (NON GREEN)
+- Demande utilisateur après revue des captures. Candidat Combat 7e14cd608f13bdad3686bdb7e1f7f7b9d2e043af : seules les coordonnées adverses des 25 fonds officiels changent ; joueur, allié et anciennes arènes inchangés. Relancer la recette réelle à dimensions exactes, avec captures. Pins de test seulement, aucune publication.
+
 # 2026-12-10 — Revue des 29 captures (NON GREEN visuel)
 - Combat #420 4d15d1e2 CI 2/2 SUCCESS ; Aventure #803 ba690b7b 4/4 SUCCESS ; recette #663 2ee0aa07 4/4 SUCCESS, jobs croisé et visuel SUCCESS. Archive 16436653617 téléchargée et 29 images examinées. Sols cohérents pour la paire Moussados/Grainou sur PC ; HUD recouvre l’adversaire dans les captures mobiles. Le PNG annoncé 932×430 est en réalité 932×287 (chrome navigateur). Correction de la seule recette : CDP fixe les dimensions exactes et active le tactile avant navigation ; vérifie viewport et IHDR PNG. Ne pas modifier le HUD sur cette base erronée. Revue des nouvelles captures avant validation artistique ; aucun repin ni publication.
 
