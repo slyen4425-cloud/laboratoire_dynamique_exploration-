@@ -283,14 +283,25 @@ try{
   await access.saveDraft(draft,previous);
   return {point,arrival,guardian:{x:guard.x,y:guard.y}};
  })()`);
- await call('Page.navigate',{url:'http://127.0.0.1:'+port+'/sculpt-lab.html?worldAssembler=1&encounterTest=1&areaId='+encodeURIComponent(exterior)});
- await until(`window.__sculptWorldProbe?.()?.areaId===${JSON.stringify(exterior)}&&window.__sculptActorsProbe?.()?.catalogReady`,'arena exterior and real NPC catalog');
- // Decline automatic activation of wild encounters if the old world asks.
+ // Register dialog and exception handling BEFORE navigating; the module may
+ // initialize encounters asynchronously and the catalog loads real image assets.
+ const arenaErrors=[];
  socket.addEventListener('message',event=>{
   const message=JSON.parse(event.data);
   if(message.method==='Page.javascriptDialogOpening')void call('Page.handleJavaScriptDialog',{accept:false}).catch(()=>{});
+  if(message.method==='Runtime.exceptionThrown')arenaErrors.push(message.params?.exceptionDetails?.exception?.description??message.params?.exceptionDetails?.text);
  });
  await call('Page.enable');
+ await call('Runtime.enable');
+ await call('Page.navigate',{url:'http://127.0.0.1:'+port+'/sculpt-lab.html?worldAssembler=1&encounterTest=1&areaId='+encodeURIComponent(exterior)});
+ // Separate the two readiness gates to make a real failure diagnosable.
+ try{
+  await until(`window.__sculptWorldProbe?.()?.areaId===${JSON.stringify(exterior)}&&window.__sculptWorldProbe?.()?.editable`,'arena exterior mounted');
+  await until("window.__sculptActorsProbe?.()?.catalogReady",'real NPC catalog');
+ }catch(error){
+  const diagnostic=await run(`({url:location.href,world:window.__sculptWorldProbe?.(),actors:window.__sculptActorsProbe?.(),catalog:document.querySelector('#actor-source-status')?.textContent,notice:document.querySelector('#notice')?.textContent})`).catch(e=>({evaluationError:e.message}));
+  throw Error(error.message+' '+JSON.stringify({diagnostic,arenaErrors,arenaFixture}));
+ }
  await run("document.querySelector('#navigation-toggle').click()");
  const approach=await until(`(()=>{
   const card=document.querySelector('#champion-arena-identity'),button=document.querySelector('#world-portal-traverse'),img=document.querySelector('#champion-arena-identity-portrait');
