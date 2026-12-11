@@ -39,3 +39,29 @@ export function buildingGuardianInformation(world,areaId,buildingId,choice,resol
  const npc=actor.npc;
  return {name:npc.name||actor.id,interiorName:area.name||area.id,team:npc.trainerRoster??[],reward:npc.trainerReward??{currency:0,items:[]}};
 }
+
+// Read-only identity of the declared guardian: use the same portal and NPC
+// as the existing arena victory owner. Never invent a champion or persist a copy.
+export function championArenaIdentityV1(world,{areaId,portal=null,resolveDefinition=()=>null,resolveAsset=()=>null}={}){
+ const candidates=[];
+ for(const area of world?.areas??[]){
+  for(const building of area.objects??[]){
+   const declaration=building.overrides?.championArena;
+   if(!declaration)continue;
+   if(portal){
+    if(area.id!==areaId||portal.sourceAreaId!==area.id||portal.trigger?.kind!=='object-anchor'||portal.trigger.objectId!==building.id||portal.targetAreaId!==declaration.interiorId||!portal.enabled)continue;
+   }else if(declaration.interiorId!==areaId)continue;
+   if(!world.portals?.some(p=>p.enabled&&p.sourceAreaId===area.id&&p.targetAreaId===declaration.interiorId&&p.trigger?.kind==='object-anchor'&&p.trigger.objectId===building.id))continue;
+   const info=buildingGuardianInformation(world,area.id,building.id,declaration,resolveDefinition);
+   if(!info)continue;
+   const interior=world.areas.find(a=>a.id===declaration.interiorId);
+   const guardian=interior.actors.find(a=>a.id===declaration.guardianId);
+   const def=resolveDefinition(guardian.actorDefinitionId);
+   const portrait=resolveAsset(def?.id?def.id+'.portrait':'')??resolveAsset(def?.mapVisual?.assetId??'');
+   const label=interior.label||interior.name||'';
+   const title=label?(/^arène(?:\s|$)/i.test(label)?label:'Arène — '+label):'Arène de '+info.name;
+   candidates.push({title,name:info.name,guardianId:guardian.id,interiorId:interior.id,buildingId:building.id,portraitUrl:portrait?.path??null});
+  }
+ }
+ return candidates.length===1?Object.freeze(candidates[0]):null;
+}
