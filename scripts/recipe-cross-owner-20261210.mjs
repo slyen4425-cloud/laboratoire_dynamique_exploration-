@@ -14,7 +14,7 @@ import {OFFICIAL_ARENA_PACK_20261208} from '../recipe-combat/src/assets/official
 import {ARENA_GROUND_ANCHOR_VARS_V1} from '../recipe-combat/src/assets/arena-ground-anchors-v1.js';
 import {createAdventureSessionV1,createAdventureStoreV1,DEFAULT_ADVENTURE_RULES_V1,useAdventureXpStoneV1} from '../recipe-adventure/assets/gensrpg/capture-v2/adventure-contract-v1.mjs';
 import {commitAdventureCombatResultV1} from '../recipe-adventure/assets/gensrpg/capture-v2/adventure-combat-commit-v1.mjs';
-const pins={'recipe-combat':'7e14cd608f13bdad3686bdb7e1f7f7b9d2e043af','recipe-adventure':'ba690b7bc6ca06cc08e32c00fb7c633266bc037f'};
+const pins={'recipe-combat':'696a0be1f906cb3c5b665cdee0f8868eef2df639','recipe-adventure':'ba690b7bc6ca06cc08e32c00fb7c633266bc037f'};
 for(const [cwd,sha] of Object.entries(pins))assert.equal(execFileSync('git',['rev-parse','HEAD'],{cwd,encoding:'utf8'}).trim(),sha);
 const core=(file,name)=>{const context={};runInNewContext(readFileSync(new URL('../recipe-adventure/assets/gensrpg/core/'+file,import.meta.url),'utf8'),context);return context[name];};
 const coreStorage=core('storage-v1.js','GensStorageV1'),progressionCore=core('progression-v1.js','GensProgressionV1');

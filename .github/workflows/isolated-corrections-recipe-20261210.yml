@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: slyen4425-cloud/GenSrpg_labo_combat_dynamique
-          ref: 7e14cd608f13bdad3686bdb7e1f7f7b9d2e043af
+          ref: 696a0be1f906cb3c5b665cdee0f8868eef2df639
           path: recipe-combat
           sparse-checkout: |
             examples/dom-demo
