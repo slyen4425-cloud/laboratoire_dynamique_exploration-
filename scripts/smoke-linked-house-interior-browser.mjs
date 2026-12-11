@@ -13,7 +13,8 @@ import {linkSculptWorldBuildingInteriorV1}
 
 const contentRoot=process.cwd();
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript',
- '.css':'text/css','.json':'application/json','.webp':'image/webp','.png':'image/png'};
+ '.css':'text/css','.json':'application/json','.webp':'image/webp','.png':'image/png',
+ '.svg':'image/svg+xml','.gif':'image/gif','.jpg':'image/jpeg','.jpeg':'image/jpeg'};
 const server=createServer(async(req,res)=>{
  try{
   const pathname=new URL(req.url,'http://localhost').pathname;
