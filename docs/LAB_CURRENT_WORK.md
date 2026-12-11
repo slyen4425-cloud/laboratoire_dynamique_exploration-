@@ -1,3 +1,31 @@
+# 2026-12-10 — Remontée adversaires de 2 points (NON GREEN)
+- Demande utilisateur après revue des captures. Candidat Combat 7e14cd608f13bdad3686bdb7e1f7f7b9d2e043af : seules les coordonnées adverses des 25 fonds officiels changent ; joueur, allié et anciennes arènes inchangés. Relancer la recette réelle à dimensions exactes, avec captures. Pins de test seulement, aucune publication.
+
+# 2026-12-10 — Revue des 29 captures (NON GREEN visuel)
+- Combat #420 4d15d1e2 CI 2/2 SUCCESS ; Aventure #803 ba690b7b 4/4 SUCCESS ; recette #663 2ee0aa07 4/4 SUCCESS, jobs croisé et visuel SUCCESS. Archive 16436653617 téléchargée et 29 images examinées. Sols cohérents pour la paire Moussados/Grainou sur PC ; HUD recouvre l’adversaire dans les captures mobiles. Le PNG annoncé 932×430 est en réalité 932×287 (chrome navigateur). Correction de la seule recette : CDP fixe les dimensions exactes et active le tactile avant navigation ; vérifie viewport et IHDR PNG. Ne pas modifier le HUD sur cette base erronée. Revue des nouvelles captures avant validation artistique ; aucun repin ni publication.
+
+# 2026-12-10 — Recette native visuelle exacte (NON GREEN)
+- Préparation de 25 combats réels PC et 4 contrôles téléphone, capture PNG avant la première action, contrôle positions calculées et fonds réels. Job isolé, sans publication. Candidat Combat 4d15d1e2f14467c82e7a59d7c09c0dffd99392e7 (correctif 1v1 sur gabarit commun, certification à refaire), Aventure ba690b7bc6ca06cc08e32c00fb7c633266bc037f (4/4 SUCCESS), assets 1a22f542cfe9436bfc1edb90ea344adb0120f5d4. Recette croisée précédente SUCCESS sur 2157624e et b8bd6262, mise à jour des SHA de test uniquement. Aucun changement de pin officiel ; revue humaine des captures toujours requise.
+
+# 2026-12-10 — Exécution de la recette croisée (NON GREEN)
+- Combat #420 2157624e : CI 48605603758 et 48605603591 SUCCESS ; Aventure #802 b8bd6262 : 4/4 SUCCESS. Candidat #663 69ed8cb2 : 4/4 SUCCESS, publication Pages non exécutée (deploy skipped). Le workflow croisé autonome n’apparaît pas dans les runs ; raccord à la CI existante avec condition exacte sur la seule branche de recette. Entrée autonome conservée en manuel, aucune modification des pins ni publication. Le résultat du nouveau job est obligatoire avant de déclarer la recette croisée verte.
+
+# 2026-12-10 — Recette croisée des trois propriétaires (NON GREEN)
+- Candidat uniquement, CI dédiée sans déploiement, checkout de test éphémère des SHA Combat 2157624ee560c58bcfbaed349363b4e6f5cc41ed et Aventure b8bd62620965a48d9451851532b2b82baee35449. Vérifie PNJ → snapshot → stockage handoff → commit Aventure → consommation et rejeu, et projection des 25 fonds dans le projecteur natif. Aucun pin officiel modifié, aucune preuve de combat visuel ou de publication. Les SHA candidats ne sont pas déclarés GREEN par ce test seul. Workflow limité à la branche de recette.
+
+# 2026-12-10 — Recette commune des correctifs Exploration (NON GREEN)
+- Candidat uniquement, branche work/exploration-corrections-recette-20261210, main e402b3cb inchangé. Parents exacts #661 e5e5edc1 (2/2 SUCCESS) et #662 2b965f9e (CI SUCCESS), base commune #660 ecd8c6f3. Seul conflit documentaire résolu en conservant les deux périmètres. Les lots #658–660 sont hérités. Aucune fusion des PR ni publication. Le nouveau Combat #420 n'est pas encore certifié ni repiné ; ce candidat ne prouve pas le raccord réel avec les nouvelles métadonnées. Tests ciblés intérieurs, arènes, pierres XP, champions et retour de combat, puis recette avec pin Combat certifié et Aventure propriétaire.
+
+# 2026-12-10 — Informations champion (NON GREEN)
+- START ecd8c6f3 (#660 CI et navigateur SUCCESS), main e402b3cb. Checkpoint checkpoint/gensrpg-start-champion-information-2026-12-10, work/champion-arena-information-20261210. Propriétaire Exploration, projection en lecture seule du gardien lié et de sa fiche PNJ résolue (nom, équipe, niveau, récompenses, délai). Aucun titre dynamique, état de conquête ou nouvelle autorité Capture ; aucun changement du contrat bâtiment. Tests gardien lié, source réutilisable, absence de gardien et compatibilité. Recette réelle requise, aucune fusion.
+
+# 2026-12-10 — Raccord ancrages d’arène Combat (NON GREEN)
+- START ecd8c6f3 (#660 CI et navigateur SUCCESS), main e402b3cb. Checkpoint checkpoint/gensrpg-start-arena-anchor-bridge-2026-12-10. Branche indépendante de #661 ; réconciliation documentaire requise. Propriétaire de la projection : Combat #420, encore NON GREEN. Exploration transmet seulement le preset natif au projecteur Combat avant montage ; import conditionnel, anciens pins sans métadonnées inchangés. Aucun repin, copie de CSS ou calcul de coordonnées. Tests du passage de métadonnées, absence et erreur explicite. Recette intégrée après certification et raccord Combat, aucune fusion/publication.
+
+# 2026-12-09 — Pierres XP dresseurs (NON GREEN)
+- START 2cbc8d992f0c77313e5373c011715cc443b60a72, PR #659 CI 48352454323 et navigateur 48352454289 SUCCESS ; main e402b3cb inchangé. Trois anciens runs queued (47900743629, 47900687805, 47900673404) laissés intacts, aucun in_progress. Lot séparé, aucune publication.
+- Périmètre Exploration : configuration facultative xpStones (quantity 1–99, xp 1–100000000) dans trainerReward, même format que les quêtes, deux éditeurs natifs, transport snapshot existant. Préserver monnaie/objets, anciennes fiches, références et export. Tests du contrat et roundtrip. Attribution et consommation réservées au propriétaire Aventure dans un lot distinct ; aucun inventaire ni calcul XP Exploration. NON GREEN jusqu'au raccord propriétaire et recette navigateur.
+
 # 2026-12-08 — Noms de quête et fragments (NON GREEN)
 - Noms affichés par monde, alias optionnels dans les définitions de quête ; aucun renommage de fichier/ID/placement, seul le texte généré automatiquement est rafraîchi. Choix de fragments réutilisant le catalogue officiel Combat et validation de l’espèce par le propriétaire Aventure ; même inventaire et même transaction. Recette isolée : affichage des fragments et des pierres dans le sac de test (consommation réelle uniquement dans Aventure). Catalogue des objets Aventure : réutilisation du protocole NPC officiel si le parent répond, sans copie de catalogue. Tests ajoutés, CI et recette à vérifier. Aucune PWA.
 

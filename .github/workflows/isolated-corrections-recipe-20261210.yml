@@ -1,0 +1,35 @@
+name: Isolated cross-owner corrections recipe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-candidates:
+    # Retained manual entrypoint, automatic gate lives in Exploration CI.
+    if: github.ref == 'refs/heads/work/exploration-corrections-recette-20261210'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: slyen4425-cloud/GenSrpg_labo_combat_dynamique
+          ref: 696a0be1f906cb3c5b665cdee0f8868eef2df639
+          path: recipe-combat
+          sparse-checkout: |
+            examples/dom-demo
+            src
+            package.json
+      - uses: actions/checkout@v4
+        with:
+          repository: slyen4425-cloud/Zombicide-40k
+          ref: ba690b7bc6ca06cc08e32c00fb7c633266bc037f
+          path: recipe-adventure
+          sparse-checkout: |
+            assets/gensrpg/capture-v2
+            assets/gensrpg/core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test authored NPC rewards through serialized handoff and durable Adventure commit, and native arena projection
+        run: node scripts/recipe-cross-owner-20261210.mjs

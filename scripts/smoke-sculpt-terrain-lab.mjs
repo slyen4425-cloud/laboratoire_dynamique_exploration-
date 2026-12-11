@@ -4294,12 +4294,13 @@ try{
     throw Error('V79 browser interior did not open: '+JSON.stringify(v79Opened));
   const v79Angles=await run(`(()=>{
     const angle=document.querySelector('#interior-camera-angle');
+    const initial=Number(angle.value),initialPitch=window.__sculptLabProbe().liveCameraPitch;
     angle.value='35';angle.dispatchEvent(new Event('input',{bubbles:true}));
     const a=window.__sculptLabProbe().liveCameraPitch;
     angle.value='90';angle.dispatchEvent(new Event('input',{bubbles:true}));
-    return {a,b:window.__sculptLabProbe().liveCameraPitch};
+    return {initial,initialPitch,a,b:window.__sculptLabProbe().liveCameraPitch};
   })()`);
-  if(!(v79Angles.a<.60&&v79Angles.b>.99))
+  if(!(v79Angles.initial===35&&Math.abs(v79Angles.initialPitch-v79Angles.a)<1e-8&&v79Angles.a<.60&&v79Angles.b>.99))
     throw Error('V79 browser interior camera inclination not connected: '+
       JSON.stringify(v79Angles));
   const v79R2=await run(`(()=>{
@@ -4350,11 +4351,20 @@ try{
   if(v79R2.original!=='floor.tile.light'||!v79R2.itemId||
      v79R2.appliedFloor!=='floor.tile.light'||v79R2.templates!==1||
      v79R2.exported!==1||v79R2.savedFloor!=='floor.tile.light'||
-     !v79R2.floating||v79R2.groupGate.count!==6||!v79R2.groupGate.initiallyClosed||
+     !v79R2.floating||v79R2.groupGate.count!==7||!v79R2.groupGate.initiallyClosed||
      !v79R2.groupGate.wallsVisible||!v79R2.groupGate.exclusive)
     throw Error('V79 R2 real Chromium native floors / reusable templates / floating bar failed: '+
       JSON.stringify(v79R2));
   console.log('V79 R2 REAL Chromium native indoor floors, reusable room and floating return:',JSON.stringify(v79R2));
+  const arenaModes=await run(`(()=>{
+    const mode=document.querySelector('#interior-combat-arena-mode');
+    const fixed=document.querySelector('#interior-combat-arena');
+    const message=document.querySelector('#interior-combat-arena-status');
+    const select=value=>{mode.value=value;mode.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#scene-export').click();return {saved:JSON.parse(document.querySelector('#json').value).interiors[0].area.encounters,disabled:fixed.disabled,message:message.textContent};};
+    const material=select('material'),family=select('family'),inherit=select('inherit');
+    return {material,family,inherit};
+  })()`);
+  for(const kind of ['material','family','inherit'])if(arenaModes[kind].saved.combatArenaMode!==kind||!arenaModes[kind].disabled||!arenaModes[kind].message)throw Error('Interior arena mode not exclusive or not exported: '+JSON.stringify(arenaModes));
 
   // R3A mobile-equivalent Chromium: real pointer input to create a physical
   // WorldArea wall, Undo/Redo, and the Portal action ON THE PLAYFIELD.

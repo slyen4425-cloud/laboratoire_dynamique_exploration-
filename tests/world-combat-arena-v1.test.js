@@ -6,7 +6,7 @@ import {
   createWorldBuilderDraft,
   importWorldBuilderDocument,
   serializeWorldBuilderDraft,
-  setWorldCombatArena
+  setWorldCombatArena,setAreaCombatArenaSelection,setWorldTerrainCombatArenaPool
 } from '../src/builder/world-builder-draft.js';
 import {worldCombatArenaIdsV1} from '../src/world/world-combat-arena-v1.js';
 import {snapshotFromEncounterIntent} from '../src/encounters/encounter-bridge.js';
@@ -94,4 +94,25 @@ test('the journal reopens all six authored trainer slots, including duplicate sp
   assert.equal(envelope.snapshot.context.trainerActorId,'dresseur-1');
   assert.deepEqual(envelope.snapshot.opponents,opponents);
   assert.deepEqual(envelope.snapshot.context.combatArenaIds,['city']);
+});
+
+test('new local mode survives export, keeps global groups and removes only competing local ID',()=>{
+ let world=worldWithBuilding();
+ const [exterior,interior]=world.areas;
+ world=setWorldCombatArena(world,{arenaId:'forest'});
+ world=setWorldCombatArena(world,{areaId:exterior.id,buildingId:'maison',arenaId:'snow'});
+ world=setWorldTerrainCombatArenaPool(world,{kind:'family',targetId:'plain',arenaIds:['forest']});
+ world=setAreaCombatArenaSelection(world,interior.id,{mode:'fixed',arenaId:'cave'});
+ let imported=importWorldBuilderDocument(serializeWorldBuilderDraft(world));
+ assert.equal(imported.areas[1].encounters.combatArenaMode,'fixed');
+ assert.equal(imported.areas[1].encounters.combatArenaId,'cave');
+ world=setAreaCombatArenaSelection(imported,interior.id,{mode:'family'});
+ imported=importWorldBuilderDocument(serializeWorldBuilderDraft(world));
+ assert.equal(imported.areas[1].encounters.combatArenaMode,'family');
+ assert.equal(Object.hasOwn(imported.areas[1].encounters,'combatArenaId'),false);
+ assert.equal(imported.areas[0].objects[0].overrides.combatArenaId,'snow');
+ assert.equal(imported.defaultCombatArenaId,'forest');
+ assert.deepEqual(imported.terrainCombatArenaPools,[{kind:'family',targetId:'plain',arenaIds:['forest']}]);
+ assert.deepEqual(imported.portals,world.portals);
+ assert.throws(()=>setAreaCombatArenaSelection(world,interior.id,{mode:'fixed'}),/Choisis/);
 });

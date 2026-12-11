@@ -5,6 +5,8 @@ import {normalizeWorldOrganicReliefV1} from '../world/world-organic-relief-v1.js
 // No independent "sculpt scene" or duplicate Portal graph is persisted.
 import {createSculptTerrain,importSculptTerrain,serializeSculptTerrain} from '../world/sculpt-height-model.js';
 import {normalizeSculptSurface} from '../world/sculpt-surface-paint.js';
+import {SCULPT_INTERIOR_SIZE} from '../world/sculpt-interior-area-link.js';
+import {sculptWaterMaterialCells,compactSculptWaterMaterialCells,DEFAULT_SCULPT_WATER_MATERIAL} from '../world/sculpt-water-materials-v1.js';
 import {normalizeSculptDecorativeFringeV1} from '../world/sculpt-decorative-fringe-v1.js';
 import {normalizeSculptPreviewObjects,normalizeSculptPreviewActors} from '../world/sculpt-scene-preview.js';
 import {updatePortal,updateSpawn,addSpawn,createWorldBuilderDraft,
@@ -181,18 +183,27 @@ export function ensureFreeWorldInitialSpawnV1(draft){
 // An interior created from the 2.5D object inspector is a REAL WorldArea,
 // with exactly the same Portal and Spawn owner as World Builder.
 // Never create a parallel sculptInteriors scene in a WorldDocument.
-export function linkSculptWorldBuildingInteriorV1(raw,{sourceAreaId,buildingId}={}){
+export function linkSculptWorldBuildingInteriorV1(raw,{sourceAreaId,buildingId,targetAreaId=null,width=SCULPT_INTERIOR_SIZE.width,height=SCULPT_INTERIOR_SIZE.height}={}){
  const draft=createWorldBuilderDraft(raw);
  const source=areaById(draft,sourceAreaId);
  if(!source.objects.some(obj=>obj.id===buildingId))
   throw new Error('Cette maison n’est pas enregistrée dans la carte');
  const existing=draft.portals.find(p=>p.sourceAreaId===sourceAreaId&&
   p.trigger?.kind==='object-anchor'&&p.trigger.objectId===buildingId);
+ // Existing links remain authoritative. Do not silently relink a furnished room.
+ if(!existing){
+  if(targetAreaId){
+   const target=areaById(draft,targetAreaId);
+   if(target.kind!=='interior'||target.id===sourceAreaId)throw Error('Choisis une autre carte intérieure');
+   gridForArea(target);
+  }else if(!Number.isInteger(width)||!Number.isInteger(height)||width<8||height<8||
+    width>SCULPT_WORLD_LIMIT.width||height>SCULPT_WORLD_LIMIT.height){
+   throw Error('Dimensions : 8–80 × 8–64 cases');
+  }
+ }
  let linked=createBuildingInteriorLink(draft,{
-  sourceAreaId,buildingId,
-  // Whole-cell dimensions: the same native Sculpt terrain renderer and
-  // collision world own both the exterior and the new interior.
-  interiorSize:{width:18*28,height:14*21}
+  sourceAreaId,buildingId,targetAreaId:existing?null:targetAreaId,
+  interiorSize:{width:width*SCULPT_WORLD_TILE.width,height:height*SCULPT_WORLD_TILE.height}
  });
  let portal=(existing
   ?linked.portals.find(p=>p.id===existing.id)
@@ -220,3 +231,36 @@ export function linkSculptWorldBuildingInteriorV1(raw,{sourceAreaId,buildingId}=
  return Object.freeze({document:createWorldBuilderDraft(checked.document),
   portalId:portal.id,targetAreaId:target.id,created:!existing});
 }
+
+ // Grow a rectangular WorldArea without scaling authored coordinates or
+ // silently cropping a cell. Same WorldDocument, terrain and Portal owners.
+ export function growSculptWorldInteriorV1(raw,areaId,{width,height}={}){
+  const draft=createWorldBuilderDraft(raw),area=areaById(draft,areaId);
+  if(area.kind!=='interior')throw Error('Carte intérieure requise');
+  const grid=gridForArea(area);
+  if(!Number.isInteger(width)||!Number.isInteger(height)||width<grid.width||height<grid.height||
+     width>SCULPT_WORLD_LIMIT.width||height>SCULPT_WORLD_LIMIT.height)
+   throw Error('Agrandissement uniquement, jusqu’à 80 × 64 cases. Aucun contenu supprimé.');
+  if(width===grid.width&&height===grid.height)return draft;
+  if(area.boundary?.kind!=='rectangle')throw Error('Passe d’abord à une forme rectangulaire pour agrandir sans couper de sol.');
+  if(area.decorativeFringe)throw Error('Agrandissement bloqué : la carte possède une frange décorative.');
+  const old=area.sculptTerrain?importSculptTerrain(area.sculptTerrain):createSculptTerrain(grid);
+  const expand=(values,fill)=>Array.from({length:width*height},(_,i)=>{
+   const x=i%width,y=Math.floor(i/width);
+   return x<old.width&&y<old.height?values[y*old.width+x]:fill;
+  });
+  const remap=values=>(values??[]).map(i=>Math.floor(i/old.width)*width+i%old.width);
+  const terrain=createSculptTerrain({...old,width,height,
+   levels:expand(old.levels,2),waterLevels:expand(old.waterLevels,-1),roundness:expand(old.roundness,95),
+   navigationBlockedCells:remap(old.navigationBlockedCells),navigationAllowedCells:remap(old.navigationAllowedCells),
+   occlusionCells:remap(old.occlusionCells),
+   waterMaterialRuns:compactSculptWaterMaterialCells(expand(sculptWaterMaterialCells(old),DEFAULT_SCULPT_WATER_MATERIAL))
+  });
+  const next={...draft,areas:draft.areas.map(a=>a.id===areaId?{...a,
+   width:width*SCULPT_WORLD_TILE.width,height:height*SCULPT_WORLD_TILE.height,
+   sculptTerrain:JSON.parse(serializeSculptTerrain(terrain))
+  }:a)};
+  const checked=validateWorldBuilderDraft(next);
+  if(!checked.valid)throw Error('Agrandissement refusé : '+checked.errors.join(', '));
+  return createWorldBuilderDraft(checked.document);
+ }

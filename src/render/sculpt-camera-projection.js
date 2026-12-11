@@ -34,9 +34,14 @@ export function sculptCameraGameView(angle=SCULPT_GAME_CAMERA_ANGLE.default){
 }
 // Interior uses the SAME affine projector/inverse, without oblique horizontal
 // shear that made perpendicular walls lean unnaturally at the 35° limit.
-export function sculptCameraInteriorView(angle=SCULPT_GAME_CAMERA_ANGLE.default){
+export function sculptCameraInteriorView(angle=SCULPT_GAME_CAMERA_ANGLE.min){
   const view=sculptCameraGameView(angle);
   return Object.freeze({...view,shear:0,label:'Intérieur '+view.angle+'°'});
+}
+// Standing interior sprites retain their authored aspect ratio. Structural
+// ground objects still use the native affine terrain projection.
+export function sculptInteriorBillboardKindV1(kind){
+  return !['bridge','stairs','ramp'].includes(kind);
 }
 export function sculptCameraProject(view,x,y){
   return Object.freeze({x,y:view.pitch*y+view.shear*x});

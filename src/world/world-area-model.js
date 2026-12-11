@@ -7,7 +7,7 @@ import { normalizeWorldSurface } from './surface-model.js?rev=terrain-family-enc
 import {normalizeWorldEncounterStatProfileV1} from '../encounters/wild-stat-profile-contract-v1.js';
 import {normalizeAreaMusicV1} from '../audio/exploration-soundtrack-v1.js';
 import {normalizeAreaEncounterLocalRules} from '../encounters/area-encounter-local-rules.js';
-import {normalizeCombatArenaIdV1} from './world-combat-arena-v1.js';
+import {normalizeAreaCombatArenaSelectionV1} from './world-combat-arena-v1.js';
 import {
   normalizeWorldAreaBoundary
 } from './world-area-geometry.js?rev=interior-geometry-authoring-v1-r2';
@@ -96,7 +96,7 @@ export function normalizeWorldAreaEncounters(raw, kind) {
      encounters.minLevel<1||encounters.maxLevel<encounters.minLevel||
      encounters.maxLevel>9999))
     throw new RangeError('WorldArea encounter level range must be integers from 1 to 9999, min ≤ max');
-  const combatArenaId = normalizeCombatArenaIdV1(encounters.combatArenaId);
+  const arenaSelection=normalizeAreaCombatArenaSelectionV1(encounters);
   return Object.freeze({
     randomEnabled:
       typeof encounters.randomEnabled === 'boolean'
@@ -104,7 +104,7 @@ export function normalizeWorldAreaEncounters(raw, kind) {
         : kind !== 'interior',
     ...(hasMin?{minLevel:encounters.minLevel,maxLevel:encounters.maxLevel}:{}),
     ...(Object.hasOwn(encounters,'localRules')?{localRules:normalizeAreaEncounterLocalRules(encounters.localRules)}:{}),
-    ...(combatArenaId ? {combatArenaId} : {}),
+    ...arenaSelection,
     ...(Object.hasOwn(encounters,'wildStatProfile')
       ?{wildStatProfile:normalizeWorldEncounterStatProfileV1(encounters.wildStatProfile)}:{})
   });
