@@ -3995,14 +3995,15 @@ $('peer-greet')?.addEventListener('click',()=>{
 let championIdentityCache=null;
 function currentChampionIdentity(portal=null){
  const areaId=activeInteriorId??sculptWorldAreaId;
- const key=[sculptWorldDraft,captureActorProvider,areaId,portal];
- if(!championIdentityCache||key.some((value,i)=>value!==championIdentityCache.key[i])){
-  championIdentityCache={key,value:championArenaIdentityV1(sculptWorldDraft,{
+ const key=[sculptWorldDraft,captureActorProvider,areaId];
+ if(!championIdentityCache||key.some((value,i)=>value!==championIdentityCache.key[i]))
+  championIdentityCache={key,views:new Map()};
+ if(!championIdentityCache.views.has(portal))
+  championIdentityCache.views.set(portal,championArenaIdentityV1(sculptWorldDraft,{
    areaId,portal,resolveDefinition:id=>captureActorProvider?.resolveDefinition(id),
    resolveAsset:id=>captureActorProvider?.resolveAsset(id)
-  })};
- }
- return championIdentityCache.value;
+  }));
+ return championIdentityCache.views.get(portal);
 }
 function isCurrentChampion(actor){
  return !!actor&&currentChampionIdentity()?.guardianId===actor.id;
