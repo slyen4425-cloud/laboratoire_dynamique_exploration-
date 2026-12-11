@@ -42,5 +42,5 @@ test('buttons keep the existing real transition callbacks, not an extra portal h
  assert.match(main,/sculptInteriorTransition\(external,entries,current,navActor\)/);
  assert.match(main,/\$\('navigation-area-door'\)\.addEventListener\('click'/);
  assert.match(main,/isManualBuildingPortal\(sculptWorldDraft,portal\)/);
- assert.match(main,/button\.textContent=target\.kind==='interior'\?'🚪 Entrer':'🚪 Sortir'/);
+ assert.match(main,/button\.textContent=champion\?'⚔ Entrer dans l’arène':target\.kind==='interior'\?'🚪 Entrer':'🚪 Sortir'/);
 });
