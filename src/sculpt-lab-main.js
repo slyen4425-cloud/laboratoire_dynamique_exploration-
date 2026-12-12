@@ -44,7 +44,7 @@ import {SCULPT_NAVIGATION_PROBE_DEFAULTS,sculptNavigationSample,sculptNavigation
 import {sculptStairHeightAt,sculptStairCorridor} from './core/sculpt-stair-traversal.js?rev=natural-ramp-v77';
 import {sculptRampVisualMesh} from './render/sculpt-ramp-renderer.js?rev=terrain-native-v77-r2';
 import {normalizeWorldArea} from './world/world-area-model.js?rev=interior-r3c-wall-materials';
-import {INTERIOR_DOOR_ASSETS,INTERIOR_CONNECTOR_ASSETS} from './world/interior-material-catalog.js';
+import {INTERIOR_DOOR_ASSETS,INTERIOR_CONNECTOR_ASSETS,INTERIOR_WALL_MATERIALS} from './world/interior-material-catalog.js';
 import {worldAreaBoundaryPoints,pointInWorldAreaBoundary} from './world/world-area-geometry.js';
 import {sculptInteriorShapeId,sculptInteriorBoundary,resizeSculptInterior} from './world/sculpt-interior-layout.js?rev=interior-r3c-shapes';
 import {appendInteriorWall,removeInteriorWallNear,INTERIOR_WALL_LIMIT,snapInteriorWallPoint} from './world/interior-wall-model.js';
@@ -1397,7 +1397,7 @@ let exampleRoadEnabled=true;
 let waterMaterialRevision=0,groundMaterialRevision=0;
 let resolvedGroundMaterialId=null,groundLoadPending=null;
 // V76 R5: source material artwork from the existing Material Registry.
-const sphereWallImages={grass:null,earth:null,...Object.fromEntries(['stone','brick','dark-stone','wood','plaster'].map(id=>[id,interiorWallTile(id)]))};
+const sphereWallImages={grass:null,earth:null,...Object.fromEntries(INTERIOR_WALL_MATERIALS.map(({id})=>[id,interiorWallTile(id)]))};
 let sphereTexturesLoaded=0;
 // Ground theme choices are projected from the authoritative Material Registry.
 // Include valid solid-colour ground, which can be the saved base of a new Area.
