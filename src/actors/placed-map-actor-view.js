@@ -20,6 +20,8 @@ export function createPlacedMapActorView(
     return null;
   }
 
+  const mapVisual=(placement.visualView==='back'
+    ?definition.mapVisualByView?.back:null)??definition.mapVisual;
   return Object.freeze({
     id: placement.id,
     actorDefinitionId:
@@ -33,7 +35,6 @@ export function createPlacedMapActorView(
     ...(Number.isFinite(placement.directionX)&&Number.isFinite(placement.directionY)?{directionX:placement.directionX,directionY:placement.directionY}:{}),
     moving: placement.moving===true,
     visualScale: Number.isFinite(placement.visualScale)?placement.visualScale:1,
-    mapVisual: (placement.visualView==='back'
-      ?definition.mapVisualByView?.back:null)??definition.mapVisual
+    mapVisual: placement.visualShadow?Object.freeze({...mapVisual,shadow:placement.visualShadow}):mapVisual
   });
 }
