@@ -24,11 +24,14 @@ test('reject duplicate and noncanonical art paths',()=>{
  assert.throws(()=>projectNpcChampionArtsV1({...catalog,champions:[{element:'air',label:'Air',file:'../x.png'}]},p=>p));
  assert.throws(()=>projectNpcChampionArtsV1({...catalog,champions:[catalog.champions[0],catalog.champions[0]]},p=>p));
 });
-test('champion button uses existing independent portrait field, not map sprite or trainer role',()=>{
+test('champion uses the existing map visual and independent portrait without changing role',()=>{
  const html=readFileSync(new URL('../npc-editor.html',import.meta.url),'utf8');
  const editor=readFileSync(new URL('../src/actors/npc-editor-v1.js',import.meta.url),'utf8');
  assert.match(html,/data-npc-visual-tab="champion"/);
- assert.match(editor,/if\(source.kind==='champion'\)\{[\s\S]*?chosenLibraryPortrait=file;[\s\S]*?updatePortrait\(\);markDirty\(\);return;/);
+ assert.match(editor,/if\(source.kind==='champion'\)\{[^}]*chosenLibraryPortrait=file;[^}]*updatePortrait\(\);\s*\}/);
+ assert.match(editor,/chosenLibraryImage=file;chosenLibraryDirections=loadedDirections;/);
+ assert.doesNotMatch(editor,/if\(source.kind==='champion'\)\{[^}]*return;/);
+ assert.match(editor,/else \$\('npc-mode'\).value='image'/);
  assert.match(editor,/await uploaded\(chosenLibraryPortrait\)/);
  assert.match(editor,/chosenLibraryDirections=null;chosenLibraryPortrait=null;/);
 });
