@@ -6,7 +6,7 @@ import {addWorldArea,addSpawn,connectWorldAreas,updatePortal,
   from './world-builder-draft.js';
 import {validInteriorConnectorAsset,validInteriorDoorAsset}
   from '../world/interior-material-catalog.js';
-import {circleFitsWorldAreaBoundary}
+import {circleFitsWorldAreaBoundary,clampInteriorDoorPoint,INTERIOR_DOOR_CLEARANCE}
   from '../world/world-area-geometry.js';
 export const WORLD_INTERIOR_MAX_FLOORS=4;
 const areaOf=(world,id)=>world?.areas?.find(area=>area.id===id)??null;
@@ -121,9 +121,8 @@ export function changeWorldInteriorDoor(world,areaId,{x,y,assetId,scale,exitId}=
  if(!house||house.rootAreaId!==areaId)
    throw Error('Ouvre le rez-de-chaussée pour modifier la porte');
  const portal=house.exit,area=areaOf(world,areaId);
- const xSafe=Number.isFinite(x)?Math.max(26,Math.min(area.width-26,x)):portal.trigger.x;
- const ySafe=Number.isFinite(y)?Math.max(30,Math.min(area.height-17,y)):portal.trigger.y;
- if(!circleFitsWorldAreaBoundary(area,xSafe,ySafe,12))
+ const {x:xSafe,y:ySafe}=Number.isFinite(x)||Number.isFinite(y)?clampInteriorDoorPoint(area,{x:Number.isFinite(x)?x:portal.trigger.x,y:Number.isFinite(y)?y:portal.trigger.y}):portal.trigger;
+ if(!circleFitsWorldAreaBoundary(area,xSafe,ySafe,INTERIOR_DOOR_CLEARANCE))
    throw Error('Porte en dehors du sol de la pièce');
  if(assetId!==undefined&&!validInteriorDoorAsset(assetId))
    throw Error('Visuel de porte invalide');
