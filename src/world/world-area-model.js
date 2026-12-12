@@ -197,7 +197,9 @@ export function normalizeWorldArea(raw, index = 0) {
     actors: normalizeWorldActorPlacements(raw.actors),
     obstacles: Object.freeze(obstacles),
     walls:kind==='interior'?normalizeInteriorWalls(raw.walls??[]):Object.freeze([]),
-    ...(kind==='interior'?{wallMaterialId:interiorWallMaterialId(raw.wallMaterialId)}:{}),
+    ...(kind==='interior'?{wallMaterialId:interiorWallMaterialId(raw.wallMaterialId),
+      ...(Number.isInteger(raw.wallLevels)?{wallLevels:Math.min(14,Math.max(3,raw.wallLevels))}:{}),
+      ...(raw.wallDecorations?.length?{wallDecorations:normalizeWallDecorations(raw.wallDecorations)}:{})}:{}),
     spawns: Object.freeze(uniqueSpawns)
   });
 }
@@ -268,4 +270,16 @@ export function resolveWorldAreaSpawnPoint(area, spawnId) {
     x: spawn.x,
     y: spawn.y
   });
+}
+
+// Art on the perimeter is cosmetic. It cannot add an obstacle or a portal.
+function normalizeWallDecorations(items){
+  if(!Array.isArray(items)||items.length>64)throw Error('Maximum de 64 décorations murales');
+  return Object.freeze(items.map(({assetId,edge,position,elevation,size})=>{
+    if(typeof assetId!=='string'||!assetId.startsWith('object.')||assetId.length>200||
+      !Number.isInteger(edge)||edge<0||![position,elevation,size].every(Number.isFinite)||
+      position<0||position>1||elevation<0||elevation>1||size<12||size>144)
+      throw Error('Décoration murale invalide');
+    return Object.freeze({assetId,edge,position,elevation,size});
+  }));
 }

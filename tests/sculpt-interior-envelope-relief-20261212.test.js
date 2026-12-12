@@ -24,7 +24,7 @@ test('room envelope joins both north corners at six levels and detail pass uses 
  assert.equal(translations.length,0);
  paths.length=0;
  drawSculptInteriorWalls(ctx,terrain,{pass:'details',cameraPitch:1,doorway:{kind:'point',x:32,y:120}});
- assert.deepEqual(translations[0],[32,129]);
+ assert.deepEqual(translations[0],[32,120]);
  assert.ok(!paths.some(p=>p.some(([x,y])=>x===560&&y===-108)));
 });
 test('native circular columns and cavities retain authentic circular height profiles and room materials after reload',()=>{
@@ -53,4 +53,27 @@ test('rectangular envelope is painted before terrain and portal details after it
  assert.match(html,/id="sculpt-round-column"/);
  assert.match(html,/id="sculpt-round-cave"/);
  for(const {id} of INTERIOR_WALL_MATERIALS)assert.ok(html.includes('value="'+id+'"'));
+});
+
+import {applySculptStroke,reliefPersonalMaterials} from '../src/world/sculpt-height-model.js';
+import {normalizeWorldArea} from '../src/world/world-area-model.js';
+test('independent surface and flank IDs on adjoining native shapes, grid and world reload',()=>{
+ const topMaterial='user.material.surface.'+crypto.randomUUID(),wallMaterial='stone';
+ let terrain=createSculptTerrain({width:24,height:20});
+ for(const x of [100,212])terrain=appendSculptSphere(terrain,{x,y:120,radius:56,height:5,summitRatio:1,wallMaterial,topMaterial});
+ assert.equal(terrain.spheres.length,2);
+ assert.equal(sculptSphereDisplacementAt(terrain,155,120),5);
+ assert.equal(sculptSphereDisplacementAt(terrain,157,120),5);
+ terrain=applySculptStroke(terrain,{points:[{x:15.5,y:12.5}],radius:2,mode:'plateau',target:6,wallMaterial:topMaterial,topMaterial:'brick'});
+ const area=normalizeWorldArea({kind:'interior',width:672,height:420,wallLevels:9,
+   sculptTerrain:JSON.parse(serializeSculptTerrain(terrain)),wallDecorations:[{
+    assetId:'object.decor.genesis.shop_window.01',edge:0,position:.45,elevation:.52,size:48}]});
+ const saved=normalizeWorldArea(JSON.parse(JSON.stringify(area)));
+ assert.equal(saved.wallLevels,9);
+ assert.deepEqual(saved.wallDecorations,area.wallDecorations);
+ assert.deepEqual(saved.sculptTerrain.reliefMaterials[12*24+15],{wallMaterial:topMaterial,topMaterial:'brick'});
+ assert.deepEqual(reliefPersonalMaterials(saved.sculptTerrain),[topMaterial]);
+ assert.equal(saved.sculptTerrain.spheres[1].topMaterial,topMaterial);
+ assert.equal(saved.sculptTerrain.spheres[1].wallMaterial,'stone');
+ assert.throws(()=>importSculptTerrain({...terrain,reliefMaterials:{'25':{wallMaterial:'url(example)'}}}));
 });

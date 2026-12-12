@@ -1,6 +1,6 @@
 // Only the local hero's painter is clipped. No terrain raster, alpha mask,
 // collision or object draw order is added here.
-import {sculptSphereFrustumContours} from './sculpt-sphere-mesh.js';
+import {sculptSphereSilhouette,sculptSphereFrustumContours} from './sculpt-sphere-mesh.js';
 
 function southPart(points,cut){
   if(points.length<3)return [];
@@ -53,7 +53,7 @@ function paintedZonePolygons(terrain,tile,range){
   }
   return groups;
 }
-export function sculptHeroOcclusionPolygonsV1({terrain,tile,organic,actor,level,reach=160}){
+export function sculptHeroOcclusionPolygonsV1({terrain,tile,organic,actor,level,room=null,pitch=1,reach=160}){
   if(!actor||!Number.isFinite(level))return [];
   const {x,y}=actor,footY=y-level*tile.rise;
   const range={minX:x-reach,maxX:x+reach,minY:footY-reach,maxY:footY+reach};
@@ -78,7 +78,33 @@ export function sculptHeroOcclusionPolygonsV1({terrain,tile,organic,actor,level,
       groups.push([[[a[0],a[1]-top],[b[0],b[1]-top],[b[0],b[1]-bottom],[a[0],a[1]-bottom]]]);
     }
   }
+  if(room){
+    for(const wall of room.walls??[]){
+      const segment=wallSouth([wall.a.x,wall.a.y],[wall.b.x,wall.b.y],y);
+      if(!segment)continue;
+      const [[ax,ay],[bx,by]]=segment,top=wall.height/pitch;
+      const half=Math.abs(bx-ax)<wall.thickness?wall.thickness/2:0;
+      groups.push([[[ax-half,ay-top],[bx+half,by-top],[bx+half,by],[ax-half,ay]]]);
+    }
+    // A front row only clips a lower sprite where its real elevated cap
+    // or its south face covers it. Organic regions already supply their loops.
+    if(!organic)for(let row=Math.max(0,Math.floor(y/tile.height));row<terrain.height;row++){
+      const bottom=(row+1)*tile.height;
+      if(bottom-16*tile.rise>range.maxY+tile.height)break;
+      for(let col=Math.max(0,Math.floor(range.minX/tile.width));col<terrain.width&&col*tile.width<=range.maxX;col++){
+        const i=row*terrain.width+col,z=terrain.levels[i];
+        if(z<=level)continue;
+        const top=Math.max(y,row*tile.height)-z*tile.rise;
+        const end=bottom-Math.min(z,terrain.levels[i+terrain.width]??z)*tile.rise;
+        const left=col*tile.width,right=left+tile.width;
+        groups.push([[[left,top],[right,top],[right,end],[left,end]]]);
+      }
+    }
+  }
   for(const s of terrain.spheres??[]){
+    if(room&&s.kind==='hill'&&!s.summitRatio&&y<s.y&&level<s.baseLevel+s.height&&
+      Math.hypot(x-s.x,y-s.y)>=s.radius&&Math.abs(x-s.x)<reach+s.radius)
+      groups.push([sculptSphereSilhouette(terrain,s,tile).map(p=>[p.x,p.y])]);
     if(s.kind!=='hill'||!(s.summitRatio>0)||level>=s.baseLevel+s.height||
       y>=s.y||Math.abs(x-s.x)>s.radius+reach||
       Math.hypot(x-s.x,y-s.y)<s.radius-1e-6)continue;
@@ -93,12 +119,12 @@ export function sculptHeroOcclusionPolygonsV1({terrain,tile,organic,actor,level,
 // The caller saves/restores the actor draw context. Each inverse clip
 // subtracts one opaque native silhouette, so overlapping silhouettes never
 // XOR each other and terrain holes stay holes.
-export function clipSculptLocalHeroV1(ctx,{terrain,tile,organic,actor,level,view,visualHeight}){
+export function clipSculptLocalHeroV1(ctx,{terrain,tile,organic,actor,level,view,visualHeight,room=null,projected=false}){
   const reach=Math.max(100,2*(Number(visualHeight)||80)/Math.max(.25,view.pitch));
-  const groups=sculptHeroOcclusionPolygonsV1({terrain,tile,organic,actor,level,reach});
+  const groups=sculptHeroOcclusionPolygonsV1({terrain,tile,organic,actor,level,room,pitch:view.pitch,reach});
   if(!groups.length)return false;
   const matrix=ctx.getTransform();
-  ctx.transform(1,view.shear,0,view.pitch,0,0);
+  if(!projected)ctx.transform(1,view.shear,0,view.pitch,0,0);
   const pad=reach+tile.rise*16;
   for(const group of groups){
     ctx.beginPath();ctx.rect(-pad,-pad,terrain.width*tile.width+2*pad,terrain.height*tile.height+2*pad);

@@ -1161,7 +1161,14 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
    }
  }
 </script>
-</head>
+<style>
+#interior-area-bar .room-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:7px;min-width:0}
+.room-controls label,.room-controls small,.room-controls output{display:grid;gap:4px;grid-column:1/-1;min-width:0}
+.room-controls :is(select,input),#wall-levels{width:100%;min-width:0;box-sizing:border-box}
+.room-controls button{min-height:36px}
+#room-door-warning{color:#ffd3a3}
+#room-exits-wrap[hidden]{display:none}
+</style></head>
 <body>
 <div id="sculpt-play-boot-mask" role="status" aria-live="polite" aria-busy="true" hidden>
  <div class="play-loading-inner"><span class="play-loading-brand">GenSRPG</span>
@@ -1238,6 +1245,7 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
 <div id="sphere-profile-wrap" hidden aria-label="Profil et matière des reliefs sphériques">
   <label class="control" for="sphere-summit-ratio">Largeur du sommet <b id="sphere-summit-ratio-value">0 %</b>
     <input id="sphere-summit-ratio" type="range" min="0" max="100" step="5" value="0" aria-label="Rayon du sommet plat en pourcentage du rayon du relief"></label>
+  <label class="control">Sommet ou fond <select id="sphere-top-material"></select></label>
   <label class="control" for="sphere-wall-material">Flancs
     <select id="sphere-wall-material" aria-label="Texture des flancs"><option value="rock">🪨 Roche</option><option value="grass">🌿 Herbe</option><option value="earth">🟤 Terre</option><option value="stone">Pierre taillée</option><option value="brick">Brique rouge</option><option value="dark-stone">Pierre de donjon</option><option value="wood">Bois</option><option value="plaster">Enduit clair</option></select></label>
   <small>0 % : sphère arrondie · 50–95 % : pente conique · 100 % : colonne ronde à parois verticales. S’applique aux prochains reliefs.</small>
@@ -1259,8 +1267,10 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
  <details id="interior-controls-details" class="interior-controls-details">
   <summary>🧱 Aménager l’intérieur · murs, étages, porte et sol</summary>
   <div class="interior-controls-fields">
- <details class="interior-tool-group" name="interior-tool-group"><summary>🧱 Murs</summary>
+ <details class="interior-tool-group" name="interior-tool-group"><summary>🧱 Murs et matériaux</summary>
  <section class="interior-wall-tools" aria-label="Construction des murs">
+  <label>Hauteur · <output id="wall-level-value">6</output> niveaux
+   <input id="wall-levels" type="range" min="3" max="14" value="6"></label>
   <label>Texture des murs <select id="interior-wall-material">
     <option value="plaster">Enduit clair</option>
     <option value="stone">Pierre taillée</option>
@@ -1299,7 +1309,7 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
    <small>Les groupes de textures et familles sont configurés dans World Builder, Décors de combat.</small>
   </section>
  </details>
- <details class="interior-tool-group" name="interior-tool-group"><summary>🚪 Porte</summary>
+ <details class="interior-tool-group" name="interior-tool-group"><summary>🚪 Portes et sorties</summary>
  <section class="interior-door-tools" aria-label="Régler la porte du bâtiment">
   <label>Visuel de porte <select id="interior-door-asset">
     <option value="default">Porte en bois actuelle</option>
@@ -1327,7 +1337,9 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
     <option value="object.door.interior.porte_noble.face">Porte noble — face</option>
     <option value="object.door.interior.porte_noble.trois_quarts">Porte noble — 3/4</option>
   </select></label>
-  <button id="interior-door-move" type="button" aria-pressed="false">Déplacer la porte</button>
+  <label id="room-exits-wrap" hidden>Sortie à modifier <select id="room-exits"></select></label>
+  <output id="room-door-warning" role="alert"></output>
+  <button id="interior-door-move"  type="button" aria-pressed="false">Déplacer la porte</button>
   <label>Taille de porte <output id="interior-door-scale-value">58 %</output>
     <input type="range" id="interior-door-scale" min="35" max="125" step="5" value="60" aria-label="Taille de la porte"></label>
   <small>Déplacer : touche ou fais glisser sur le sol. La porte sert aussi de point de sortie et déplace l’arrivée à l’intérieur.</small>
@@ -1355,17 +1367,48 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
   <small>Chaque étage possède sa propre pièce ; dans le jeu, approche les escaliers et utilise Monter / Descendre.</small>
  </section>
  </details>
- <details class="interior-tool-group" name="interior-tool-group"><summary>🎨 Sol et caméra</summary><div class="interior-tool-fields">
+ <details class="interior-tool-group" name="interior-tool-group"><summary>🎨 Textures du sol et caméra</summary><div class="interior-tool-fields">
  <label>Sol intérieur <select id="interior-floor-base" aria-label="Sol de base de cette pièce">
   <option value="floor.wood.house">Parquet chêne</option>
   <option value="floor.wood.dark">Bois foncé</option>
   <option value="floor.tile.light">Carrelage clair</option>
   <option value="floor.tile.sandstone">Pierre sable</option>
   <option value="floor.concrete.gray">Béton gris</option>
+  <option value="ground.mountain_rock">Sol de grotte</option>
  </select></label>
  <label>Inclinaison caméra <output id="interior-camera-value">35°</output>
   <input type="range" id="interior-camera-angle" min="35" max="90" value="35" step="5"
     aria-label="Inclinaison de la caméra intérieure en degrés"></label>
+ </div></details>
+ <details class="interior-tool-group" name="interior-tool-group"><summary>Sculpture et formes</summary>
+ <div class="interior-tool-fields room-controls">
+ <label>Sommet ou fond <select id="room-top"></select></label>
+ <label>Parois <select id="room-flank"></select></label>
+ <small>Matériaux des prochains tracés, en grille ou ronds. Les textures personnelles nécessitent la bibliothèque locale.</small>
+ <button type="button" data-room-profile="100">Colonne ronde</button>
+ <button type="button" data-room-profile="70">Plateau rond</button>
+ <button type="button" data-room-profile="0">Dôme arrondi</button>
+ <button type="button" data-room-profile="100" data-cavity>Cavité ronde</button>
+ <button type="button" data-room-profile="0" data-cavity>Creux arrondi</button>
+ <button type="button" id="room-grid">Relief en grille</button>
+ <button type="button" id="room-natural">Relief organique</button>
+ <small>Réglez le rayon et la hauteur ou profondeur dans la barre de sculpture. La largeur du sommet règle la pente, jusqu’à 100 % pour une paroi verticale.</small>
+ </div></details>
+ <details class="interior-tool-group" name="interior-tool-group"><summary>Décorations murales</summary>
+ <div class="interior-tool-fields room-controls">
+ <label>Visuel <select id="room-art"></select></label>
+ <label>Mur <select id="room-edge"></select></label>
+ <label>Position <input type="range" id="room-pos" value="50"></label>
+ <label>Élévation <input type="range" id="room-lift" value="55"></label>
+ <label>Largeur <input type="range" id="room-size" min="12" max="144" value="62"></label>
+ <button type="button" id="room-add-art">Accrocher</button>
+ <button type="button" id="room-remove-art">Retirer la dernière</button>
+ </div></details>
+ <details class="interior-tool-group" name="interior-tool-group"><summary>Test de navigation</summary>
+ <div class="interior-tool-fields room-controls">
+ <button type="button" id="room-verify">Vérifier les sorties</button>
+ <output id="room-report" role="status"></output>
+ <button type="button" id="room-test">Tester la pièce</button>
  </div></details>
  <details class="interior-tool-group" name="interior-tool-group"><summary>📚 Modèles de pièces</summary><div class="interior-tool-fields">
  <label>Nom du modèle <input id="interior-template-name" type="text" maxlength="64" placeholder="Ex. Maison de village" aria-label="Nom du modèle de pièce"></label>

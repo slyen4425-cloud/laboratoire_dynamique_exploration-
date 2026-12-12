@@ -1,4 +1,4 @@
-import {changeWorldInteriorDoor} from '../src/builder/sculpt-world-interior-floors-v1.js';
+import {worldInteriorHouseDoors,changeWorldInteriorDoor} from '../src/builder/sculpt-world-interior-floors-v1.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBlankWorldBuilderDraft,addWorldObject,validateWorldBuilderDraft,serializeWorldBuilderDraft,importWorldBuilderDocument} from '../src/builder/world-builder-draft.js';
@@ -70,6 +70,20 @@ test('existing interior can be the destination of a second building without copy
  assert.equal(second.targetAreaId,first.targetAreaId);
  assert.equal(second.document.areas.length,first.document.areas.length);
  assert.equal(second.document.portals.length,4);
+ const doors=worldInteriorHouseDoors(second.document,second.targetAreaId);
+ assert.equal(doors.length,2);
+ const edited=changeWorldInteriorDoor(second.document,second.targetAreaId,{exitId:doors[1].exit.id,x:90,y:100});
+ const saved=importWorldBuilderDocument(serializeWorldBuilderDraft(edited));
+ const [a,b]=worldInteriorHouseDoors(saved,second.targetAreaId);
+ assert.deepEqual(a.exit.trigger,doors[0].exit.trigger);
+ assert.equal(b.entry.trigger.objectId,'second');
+ assert.deepEqual([b.exit.trigger.x,b.exit.trigger.y],[90,100]);
+ for(const pair of [a,b]){
+   const inside=applyPortalTransition(saved,{currentAreaId:sourceAreaId},pair.entry);
+   assert.equal(findTriggeredPortal(saved,inside.currentAreaId,inside).id,pair.exit.id);
+   const outside=applyPortalTransition(saved,inside,pair.exit);
+   assert.equal(findTriggeredPortal(saved,sourceAreaId,outside).id,pair.entry.id);
+ }
  assert.equal(validateWorldBuilderDraft(second.document).valid,true);
 });
 

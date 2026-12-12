@@ -330,6 +330,37 @@ try{
   throw Error('Champion still uses generic trainer dialogue '+JSON.stringify(challenge));
  console.log('GREEN Chromium: native arena entrance, actual guardian portrait, interior title, champion challenge',JSON.stringify({approach,interiorIdentity,challenge}));
 
+ // A real pointer event carries viewport x/y. Passing it to the transition
+ // as a checkpoint was silently corrupting the source position in Jouer.
+ const session=await run(`(async()=>{
+   const {openWorldDocumentReleaseAccessV1}=await import('./src/storage/world-document-release-access-v1.js');
+   const {createNewExplorationPlay}=await import('./src/play/exploration-play-session.js');
+   const access=await openWorldDocumentReleaseAccessV1(),draft=await access.readDraft();
+   const sessionId=crypto.randomUUID();
+   createNewExplorationPlay(localStorage,draft,{sessionId});
+   return sessionId;
+ })()`);
+ await call('Page.navigate',{url:'http://127.0.0.1:'+port+'/sculpt-lab.html?play=1&adventureSession='+session});
+ const atArea=id=>`window.__sculptPlayProbe?.()?.playing&&window.__sculptPlayProbe?.()?.areaId===${JSON.stringify(id)}&&!document.documentElement.classList.contains('sculpt-play-booting')&&document.querySelector('#play-area-loading')?.hidden`;
+ const clickDoor=async(from,to)=>{
+   await until(atArea(from),'play area ready '+from);
+   const point=await until(`(()=>{
+     const b=document.querySelector('#world-portal-traverse'),r=b.getBoundingClientRect();
+     if(!b.disabled&&r.width>0&&r.height>0)return {x:r.x+r.width/2,y:r.y+r.height/2};
+   })()`,'real play door button');
+   for(const type of ['mousePressed','mouseReleased'])await call('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1});
+   await until(atArea(to),'play transition '+from+' to '+to);
+ };
+ await clickDoor(exterior,ground);
+ const beforeReload=await run('performance.timeOrigin');
+ await call('Page.reload',{ignoreCache:true});
+ await until('performance.timeOrigin!=='+beforeReload+'&&'+atArea(ground),'resume inside the relocated door');
+ const resumed=await run('window.__sculptPlayProbe().actor');
+ if(resumed.x!==arenaFixture.arrival.x||resumed.y!==arenaFixture.arrival.y)throw Error('Incorrect saved door position '+JSON.stringify(resumed));
+ await clickDoor(ground,exterior);
+ await clickDoor(exterior,ground);
+ console.log('GREEN Chromium Jouer: pointer entry, exact resume after reload, return and re-entry',resumed);
+
 }finally{
  try{socket?.close();}catch{}
  if(chrome&&chrome.exitCode===null&&chrome.signalCode===null){

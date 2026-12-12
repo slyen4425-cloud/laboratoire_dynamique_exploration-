@@ -1,3 +1,4 @@
+import {reliefPersonalMaterials} from "../world/sculpt-height-model.js";
 // A read-only projection of the existing two IndexedDB libraries. No new
 // persistent store, placement model, material registry or animation clock.
 import {deriveSculptContactRecordV1,normalizeSculptContactRecordV1,needsSculptContactV1} from './sculpt-contact-import-v1.js';
@@ -99,6 +100,7 @@ export function assertSculptWorldGraphicsAvailableV1(world,graphics){
  };
  for(const area of world?.areas??[]){
   requireObjects(area.objects);requireSurface(area.surface);
+  for(const id of reliefPersonalMaterials(area.sculptTerrain))requireSurface({baseMaterialId:id});
   requireObjects(area.decorativeFringe?.objects);
   for(const chunk of area.decorativeFringe?.chunks??[])requireSurface(chunk.surface);
  }

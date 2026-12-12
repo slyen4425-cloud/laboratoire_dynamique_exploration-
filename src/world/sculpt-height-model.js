@@ -11,6 +11,16 @@ export const SCULPT_TERRAIN_RAMP_LIMIT=64;
 const sphericalKinds=new Set(['hill','basin']);
 export const SCULPT_SPHERE_WALL_MATERIALS=Object.freeze(['rock','grass','earth',...INTERIOR_WALL_MATERIALS.map(m=>m.id)]);
 const sphereWallMaterials=new Set(SCULPT_SPHERE_WALL_MATERIALS);
+export const isReliefMaterial=id=>sphereWallMaterials.has(id)||
+  (typeof id==='string'&&/^user\.material\.surface\.[a-zA-Z0-9._-]{1,140}$/.test(id));
+export function reliefPersonalMaterials(terrain){
+  const ids=new Set();
+  for(const item of [...(terrain?.spheres??[]),...Object.values(terrain?.reliefMaterials??{})])
+    for(const id of [item.topMaterial,item.wallMaterial])if(id?.startsWith('user.material.'))ids.add(id);
+  return [...ids];
+}
+const validFinish=f=>f&&(f.wallMaterial===undefined||isReliefMaterial(f.wallMaterial))&&
+  (f.topMaterial===undefined||isReliefMaterial(f.topMaterial));
 const validSphere=(f,w,h)=>f&&typeof f.id==='string'&&/^sculpt-sphere-[1-9][0-9]*$/.test(f.id)&&
   sphericalKinds.has(f.kind)&&[f.x,f.y,f.radius].every(Number.isFinite)&&
   f.radius>=14&&f.radius<=448&&f.x-f.radius>=0&&f.y-f.radius>=0&&
@@ -18,7 +28,7 @@ const validSphere=(f,w,h)=>f&&typeof f.id==='string'&&/^sculpt-sphere-[1-9][0-9]
   Number.isInteger(f.height)&&f.height>=1&&f.height<=16&&
   Number.isInteger(f.baseLevel)&&f.baseLevel>=0&&f.baseLevel<=16&&
   (f.summitRatio===undefined||(Number.isFinite(f.summitRatio)&&f.summitRatio>=0&&f.summitRatio<=1))&&
-  (f.wallMaterial===undefined||sphereWallMaterials.has(f.wallMaterial));
+  validFinish(f);
 export function sculptSphereDisplacementAt(terrain,x,y){
   if(!terrain||!Number.isFinite(x)||!Number.isFinite(y))return 0;
   let offset=0;
@@ -43,7 +53,7 @@ export function sculptSphereAt(terrain,x,y,padding=0){
   return (terrain.spheres??[]).find(f=>Math.hypot(x-f.x,y-f.y)<f.radius+Math.max(0,padding))??null;
 }
 export function appendSculptSphere(terrain,{kind='hill',x,y,radius=112,height=3,
-  summitRatio=0,wallMaterial='rock'}={}){
+  summitRatio=0,wallMaterial='rock',topMaterial}={}){
   if(!terrain||!sphericalKinds.has(kind)||!Number.isFinite(x)||!Number.isFinite(y)||
      !Number.isFinite(radius)||!Number.isInteger(height)||height<1||height>16||
      (terrain.spheres?.length??0)>=SCULPT_SPHERE_LIMIT)return terrain;
@@ -51,7 +61,7 @@ export function appendSculptSphere(terrain,{kind='hill',x,y,radius=112,height=3,
   const ids=new Set((terrain.spheres??[]).map(f=>f.id));
   let index=1;while(ids.has('sculpt-sphere-'+index))index++;
   const f=Object.freeze({id:'sculpt-sphere-'+index,kind,x,y,radius,height,baseLevel,
-    summitRatio,wallMaterial});
+    summitRatio,wallMaterial,...(topMaterial?{topMaterial}:{})});
   if(!validSphere(f,terrain.width,terrain.height))return terrain;
   // For V76, keep caps truly continuous: place only over a dry, flat patch
   // without overlapping another sphere or secretly modifying grid heights.
@@ -71,8 +81,15 @@ export function removeSculptSphereAt(terrain,x,y){
 
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const int=(v,f)=>Number.isInteger(v)?v:f;
-export function createSculptTerrain({width=36,height=24,levels=null,waterLevels=null,roundness=null,spheres=null,ramps=null,navigationBlockedCells=null,navigationAllowedCells=null,occlusionCells=null,waterMaterialRuns=null,waterAnimationFps=8,waterFoamPct=60}={}){
+export function createSculptTerrain({width=36,height=24,levels=null,reliefMaterials=null,waterLevels=null,roundness=null,spheres=null,ramps=null,navigationBlockedCells=null,navigationAllowedCells=null,occlusionCells=null,waterMaterialRuns=null,waterAnimationFps=8,waterFoamPct=60}={}){
   const w=clamp(int(width,36),8,80),h=clamp(int(height,24),8,64);
+  const finishes={};
+  for(const [key,f] of Object.entries(reliefMaterials??{})){
+    if(String(+key)!==key||!Number.isInteger(+key)||+key<0||+key>=w*h||!validFinish(f)||(!f.wallMaterial&&!f.topMaterial))
+      throw Error('Texture de relief ou cellule invalide');
+    finishes[key]=Object.freeze({...(f.topMaterial?{topMaterial:f.topMaterial}:{}),
+      ...(f.wallMaterial?{wallMaterial:f.wallMaterial}:{})});
+  }
   const data=Array.from({length:w*h},(_,i)=>clamp(int(levels?.[i],2),0,16));
   const water=Array.from({length:w*h},(_,i)=>clamp(int(waterLevels?.[i],-1),-1,10));
   const contours=Array.from({length:w*h},(_,i)=>clamp(int(roundness?.[i],95),0,150));
@@ -88,6 +105,7 @@ export function createSculptTerrain({width=36,height=24,levels=null,waterLevels=
     ?[...new Set(occlusionCells.filter(i=>Number.isInteger(i)&&i>=0&&i<w*h))].sort((a,b)=>a-b):[];
   const waterMaterials=normalizeSculptWaterMaterialRuns(waterMaterialRuns,w*h);
   return Object.freeze({schemaVersion:SCULPT_SCHEMA_VERSION,width:w,height:h,
+    ...(Object.keys(finishes).length?{reliefMaterials:Object.freeze(finishes)}:{}),
     ...(waterMaterials.length?{waterMaterialRuns:waterMaterials}:{}),
     ...(waterAnimationFps!==8?{waterAnimationFps:clamp(int(waterAnimationFps,8),1,16)}:{}),
     ...(waterFoamPct!==60?{waterFoamPct:clamp(int(waterFoamPct,60),0,100)}:{}),
@@ -344,7 +362,7 @@ export function applySculptOcclusionStroke(terrain,{points=[],radius=3,shape='ci
 }
 
 export function applySculptStroke(terrain,{
-  points=[],radius=3,strength=1,mode='raise',target=null,edgeSoftness=0,rockRoundness=null,
+  points=[],radius=3,strength=1,mode='raise',target=null,edgeSoftness=0,rockRoundness=null,topMaterial,wallMaterial,
   allowUnderwaterTerrainEdit=false,shape='circle'
 }={}){
   if(!terrain||!['raise','dig','flatten','smooth','plateau','cliff-round'].includes(mode)||
@@ -360,6 +378,9 @@ export function applySculptStroke(terrain,{
     Math.floor(clean[0].x),Math.floor(clean[0].y))),0,16);
   const next=[...terrain.levels];
   const profiles=[...terrain.roundness];
+  const finish=validFinish({topMaterial,wallMaterial})&&(topMaterial||wallMaterial)
+    ?Object.freeze({...(topMaterial?{topMaterial}:{}),...(wallMaterial?{wallMaterial}:{})}):null;
+  const finishes=finish?{...terrain.reliefMaterials}:null;
   const profile=rockRoundness===null?null:clamp(Math.round(Number(rockRoundness)||0),0,150);
   let modified=false;
   for(let i=0;i<limit;i++){
@@ -396,10 +417,14 @@ export function applySculptStroke(terrain,{
       value=old+clamp(Math.round(sum/count)-old,-step,step);
     }
     value=clamp(value,0,16);
+    if(finish&&(finishes[i]?.topMaterial!==topMaterial||finishes[i]?.wallMaterial!==wallMaterial)){
+      finishes[i]=finish;modified=true;
+    }
     if(value!==old){next[i]=value;modified=true;}
     if(profile!==null && profiles[i]!==profile){profiles[i]=profile;modified=true;}
   }
   return modified ? Object.freeze({...terrain,
+    ...(finishes&&Object.keys(finishes).length?{reliefMaterials:Object.freeze(finishes)}:{}),
     levels:mode==='cliff-round'?terrain.levels:Object.freeze(next),
     roundness:Object.freeze(profiles)}) : terrain;
 }
@@ -507,6 +532,7 @@ export function sculptDemo(){
 }
 export function serializeSculptTerrain(terrain){
   return JSON.stringify({schemaVersion:1,width:terrain.width,height:terrain.height,
+    ...(terrain.reliefMaterials?{reliefMaterials:terrain.reliefMaterials}:{}),
     levels:[...terrain.levels],waterLevels:[...terrain.waterLevels],roundness:[...terrain.roundness],
     ...(terrain.waterMaterialRuns?.length?{waterMaterialRuns:terrain.waterMaterialRuns}:{}),
     ...(terrain.waterAnimationFps!==undefined?{waterAnimationFps:terrain.waterAnimationFps}:{}),

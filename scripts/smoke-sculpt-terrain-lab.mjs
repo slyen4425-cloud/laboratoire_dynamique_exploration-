@@ -4351,7 +4351,7 @@ try{
   if(v79R2.original!=='floor.tile.light'||!v79R2.itemId||
      v79R2.appliedFloor!=='floor.tile.light'||v79R2.templates!==1||
      v79R2.exported!==1||v79R2.savedFloor!=='floor.tile.light'||
-     !v79R2.floating||v79R2.groupGate.count!==7||!v79R2.groupGate.initiallyClosed||
+     !v79R2.floating||v79R2.groupGate.count!==10||!v79R2.groupGate.initiallyClosed||
      !v79R2.groupGate.wallsVisible||!v79R2.groupGate.exclusive)
     throw Error('V79 R2 real Chromium native floors / reusable templates / floating bar failed: '+
       JSON.stringify(v79R2));
@@ -4445,7 +4445,7 @@ try{
     document.querySelector('#interior-door-move').click();
     const p=window.__sculptLabProbe(),r=document.querySelector('#sculpt-canvas').getBoundingClientRect();
     return {x:r.x+p.cameraPan.x+350*p.zoom,
-      y:r.y+p.cameraPan.y+200*p.zoom};
+      y:r.y+p.cameraPan.y+(200-2*18)*p.zoom}; // click on the visible level-two floor
   })()`);
   await r3Click(doorSetup);
   const doorCheck=await run(`(()=>{
