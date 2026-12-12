@@ -5341,6 +5341,8 @@ function syncObjectSelectedControls(){
     $('object-depth-value').textContent=depthControl.value;
     $('object-depth-reset').textContent='Rétablir Auto ('+defaultZ+')';
   }
+  const mountButton=$('object-mount-wall');
+  if(mountButton)mountButton.hidden=!wallMountCandidate(selected);
   syncObjectImmersionControlsV1(selected);
   objectInteractionControls?.sync(selected);
   objectOcclusionControls?.sync();
@@ -5421,6 +5423,49 @@ function syncObjectImmersionControlsV1(selected){
   $('object-immersion-'+key+'-value').textContent=input.value+' %';
  }
 }
+function wallMountCandidate(selected){
+  if(!selected||!currentInteriorArea()||selected.overrides?.interaction)return null;
+  const object=resolveWorldObjectPlacement(selected,activeSculptObjectCatalog());
+  if(!object?.visual?.assetId?.startsWith('object.')||
+     !(/decor|furniture|prop/.test(object.kind)||object.visual.assetId.startsWith('object.decor.')))return null;
+  return object;
+}
+function mountSelectedObjectOnWall(){
+  const selected=placedObjects.find(o=>o.id===objectSelectedId);
+  const object=wallMountCandidate(selected),area=currentInteriorArea();
+  if(!object||!area)return;
+  try{
+    const edges=interiorEnvelopeEdges(worldAreaBoundaryPoints(area));
+    const point=object.transform;
+    // Prefer the visible horizontal rear wall for standing window artwork.
+    const edge=edges.filter(e=>Math.abs(e.b.x-e.a.x)>1).sort((a,b)=>
+      Math.abs((a.a.y+a.b.y)/2-point.y)-Math.abs((b.a.y+b.b.y)/2-point.y))[0]??edges[0];
+    if(!edge)throw Error('Aucun mur visible');
+    const dx=edge.b.x-edge.a.x,dy=edge.b.y-edge.a.y,length=Math.hypot(dx,dy);
+    const size=Math.max(12,Math.min(144,length,(object.baseSize?.width??62)*point.scaleX));
+    const along=((point.x-edge.a.x)*dx+(point.y-edge.a.y)*dy)/length;
+    const position=length>size?Math.max(0,Math.min(1,(along-size/2)/(length-size))):.5;
+    const items=[...(area.wallDecorations??[]),{assetId:object.visual.assetId,edge:edge.index,
+      position,elevation:.55,size}];
+    const next=removeSculptPreviewObject(placedObjects,selected.id,activeSculptObjectCatalog());
+    if(!allowWorldLinkedObjects(next))return;
+    if(sculptWorldCurrentInterior())commitWorldInteriorAreaPatch({objects:next,wallDecorations:items});
+    else{
+      const entry=currentSculptInterior();
+      const updated=normalizeWorldArea({...area,wallDecorations:items});
+      sculptInteriors=Object.freeze(sculptInteriors.map(e=>e===entry?updateSculptInterior(e,{area:updated,objects:next}):e));
+    }
+    // A transfer must not let ground-only undo resurrect the same object.
+    placedObjects=next;objectHistory=[];objectRedo=[];objectSelectedId=null;
+    updateObjectCount();syncObjectSelectedControls();
+    setObjectEditing(false);setInteriorInspectorOpen(true);
+    syncRoomSettings();$('room-art').closest('details').open=true;
+    $('room-art-selected').value=String(items.length-1);
+    $('room-art-selected').dispatchEvent(new Event('change'));
+    status('Objet accroché au mur · ajuste sa hauteur de 0 à 100 %');
+  }catch(error){status(error.message);}
+}
+$('object-mount-wall')?.addEventListener('click',mountSelectedObjectOnWall);
 function editSelectedObject(patch){
   if(!$('object-palette').hidden&&objectSelectedId){
     const changed=updateSculptPreviewObject(placedObjects,objectSelectedId,patch,activeSculptObjectCatalog());
@@ -7228,6 +7273,8 @@ function syncRoomSettings(){
   }
   const artSelect=$('room-art-selected'),previous=artSelect.value;
   const decorations=area.wallDecorations??[];
+  for(const item of decorations)if(!Array.from($('room-art').options).some(o=>o.value===item.assetId))
+    $('room-art').add(new Option(item.assetId,item.assetId));
   artSelect.replaceChildren(new Option('Nouvelle décoration',''),...decorations.map((item,i)=>
     new Option((i+1)+' · '+(Array.from($('room-art').options).find(o=>o.value===item.assetId)?.textContent??item.assetId),String(i))));
   artSelect.value=previous!==''&&decorations[Number(previous)]?previous:'';
@@ -7250,9 +7297,10 @@ $('room-art-selected')?.addEventListener('change',()=>{
   $('room-edge').value=String(item.edge);
   $('room-pos').value=String(item.position*100);
   $('room-lift').value=String(item.elevation*100);
+  $('room-lift-value').textContent=$('room-lift').value+' %';
   $('room-size').value=String(item.size);
 });
-$('room-add-art')?.addEventListener('click',()=>{
+function applyRoomDecoration(){
   const area=currentInteriorArea();
   if(!area)return;
   try{
@@ -7264,6 +7312,11 @@ $('room-add-art')?.addEventListener('click',()=>{
     syncRoomSettings();$('room-art-selected').value=String(index);
     $('room-art-selected').dispatchEvent(new Event('change'));
   }catch(error){status(error.message);}
+}
+$('room-add-art')?.addEventListener('click',applyRoomDecoration);
+$('room-lift')?.addEventListener('input',()=>{$('room-lift-value').textContent=$('room-lift').value+' %';});
+for(const id of ['room-pos','room-lift','room-size','room-edge','room-art'])$(id)?.addEventListener('change',()=>{
+  if($('room-art-selected').value!=='')applyRoomDecoration();
 });
 $('room-remove-art')?.addEventListener('click',()=>{
   const key=$('room-art-selected').value;if(key==='')return;
@@ -8198,6 +8251,8 @@ window.__sculptLabProbe=(screenPoint=null)=>Object.freeze({
   interiorCount:sculptInteriors.length,
   interiorWallCount:currentInteriorArea()?.walls.length??0,
   interiorWallMode,interiorWallPending:!!interiorWallStart,
+  interiorDoorArtwork:currentInteriorArea()?doorFoot(currentSculptInterior()?.exitPortal.trigger??selectedRoomExit()?.trigger,true):null,
+  interiorWallDecorations:currentInteriorArea()?.wallDecorations??[],
   gameDoorVisible:!$('navigation-area-door').hidden,
   gameDoorInPlayfield:canvas.parentElement.contains($('navigation-area-door')),
   currentInteriorBuildingId:sculptInteriors.find(e=>e.area.id===activeInteriorId)?.buildingId??null,
