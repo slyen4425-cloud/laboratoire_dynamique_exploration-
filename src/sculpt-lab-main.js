@@ -10,8 +10,8 @@ import {projectDefeatedPlacedWildV1} from './actors/npc-wild-defeat-projection-v
 import {createMaterialRegistry} from './materials/material-registry.js';
 import {materialPackV1} from './materials/material-pack-v1.js';
 import {resolveMaterialAsset} from './assets/material-asset-adapter.js';
-import {sculptNavigationWaterSupports,SCULPT_TERRAIN_MAX_LEVEL,createSculptTerrain,sculptDemo,applySculptStroke,applySculptWaterStroke,setSculptWaterAnimation,sculptBrushFootprint,applySculptNavigationBlockStroke,applySculptOcclusionStroke,appendSculptNavigationAllowedCorridor,removeSculptNavigationAllowedCorridorAt,sculptWaterAt,serializeSculptTerrain,importSculptTerrain,sculptHeightAt,sculptFaces,appendSculptSphere,removeSculptSphereAt,sculptSphereAt,sculptSphereDisplacementAt,sculptTerrainRampProjections,appendSculptTerrainRamp,removeSculptTerrainRampAt} from './world/sculpt-height-model.js?rev=terrain-sixteen-author-maps-three-v1-repaired-20261115-living-water-author-atlas-v1-nav-brush-20261130-map-occlusion-20261204';
-import {clipSculptLocalHeroV1} from './render/sculpt-local-hero-occlusion-v1.js?rev=map-occlusion-20261204';
+import {reliefPersonalMaterials,sculptNavigationWaterSupports,SCULPT_TERRAIN_MAX_LEVEL,createSculptTerrain,sculptDemo,applySculptStroke,applySculptWaterStroke,setSculptWaterAnimation,sculptBrushFootprint,applySculptNavigationBlockStroke,applySculptOcclusionStroke,appendSculptNavigationAllowedCorridor,removeSculptNavigationAllowedCorridorAt,sculptWaterAt,serializeSculptTerrain,importSculptTerrain,sculptHeightAt,sculptFaces,appendSculptSphere,removeSculptSphereAt,sculptSphereAt,sculptSphereDisplacementAt,sculptTerrainRampProjections,appendSculptTerrainRamp,removeSculptTerrainRampAt} from './world/sculpt-height-model.js?rev=terrain-sixteen-author-maps-three-v1-repaired-20261115-living-water-author-atlas-v1-nav-brush-20261130-map-occlusion-20261204';
+import {clipSculptLocalHeroV1,interiorWallSlices} from './render/sculpt-local-hero-occlusion-v1.js?rev=room-partition-20261212';
 import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-foreground-water-c4-status-north-c5-depth-c6-plane-c7-multi-c8-core-boundary-c9-existing-maps-c10-organic-water-shore-20261130-editor-brush-perf-20261130-painted-snow-path-cache-base-ground-ux-hero-occlusion-20261202';
 import {RELIEF_PRESETS,normalizeReliefSettings,normalizeWorldOrganicReliefV1} from './world/world-organic-relief-v1.js?rev=per-area-v1';
 import {loadAnimatedSurfaceAtlas,SURFACE_RENDER_FPS} from './render/animated-surface-sprites-v1.js';
@@ -44,11 +44,11 @@ import {SCULPT_NAVIGATION_PROBE_DEFAULTS,sculptNavigationSample,sculptNavigation
 import {sculptStairHeightAt,sculptStairCorridor} from './core/sculpt-stair-traversal.js?rev=natural-ramp-v77';
 import {sculptRampVisualMesh} from './render/sculpt-ramp-renderer.js?rev=terrain-native-v77-r2';
 import {normalizeWorldArea} from './world/world-area-model.js?rev=interior-r3c-wall-materials';
-import {INTERIOR_DOOR_ASSETS,INTERIOR_CONNECTOR_ASSETS} from './world/interior-material-catalog.js';
-import {worldAreaBoundaryPoints,pointInWorldAreaBoundary} from './world/world-area-geometry.js';
+import {INTERIOR_DOOR_ASSETS,INTERIOR_CONNECTOR_ASSETS,INTERIOR_WALL_MATERIALS} from './world/interior-material-catalog.js';
+import {circleFitsWorldAreaBoundary,worldAreaBoundaryPoints,pointInWorldAreaBoundary} from './world/world-area-geometry.js';
 import {sculptInteriorShapeId,sculptInteriorBoundary,resizeSculptInterior} from './world/sculpt-interior-layout.js?rev=interior-r3c-shapes';
 import {appendInteriorWall,removeInteriorWallNear,INTERIOR_WALL_LIMIT,snapInteriorWallPoint} from './world/interior-wall-model.js';
-import {drawSculptInteriorWalls} from './render/sculpt-interior-walls.js?rev=interior-v79-r3e-no-stair-marker';
+import {clipRoomSurface,interiorEnvelopeEdges,drawSculptInteriorWalls,interiorWallTile} from './render/sculpt-interior-walls.js?rev=interior-envelope-depth-20261212';
 import {SCULPT_EXTERIOR_AREA_ID,SCULPT_INTERIOR_LIMIT,
  SCULPT_INTERIOR_TEMPLATE_LIMIT,SCULPT_INTERIOR_FLOOR_LIMIT,createSculptInteriorArea,createSculptUpperFloor,updateSculptInterior,updateSculptInteriorDoor,updateSculptFloorConnector,
  serializeSculptInteriors,importSculptInteriors,sculptInteriorTransition,sculptInteriorAvailablePortal,
@@ -167,7 +167,7 @@ import {createExplorationPeerVisualProjectionV1,EXPLORATION_PEER_SNAPSHOT_EVENT_
 import {listAvailableSculptMapPresets,builtinSculptMapPresets} from './builder/sculpt-builtin-map-presets.js?rev=author-maps-three-v1';
 import {renderSculptMapPresetChoicesV1} from './builder/sculpt-map-preset-choices-ui-v1.js?rev=library-ux-20261118';
 import {createWorldBuilderDraft,addTerrainFamilyDefinition,updateTerrainFamilyElementChance,connectWorldAreas,ensureWorldPortalIndependentArrivalV1,initializeWorldPresetEncounters,validateWorldBuilderDraft} from './builder/world-builder-draft.js?rev=preset-travel-encounters-v2';
-import {worldInteriorFloors,worldInteriorFloorPortals,worldInteriorHouseExit,
+import {worldInteriorHouseDoors,worldInteriorFloors,worldInteriorFloorPortals,worldInteriorHouseExit,
   addWorldInteriorFloor,changeWorldInteriorConnector,changeWorldInteriorDoor}
   from './builder/sculpt-world-interior-floors-v1.js?rev=restore-world-interior-tools-20261115';
 import {makePlayableZoneRoute,playableExteriorArea} from './builder/sculpt-playable-zone-route.js?rev=preset-travel-encounters-v2';
@@ -1170,7 +1170,7 @@ const organicReliefPercent=new Set(['amount','organic','ambient','contrast','rea
 let sculptOrganicRelief=null;
 function currentOrganicReliefPreview(){
   // Jouer uses the mounted immutable WorldArea's presentation settings too.
-  if(!sculptOrganicRelief?.enabled||activeInteriorId||sculptWorldCurrentInterior())return null;
+  if(!sculptOrganicRelief?.enabled)return null;
   return sculptOrganicRelief.settings;
 }
 function refreshOrganicReliefStatus(result){
@@ -1204,7 +1204,7 @@ function syncOrganicReliefControls(){
 function mountOrganicReliefControls(){
   if(!$('organic-relief-enabled'))return;
   const update=()=>{
-    if(sculptPlayActive||activeInteriorId||sculptWorldCurrentInterior()){syncOrganicReliefControls();return;}
+    if(sculptPlayActive){syncOrganicReliefControls();return;}
     sculptOrganicRelief=normalizeWorldOrganicReliefV1({version:1,enabled:$('organic-relief-enabled').checked,
       settings:Object.fromEntries(organicReliefKeys.map(k=>[k,Number($('organic-relief-'+k).value)/(organicReliefPercent.has(k)?100:1)]))});
     syncOrganicReliefControls();
@@ -1254,7 +1254,9 @@ function navigationBackground(){
 }
 function buildSculptGroundRaster(inputs){
   const {visualTerrain:terrain,visualSurface:surface,texture:currentTexture,materialId,organicReliefPreview,fringePresent,rockPalette,signature,scale}=inputs;
-  const paddingX=18,paddingY=SCULPT_TERRAIN_MAX_LEVEL*SCULPT_TILE.rise+18;
+  const maxLevel=Math.max(SCULPT_TERRAIN_MAX_LEVEL,...(terrain.spheres??[]).map(s=>s.baseLevel+s.height));
+  const paddingX=18,paddingY=SCULPT_TERRAIN_MAX_LEVEL*SCULPT_TILE.rise+18+
+    (maxLevel-SCULPT_TERRAIN_MAX_LEVEL)*SCULPT_TILE.rise;
   const raster=document.createElement('canvas');
   raster.width=Math.ceil((terrain.width*SCULPT_TILE.width+paddingX*2)*scale);
   raster.height=Math.ceil((terrain.height*SCULPT_TILE.height+paddingY+20)*scale);
@@ -1397,7 +1399,7 @@ let exampleRoadEnabled=true;
 let waterMaterialRevision=0,groundMaterialRevision=0;
 let resolvedGroundMaterialId=null,groundLoadPending=null;
 // V76 R5: source material artwork from the existing Material Registry.
-const sphereWallImages={grass:null,earth:null};
+const sphereWallImages={grass:null,earth:null,...Object.fromEntries(INTERIOR_WALL_MATERIALS.map(({id})=>[id,interiorWallTile(id)]))};
 let sphereTexturesLoaded=0;
 // Ground theme choices are projected from the authoritative Material Registry.
 // Include valid solid-colour ground, which can be the saved base of a new Area.
@@ -1444,6 +1446,16 @@ function refreshConfiguredTextureOptions(){
 }
 refreshConfiguredTextureOptions();
 function refreshPersonalTextureOptions(){
+  const personal=personalSurfaceChoices().filter(m=>m.assetKind==='surface');
+  for(const key of ['sphere-wall-material','sphere-top-material','room-top','room-flank']){
+    const el=$(key);if(!el)continue;
+    const value=el.value;
+    if(!el.options.length)el.append(...[...$('sphere-wall-material').options].filter(o=>!o.value.startsWith('user.')).map(o=>o.cloneNode(true)));
+    if(key.includes('top')&&el.options[0]?.value!=='')el.prepend(new Option('Sol de la pièce',''));
+    for(const o of [...el.options])if(o.value.startsWith('user.'))o.remove();
+    el.append(...personal.map(m=>new Option(m.label,m.id)));
+    el.value=[...el.options].some(o=>o.value===value)?value:el.options[0].value;
+  }
   const choices=localGraphicPlacementEnabled()?personalSurfaceChoices():[];
   themes.splice(0,themes.length,...sculptGroundMaterials,...personalSurfaceChoices().filter(m=>m.assetKind==='surface').map(m=>m.id));
   for(const [id,items] of [['material',choices.filter(m=>m.assetKind==='surface')],['surface-material',choices]]){
@@ -1455,7 +1467,7 @@ function refreshPersonalTextureOptions(){
   }
 }
 const interiorFloorMaterials=Object.freeze(SCULPT_SURFACE_MATERIALS.filter(meta=>
-  meta.id.startsWith('floor.')).map(meta=>meta.id));
+  meta.id.startsWith('floor.')||meta.id==='ground.mountain_rock').map(meta=>meta.id));
 const sculptWorldCurrentInterior=()=>sculptWorldDraft?.areas.find(a=>a.id===sculptWorldAreaId)?.kind==='interior';
 // The two mutually exclusive views project ONE canonical material catalog.
 const worldInteriorFloorBase=$('world-interior-floor-base');
@@ -1568,7 +1580,10 @@ function cameraView(){
 function cameraBounds(){
   const view=cameraView(),coreW=terrain.width*SCULPT_TILE.width,
     coreH=terrain.height*SCULPT_TILE.height;
-  const coreBounds=sculptCameraBounds(view,coreW,coreH,16*SCULPT_TILE.rise);
+  const room=currentInteriorArea();
+  const maxZ=room?Math.max(16,(room.wallLevels??6)/view.pitch+terrain.levels[0],
+    ...terrain.spheres.map(s=>s.baseLevel+s.height)):16;
+  const coreBounds=sculptCameraBounds(view,coreW,coreH,maxZ*SCULPT_TILE.rise);
   // The playable WorldArea is now the only visible and editable map.
   return navigationTesting&&navActor&&!activeInteriorId&&!sculptWorldCurrentInterior()
     ?sculptExteriorSouthEdgeAtActorV1({bounds:coreBounds,view,coreWidth:coreW,coreHeight:coreH,actorX:navActor.x})
@@ -1786,6 +1801,40 @@ function draw(){
   // Editor keeps the published V38 exact inverse pointer projection. In
   // Tester, project only the background texture, not standing actor sprites.
   if(!navigationTesting)ctx.transform(1,view.shear,0,view.pitch,0,0);
+  const roomArea=currentInteriorArea(),boundaryArea=roomArea;
+  const rearEnvelopeFirst=!!roomArea;
+  if(rearEnvelopeFirst){
+    if(boundaryArea?.boundary?.kind==='polygon'){
+      ctx.save();
+      if(navigationTesting)ctx.transform(1,view.shear,0,view.pitch,0,0);
+      const poly=worldAreaBoundaryPoints(boundaryArea);
+      ctx.save();ctx.fillStyle='#000000';ctx.beginPath();
+      ctx.rect(-2000,-2000,terrain.width*28+4000,terrain.height*21+4000);
+      for(let i=0;i<poly.length;i++){
+        const p=poly[i];if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);
+      }
+      ctx.closePath();ctx.fill('evenodd');ctx.restore();
+      ctx.restore();
+    }
+    // In Tester the ground is projected locally, editor already has the camera.
+    ctx.save();
+    if(navigationTesting)ctx.transform(1,view.shear,0,view.pitch,0,0);
+    const polygon=roomArea.boundary?.kind==='polygon'?worldAreaBoundaryPoints(roomArea):null;
+    const floorLevel=Math.min(...terrain.levels);
+    ctx.translate(0,-floorLevel*SCULPT_TILE.rise);
+    drawSculptInteriorWalls(ctx,terrain,{tileWidth:SCULPT_TILE.width,tileHeight:SCULPT_TILE.height,
+      rise:SCULPT_TILE.rise,cameraPitch:view.pitch,wallLevels:roomArea.wallLevels??6,
+      boundaryPoints:polygon,decorations:roomArea.wallDecorations,imageFor:objectImage,
+      wallMaterialId:roomArea.wallMaterialId??'plaster',pass:'envelope'});
+    ctx.restore();
+    if(polygon){
+      ctx.save();
+      const matrix=ctx.getTransform();
+      if(navigationTesting)ctx.transform(1,view.shear,0,view.pitch,0,0);
+      clipRoomSurface(ctx,roomArea,terrain,polygon,SCULPT_TILE);
+      ctx.setTransform(matrix);
+    }
+  }
   let result;
   if(navigationTesting||objectEditing||!drawing||navTerrainCache?.terrain===terrain){
     // Reuse the EXISTING terrain-only raster while editing object placements.
@@ -1808,6 +1857,7 @@ function draw(){
       ambientOcclusionPct:currentSculptLighting()?.ambientOcclusionPct??null,
       drawOuterSouthRim:false,organicReliefPreview:currentOrganicReliefPreview()});
   }
+  if(roomArea?.boundary?.kind==='polygon')ctx.restore();
   lastRenderStats=result;
   refreshOrganicReliefStatus(result);
   // North decoration belongs behind the playable scene. South trees have
@@ -1815,40 +1865,20 @@ function draw(){
   if(activeInteriorId||sculptWorldCurrentInterior()){
     // Draw rooms with the same single wall and doorway renderer.
     ctx.save();
-    // Canonical WorldArea boundary owns the visible interior cut-out AND the
-    // Collision World limit; do not make a second editor-only silhouette.
-    // Floor raster already drawn: mask every part outside boundary.
-    const boundaryArea=activeInteriorId
-      ?sculptInteriors.find(e=>e.area.id===activeInteriorId)?.area
-      :sculptWorldArea();
-    if(boundaryArea?.boundary?.kind==='polygon'){
-      // Isolate the boundary's projection. Previously, a conditional
-      // ctx.restore() popped the OUTER interior save instead; subsequent
-      // wall transform leaked into the hero and doubled camera pitch.
-      ctx.save();
-      if(navigationTesting)ctx.transform(1,view.shear,0,view.pitch,0,0);
-      const poly=worldAreaBoundaryPoints(boundaryArea);
-      ctx.save();ctx.fillStyle='#000000';ctx.beginPath();
-      ctx.rect(-2000,-2000,terrain.width*28+4000,terrain.height*21+4000);
-      for(let i=0;i<poly.length;i++){
-        const p=poly[i];if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);
-      }
-      ctx.closePath();ctx.fill('evenodd');ctx.restore();
-      // Always balance the local save: polygonal and rectangular interiors
-      // must reach drawNavigationActor with the same canvas transform.
-      ctx.restore();
-    }
     // In Tester the ground is projected inside the cached layer; use its
     // exact affine camera for walls as well, never an independent perspective.
     if(navigationTesting)ctx.transform(1,view.shear,0,view.pitch,0,0);
     const interior=sculptInteriors.find(e=>e.area.id===activeInteriorId);
-    const worldExit=sculptWorldCurrentInterior()?
-      (worldInteriorHouseExit(sculptWorldDraft,sculptWorldAreaId)?.rootAreaId===sculptWorldAreaId
-        ?worldInteriorHouseExit(sculptWorldDraft,sculptWorldAreaId).exit:
-        worldOutboundPortals().find(p=>p.visual?.marker==='exit'&&p.trigger?.kind==='point')):null;
+    const worldExit=selectedRoomExit()??worldOutboundPortals().find(p=>p.visual?.marker==='exit'&&p.trigger?.kind==='point');
+    for(const exit of interiorExits()){
+      if(exit.id===worldExit?.id)continue;
+      drawSculptInteriorWalls(ctx,terrain,{pass:'details',cameraPitch:view.pitch,
+        doorway:doorFoot(resolvePortalWaypoint(sculptWorldDraft,exit)),
+        doorScale:exit.visual?.scale,doorImage:interiorVisualImages.get(exit.visual?.assetId)});
+    }
     drawSculptInteriorWalls(ctx,terrain,{tileWidth:SCULPT_TILE.width,
       tileHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise,
-      doorway:interiorDoorPreview??sculptInteriors.find(e=>e.area.id===activeInteriorId&&e.floorIndex===0)?.exitPortal.trigger??(worldExit?{kind:'point',...resolvePortalWaypoint(sculptWorldDraft,worldExit)}:null),
+      doorway:doorFoot(interiorDoorPreview??sculptInteriors.find(e=>e.area.id===activeInteriorId&&e.floorIndex===0)?.exitPortal.trigger??(worldExit?{kind:'point',...resolvePortalWaypoint(sculptWorldDraft,worldExit)}:null)),
       stairPortals:interiorConnectorPortals()
         .map(p=>interiorConnectorPreview?.id===p.id?
           {...p,trigger:{...p.trigger,...interiorConnectorPreview}}:p),
@@ -1857,23 +1887,27 @@ function draw(){
       connectorImages:interiorVisualImages,
       wallMaterialId:(interior?.area??boundaryArea)?.wallMaterialId??'plaster',
       walls:(interior?.area??boundaryArea)?.walls??[],
+      partitionSlices:interiorWallSlices,
+      clipPartition:(actor,level,visualHeight)=>clipSculptLocalHeroV1(ctx,{
+        terrain,tile:SCULPT_TILE,view,room:{walls:[]},actor,level,visualHeight,
+        projected:true,organic:result?.heroOcclusion}),
       boundaryPoints:(interior?.area??boundaryArea)?.boundary?.kind==='polygon'?
         worldAreaBoundaryPoints(interior?.area??boundaryArea):null,
-      cameraPitch:view.pitch});
+      cameraPitch:view.pitch,pass:rearEnvelopeFirst?'details':'all'});
     if(interiorWallMode==='place'&&interiorWallStart){
-      const next=interiorWallPreview??interiorWallStart;
+      const first=doorFoot(interiorWallStart),next=doorFoot(interiorWallPreview??interiorWallStart);
       ctx.save();ctx.setLineDash([8,5]);ctx.lineWidth=6;
       ctx.strokeStyle='#80f5d7';ctx.beginPath();
-      ctx.moveTo(interiorWallStart.x,interiorWallStart.y);
+      ctx.moveTo(first.x,first.y);
       ctx.lineTo(next.x,next.y);ctx.stroke();
       ctx.setLineDash([]);ctx.fillStyle='#d1ffe8';
-      for(const p of [interiorWallStart,next]){
+      for(const p of [first,next]){
         ctx.beginPath();ctx.arc(p.x,p.y,5,0,Math.PI*2);ctx.fill();
       }
       ctx.restore();
     }
     if(interiorDoorMoving){
-      const p=interiorDoorPreview??interior?.exitPortal.trigger;
+      const p=doorFoot(interiorDoorPreview??interior?.exitPortal.trigger??selectedRoomExit()?.trigger);
       if(p?.kind==='point'){
         ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle='#ffe89e';ctx.lineWidth=2;
         ctx.beginPath();ctx.arc(p.x,p.y,24,0,Math.PI*2);ctx.stroke();ctx.restore();
@@ -2521,9 +2555,10 @@ function precisionApply(){
         x,y,radius:Number($('radius').value)*SCULPT_TILE.width,
         height:Math.max(1,Number($('target').value)),
         summitRatio:Number($('sphere-summit-ratio').value)/100,
-        wallMaterial:$('sphere-wall-material').value});
+        ...reliefFinish()});
   }else terrain=water?applySculptWaterStroke(previous,options):
-    applySculptStroke(previous,options);
+    applySculptStroke(previous,{...options,...gridFinish()});
+  loadReliefImages(terrain);
   commitUndo(previous);
   // R6: keep the mint dashed brush active after placement so the next
   // target can be adjusted immediately. It is ONLY a live editor overlay.
@@ -2784,7 +2819,7 @@ function begin(event){
     if(!point)return;
     event.preventDefault();canvas.setPointerCapture(event.pointerId);
     interiorDoorGesture={pointerId:event.pointerId,point};
-    interiorDoorPreview={...(currentSculptInterior()?.exitPortal??worldInteriorHouseExit(sculptWorldDraft,sculptWorldAreaId)?.exit).trigger,...point};
+    interiorDoorPreview={...(currentSculptInterior()?.exitPortal??selectedRoomExit()).trigger,...point};
     scheduleDraw();return;
   }
   if((activeInteriorId||sculptWorldCurrentInterior())&&interiorWallMode){
@@ -3027,7 +3062,7 @@ function stroke(event){
     if(interiorDoorGesture&&event.pointerId===interiorDoorGesture.pointerId){
       const point=interiorDoorPointFromEvent(event);
       if(point){interiorDoorGesture.point=point;
-        interiorDoorPreview={...(currentSculptInterior()?.exitPortal??worldInteriorHouseExit(sculptWorldDraft,sculptWorldAreaId)?.exit).trigger,...point};
+        interiorDoorPreview={...(currentSculptInterior()?.exitPortal??selectedRoomExit()).trigger,...point};
         scheduleDraw();}
     }
     return;
@@ -3144,7 +3179,8 @@ function stroke(event){
         x,y,radius:Number($('radius').value)*SCULPT_TILE.width,
         height:Math.max(1,Number($('target').value)),
         summitRatio:Number($('sphere-summit-ratio').value)/100,
-        wallMaterial:$('sphere-wall-material').value});
+        ...reliefFinish()});
+    loadReliefImages(terrain);
     if(terrain===before)status('V76 : choisissez une zone plane et sèche, avec assez de place pour tout le cercle.');
     scheduleDraw();return;
   }
@@ -3170,7 +3206,8 @@ function stroke(event){
     shape:$('brush-shape').value,strength:Number($('strength').value),mode:selectedMode,target,
     edgeSoftness:Number($('edge').value)/100,waterMaterialId:waterBrushMaterial()};
   terrain=waterMode ?applySculptWaterStroke(strokeUndo,options):
-    applySculptStroke(strokeUndo,options);
+    applySculptStroke(strokeUndo,{...options,...gridFinish()});
+  if(terrain.reliefMaterials)loadReliefImages(terrain);
   scheduleDraw();
 }
 function stop(event){
@@ -3379,7 +3416,7 @@ function stop(event){
     else if(gesture.dragged||gesture.previousStart){
       interiorWallStart=null;interiorWallPreview=null;
       try{commitInteriorWalls(appendInteriorWall(currentInteriorArea().walls,
-        {a:gesture.first,b:gesture.last}));}
+        {a:gesture.first,b:gesture.last,height:Math.min(180,(currentInteriorArea().wallLevels??6)*SCULPT_TILE.rise)}));}
       catch(error){status(error.message);}
     }else{interiorWallStart=gesture.origin;interiorWallPreview=gesture.origin;}
     updateInteriorWallControls();scheduleDraw();return;
@@ -3625,7 +3662,8 @@ function drawNavigationActor(){
   // Clip only this local hero, never terrain, objects, NPCs or peers.
   const relief=currentHeroReliefGeometry();
   ctx.save();
-  if(terrain.occlusionCells?.length||relief?.heroOcclusion||relief?.sphereCount>0)clipSculptLocalHeroV1(ctx,{
+  if(currentInteriorArea()||terrain.occlusionCells?.length||relief?.heroOcclusion||relief?.sphereCount>0)clipSculptLocalHeroV1(ctx,{
+    room:currentInteriorArea(),
     terrain,tile:SCULPT_TILE,organic:relief?.heroOcclusion,actor:navActor,
     level:navVisualLevel??navHeight(),view:cameraView(),
     visualHeight:navigationActorVisual.targetHeight*sculptAltitudeVisualState(navVisualLevel??navHeight()).heroScale
@@ -4802,10 +4840,17 @@ function drawObjectsAndActorsByDepth(maxY=Infinity,minY=-Infinity,skipBridgeId=n
  }
  drawPreviewObjects(maxY,from,skipBridgeId,skipStairId,foregroundMaskIds);
 }
+function clipInteriorSprite(point,view){
+  const room=currentInteriorArea();if(!room)return;
+  const level=sculptNavigationSample(terrain,point.x,point.y,{cellWidth:SCULPT_TILE.width,cellHeight:SCULPT_TILE.height})?.level??0;
+  clipSculptLocalHeroV1(ctx,{room,terrain,tile:SCULPT_TILE,view,actor:point,level,
+    projected:!navigationTesting,organic:lastRenderStats?.heroOcclusion,visualHeight:160});
+}
 function drawPlacedActors(source){
   if(!captureActorProvider||!captureActorRenderer||!source.length)return;
   const uprightEditor=!navigationTesting&&!!(activeInteriorId||sculptWorldCurrentInterior());
   const view=cameraView();
+  if(source.length>1&&currentInteriorArea()){for(const actor of source)drawPlacedActors([actor]);return;}
   const renderActors=source
     .map(p=>{
       const view=createPlacedMapActorView(p,captureActorProvider.resolveDefinition);
@@ -4825,6 +4870,7 @@ function drawPlacedActors(source){
     ctx.save();
     // Interior editor ground is projected, but the actor is a standing sprite.
     // Undo only the local interior pitch; the projected foot stays fixed.
+    clipInteriorSprite(source[0],view);
     if(uprightEditor)ctx.scale(1,1/view.pitch);
     captureActorRenderer.draw(ctx,{camera:{x:0,y:0},
       actors:renderActors,timeSeconds:navVisualTime});
@@ -5059,7 +5105,7 @@ function localPaintedOcclusionObjects(view,excluded=[]){
 function drawPreviewObjects(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipStairId=null,foregroundMaskIds=null){
   const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:navigationTesting});
   const projection=cameraView();
-  if(sculptDecorPortionsEnabled()){
+  if(!currentInteriorArea()&&sculptDecorPortionsEnabled()){
     const matrix=ctx.getTransform(),scale=sculptDecorRasterScale();
     // The Canvas implementation may round transform coefficients internally.
     // Use the same native DPR*zoom key for both depth passes and warmup;
@@ -5078,7 +5124,10 @@ function drawPreviewObjects(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipS
   for(let index=first;index<objects.length;index++){
     const object=objects[index];if(worldObjectDrawDepthV1(object)>maxY)break;
     if(object.id===skipBridgeId||object.id===skipStairId)continue;
+    const clip=!!currentInteriorArea()&&sculptInteriorBillboardKindV1(object.kind);
+    if(clip){ctx.save();clipInteriorSprite(object.transform,projection);}
     drawPreviewObject(object,{projection,foregroundRailOnly:foregroundMaskIds?.has(object.id)===true});
+    if(clip)ctx.restore();
   }
 }
 function refreshObjectOptions(){
@@ -5428,7 +5477,25 @@ function sculptGroundPaintIds(targetSurface){
   if(edge[targetSurface.baseTerrainFamilyId])ids.add(edge[targetSurface.baseTerrainFamilyId]);
   return [...ids];
 }
+function loadReliefImages(next){
+  for(const id of reliefPersonalMaterials(next)){
+    if(sphereWallImages[id]||!activeSculptMaterialRegistry().resolve(id))continue;
+    imageFor(id).then(texture=>{
+      if(!texture||sphereWallImages[id]===texture)return;
+      sphereWallImages[id]=texture;sphereTexturesLoaded++;navTerrainCache=null;scheduleDraw();
+    });
+  }
+}
+function reliefFinish(){
+  const topMaterial=$('sphere-top-material')?.value||undefined;
+  const wallMaterial=$('sphere-wall-material').value;
+  return {topMaterial,wallMaterial};
+}
+function gridFinish(){
+  return currentInteriorArea()&&$('room-flank')?reliefFinish():{};
+}
 function loadSurfacePaintAssets(targetSurface=surface){
+  loadReliefImages(terrain);
   const usedBorders=new Set(targetSurface.routes.flatMap(r=>r.border?.enabled?[r.border.left?.assetId,r.border.right?.assetId]:[]));
   const borderPending=[];
   for(const asset of ROAD_BORDER_ASSETS){
@@ -6772,6 +6839,7 @@ function refreshLocalSculptGraphics(){
     }
     const usedSurfaces=[surface,...surfaceHistory,...surfaceRedo,outsideAreaSnapshot?.surface,...sculptInteriors.map(i=>i.surface)].filter(Boolean);
     const materialIds=usedSurfaces.flatMap(s=>[s.baseMaterialId,...s.routes.map(r=>r.materialId),...s.zones.map(z=>z.materialId)]);
+    materialIds.push(...[terrain,...sculptInteriors.map(i=>i.terrain)].flatMap(reliefPersonalMaterials));
     if(materialIds.some(id=>id?.startsWith('user.material.')&&!next.materialRegistry.resolve(id))){next.dispose();throw Error('Texture personnelle utilisée manquante ; carte conservée.');}
     sculptGraphics=next;
     availableObjects.splice(0,availableObjects.length,...listSculptPlaceableDefinitions(activeSculptObjectCatalog()).filter(o=>
@@ -6780,6 +6848,7 @@ function refreshLocalSculptGraphics(){
     sculptPlayObjectDrawCache.invalidate();sculptNeighborGround.clear();navBridgePlacements=null;navStairProjection=null;
     for(const id of images.keys())if(id.startsWith('user.texture.'))images.delete(id);
     for(const id of surfacePaintImages.keys())if(id.startsWith('user.material.'))surfacePaintImages.delete(id);
+    for(const id of Object.keys(sphereWallImages))if(id.startsWith('user.'))delete sphereWallImages[id];
     previous?.dispose();refreshObjectOptions();objectLibraryPicker?.render();refreshPersonalTextureOptions();
     await Promise.all([loadSurfacePaintAssets(),setTheme()]);navTerrainCache=null;scheduleDraw();
   };
@@ -6866,6 +6935,16 @@ canvas.addEventListener('wheel',event=>{
   $('zoom').value=String(Math.round(zoom*100));scheduleDraw();
 },{passive:false});
 document.querySelectorAll('[data-mode]').forEach(button=>button.addEventListener('click',()=>selectMode(button.dataset.mode)));
+// Convenient presets of the existing continuous native sphere tool.
+// They do not create an alternate brush, schema, or collision model.
+for(const [id,mode] of [['sculpt-round-column','sphere-hill'],['sculpt-round-cave','sphere-basin']]){
+  $(id)?.addEventListener('click',()=>{
+    selectMode(mode);
+    $('sphere-summit-ratio').value='100';
+    $('sphere-summit-ratio').dispatchEvent(new Event('input',{bubbles:true}));
+    status(mode==='sphere-hill'?'Colonne ronde : choisis hauteur, rayon et texture des flancs.':'Cavité ronde : choisis profondeur, rayon et texture des flancs.');
+  });
+}
 $('quick-tool').addEventListener('change',()=>selectMode($('quick-tool').value));
 $('ramp-cancel').addEventListener('click',()=>{
   rampStart=null;rampEnd=null;rampGesture=null;
@@ -7094,7 +7173,7 @@ $('level-up')?.addEventListener('click',()=>changeTarget(Number($('target').valu
 // Point projection/inverse is already owned by Camera: snap only the
 // authoring input. The snapped endpoints are stored by the ONE WorldArea model.
 function interiorWallPointFromEvent(event,from=null){
-  const raw=screenToWorldPoint(event);
+  const raw=interiorSurfacePoint(event);
   if(!Number.isFinite(raw.x)||!Number.isFinite(raw.y))return null;
   return snapInteriorWallPoint(raw,currentInteriorArea()?.walls??[],{
     grid:14,snapRadius:Math.min(22,14/zoom),from,
@@ -7103,16 +7182,154 @@ function interiorWallPointFromEvent(event,from=null){
     height:terrain.height*SCULPT_TILE.height
   });
 }
+function interiorSurfacePoint(event){
+  const raw={...screenToWorldPoint(event)};
+  // Invert the projected supporting tile at the actual pointer, retaining
+  // sub-cell coordinates. The door sprite and hero stand on this same plane.
+  const col=Math.floor(raw.x/SCULPT_TILE.width);
+  for(let row=terrain.height-1;row>=0;row--){
+    const y=raw.y+sculptHeightAt(terrain,col,row)*SCULPT_TILE.rise;
+    if(Math.floor(y/SCULPT_TILE.height)===row){raw.y=y;break;}
+  }
+  return raw;
+}
 function interiorDoorPointFromEvent(event){
-  const raw=screenToWorldPoint(event);
+  const raw=interiorSurfacePoint(event);
   if(!Number.isFinite(raw.x)||!Number.isFinite(raw.y))return null;
   return {x:Math.max(26,Math.min(terrain.width*SCULPT_TILE.width-26,raw.x)),
     y:Math.max(30,Math.min(terrain.height*SCULPT_TILE.height-17,raw.y))};
 }
+function changeRoomFinish(patch){
+  if(sculptWorldCurrentInterior())commitWorldInteriorAreaPatch(patch);
+  else{
+    const entry=currentSculptInterior();if(!entry)return;
+    const area=normalizeWorldArea({...entry.area,...patch});
+    sculptInteriors=Object.freeze(sculptInteriors.map(e=>e===entry?updateSculptInterior(e,{area}):e));
+  }
+  scheduleDraw();
+}
+function syncRoomSettings(){
+  const area=currentInteriorArea();
+  if(!area||!$('wall-levels'))return;
+  $('room-top').value=$('sphere-top-material').value;
+  $('room-flank').value=$('sphere-wall-material').value;
+  $('wall-levels').value=$('wall-level-value').textContent=String(area.wallLevels??6);
+  const edges=interiorEnvelopeEdges(worldAreaBoundaryPoints(area));
+  const select=$('room-edge'),last=select.value;
+  select.replaceChildren(...edges.map(({index,a,b},i)=>new Option(
+    'Mur '+(i+1)+' · '+(a.x===b.x?(a.y<b.y?'droite':'gauche'):'arrière'),index)));
+  if(edges.some(e=>String(e.index)===last))select.value=last;
+  if(!$('room-art').options.length){
+    const art=availableObjects.filter(o=>o.visual?.assetId?.startsWith('object.')&&
+      !['building','bridge','stairs'].includes(o.kind)).sort((a,b)=>a.label.localeCompare(b.label,'fr'));
+    $('room-art').replaceChildren(...art.map(o=>new Option(o.label,o.visual.assetId)));
+  }
+  $('room-remove-art').disabled=!area.wallDecorations?.length;
+}
+$('wall-levels')?.addEventListener('input',event=>{
+  const wallLevels=Number(event.target.value);
+  changeRoomFinish({wallLevels});
+  $('wall-level-value').textContent=String(wallLevels);
+  fit();
+});
+$('room-add-art')?.addEventListener('click',()=>{
+  const area=currentInteriorArea();
+  if(!area)return;
+  try{
+    changeRoomFinish({wallDecorations:[...(area.wallDecorations??[]),{
+      assetId:$('room-art').value,edge:Number($('room-edge').value),position:Number($('room-pos').value)/100,
+      elevation:Number($('room-lift').value)/100,size:Number($('room-size').value)}]});
+    syncRoomSettings();
+  }catch(error){status(error.message);}
+});
+$('room-remove-art')?.addEventListener('click',()=>{
+  changeRoomFinish({wallDecorations:currentInteriorArea().wallDecorations.slice(0,-1)});syncRoomSettings();
+});
+for(const [a,b] of [['room-flank','sphere-wall-material'],['room-top','sphere-top-material']]){
+  for(const [from,to] of [[a,b],[b,a]])$(from)?.addEventListener('change',()=>{
+    if(!$(to))return;
+    $(to).value=$(from).value;
+    loadReliefImages({spheres:[reliefFinish()]});scheduleDraw();
+  });
+}
+for(const button of document.querySelectorAll('[data-room-profile]')){
+  button.addEventListener('click',()=>{
+    setInteriorInspectorOpen(false);
+    selectMode(button.hasAttribute('data-cavity')?'sphere-basin':'sphere-hill');
+    $('sphere-summit-ratio').value=button.dataset.roomProfile;
+    $('sphere-summit-ratio').dispatchEvent(new Event('input'));
+  });
+}
+for(const key of ['room-grid','room-natural'])$(key)?.addEventListener('click',()=>{
+  sculptOrganicRelief=normalizeWorldOrganicReliefV1({version:1,enabled:key==='room-natural',
+    settings:sculptOrganicRelief?.settings??RELIEF_PRESETS.natural});
+  if(activeInteriorId)changeRoomFinish({organicRelief:sculptOrganicRelief});
+  syncOrganicReliefControls();setInteriorInspectorOpen(false);selectMode('plateau');
+});
+function doorFoot(point){
+  if(!point)return null;
+  const level=sculptNavigationSample(terrain,point.x,point.y,{cellWidth:SCULPT_TILE.width,cellHeight:SCULPT_TILE.height})?.level??0;
+  return {kind:'point',x:point.x,y:point.y-level*SCULPT_TILE.rise};
+}
+function interiorExits(){
+  if(!sculptWorldCurrentInterior())return [];
+  return worldInteriorHouseDoors(sculptWorldDraft,sculptWorldAreaId)
+    .filter(d=>d.rootAreaId===sculptWorldAreaId).map(d=>d.exit);
+}
+function selectedRoomExit(){
+  const exits=interiorExits();
+  return exits.find(p=>p.id===$('room-exits')?.value)??exits[0];
+}
+function accessibleDoor(point,portal=selectedRoomExit()){
+  const at=validSculptWorldAuthoringPoint(point);
+  if(!circleFitsWorldAreaBoundary(currentInteriorArea(),at.x,at.y,12))
+    throw Error('trop près de la limite de la pièce');
+  const level=sculptNavigationSample(terrain,at.x,at.y,{cellWidth:28,cellHeight:21});
+  if(!level||level.waterDepth>0||sculptSphereAt(terrain,at.x,at.y,5))
+    throw Error('eau ou relief circulaire au seuil');
+  // Check for a way out of the trigger, including a bend around a nearby
+  // corner. Collision World alone decides whether each short step succeeds.
+  const world=navigationWorld(),context=navigationContext();
+  const radius=portal?.trigger?.radius??currentSculptInterior()?.exitPortal?.trigger?.radius??28;
+  const queue=[at],seen=new Set([at.x+','+at.y]);
+  for(const from of queue){
+    const actor={...from,radius:5,locomotion:{modes:['ground']}};
+    for(const [dx,dy] of [[4,0],[0,4],[-4,0],[0,-4]]){
+      const x=from.x+dx,y=from.y+dy,key=x+','+y;
+      if(seen.has(key)||isBlocked(world,actor,x,y,undefined,context))continue;
+      if(Math.hypot(x-at.x,y-at.y)>radius)return at;
+      seen.add(key);queue.push({x,y});
+    }
+  }
+  throw Error('aucun passage libre autour du seuil');
+}
+function verifyRoomExits(){
+  const exits=activeInteriorId?[currentSculptInterior().exitPortal]:interiorExits();
+  return exits.map((p,i)=>{
+    const point=activeInteriorId?p.trigger:resolvePortalWaypoint(sculptWorldDraft,p);
+    try{accessibleDoor(point,p);return 'Sortie '+(i+1)+' · seuil libre';}
+    catch(error){return 'Sortie '+(i+1)+' inaccessible · '+error.message;}
+  }).join(' / ')||'Aucune sortie de bâtiment à cet étage.';
+}
+$('room-exits')?.addEventListener('change',()=>{updateInteriorDoorControls();scheduleDraw();});
+$('room-verify')?.addEventListener('click',()=>{$('room-report').textContent=verifyRoomExits();});
+$('room-test')?.addEventListener('click',()=>{
+  setInteriorInspectorOpen(false);
+  if(!navigationTesting)$('navigation-toggle').click();
+});
+
 function updateInteriorDoorControls(){
   const entry=currentSculptInterior();
-  const house=sculptWorldCurrentInterior()?worldInteriorHouseExit(sculptWorldDraft,sculptWorldAreaId):null;
-  const worldDoor=house?.rootAreaId===sculptWorldAreaId?house.exit:null;
+  const worldDoor=selectedRoomExit(),selector=$('room-exits');
+  if(selector){
+    const exits=interiorExits();
+    $('room-exits-wrap').hidden=exits.length<2;
+    selector.replaceChildren(...exits.map((p,i)=>{
+      const point=resolvePortalWaypoint(sculptWorldDraft,p);
+      return new Option('Sortie '+(i+1)+' · '+Math.round(point.x)+', '+Math.round(point.y),p.id);
+    }));
+    if(worldDoor)selector.value=worldDoor.id;
+  }
   const portal=entry?.exitPortal??worldDoor;
   const allowed=!!portal&&(entry?entry.floorIndex===0:true);
   $('interior-door-move').disabled=!allowed;
@@ -7145,12 +7362,21 @@ function setInteriorDoorMoving(on){
   updateInteriorDoorControls();scheduleDraw();
 }
 function commitInteriorDoor(point,{scale=null,assetId=null}={}){
+  if($('room-door-warning'))$('room-door-warning').textContent='';
+  if(Number.isFinite(point.x)){
+    try{point=accessibleDoor(point);}
+    catch(error){
+      const warning='Sortie inaccessible · '+error.message+'. Porte inchangée.';
+      if($('room-door-warning'))$('room-door-warning').textContent=warning;
+      status(warning);scheduleDraw();return;
+    }
+  }
   if(sculptWorldCurrentInterior()){
     try{
       sculptWorldDraft=changeWorldInteriorDoor(sculptWorldDraft,sculptWorldAreaId,{
-        ...point,...(scale!==null?{scale}:{}),
+        ...point,exitId:selectedRoomExit()?.id,...(scale!==null?{scale}:{}),
         ...(assetId!==null?{assetId}:{})});
-      updateInteriorDoorControls();scheduleDraw();
+      updateInteriorDoorControls();refreshSculptWorldPanel();scheduleDraw();
       status('Porte intérieure modifiée : sortie officielle conservée dans le monde.');
     }catch(error){status('Porte inchangée : '+error.message);}
     return;
@@ -7404,7 +7630,7 @@ function mountSculptArea(snapshot,{preserveSharedLighting=false}={}){
       sculptStandaloneLighting=normalizeWorldLightingV1(snapshot.lighting);
   }
   sculptLightingPreview=undefined;syncSculptLightingControls();
-  sculptOrganicRelief=normalizeWorldOrganicReliefV1(snapshot.organicRelief);syncOrganicReliefControls();
+  sculptOrganicRelief=normalizeWorldOrganicReliefV1(snapshot.organicRelief??snapshot.area?.organicRelief);syncOrganicReliefControls();
   decorativeFringe=snapshot.decorativeFringe??null;
   fringeEditing=false;fringeGesture=null;fringeHistory=[];fringeRedo=[];
   fringeRasterCache.clear();
@@ -7451,6 +7677,7 @@ function updateSculptAreaControls(){
   const worldInterior=!entry&&sculptWorldCurrentInterior();
   const inInterior=!!entry||worldInterior;
   refreshPersonalTextureOptions();
+  if(inInterior)syncRoomSettings();
   $('interior-area-bar').hidden=!inInterior;
   if(interiorToolsToggle)interiorToolsToggle.hidden=!inInterior;
   if(!inInterior)setInteriorInspectorOpen(false);
@@ -7555,7 +7782,7 @@ function changeSculptArea(nextAreaId,{spawn=null}={}){
   if(activeInteriorId){
     const snapshot=captureSculptArea();
     sculptInteriors=Object.freeze(sculptInteriors.map(e=>e.area.id===activeInteriorId?
-      updateSculptInterior(e,snapshot):e));
+      updateSculptInterior(e,{...snapshot,area:normalizeWorldArea({...e.area,organicRelief:snapshot.organicRelief})}):e));
   }else{
     outsideAreaSnapshot=captureSculptArea();
   }
@@ -8212,9 +8439,10 @@ function commitSculptWorldPortal(point){
     throw Error('Ce passage est ancré à une porte : modifie son bâtiment propriétaire');
   const existingPoint=resolvePortalWaypoint(sculptWorldDraft,portal);
   if(existingPoint&&point.x===existingPoint.x&&point.y===existingPoint.y)return;
-  const position=validSculptWorldAuthoringPoint(point);
+  const position=interiorExits().some(p=>p.id===portal.id)?accessibleDoor(point,portal):validSculptWorldAuthoringPoint(point);
   sculptWorldDraft=placeSculptWorldPortal(sculptWorldDraft,portal.id,position);
   refreshSculptWorldPanel();
+  if(sculptWorldCurrentInterior())updateInteriorDoorControls();
   sculptWorldStatus('Sortie enregistrée à X '+position.x+', Y '+position.y+
     (buildingDoorCounterpart(sculptWorldDraft,portal)?' · même point pour le retour.':' · destination et arrivée inchangées.'));
 }
@@ -9691,7 +9919,7 @@ sculptBootReady=true;fit();
 // enabled-looking door button inert in real play.
 // Frozen V80 does not include the WorldArea Portal button. Modern Sculpt
 // keeps its canonical action; the legacy editor must still boot completely.
-$('world-portal-traverse')?.addEventListener('click',traverseSculptWorldPortal);
+$('world-portal-traverse')?.addEventListener('click',()=>traverseSculptWorldPortal());
 if($('graphic-library-import-form')||sculptPlayRequested||new URLSearchParams(location.search).get('worldAssembler')==='1'){
   try{await refreshLocalSculptGraphics();}
   catch(error){status('Bibliothèque personnelle indisponible : '+error.message);}

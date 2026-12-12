@@ -265,16 +265,17 @@ try{
  const arenaFixture=await run(`(async()=>{
   const {openWorldDocumentReleaseAccessV1}=await import('./src/storage/world-document-release-access-v1.js');
   const {createWorldBuilderDraft,updateSpawn}=await import('./src/builder/world-builder-draft.js');
-  const {resolvePortalWaypoint}=await import('./src/world/portal-model.js');
-  const {resolveWorldAreaSpawnPoint}=await import('./src/world/world-area-model.js');
+  const {resolvePortalWaypoint,buildingDoorCounterpart}=await import('./src/world/portal-model.js');
+  const {changeWorldInteriorDoor}=await import('./src/builder/sculpt-world-interior-floors-v1.js');
   const {loadCaptureShowcaseEncounterSourceV1}=await import('./src/capture/capture-showcase-encounter-source-v1.js');
   const access=await openWorldDocumentReleaseAccessV1();
   const previous=await access.readDraft();
   const entry=previous.portals.find(p=>p.sourceAreaId===${JSON.stringify(exterior)}&&p.targetAreaId===${JSON.stringify(ground)}&&p.trigger.objectId==='browser-real-house');
   const point=resolvePortalWaypoint(previous,entry);
   let draft=structuredClone(updateSpawn(previous,previous.initialAreaId,previous.initialSpawnId,{x:point.x,y:point.y}));
+  draft=structuredClone(changeWorldInteriorDoor(draft,entry.targetAreaId,{x:80,y:100}));
   const hall=draft.areas.find(a=>a.id===entry.targetAreaId);
-  const arrival=resolveWorldAreaSpawnPoint(hall,entry.targetSpawnId);
+  const arrival=resolvePortalWaypoint(draft,buildingDoorCounterpart(draft,entry));
   const guard=hall.actors.find(a=>a.id==='arena-guardian');
   const published=await loadCaptureShowcaseEncounterSourceV1();
   guard.x=arrival.x;guard.y=arrival.y>45?arrival.y-24:arrival.y+24;
@@ -312,6 +313,13 @@ try{
   throw Error('Arena identity missing on approach '+JSON.stringify({approach,arenaFixture}));
  await run("document.querySelector('#world-portal-traverse').click()");
  await until(`window.__sculptWorldProbe?.()?.areaId===${JSON.stringify(ground)}&&document.querySelector('#champion-arena-identity')?.hidden===false`,'native arena entry with retained identity');
+ await until("!document.querySelector('#world-portal-traverse').hidden&&!document.querySelector('#world-portal-traverse').disabled&&document.querySelector('#world-portal-traverse').textContent.includes('Sortir')",'moved door is actionable at the exact new point');
+ await run("document.querySelector('#world-portal-traverse').click()");
+ await until(`window.__sculptWorldProbe?.()?.areaId===${JSON.stringify(exterior)}`,'actual return via relocated door');
+ await until("!document.querySelector('#world-portal-traverse').hidden&&!document.querySelector('#world-portal-traverse').disabled",'return arrives at exterior entry');
+ await run("document.querySelector('#world-portal-traverse').click()");
+ await until(`window.__sculptWorldProbe?.()?.areaId===${JSON.stringify(ground)}&&document.querySelector('#champion-arena-identity')?.hidden===false`,'second entrance after relocated door roundtrip');
+ console.log('GREEN Chromium: relocated interior exit returns to exterior and re-enters without changing Portal IDs');
  const interiorIdentity=await run("document.querySelector('#champion-arena-identity').textContent");
  if(!interiorIdentity.includes('Léa')||!interiorIdentity.includes('Temple de la clairière'))
   throw Error('Arena entry title missing '+interiorIdentity);
@@ -321,6 +329,77 @@ try{
  if(!challenge.speaker.includes('Champion')||challenge.action!=='Défier le champion'||!challenge.notice.includes('défi'))
   throw Error('Champion still uses generic trainer dialogue '+JSON.stringify(challenge));
  console.log('GREEN Chromium: native arena entrance, actual guardian portrait, interior title, champion challenge',JSON.stringify({approach,interiorIdentity,challenge}));
+
+ // A real pointer event carries viewport x/y. Passing it to the transition
+ // as a checkpoint was silently corrupting the source position in Jouer.
+ const session=await run(`(async()=>{
+   const {openWorldDocumentReleaseAccessV1}=await import('./src/storage/world-document-release-access-v1.js');
+   const {createNewExplorationPlay}=await import('./src/play/exploration-play-session.js');
+   const access=await openWorldDocumentReleaseAccessV1(),draft=await access.readDraft();
+   const sessionId=crypto.randomUUID();
+   createNewExplorationPlay(localStorage,draft,{sessionId});
+   return sessionId;
+ })()`);
+ await call('Page.navigate',{url:'http://127.0.0.1:'+port+'/sculpt-lab.html?play=1&adventureSession='+session});
+ const atArea=id=>`window.__sculptPlayProbe?.()?.playing&&window.__sculptPlayProbe?.()?.areaId===${JSON.stringify(id)}&&!document.documentElement.classList.contains('sculpt-play-booting')&&document.querySelector('#play-area-loading')?.hidden`;
+ const clickDoor=async(from,to)=>{
+   await until(atArea(from),'play area ready '+from);
+   const point=await until(`(()=>{
+     const b=document.querySelector('#world-portal-traverse'),r=b.getBoundingClientRect();
+     if(!b.disabled&&r.width>0&&r.height>0)return {x:r.x+r.width/2,y:r.y+r.height/2};
+   })()`,'real play door button');
+   for(const type of ['mousePressed','mouseReleased'])await call('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1});
+   await until(atArea(to),'play transition '+from+' to '+to);
+ };
+ await clickDoor(exterior,ground);
+ const beforeReload=await run('performance.timeOrigin');
+ await call('Page.reload',{ignoreCache:true});
+ await until('performance.timeOrigin!=='+beforeReload+'&&'+atArea(ground),'resume inside the relocated door');
+ const resumed=await run('window.__sculptPlayProbe().actor');
+ if(resumed.x!==arenaFixture.arrival.x||resumed.y!==arenaFixture.arrival.y)throw Error('Incorrect saved door position '+JSON.stringify(resumed));
+ await clickDoor(ground,exterior);
+ await clickDoor(exterior,ground);
+ console.log('GREEN Chromium Jouer: pointer entry, exact resume after reload, return and re-entry',resumed);
+
+ // Two distinct facades share the SAME authored room. Use native release
+ // storage and the real door button; assert both endpoints, not just area ID.
+ for(const buildingId of ['browser-real-house','browser-second-house']){
+  const pair=await run(`(async()=>{
+   const {openWorldDocumentReleaseAccessV1}=await import('./src/storage/world-document-release-access-v1.js');
+   const {addWorldObject,updateSpawn}=await import('./src/builder/world-builder-draft.js');
+   const {linkSculptWorldBuildingInteriorV1}=await import('./src/builder/sculpt-world-area-link.js');
+   const {worldInteriorHouseDoors,changeWorldInteriorDoor}=await import('./src/builder/sculpt-world-interior-floors-v1.js');
+   const {resolvePortalWaypoint}=await import('./src/world/portal-model.js');
+   const {createNewExplorationPlay}=await import('./src/play/exploration-play-session.js');
+   const access=await openWorldDocumentReleaseAccessV1(),previous=await access.readDraft();
+   let draft=previous;
+   if(!draft.areas.find(a=>a.id===${JSON.stringify(exterior)}).objects.some(o=>o.id==='browser-second-house')){
+    draft=addWorldObject(draft,${JSON.stringify(exterior)},{id:'browser-second-house',objectDefinitionId:'objectdef.building.house.blue_cottage.01',transform:{x:820,y:260,rotationDeg:0,scaleX:1,scaleY:1}});
+    draft=linkSculptWorldBuildingInteriorV1(draft,{sourceAreaId:${JSON.stringify(exterior)},buildingId:'browser-second-house',targetAreaId:${JSON.stringify(ground)}}).document;
+    const second=worldInteriorHouseDoors(draft,${JSON.stringify(ground)}).find(d=>d.entry.trigger.objectId==='browser-second-house');
+    draft=changeWorldInteriorDoor(draft,${JSON.stringify(ground)},{exitId:second.exit.id,x:380,y:220});
+   }
+   const pairs=worldInteriorHouseDoors(draft,${JSON.stringify(ground)});
+   if(pairs.length!==2)throw Error('Expected exactly two building door pairs');
+   const selected=pairs.find(d=>d.entry.trigger.objectId===${JSON.stringify(buildingId)});
+   const outsidePoint=resolvePortalWaypoint(draft,selected.entry);
+   const insidePoint=resolvePortalWaypoint(draft,selected.exit);
+   draft=updateSpawn(draft,draft.initialAreaId,draft.initialSpawnId,{x:outsidePoint.x,y:outsidePoint.y});
+   await access.saveDraft(draft,previous);
+   const saved=await access.readDraft();
+   const sessionId=crypto.randomUUID();
+   createNewExplorationPlay(localStorage,saved,{sessionId});
+   return {sessionId,insidePoint,outsidePoint,portal:selected.exit.id};
+  })()`);
+  await call('Page.navigate',{url:'http://127.0.0.1:'+port+'/sculpt-lab.html?play=1&adventureSession='+pair.sessionId});
+  await clickDoor(exterior,ground);
+  const inside=await run('window.__sculptPlayProbe().actor');
+  if(inside.x!==pair.insidePoint.x||inside.y!==pair.insidePoint.y)throw Error('Wrong shared room entrance '+JSON.stringify({buildingId,inside,pair}));
+  await clickDoor(ground,exterior);
+  const outsideActor=await run('window.__sculptPlayProbe().actor');
+  if(outsideActor.x!==pair.outsidePoint.x||outsideActor.y!==pair.outsidePoint.y)throw Error('Wrong shared room exit '+JSON.stringify({buildingId,outsideActor,pair}));
+  console.log('GREEN Chromium Jouer: shared room returns to its own facade',JSON.stringify({buildingId,inside,outsideActor,portal:pair.portal}));
+ }
 
 }finally{
  try{socket?.close();}catch{}

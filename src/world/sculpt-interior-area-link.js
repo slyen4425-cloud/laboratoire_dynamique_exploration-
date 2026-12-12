@@ -234,6 +234,7 @@ export function importSculptInteriors(raw=[],outsideObjects=[]){
     const resized=normalizeWorldArea({...reference.area,width:terrain.width*28,
       height:terrain.height*21,boundary:item.area?.boundary??{kind:'rectangle'},
       walls:item.area?.walls??[],spawns:item.area?.spawns??reference.area.spawns,
+      wallLevels:item.area?.wallLevels,wallDecorations:item.area?.wallDecorations,organicRelief:item.area?.organicRelief,
       wallMaterialId:item.area?.wallMaterialId});
     const entry=floorIndex===0?
       updateSculptInteriorDoor({...reference,area:resized},
@@ -276,6 +277,7 @@ export function normalizeSculptInteriorTemplates(raw=[]){
       terrain:JSON.parse(serializeSculptTerrain(terrain)),objects,actors,
       walls:normalizeWorldArea({kind:'interior',walls:item.walls??[]}).walls,
       boundary:normalizeWorldArea({kind:'interior',boundary:item.boundary}).boundary,
+      ...roomFinish(normalizeWorldArea({kind:'interior',wallLevels:item.wallLevels,wallDecorations:item.wallDecorations,organicRelief:item.organicRelief})),
       wallMaterialId:normalizeWorldArea({kind:'interior',wallMaterialId:item.wallMaterialId}).wallMaterialId,
       surface:normalizeSculptSurface(item.surface)});
   }));
@@ -285,7 +287,7 @@ export function createSculptInteriorTemplate(entry,{id,name}={}){
     schemaVersion:1,id,name,terrain:JSON.parse(serializeSculptTerrain(entry.terrain)),
     objects:entry.objects,actors:entry.actors,surface:entry.surface,
     walls:entry.area.walls,boundary:entry.area.boundary,
-    wallMaterialId:entry.area.wallMaterialId
+    ...roomFinish(entry.area),wallMaterialId:entry.area.wallMaterialId
   }])[0];
 }
 export function applySculptInteriorTemplate(entry,template){
@@ -296,7 +298,7 @@ export function applySculptInteriorTemplate(entry,template){
   const source=importSculptTerrain(valid.terrain);
   const area=normalizeWorldArea({...entry.area,width:source.width*28,
     height:source.height*21,walls:valid.walls,boundary:valid.boundary,
-    wallMaterialId:valid.wallMaterialId});
+    ...roomFinish(valid),wallMaterialId:valid.wallMaterialId});
   const transformed=updateSculptInteriorDoor({...entry,area,terrain:source},
     {x:source.width*14,y:source.height*21-32});
   return updateSculptInterior(transformed,{
@@ -327,4 +329,8 @@ export function sculptInteriorTransition(outsideObjects,entries,currentAreaId,po
   const portal=findTriggeredPortal(document,currentAreaId,point);
   if(!portal)return null;
   return applyPortalTransition(document,{currentAreaId,x:point.x,y:point.y},portal);
+}
+
+function roomFinish({wallLevels,wallDecorations,organicRelief}){
+  return {wallLevels,wallDecorations,organicRelief};
 }

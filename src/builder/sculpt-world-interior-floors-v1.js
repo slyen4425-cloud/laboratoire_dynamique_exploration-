@@ -1,11 +1,11 @@
 // The World Builder's existing WorldArea/Portal/Spawn owns every floor.
 // These helpers provide a view and authoring commands, never a second graph.
+import {buildingDoorCounterpart} from '../world/portal-model.js';
 import {addWorldArea,addSpawn,connectWorldAreas,updatePortal,
   updateSpawn,createWorldBuilderDraft,validateWorldBuilderDraft}
   from './world-builder-draft.js';
 import {validInteriorConnectorAsset,validInteriorDoorAsset}
   from '../world/interior-material-catalog.js';
-import {buildingDoorCounterpart} from '../world/portal-model.js';
 import {circleFitsWorldAreaBoundary}
   from '../world/world-area-geometry.js';
 export const WORLD_INTERIOR_MAX_FLOORS=4;
@@ -31,16 +31,23 @@ export function worldInteriorFloorPortals(world,areaId){
     levels.has(p.targetAreaId)&&p.targetAreaId!==areaId&&
     p.visual?.marker==='portal'));
 }
-export function worldInteriorHouseExit(world,areaId){
+export function worldInteriorHouseDoors(world,areaId){
  const root=worldInteriorFloorRootId(world,areaId);
- if(!root)return null;
- const inbound=world.portals.find(p=>p.targetAreaId===root&&
+ if(!root)return [];
+ const entries=world.portals.filter(p=>p.targetAreaId===root&&p.enabled!==false&&
    p.trigger?.kind==='object-anchor'&&areaOf(world,p.sourceAreaId)?.kind==='exterior');
- if(!inbound)return null;
- const outbound=world.portals.find(p=>p.sourceAreaId===root&&
-   p.targetAreaId===inbound.sourceAreaId&&p.trigger?.kind==='point');
- return outbound?Object.freeze({outsideAreaId:inbound.sourceAreaId,
-   rootAreaId:root,entry:inbound,exit:outbound}):null;
+ const exits=world.portals.filter(p=>p.sourceAreaId===root&&p.enabled!==false&&
+   p.trigger?.kind==='point'&&areaOf(world,p.targetAreaId)?.kind==='exterior');
+ return exits.flatMap(exit=>{
+   const inbound=entries.filter(p=>p.sourceAreaId===exit.targetAreaId);
+   const entry=buildingDoorCounterpart(world,exit)??
+     (inbound.length===1&&exits.filter(p=>p.targetAreaId===exit.targetAreaId).length===1?inbound[0]:null);
+   return entry?[{outsideAreaId:entry.sourceAreaId,rootAreaId:root,entry,exit}]:[];
+ });
+}
+export function worldInteriorHouseExit(world,areaId,exitId=null){
+ const doors=worldInteriorHouseDoors(world,areaId);
+ return (exitId?doors.find(d=>d.exit.id===exitId):doors[0])??null;
 }
 function validate(next){
  const checked=validateWorldBuilderDraft(next);
@@ -109,8 +116,8 @@ export function changeWorldInteriorConnector(world,portalId,{x,y,assetId,rotatio
  });
  return validate(next);
 }
-export function changeWorldInteriorDoor(world,areaId,{x,y,assetId,scale}={}){
- const house=worldInteriorHouseExit(world,areaId);
+export function changeWorldInteriorDoor(world,areaId,{x,y,assetId,scale,exitId}={}){
+ const house=worldInteriorHouseExit(world,areaId,exitId);
  if(!house||house.rootAreaId!==areaId)
    throw Error('Ouvre le rez-de-chaussée pour modifier la porte');
  const portal=house.exit,area=areaOf(world,areaId);
@@ -121,7 +128,7 @@ export function changeWorldInteriorDoor(world,areaId,{x,y,assetId,scale}={}){
  if(assetId!==undefined&&!validInteriorDoorAsset(assetId))
    throw Error('Visuel de porte invalide');
  return validate(updatePortal(world,portal.id,p=>{
-   if((Number.isFinite(x)||Number.isFinite(y))&&buildingDoorCounterpart(world,portal)){
+   if(Number.isFinite(x)||Number.isFinite(y)){
      p.sharedDoorPoint=true;
      p.trigger={...p.trigger,x:xSafe,y:ySafe};
    }

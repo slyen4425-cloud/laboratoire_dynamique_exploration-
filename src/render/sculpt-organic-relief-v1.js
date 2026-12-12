@@ -148,7 +148,7 @@ export function organicWallCrestUnderlap(amount){return amount>0?ORGANIC_WALL_CR
 function quad(ctx,a,b,top,bottom){ctx.moveTo(a[0],a[1]-top);ctx.lineTo(b[0],b[1]-top);
   ctx.lineTo(b[0],b[1]-bottom);ctx.lineTo(a[0],a[1]-bottom);ctx.closePath();}
 // Presentation-only settings: no terrain mutation or saved schema changes.
-export function drawOrganicPilot(ctx,terrain,{surface,surfaceColor=null,rock,paintTop=null,pinNorth=false,paintBaseWater=null,occlusionMask=null,...options}={}){
+export function drawOrganicPilot(ctx,terrain,{surface,surfaceColor=null,rock,paintTop=null,faceAt=null,pinNorth=false,paintBaseWater=null,occlusionMask=null,...options}={}){
   const {amount,ambient,lip,organic,shadowWidth,contrast,rearWidth,rearOpacity,frontWidth,frontOpacity}=normalizeReliefSettings(options);
   const p=reliefWallPlan(terrain,{amount,pinNorth});const {width:w,height:h,rise}=p;
   // The canonical material may intentionally have no bitmap. Use its own
@@ -185,6 +185,10 @@ export function drawOrganicPilot(ctx,terrain,{surface,surfaceColor=null,rock,pai
     // rock texture borders, no semi-transparent seams between segments.
     ctx.beginPath();for(const e of front)quad(ctx,e.a,e.b,top+crestUnderlap,e.lower*rise);
     ctx.fillStyle=wall;ctx.fill();
+    if(faceAt)for(const e of front){
+      const texture=faceAt((e.a[0]+e.b[0])/2,(e.a[1]+e.b[1])/2,e.upper);
+      if(texture){ctx.beginPath();quad(ctx,e.a,e.b,top+crestUnderlap,e.lower*rise);ctx.fillStyle=texture;ctx.fill();}
+    }
     // Remove animated water exactly where the same opaque organic wall hides it.
     if(occlusionMask){occlusionMask.beginPath();for(const e of front)quad(occlusionMask,e.a,e.b,top+crestUnderlap,e.lower*rise);occlusionMask.fill();}
     // Shade by normalized height within the full local cliff, not by

@@ -101,13 +101,13 @@ function gradient(ctx,x0,y0,x1,y1,colors,fallback){
   for(let i=0;i<colors.length;i++)g.addColorStop(i/(colors.length-1),colors[i]);
   return g;
 }
-function worldPattern(ctx,image){
+export function worldPattern(ctx,image){
   if(!image||typeof ctx.createPattern!=='function')return null;
   // Same origin/scale across ALL quads, never reset the UVs per triangle.
   try{
     const pattern=ctx.createPattern(image,'repeat');
     if(pattern?.setTransform&&typeof DOMMatrix!=='undefined')
-      pattern.setTransform(new DOMMatrix().scale(.83));
+      pattern.setTransform(new DOMMatrix().scale(Math.min(.83,224/Math.max(1,image.width||1,image.height||1))));
     return pattern;
   }catch{return null;}
 }
@@ -232,7 +232,8 @@ function paintContinuousFrustum(ctx,terrain,sphere,tile,groundColor,material,
 function paintMesh(ctx,terrain,sphere,tile,texture,baseColor,opts){
   const mesh=projectedMesh(terrain,sphere,tile);
   const ground=worldPattern(ctx,texture);
-  const groundColor=sphere.kind==='hill'?(ground??baseColor):'#35483f';
+  const cap=sphere.topMaterial?wallMaterial(ctx,{...sphere,wallMaterial:sphere.topMaterial},tile,opts).color:null;
+  const groundColor=cap??(sphere.kind==='hill'?(ground??baseColor):'#35483f');
   const rearWalls=[],frontWalls=[],crown=[];
   for(const face of mesh.faces){
     if(!face.wall)crown.push(face);
@@ -329,7 +330,7 @@ export function drawSculptSphereMeshes(ctx,{
   rockTexture=null,rockPalette='warm',sphereWallImages=null
 }={}){
   if(!terrain?.spheres?.length||!ctx)return 0;
-  for(const sphere of terrain.spheres){
+  for(const sphere of [...terrain.spheres].sort((a,b)=>a.y-b.y)){
     const cy=sphere.y-sphere.baseLevel*tile.rise,r=sphere.radius;
     ctx.save();
     if(sphere.kind==='hill'){
@@ -362,4 +363,27 @@ export function drawSculptSphereCursor(ctx,{
     ctx.lineWidth=1.6;ctx.setLineDash?.([3,6]);ctx.stroke();
   }
   ctx.restore();
+}
+
+// The projection of a convex dome or frustum is the hull of the same rings
+// used for the native mesh. Cache it alongside those immutable vertices.
+export function sculptSphereSilhouette(terrain,sphere,tile){
+  const mesh=projectedMesh(terrain,sphere,tile);
+  if(!mesh.hull){
+    const points=mesh.nodes.flat().sort((a,b)=>a.x-b.x||a.y-b.y);
+    const half=order=>{
+      const out=[];
+      for(const p of order){
+        while(out.length>1){
+          const a=out.at(-2),b=out.at(-1);
+          if((b.x-a.x)*(p.y-a.y)>(b.y-a.y)*(p.x-a.x))break;
+          out.pop();
+        }
+        out.push(p);
+      }
+      out.pop();return out;
+    };
+    mesh.hull=[...half(points),...half(points.reverse())];
+  }
+  return mesh.hull.slice();
 }

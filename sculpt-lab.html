@@ -1161,7 +1161,14 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
    }
  }
 </script>
-</head>
+<style>
+#interior-area-bar .room-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:7px;min-width:0}
+.room-controls label,.room-controls small,.room-controls output{display:grid;gap:4px;grid-column:1/-1;min-width:0}
+.room-controls :is(select,input),#wall-levels{width:100%;min-width:0;box-sizing:border-box}
+.room-controls button{min-height:36px}
+#room-door-warning{color:#ffd3a3}
+#room-exits-wrap[hidden]{display:none}
+</style></head>
 <body>
 <div id="sculpt-play-boot-mask" role="status" aria-live="polite" aria-busy="true" hidden>
  <div class="play-loading-inner"><span class="play-loading-brand">GenSRPG</span>
@@ -1238,8 +1245,9 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
 <div id="sphere-profile-wrap" hidden aria-label="Profil et matière des reliefs sphériques">
   <label class="control" for="sphere-summit-ratio">Largeur du sommet <b id="sphere-summit-ratio-value">0 %</b>
     <input id="sphere-summit-ratio" type="range" min="0" max="100" step="5" value="0" aria-label="Rayon du sommet plat en pourcentage du rayon du relief"></label>
+  <label class="control">Sommet ou fond <select id="sphere-top-material"></select></label>
   <label class="control" for="sphere-wall-material">Flancs
-    <select id="sphere-wall-material" aria-label="Texture des flancs"><option value="rock">🪨 Roche</option><option value="grass">🌿 Herbe</option><option value="earth">🟤 Terre</option></select></label>
+    <select id="sphere-wall-material" aria-label="Texture des flancs"><option value="rock">🪨 Roche</option><option value="grass">🌿 Herbe</option><option value="earth">🟤 Terre</option><option value="stone">Pierre taillée</option><option value="brick">Brique rouge</option><option value="dark-stone">Pierre de donjon</option><option value="wood">Bois</option><option value="plaster">Enduit clair</option></select></label>
   <small>0 % : sphère arrondie · 50–95 % : pente conique · 100 % : colonne ronde à parois verticales. S’applique aux prochains reliefs.</small>
 </div>
 <label class="control precision-toggle" for="precision-mode"><input type="checkbox" id="precision-mode"> Placement précis</label>
@@ -1259,8 +1267,10 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
  <details id="interior-controls-details" class="interior-controls-details">
   <summary>🧱 Aménager l’intérieur · murs, étages, porte et sol</summary>
   <div class="interior-controls-fields">
- <details class="interior-tool-group" name="interior-tool-group"><summary>🧱 Murs</summary>
+ <details class="interior-tool-group" name="interior-tool-group"><summary>🧱 Murs et matériaux</summary>
  <section class="interior-wall-tools" aria-label="Construction des murs">
+  <label>Hauteur · <output id="wall-level-value">6</output> niveaux
+   <input id="wall-levels" type="range" min="3" max="14" value="6"></label>
   <label>Texture des murs <select id="interior-wall-material">
     <option value="plaster">Enduit clair</option>
     <option value="stone">Pierre taillée</option>
@@ -1299,7 +1309,7 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
    <small>Les groupes de textures et familles sont configurés dans World Builder, Décors de combat.</small>
   </section>
  </details>
- <details class="interior-tool-group" name="interior-tool-group"><summary>🚪 Porte</summary>
+ <details class="interior-tool-group" name="interior-tool-group"><summary>🚪 Portes et sorties</summary>
  <section class="interior-door-tools" aria-label="Régler la porte du bâtiment">
   <label>Visuel de porte <select id="interior-door-asset">
     <option value="default">Porte en bois actuelle</option>
@@ -1327,7 +1337,9 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
     <option value="object.door.interior.porte_noble.face">Porte noble — face</option>
     <option value="object.door.interior.porte_noble.trois_quarts">Porte noble — 3/4</option>
   </select></label>
-  <button id="interior-door-move" type="button" aria-pressed="false">Déplacer la porte</button>
+  <label id="room-exits-wrap" hidden>Sortie à modifier <select id="room-exits"></select></label>
+  <output id="room-door-warning" role="alert"></output>
+  <button id="interior-door-move"  type="button" aria-pressed="false">Déplacer la porte</button>
   <label>Taille de porte <output id="interior-door-scale-value">58 %</output>
     <input type="range" id="interior-door-scale" min="35" max="125" step="5" value="60" aria-label="Taille de la porte"></label>
   <small>Déplacer : touche ou fais glisser sur le sol. La porte sert aussi de point de sortie et déplace l’arrivée à l’intérieur.</small>
@@ -1355,17 +1367,48 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
   <small>Chaque étage possède sa propre pièce ; dans le jeu, approche les escaliers et utilise Monter / Descendre.</small>
  </section>
  </details>
- <details class="interior-tool-group" name="interior-tool-group"><summary>🎨 Sol et caméra</summary><div class="interior-tool-fields">
+ <details class="interior-tool-group" name="interior-tool-group"><summary>🎨 Textures du sol et caméra</summary><div class="interior-tool-fields">
  <label>Sol intérieur <select id="interior-floor-base" aria-label="Sol de base de cette pièce">
   <option value="floor.wood.house">Parquet chêne</option>
   <option value="floor.wood.dark">Bois foncé</option>
   <option value="floor.tile.light">Carrelage clair</option>
   <option value="floor.tile.sandstone">Pierre sable</option>
   <option value="floor.concrete.gray">Béton gris</option>
+  <option value="ground.mountain_rock">Sol de grotte</option>
  </select></label>
  <label>Inclinaison caméra <output id="interior-camera-value">35°</output>
   <input type="range" id="interior-camera-angle" min="35" max="90" value="35" step="5"
     aria-label="Inclinaison de la caméra intérieure en degrés"></label>
+ </div></details>
+ <details class="interior-tool-group" name="interior-tool-group"><summary>Sculpture et formes</summary>
+ <div class="interior-tool-fields room-controls">
+ <label>Sommet ou fond <select id="room-top"></select></label>
+ <label>Parois <select id="room-flank"></select></label>
+ <small>Matériaux des prochains tracés, en grille ou ronds. Les textures personnelles nécessitent la bibliothèque locale.</small>
+ <button type="button" data-room-profile="100">Colonne ronde</button>
+ <button type="button" data-room-profile="70">Plateau rond</button>
+ <button type="button" data-room-profile="0">Dôme arrondi</button>
+ <button type="button" data-room-profile="100" data-cavity>Cavité ronde</button>
+ <button type="button" data-room-profile="0" data-cavity>Creux arrondi</button>
+ <button type="button" id="room-grid">Relief en grille</button>
+ <button type="button" id="room-natural">Relief organique</button>
+ <small>Réglez le rayon et la hauteur ou profondeur dans la barre de sculpture. La largeur du sommet règle la pente, jusqu’à 100 % pour une paroi verticale.</small>
+ </div></details>
+ <details class="interior-tool-group" name="interior-tool-group"><summary>Décorations murales</summary>
+ <div class="interior-tool-fields room-controls">
+ <label>Visuel <select id="room-art"></select></label>
+ <label>Mur <select id="room-edge"></select></label>
+ <label>Position <input type="range" id="room-pos" value="50"></label>
+ <label>Élévation <input type="range" id="room-lift" value="55"></label>
+ <label>Largeur <input type="range" id="room-size" min="12" max="144" value="62"></label>
+ <button type="button" id="room-add-art">Accrocher</button>
+ <button type="button" id="room-remove-art">Retirer la dernière</button>
+ </div></details>
+ <details class="interior-tool-group" name="interior-tool-group"><summary>Test de navigation</summary>
+ <div class="interior-tool-fields room-controls">
+ <button type="button" id="room-verify">Vérifier les sorties</button>
+ <output id="room-report" role="status"></output>
+ <button type="button" id="room-test">Tester la pièce</button>
  </div></details>
  <details class="interior-tool-group" name="interior-tool-group"><summary>📚 Modèles de pièces</summary><div class="interior-tool-fields">
  <label>Nom du modèle <input id="interior-template-name" type="text" maxlength="64" placeholder="Ex. Maison de village" aria-label="Nom du modèle de pièce"></label>
@@ -2229,8 +2272,10 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
 <button data-mode="dig" aria-pressed="true">Creuser −</button>
 <button data-mode="raise">Surélever +</button>
 <button data-mode="flatten">Aplanir</button>
-<button data-mode="sphere-hill">🟢 V76 · Colline sphérique réelle</button>
-<button data-mode="sphere-basin">🔵 V76 · Trou sphérique réel</button>
+<button data-mode="sphere-hill">🟢 Colline ronde</button>
+<button type="button" id="sculpt-round-column">Colonne ronde · parois verticales</button>
+<button data-mode="sphere-basin">🔵 Creux rond</button>
+<button type="button" id="sculpt-round-cave">Cavité ronde · parois verticales</button>
 <button data-mode="sphere-erase">⌫ Effacer relief sphérique</button>
 <button data-mode="terrain-ramp">🌿 Créer une pente dans le terrain</button>
 <button data-mode="terrain-ramp-erase">⌫ Effacer une pente</button>
@@ -2416,6 +2461,6 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
 import {attachSculptGameWindowThemeV1} from './src/ui/sculpt-game-window-theme-v1.js';
 attachSculptGameWindowThemeV1(window);
 </script>
-<script type="module" src="./src/sculpt-lab-main.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-grade-v69-deck-v70-rails-v71-directions-v72-vertical-v73-assets-v74-waterfalls-v3-cliff-lock-v75-north-r2-sphere-v76-volume-r2-plateau-textures-r3-smooth-r4-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-stairs-visible-r15-stairs-dynamic-v78-stairs-depth-perspective-r2-natural-ramp-v77-ground-sculpt-v77-r2-touch-ux-r3-interior-v79-r2-interior-r3e-polygon-camera-balance-no-stair-arrow-encounter-editor-v1-world-portal-v1-compact-ux-v1-markers-v2-map-presets-v3-house-interiors-v1-test-hud-edge-gates-v1-legacy-return-v1-playable-routes-v1-preset-travel-encounters-v2-exploration-mobile-real-play-r2-navigation-raf-pacing-v1-author-maps-three-v1-npc-visual-v2-npc-catalog-retry-v1-combat-arena-v1-trainer-encounters-v1-trainer-engagement-v1-trainer-test-paths-v1-relief-16-dense-forest-depth-20261115-shadow-model-profiles-world-interior-tools-20261115-hero-cliff-mixed-depth-c3-20261116-library-ux-20261118-world-lighting-20261125-interior-inspector-20261126-living-water-author-atlas-20261126-object-library-tree-v1-personal-layout-v1-graphic-import-storage-v1-local-object-runtime-v1-local-texture-runtime-v1-surface-fluidity-36-v1-seamless-20261128-organic-preview-r5-separated-water-c3c-foreground-water-c4-status-world-editor-boot-v1-north-c5-unavailable-return-v2-depth-c6-plane-c7-multi-c8-core-boundary-c9-decor-cache-real-world-r1-existing-maps-c10-native-play-c11-navigation-brush-20261130-organic-water-shore-object-interaction-v1-play-ground-readiness-20261201-painted-snow-base-ground-ux-editor-base-material-parity-object-depth-20261202-hero-occlusion-20261202-contact-library-20261202-map-occlusion-20261204-bridge-rails-20261204-local-encounters-20261204-trainer-fragments-20261204-occlusion-atelier-20261204-area-music-portal-v1-object-immersion-20261206-theme-early-ready-20261207"></script>
+<script type="module" src="./src/sculpt-lab-main.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-grade-v69-deck-v70-rails-v71-directions-v72-vertical-v73-assets-v74-waterfalls-v3-cliff-lock-v75-north-r2-sphere-v76-volume-r2-plateau-textures-r3-smooth-r4-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-stairs-visible-r15-stairs-dynamic-v78-stairs-depth-perspective-r2-natural-ramp-v77-ground-sculpt-v77-r2-touch-ux-r3-interior-v79-r2-interior-r3e-polygon-camera-balance-no-stair-arrow-encounter-editor-v1-world-portal-v1-compact-ux-v1-markers-v2-map-presets-v3-house-interiors-v1-test-hud-edge-gates-v1-legacy-return-v1-playable-routes-v1-preset-travel-encounters-v2-exploration-mobile-real-play-r2-navigation-raf-pacing-v1-author-maps-three-v1-npc-visual-v2-npc-catalog-retry-v1-combat-arena-v1-trainer-encounters-v1-trainer-engagement-v1-trainer-test-paths-v1-relief-16-dense-forest-depth-20261115-shadow-model-profiles-world-interior-tools-20261115-hero-cliff-mixed-depth-c3-20261116-library-ux-20261118-world-lighting-20261125-interior-inspector-20261126-living-water-author-atlas-20261126-object-library-tree-v1-personal-layout-v1-graphic-import-storage-v1-local-object-runtime-v1-local-texture-runtime-v1-surface-fluidity-36-v1-seamless-20261128-organic-preview-r5-separated-water-c3c-foreground-water-c4-status-world-editor-boot-v1-north-c5-unavailable-return-v2-depth-c6-plane-c7-multi-c8-core-boundary-c9-decor-cache-real-world-r1-existing-maps-c10-native-play-c11-navigation-brush-20261130-organic-water-shore-object-interaction-v1-play-ground-readiness-20261201-painted-snow-base-ground-ux-editor-base-material-parity-object-depth-20261202-hero-occlusion-20261202-contact-library-20261202-map-occlusion-20261204-bridge-rails-20261204-local-encounters-20261204-trainer-fragments-20261204-occlusion-atelier-20261204-area-music-portal-v1-object-immersion-20261206-theme-early-ready-20261207-interior-envelope-depth-20261212"></script>
 </body>
 </html>

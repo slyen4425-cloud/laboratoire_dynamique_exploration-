@@ -254,6 +254,7 @@ export function linkSculptWorldBuildingInteriorV1(raw,{sourceAreaId,buildingId,t
    levels:expand(old.levels,2),waterLevels:expand(old.waterLevels,-1),roundness:expand(old.roundness,95),
    navigationBlockedCells:remap(old.navigationBlockedCells),navigationAllowedCells:remap(old.navigationAllowedCells),
    occlusionCells:remap(old.occlusionCells),
+   reliefMaterials:Object.fromEntries(Object.entries(old.reliefMaterials??{}).map(([i,v])=>[remap([+i])[0],v])),
    waterMaterialRuns:compactSculptWaterMaterialCells(expand(sculptWaterMaterialCells(old),DEFAULT_SCULPT_WATER_MATERIAL))
   });
   const next={...draft,areas:draft.areas.map(a=>a.id===areaId?{...a,

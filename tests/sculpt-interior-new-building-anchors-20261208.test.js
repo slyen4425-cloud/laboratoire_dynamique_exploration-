@@ -1,3 +1,4 @@
+import {worldInteriorHouseDoors,changeWorldInteriorDoor} from '../src/builder/sculpt-world-interior-floors-v1.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBlankWorldBuilderDraft,addWorldObject,validateWorldBuilderDraft,serializeWorldBuilderDraft,importWorldBuilderDocument} from '../src/builder/world-builder-draft.js';
@@ -5,7 +6,7 @@ import {linkSculptWorldBuildingInteriorV1,placeSculptWorldPortal,growSculptWorld
 import {sculptCameraInteriorView,sculptCameraProject,sculptInteriorBillboardKindV1} from '../src/render/sculpt-camera-projection.js';
 import {findSculptVisualObjectAtPoint,sculptObjectVisualRect} from '../src/render/sculpt-object-picking.js';
 import {resolveWorldObjectPlacements} from '../src/world/world-object-placement-model.js';
-import {buildingDoorCounterpart,resolvePortalWaypoint,applyPortalTransition} from '../src/world/portal-model.js';
+import {buildingDoorCounterpart,resolvePortalWaypoint,applyPortalTransition,findTriggeredPortal} from '../src/world/portal-model.js';
 
 const definitions=['objectdef.building.windmill.01',...['nature','feu','eau','air','terre','foudre','glace','lumiere','tenebres','arcane'].map(e=>'objectdef.building.arena.element.'+e+'.01')];
 for(const objectDefinitionId of definitions){
@@ -69,6 +70,20 @@ test('existing interior can be the destination of a second building without copy
  assert.equal(second.targetAreaId,first.targetAreaId);
  assert.equal(second.document.areas.length,first.document.areas.length);
  assert.equal(second.document.portals.length,4);
+ const doors=worldInteriorHouseDoors(second.document,second.targetAreaId);
+ assert.equal(doors.length,2);
+ const edited=changeWorldInteriorDoor(second.document,second.targetAreaId,{exitId:doors[1].exit.id,x:90,y:100});
+ const saved=importWorldBuilderDocument(serializeWorldBuilderDraft(edited));
+ const [a,b]=worldInteriorHouseDoors(saved,second.targetAreaId);
+ assert.deepEqual(a.exit.trigger,doors[0].exit.trigger);
+ assert.equal(b.entry.trigger.objectId,'second');
+ assert.deepEqual([b.exit.trigger.x,b.exit.trigger.y],[90,100]);
+ for(const pair of [a,b]){
+   const inside=applyPortalTransition(saved,{currentAreaId:sourceAreaId},pair.entry);
+   assert.equal(findTriggeredPortal(saved,inside.currentAreaId,inside).id,pair.exit.id);
+   const outside=applyPortalTransition(saved,inside,pair.exit);
+   assert.equal(findTriggeredPortal(saved,sourceAreaId,outside).id,pair.entry.id);
+ }
  assert.equal(validateWorldBuilderDraft(second.document).valid,true);
 });
 
@@ -87,4 +102,27 @@ test('standing artwork keeps its full hit area at 35 and 90 degrees without movi
   assert.ok(Math.abs(sculptCameraProject(view,point.x-rect.x,point.y-rect.y).y+rect.height*.8)<1e-8);
   assert.equal(findSculptVisualObjectAtPoint(area.objects,terrain,point,{interiorView:view})?.id,object.id);
  }
+});
+
+test('relocated house exit survives roundtrip and both directions use its one real portal point',()=>{
+ let draft=createBlankWorldBuilderDraft({id:'moved-room-exit-test',width:2240,height:1260});
+ const sourceAreaId=draft.areas[0].id;
+ draft=addWorldObject(draft,sourceAreaId,{id:'building-test',objectDefinitionId:definitions[0],transform:{x:980,y:500,rotationDeg:0,scaleX:1,scaleY:1}});
+ const link=linkSculptWorldBuildingInteriorV1(draft,{sourceAreaId,buildingId:'building-test',width:20,height:20});
+ const before=link.document.portals.find(p=>p.sourceAreaId===link.targetAreaId);
+ const moved=changeWorldInteriorDoor(link.document,link.targetAreaId,{x:32,y:120});
+ const saved=importWorldBuilderDocument(serializeWorldBuilderDraft(moved));
+ const exit=saved.portals.find(p=>p.id===before.id);
+ assert.equal(exit.sharedDoorPoint,true);
+ assert.equal(exit.trigger.x,32);assert.equal(exit.trigger.y,120);
+ const entry=buildingDoorCounterpart(saved,exit);
+ assert.ok(entry);
+ assert.equal(resolvePortalWaypoint(saved,exit).x,32);
+ assert.equal(resolvePortalWaypoint(saved,exit).y,120);
+ assert.equal(findTriggeredPortal(saved,link.targetAreaId,{x:32,y:120})?.id,exit.id);
+ assert.equal(findTriggeredPortal(saved,link.targetAreaId,{x:32,y:120},{automaticOnly:true}),null);
+ const entered=applyPortalTransition(saved,{currentAreaId:sourceAreaId},entry);
+ assert.deepEqual([entered.x,entered.y],[32,120]);
+ assert.equal(applyPortalTransition(saved,{currentAreaId:link.targetAreaId},exit).currentAreaId,sourceAreaId);
+ assert.equal(saved.portals.length,link.document.portals.length);
 });

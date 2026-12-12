@@ -1,11 +1,13 @@
+import {pointInWorldAreaBoundary} from "../world/world-area-geometry.js";
+import {sculptSphereSilhouette} from "./sculpt-sphere-mesh.js";
 import {interiorWallMaterial} from '../world/interior-material-catalog.js';
 
 // Native Canvas wall finish: reusable, small repeating procedural tiles.
 // This is an appearance adapter only. The wall segment in WorldArea owns collision.
 const tiles=new Map();
-function finish(ctx,key){
+export function interiorWallTile(key){
   const m=interiorWallMaterial(key);
-  if(typeof document==='undefined'||typeof ctx.createPattern!=='function')return m.fill;
+  if(typeof document==='undefined')return null;
   let tile=tiles.get(m.id);
   if(!tile){
     tile=document.createElement('canvas');tile.width=72;tile.height=72;
@@ -19,7 +21,7 @@ function finish(ctx,key){
         g.beginPath();g.moveTo(x,32);g.lineTo(x+18,32);g.stroke();
       }
     }else if(m.id==='brick'||m.id==='stone'||m.id==='dark-stone'){
-      const hh=m.id==='brick'?15:23, ww=m.id==='brick'?36:42;
+      const hh=m.id==='brick'?12:18, ww=36;
       for(let row=0,y=0;y<=72;y+=hh,row++){
         g.beginPath();g.moveTo(0,y);g.lineTo(72,y);g.stroke();
         for(let x=-(row%2?ww/2:0);x<90;x+=ww){
@@ -32,38 +34,40 @@ function finish(ctx,key){
     }
     tiles.set(m.id,tile);
   }
-  return ctx.createPattern(tile,'repeat')??m.fill;
+  return tile;
+}
+function finish(ctx,key){
+  const tile=interiorWallTile(key);
+  return (tile&&typeof ctx.createPattern==='function'?ctx.createPattern(tile,'repeat'):null)??interiorWallMaterial(key).fill;
 }
 // Read-only V79 room envelope, authored in the SAME terrain/camera coordinate
 // space as the existing Sculpt renderer. Collision remains in Collision World.
 // Back and side walls are visible; the south/front wall is cut away so the
 // hero and interior stay readable at camera 35–90°. No bitmap collision masks.
 export function drawSculptInteriorWalls(ctx,terrain,{tileWidth=28,tileHeight=21,
-  rise=18,wallLevels=4,doorway=null,doorScale=.58,walls=[],cameraPitch=1,
-  stairPortals=[],boundaryPoints=null,wallMaterialId='plaster',doorImage=null,connectorImages=null}={}){
+  rise=18,wallLevels=6,doorway=null,doorScale=.58,walls=[],cameraPitch=1,
+  stairPortals=[],boundaryPoints=null,wallMaterialId='plaster',doorImage=null,connectorImages=null,decorations=[],imageFor=null,clipPartition=null,partitionSlices=null,pass='all'}={}){
   if(!terrain)return;
   const w=terrain.width*tileWidth,h=terrain.height*tileHeight;
   const lift=wallLevels*rise/Math.max(.5,cameraPitch);
   const wallFinish=finish(ctx,wallMaterialId);
   ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+  if(pass!=='details'){
   // For shaped rooms draw the canonical polygon perimeter. 2.5D wall
   // faces remain presentation only: Collision World reads WorldArea.boundary.
-  if(Array.isArray(boundaryPoints)&&boundaryPoints.length>4){
-    for(let i=0;i<boundaryPoints.length;i++){
-      const a=boundaryPoints[i],b=boundaryPoints[(i+1)%boundaryPoints.length];
-      const front=(a.y+b.y)*.5>h*.78;
-      if(!front){
-        ctx.fillStyle=wallFinish;ctx.beginPath();
-        ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
-        ctx.lineTo(b.x,b.y-lift);ctx.lineTo(a.x,a.y-lift);
-        ctx.closePath();ctx.fill();
-        ctx.strokeStyle='#d0b399';ctx.lineWidth=2.5;
-        ctx.beginPath();ctx.moveTo(a.x,a.y-lift);
-        ctx.lineTo(b.x,b.y-lift);ctx.stroke();
-      }else{
-        ctx.strokeStyle='rgba(237,208,173,.62)';ctx.lineWidth=2;
-        ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
-      }
+  if(Array.isArray(boundaryPoints)&&boundaryPoints.length>=3){
+    const points=boundaryPoints,edges=interiorEnvelopeEdges(points);
+    // The projected thickness is a continuous strip through each shared
+    // vertex. South-facing edges are open, including re-entrant cutouts.
+    for(const {a,b} of edges){
+      ctx.fillStyle=wallFinish;
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+      ctx.lineTo(b.x,b.y-lift);ctx.lineTo(a.x,a.y-lift);ctx.closePath();ctx.fill();
+      ctx.strokeStyle=wallFinish;ctx.lineWidth=14;ctx.stroke();
+    }
+    for(const {a,b} of edges){
+      ctx.strokeStyle='#d0b399';ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(a.x,a.y-lift);ctx.lineTo(b.x,b.y-lift);ctx.stroke();
     }
   }else{
   // Back wall — beyond the north edge, not covering the player.
@@ -75,13 +79,13 @@ export function drawSculptInteriorWalls(ctx,terrain,{tileWidth=28,tileHeight=21,
   // Side walls have the same upright height as the back; the front stays open.
   ctx.fillStyle=wallFinish;
   ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,h);
-  ctx.lineTo(-14,h-lift);ctx.lineTo(-14,-lift);ctx.closePath();ctx.fill();
+  ctx.lineTo(-14,h-lift);ctx.lineTo(-14,-lift);ctx.lineTo(0,-lift);ctx.closePath();ctx.fill();
   ctx.strokeStyle='#d0b399';ctx.beginPath();
   ctx.moveTo(0,-lift);ctx.lineTo(0,h-lift);ctx.stroke();
   // Right side face extends outside the floor, not over the actor.
   ctx.fillStyle=wallFinish;
   ctx.beginPath();ctx.moveTo(w,0);ctx.lineTo(w,h);
-  ctx.lineTo(w+14,h-lift);ctx.lineTo(w+14,-lift);ctx.closePath();ctx.fill();
+  ctx.lineTo(w+14,h-lift);ctx.lineTo(w+14,-lift);ctx.lineTo(w,-lift);ctx.closePath();ctx.fill();
   ctx.strokeStyle='#d0b399';ctx.beginPath();ctx.moveTo(w+14,-lift);ctx.lineTo(w+14,h-lift);ctx.stroke();
   // Keep the front threshold open.
   ctx.strokeStyle='rgba(237,208,173,.78)';ctx.lineWidth=2;
@@ -90,12 +94,36 @@ export function drawSculptInteriorWalls(ctx,terrain,{tileWidth=28,tileHeight=21,
   ctx.beginPath();ctx.moveTo(0,h);ctx.lineTo(w*.41,h);
   ctx.moveTo(w*.59,h);ctx.lineTo(w,h);ctx.stroke();
   }
+  }
+  if(pass!=='details'&&decorations.length&&imageFor){
+    const points=boundaryPoints??[{x:0,y:0},{x:w,y:0},{x:w,y:h},{x:0,y:h}];
+    const edges=interiorEnvelopeEdges(points);
+    for(const item of decorations){
+      const edge=edges.find(e=>e.index===item.edge);
+      if(!edge)continue;
+      const {a,b}=edge,img=imageFor(item.assetId);
+      if(!img?.width||!img.height)continue;
+      const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
+      const width=Math.min(item.size,length,wallLevels*rise*img.width/img.height);
+      const height=width*img.height/img.width/cameraPitch;
+      const t=(width/2+(length-width)*item.position)/length;
+      const x=a.x+t*dx,y=a.y+t*dy-height/2-(lift-height)*item.elevation;
+      ctx.save();ctx.translate(x,y);
+      if(Math.abs(dx)<1)ctx.scale(Math.min(1,14/width),1);
+      else ctx.transform(dx/length,dy/length,0,1,0,0);
+      ctx.drawImage(img,-width/2,-height/2,width,height);ctx.restore();
+    }
+  }
+  if(pass==='envelope'){ctx.restore();return;}
   // The same WorldArea wall segments are rendered here as read-only geometry;
   // Collision World tests their original coordinates, not these polygons.
   for(const wall of [...walls].sort((a,b)=>
     (a.a.y+a.b.y)-(b.a.y+b.b.y))){
     const z=wall.height/Math.max(.5,cameraPitch);
-    const a=wall.a,b=wall.b;
+    for(const {a,b,level} of partitionSlices?.(terrain,wall,{width:tileWidth,height:tileHeight})??[{...wall,level:0}]){
+    ctx.save();
+    clipPartition?.({x:(a.x+b.x)/2,y:(a.y+b.y)/2},level,wall.height);
+    ctx.translate(0,-level*rise);
     const width=wall.thickness;
     ctx.fillStyle=wallFinish;
     ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
@@ -105,9 +133,11 @@ export function drawSculptInteriorWalls(ctx,terrain,{tileWidth=28,tileHeight=21,
     ctx.beginPath();ctx.moveTo(a.x,a.y-z);ctx.lineTo(b.x,b.y-z);ctx.stroke();
     ctx.strokeStyle='rgba(20,16,12,.36)';ctx.lineWidth=width;
     ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+    ctx.restore();
+    }
   }
   // Explicit perimeter: shaped rooms visibly remove the excluded corners.
-  if(boundaryPoints?.length>4){
+  if(pass==="all"&&boundaryPoints?.length>=3){
     ctx.save();ctx.lineWidth=4;ctx.setLineDash([9,5]);ctx.strokeStyle='#f3cb82';
     ctx.beginPath();boundaryPoints.forEach((p,i)=>i===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y));
     ctx.closePath();ctx.stroke();ctx.restore();
@@ -141,8 +171,8 @@ export function drawSculptInteriorWalls(ctx,terrain,{tileWidth=28,tileHeight=21,
   // This visible doorway is anchored to the SAME exitPortal.trigger.
   if(doorway?.kind==='point'&&Number.isFinite(doorway.x)&&
      Number.isFinite(doorway.y)){
-    const x=Math.max(46,Math.min(w-46,doorway.x));
-    const baseY=doorway.y+9;
+    const x=doorway.x; // exact canonical Portal anchor, including near-wall doors
+    const baseY=doorway.y;
     const doorHeight=91/Math.max(.5,cameraPitch);
     const top=baseY-doorHeight;
     ctx.save();ctx.setLineDash([]);
@@ -154,7 +184,7 @@ export function drawSculptInteriorWalls(ctx,terrain,{tileWidth=28,tileHeight=21,
     ctx.beginPath();ctx.ellipse(x,baseY,42,12,0,0,Math.PI*2);ctx.fill();
     // Stone doorway, a wood panel and an arch with a clear top silhouette.
     if(doorImage?.complete&&doorImage.naturalWidth){
-      ctx.drawImage(doorImage,x-37,top-9,74,doorHeight+12);
+      ctx.drawImage(doorImage,x-37,top-9,74,doorHeight+9);
     }else{
     ctx.fillStyle='#65513f';ctx.fillRect(x-37,top-9,74,doorHeight+12);
     ctx.fillStyle='#ae906d';ctx.fillRect(x-35,top-7,70,doorHeight+9);
@@ -176,4 +206,40 @@ export function drawSculptInteriorWalls(ctx,terrain,{tileWidth=28,tileHeight=21,
     ctx.restore();
   }
   ctx.restore();
+}
+
+export function interiorEnvelopeEdges(points){
+  const edges=points.map((a,index)=>({a,b:points[(index+1)%points.length],index}));
+  const winding=Math.sign(edges.reduce((area,{a,b})=>area+a.x*b.y-b.x*a.y,0));
+  return edges.filter(({a,b})=>winding*(b.x-a.x)>=0);
+}
+
+// Clip the projected land, not the finished room. Extend the footprint by
+// the actual elevated cells and continuous meshes that cross its north edge.
+const roomPaths=new WeakMap();
+export function clipRoomSurface(ctx,area,terrain,polygon,tile){
+  const cached=roomPaths.get(terrain);
+  if(cached?.area===area){ctx.clip(cached.path);return;}
+  const path=new Path2D(),base=Math.min(...terrain.levels);
+  const add=loop=>{
+    let signed=0;
+    for(let i=0;i<loop.length;i++){
+      const a=loop[i],b=loop[(i+1)%loop.length];signed+=a.x*b.y-b.x*a.y;
+    }
+    if(signed<0)loop.reverse();
+    path.moveTo(loop[0].x,loop[0].y);
+    for(const p of loop.slice(1))path.lineTo(p.x,p.y);
+    path.closePath();
+  };
+  add(polygon.map(p=>({x:p.x,y:p.y-base*tile.rise})));
+  for(const [i,z] of terrain.levels.entries()){
+    if(z<=base)continue;
+    const x=(i%terrain.width)*tile.width,y=Math.floor(i/terrain.width)*tile.height;
+    if(pointInWorldAreaBoundary(area,x+tile.width/2,y+tile.height/2))
+      path.rect(x,y-z*tile.rise,tile.width,tile.height+(z-base)*tile.rise);
+  }
+  for(const s of terrain.spheres)
+    if(s.kind==='hill'&&pointInWorldAreaBoundary(area,s.x,s.y))
+      add(sculptSphereSilhouette(terrain,s,tile));
+  roomPaths.set(terrain,{path,area});ctx.clip(path);
 }
