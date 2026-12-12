@@ -3,9 +3,9 @@ import {interiorWallMaterial} from '../world/interior-material-catalog.js';
 // Native Canvas wall finish: reusable, small repeating procedural tiles.
 // This is an appearance adapter only. The wall segment in WorldArea owns collision.
 const tiles=new Map();
-function finish(ctx,key){
+export function interiorWallTile(key){
   const m=interiorWallMaterial(key);
-  if(typeof document==='undefined'||typeof ctx.createPattern!=='function')return m.fill;
+  if(typeof document==='undefined')return null;
   let tile=tiles.get(m.id);
   if(!tile){
     tile=document.createElement('canvas');tile.width=72;tile.height=72;
@@ -32,7 +32,11 @@ function finish(ctx,key){
     }
     tiles.set(m.id,tile);
   }
-  return ctx.createPattern(tile,'repeat')??m.fill;
+  return tile;
+}
+function finish(ctx,key){
+  const tile=interiorWallTile(key);
+  return (tile&&typeof ctx.createPattern==='function'?ctx.createPattern(tile,'repeat'):null)??interiorWallMaterial(key).fill;
 }
 // Read-only V79 room envelope, authored in the SAME terrain/camera coordinate
 // space as the existing Sculpt renderer. Collision remains in Collision World.
