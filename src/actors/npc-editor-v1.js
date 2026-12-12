@@ -669,11 +669,12 @@ async function run(fn){
 mountNpcVisualLibraryV1({
  root:$('npc-visual-library'),npcStore:store,
  onChoose:async (file,source)=>{
+  // Champions are full-body official PNGs: use the same map visual
+  // authoring path as all other static models, with an independent portrait.
   if(source.kind==='champion'){
    await uploaded(file);
    chosenLibraryPortrait=file;$('npc-portrait').value='';
-   if(!$('npc-name').value.trim())$('npc-name').value=source.name;
-   updatePortrait();markDirty();return;
+   updatePortrait();
   }
   let loadedDirections=null;
   if(source.directions){
