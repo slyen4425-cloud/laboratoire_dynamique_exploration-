@@ -1,3 +1,4 @@
+import {INTERIOR_WALL_MATERIALS} from './interior-material-catalog.js';
 import {normalizeSculptWaterMaterialRuns,validSculptWaterMaterialRuns,sculptWaterMaterialCells,compactSculptWaterMaterialCells,isSculptWaterMaterial,DEFAULT_SCULPT_WATER_MATERIAL} from './sculpt-water-materials-v1.js';
 // Experimental heightfield. Isolated from WorldSurface/WorldDocument and Collision World.
 // Cells, heights and brush results are deterministic, immutable, JSON-compatible data.
@@ -8,7 +9,7 @@ export const SCULPT_TERRAIN_MAX_LEVEL=16;
 export const SCULPT_SPHERE_LIMIT=24;
 export const SCULPT_TERRAIN_RAMP_LIMIT=64;
 const sphericalKinds=new Set(['hill','basin']);
-export const SCULPT_SPHERE_WALL_MATERIALS=Object.freeze(['rock','grass','earth','stone','brick','dark-stone','wood','plaster']);
+export const SCULPT_SPHERE_WALL_MATERIALS=Object.freeze(['rock','grass','earth',...INTERIOR_WALL_MATERIALS.map(m=>m.id)]);
 const sphereWallMaterials=new Set(SCULPT_SPHERE_WALL_MATERIALS);
 const validSphere=(f,w,h)=>f&&typeof f.id==='string'&&/^sculpt-sphere-[1-9][0-9]*$/.test(f.id)&&
   sphericalKinds.has(f.kind)&&[f.x,f.y,f.radius].every(Number.isFinite)&&
