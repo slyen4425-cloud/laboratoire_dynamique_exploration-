@@ -6881,7 +6881,7 @@ document.querySelectorAll('[data-mode]').forEach(button=>button.addEventListener
 // Convenient presets of the existing continuous native sphere tool.
 // They do not create an alternate brush, schema, or collision model.
 for(const [id,mode] of [['sculpt-round-column','sphere-hill'],['sculpt-round-cave','sphere-basin']]){
-  $(id).addEventListener('click',()=>{
+  $(id)?.addEventListener('click',()=>{
     selectMode(mode);
     $('sphere-summit-ratio').value='100';
     $('sphere-summit-ratio').dispatchEvent(new Event('input',{bubbles:true}));
