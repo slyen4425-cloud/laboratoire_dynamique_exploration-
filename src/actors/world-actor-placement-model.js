@@ -1,5 +1,7 @@
 import {normalizeMapActorNpcSettingsV1,normalizeNpcMovementV1} from './map-actor-npc-settings-v1.js';
 
+import {normalizeMapActorVisual} from './map-actor-visual-model.js';
+
 export const WORLD_ACTOR_PLACEMENT_SCHEMA_VERSION = 1;
 
 function text(value) {
@@ -50,6 +52,8 @@ export function normalizeWorldActorPlacement(
        raw.visualScale <= 2
       ? { visualScale: raw.visualScale } : {}),
     ...(Number.isFinite(raw.visualDepthZ)&&raw.visualDepthZ!==0?{visualDepthZ:Math.max(-224,Math.min(224,raw.visualDepthZ))}:{}),
+    ...(raw.visualShadow&&typeof raw.visualShadow==='object'&&!Array.isArray(raw.visualShadow)
+      ?{visualShadow:normalizeMapActorVisual({role:'npc',shadow:raw.visualShadow}).shadow}:{}),
     ...(raw.visualView === 'front' || raw.visualView === 'back'
       ? { visualView: raw.visualView } : {}),
     // A shared NPC keeps its role and visuals in the reusable definition.
