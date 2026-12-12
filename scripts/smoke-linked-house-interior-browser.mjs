@@ -13,7 +13,8 @@ import {linkSculptWorldBuildingInteriorV1}
 
 const contentRoot=process.cwd();
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript',
- '.css':'text/css','.json':'application/json','.webp':'image/webp','.png':'image/png'};
+ '.css':'text/css','.json':'application/json','.webp':'image/webp','.png':'image/png',
+ '.svg':'image/svg+xml','.gif':'image/gif','.jpg':'image/jpeg','.jpeg':'image/jpeg'};
 const server=createServer(async(req,res)=>{
  try{
   const pathname=new URL(req.url,'http://localhost').pathname;
@@ -258,6 +259,69 @@ try{
  if(persisted?.guardianId!=='arena-guardian'||persisted.interiorId!==ground||persisted.protectionMinutes!==90)
   throw Error('Déclaration perdue après sauvegarde '+JSON.stringify(persisted));
  console.log('GREEN Chromium: linked house inspector + actual wall drag + stone material + upper floor + return exterior + canonical reload-safe state');
+ // Exercise the new player-facing identity on the same saved declaration.
+ // Author a nearby initial Spawn and a real published trainer team in this
+ // isolated fixture, not a second portal or a synthetic dialogue widget.
+ const arenaFixture=await run(`(async()=>{
+  const {openWorldDocumentReleaseAccessV1}=await import('./src/storage/world-document-release-access-v1.js');
+  const {createWorldBuilderDraft,updateSpawn}=await import('./src/builder/world-builder-draft.js');
+  const {resolvePortalWaypoint}=await import('./src/world/portal-model.js');
+  const {resolveWorldAreaSpawnPoint}=await import('./src/world/world-area-model.js');
+  const {loadCaptureShowcaseEncounterSourceV1}=await import('./src/capture/capture-showcase-encounter-source-v1.js');
+  const access=await openWorldDocumentReleaseAccessV1();
+  const previous=await access.readDraft();
+  const entry=previous.portals.find(p=>p.sourceAreaId===${JSON.stringify(exterior)}&&p.targetAreaId===${JSON.stringify(ground)}&&p.trigger.objectId==='browser-real-house');
+  const point=resolvePortalWaypoint(previous,entry);
+  let draft=structuredClone(updateSpawn(previous,previous.initialAreaId,previous.initialSpawnId,{x:point.x,y:point.y}));
+  const hall=draft.areas.find(a=>a.id===entry.targetAreaId);
+  const arrival=resolveWorldAreaSpawnPoint(hall,entry.targetSpawnId);
+  const guard=hall.actors.find(a=>a.id==='arena-guardian');
+  const published=await loadCaptureShowcaseEncounterSourceV1();
+  guard.x=arrival.x;guard.y=arrival.y>45?arrival.y-24:arrival.y+24;
+  guard.npc={...guard.npc,dialogue:'Bienvenue dans cette arène.',trainerRoster:[{creatureId:published.creatures[0].id,level:5}]};
+  hall.label='Temple de la clairière';hall.name='Temple de la clairière';
+  draft=createWorldBuilderDraft(draft);
+  await access.saveDraft(draft,previous);
+  return {point,arrival,guardian:{x:guard.x,y:guard.y}};
+ })()`);
+ // Register dialog and exception handling BEFORE navigating; the module may
+ // initialize encounters asynchronously and the catalog loads real image assets.
+ const arenaErrors=[];
+ socket.addEventListener('message',event=>{
+  const message=JSON.parse(event.data);
+  if(message.method==='Page.javascriptDialogOpening')void call('Page.handleJavaScriptDialog',{accept:false}).catch(()=>{});
+  if(message.method==='Runtime.exceptionThrown')arenaErrors.push(message.params?.exceptionDetails?.exception?.description??message.params?.exceptionDetails?.text);
+ });
+ await call('Page.enable');
+ await call('Runtime.enable');
+ await call('Page.navigate',{url:'http://127.0.0.1:'+port+'/sculpt-lab.html?worldAssembler=1&encounterTest=1&areaId='+encodeURIComponent(exterior)});
+ // Separate the two readiness gates to make a real failure diagnosable.
+ try{
+  await until(`window.__sculptWorldProbe?.()?.areaId===${JSON.stringify(exterior)}&&window.__sculptWorldProbe?.()?.editable`,'arena exterior mounted');
+  await until("window.__sculptActorsProbe?.()?.catalogReady",'real NPC catalog');
+ }catch(error){
+  const diagnostic=await run(`({url:location.href,world:window.__sculptWorldProbe?.(),actors:window.__sculptActorsProbe?.(),catalog:document.querySelector('#actor-source-status')?.textContent,notice:document.querySelector('#notice')?.textContent})`).catch(e=>({evaluationError:e.message}));
+  throw Error(error.message+' '+JSON.stringify({diagnostic,arenaErrors,arenaFixture}));
+ }
+ await run("document.querySelector('#navigation-toggle').click()");
+ const approach=await until(`(()=>{
+  const card=document.querySelector('#champion-arena-identity'),button=document.querySelector('#world-portal-traverse'),img=document.querySelector('#champion-arena-identity-portrait');
+  return !card?.hidden&&!button?.hidden&&!button.disabled&&img?.complete&&img.naturalWidth>0?{title:card.querySelector('strong').textContent,name:card.querySelector('span').textContent,action:button.textContent}:null;
+ })()`,'champion name and real portrait at arena door');
+ if(!approach.name.includes('Léa')||!approach.title.includes('Arène')||!approach.action.includes('Entrer dans l’arène'))
+  throw Error('Arena identity missing on approach '+JSON.stringify({approach,arenaFixture}));
+ await run("document.querySelector('#world-portal-traverse').click()");
+ await until(`window.__sculptWorldProbe?.()?.areaId===${JSON.stringify(ground)}&&document.querySelector('#champion-arena-identity')?.hidden===false`,'native arena entry with retained identity');
+ const interiorIdentity=await run("document.querySelector('#champion-arena-identity').textContent");
+ if(!interiorIdentity.includes('Léa')||!interiorIdentity.includes('Temple de la clairière'))
+  throw Error('Arena entry title missing '+interiorIdentity);
+ await until("!document.querySelector('#npc-talk').hidden&&document.querySelector('#npc-talk').textContent.includes('Défier')",'nearby champion action');
+ await run("document.querySelector('#npc-talk').click()");
+ const challenge=await run("({speaker:document.querySelector('#npc-dialogue-speaker').textContent,action:document.querySelector('#npc-dialogue-next').textContent,notice:document.querySelector('#npc-dialogue-duel-offer').textContent})");
+ if(!challenge.speaker.includes('Champion')||challenge.action!=='Défier le champion'||!challenge.notice.includes('défi'))
+  throw Error('Champion still uses generic trainer dialogue '+JSON.stringify(challenge));
+ console.log('GREEN Chromium: native arena entrance, actual guardian portrait, interior title, champion challenge',JSON.stringify({approach,interiorIdentity,challenge}));
+
 }finally{
  try{socket?.close();}catch{}
  if(chrome&&chrome.exitCode===null&&chrome.signalCode===null){

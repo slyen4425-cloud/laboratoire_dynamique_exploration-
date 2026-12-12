@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {updateSculptPreviewObject} from '../src/world/sculpt-scene-preview.js';
 import {normalizeWorldObjectPlacements} from '../src/world/world-object-placement-model.js';
 
-import {buildingGuardianChoices,buildingGuardianInformation} from '../src/world/champion-arena.js';
+import {buildingGuardianChoices,buildingGuardianInformation,championArenaIdentityV1} from '../src/world/champion-arena.js';
 
 const building = 'objectdef.building.arena.element.feu.01';
 const arena = {interiorId:'hall', guardianId:'lea', protectionMinutes:90};
@@ -49,4 +49,23 @@ test('champion information comes from the linked live NPC, not a second saved ro
  assert.equal(info.name,'Léa');assert.equal(info.team[0].level,5);assert.deepEqual(info.reward.xpStones,{quantity:2,xp:300});
  assert.equal(buildingGuardianInformation(world,'ville','ouest',choice,resolve),null);
  assert.equal(buildingGuardianInformation(world,'ville','est',null,resolve),null);
+});
+
+test('arena identity uses the declared portal and resolved guardian, including portrait fallback, never unrelated trainers',()=>{
+ const trainer={kind:'trainer',name:'Léa',trainerRoster:[{creatureId:'veldra',level:5}]};
+ const def={id:'modele',schema:'gensrpg-exploration-user-npc-v1',npc:trainer,mapVisual:{assetId:'modele.base'}};
+ const resolveDefinition=id=>id==='modele'?def:null;
+ const portal={enabled:true,sourceAreaId:'ville',targetAreaId:'hall',trigger:{kind:'object-anchor',objectId:'est'}};
+ const exterior={id:'ville',objects:[{id:'est',overrides:{championArena:{interiorId:'hall',guardianId:'gardien',protectionMinutes:90}}}]};
+ const interior={id:'hall',kind:'interior',label:'Temple du feu',actors:[{id:'gardien',actorDefinitionId:'modele'},{id:'autre',actorDefinitionId:'modele'}]};
+ const world={areas:[exterior,interior],portals:[portal]};
+ const input={resolveDefinition,resolveAsset:id=>id==='modele.portrait'?{path:'blob:portrait'}:null};
+ const inside=championArenaIdentityV1(world,{...input,areaId:'hall'});
+ assert.deepEqual(inside,{title:'Arène — Temple du feu',name:'Léa',guardianId:'gardien',interiorId:'hall',buildingId:'est',portraitUrl:'blob:portrait'});
+ assert.deepEqual(championArenaIdentityV1(world,{...input,areaId:'ville',portal}),inside);
+ assert.equal(championArenaIdentityV1(world,{...input,areaId:'ville'}),null);
+ assert.equal(championArenaIdentityV1(world,{...input,areaId:'ville',portal:{...portal,enabled:false}}),null);
+ assert.equal(championArenaIdentityV1(world,{...input,areaId:'hall',resolveAsset:id=>id==='modele.base'?{path:'blob:base'}:null}).portraitUrl,'blob:base');
+ assert.equal(championArenaIdentityV1({...world,portals:[]},{...input,areaId:'hall'}),null);
+ assert.equal(championArenaIdentityV1({...world,areas:[{...exterior,objects:[{...exterior.objects[0],overrides:{championArena:{interiorId:'hall',guardianId:'absent',protectionMinutes:90}}}]},interior]},{...input,areaId:'hall'}),null);
 });

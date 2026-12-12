@@ -1,4 +1,5 @@
 import {mountChampionArenaControls} from './ui/champion-arena-controls.js';
+import {championArenaIdentityV1} from './world/champion-arena.js';
 import {createSculptObjectInteractionControlsV1} from './ui/sculpt-object-interaction-controls-v1.js';
 import {createQuestProgressionClientV1} from './play/quest-progression-client-v1.js';
 import {mountSculptQuestJournalV1} from './ui/sculpt-quest-journal-v1.js';
@@ -924,7 +925,9 @@ function presentSculptEncounter(snapshot,recovered=false){
   void sculptCombatWarmup.warmCreature(creatureId,scopedEncounter?.party?.active?.speciesId??null);
   const creature=sculptEncounterCatalog.resolveCreature(creatureId);
   const trainerId=snapshot.context.trainerActorId;
-  const title=trainerId?'Combat de dresseur':'Rencontre sauvage !';
+  const champion=trainerId&&currentChampionIdentity()?.guardianId===trainerId?currentChampionIdentity():null;
+  const title=champion?'Défi du champion — '+champion.name:trainerId?'Combat de dresseur':'Rencontre sauvage !';
+  if($('champion-arena-identity'))$('champion-arena-identity').hidden=true;
   if($('sculpt-encounter-title'))$('sculpt-encounter-title').textContent=title;
   sculptEncounterDialog.setAttribute('aria-label',title);
   $('sculpt-encounter-summary').textContent=trainerId
@@ -3987,16 +3990,50 @@ $('peer-greet')?.addEventListener('click',()=>{
  },window.location.origin);
 });
 
+// The only saved identity is the native building declaration. Cache the
+// projection by immutable world/provider/area/portal to avoid scans each frame.
+let championIdentityCache=null;
+function currentChampionIdentity(portal=null){
+ const areaId=activeInteriorId??sculptWorldAreaId;
+ const key=[sculptWorldDraft,captureActorProvider,areaId];
+ if(!championIdentityCache||key.some((value,i)=>value!==championIdentityCache.key[i]))
+  championIdentityCache={key,views:new Map()};
+ if(!championIdentityCache.views.has(portal))
+  championIdentityCache.views.set(portal,championArenaIdentityV1(sculptWorldDraft,{
+   areaId,portal,resolveDefinition:id=>captureActorProvider?.resolveDefinition(id),
+   resolveAsset:id=>captureActorProvider?.resolveAsset(id)
+  }));
+ return championIdentityCache.views.get(portal);
+}
+function isCurrentChampion(actor){
+ return !!actor&&currentChampionIdentity()?.guardianId===actor.id;
+}
+function updateChampionArenaIdentity(){
+ const card=$('champion-arena-identity');if(!card)return;
+ const portal=navigationTesting?sculptWorldPortalAtHero():null;
+ const view=navigationTesting&&!sculptPendingEncounter&&!sculptEncounterHost?.active&&!npcDialogueOpen
+  ?currentChampionIdentity()??(portal?currentChampionIdentity(portal):null):null;
+ card.hidden=!view;
+ if(!view)return;
+ const title=$('champion-arena-identity-title'),name=$('champion-arena-identity-name'),portrait=$('champion-arena-identity-portrait');
+ if(title.textContent!==view.title)title.textContent=view.title;
+ const label='Champion : '+view.name;if(name.textContent!==label)name.textContent=label;
+ if(view.portraitUrl){
+  if(portrait.getAttribute('src')!==view.portraitUrl){portrait.hidden=false;portrait.src=view.portraitUrl;}
+ }else{portrait.hidden=true;portrait.removeAttribute('src');}
+}
 function updateNpcInteraction(){
+  updateChampionArenaIdentity();
   // Legacy V80 does not expose the new dialogue overlay.
   if(!$('npc-talk'))return;
   const npc=nearbyNpcForDialogue();
   $('npc-talk').hidden=!npc||npcDialogueOpen;
   if(npc){
     const challenge=(canChallengeSculptTrainer(npc)&&!npc.npc.dialogue)||canManuallyChallengeSculptWild(npc);
-    $('npc-talk').textContent=(challenge?'⚔ ':npc.npc.kind==='merchant'?'🛒 ':'💬 ')+
+    const champion=isCurrentChampion(npc);
+    $('npc-talk').textContent=champion?'⚔ Défier '+(npc.npc.name||'le champion'):(challenge?'⚔ ':npc.npc.kind==='merchant'?'🛒 ':'💬 ')+
       (npc.npc.name||(challenge?'Défier':'Parler'));
-    $('npc-talk').setAttribute('aria-label',challenge?'Défier '+(npc.npc.name||'la créature'):'Parler au PNJ proche');
+    $('npc-talk').setAttribute('aria-label',champion?'Défier le champion '+(npc.npc.name||'') : challenge?'Défier '+(npc.npc.name||'la créature'):'Parler au PNJ proche');
     placeNpcScreenUi(npc,$('npc-talk'));
   }
 }
@@ -4078,7 +4115,7 @@ $('npc-talk')?.addEventListener('click',()=>{
   npcDialogueMerchant=canShop?npc:null;
   npcDialogueTrainer=canChallenge?npc:null;
   npcDialogueIndex=0;npcDialogueOpen=true;npcDialogueAnchor=npc;
-  $('npc-dialogue-speaker').textContent=npc.npc.name||'Personnage';
+  $('npc-dialogue-speaker').textContent=isCurrentChampion(npc)?'Champion — '+(npc.npc.name||''):(npc.npc.name||'Personnage');
   renderNpcDialogueStep();
   $('npc-dialogue-overlay').hidden=false;
   placeActiveNpcDialog();updateNpcInteraction();
@@ -4093,18 +4130,19 @@ function renderNpcDialogueStep(){
   const line=npcDialogueLines[npcDialogueIndex]??'';
   const hasNextLine=npcDialogueIndex<npcDialogueLines.length-1;
   const offersDuel=!hasNextLine&&npcDialogueTrainer!==null;
+  const champion=isCurrentChampion(npcDialogueAnchor);
   $('npc-dialogue-text').textContent=line;
   $('npc-dialogue-text').hidden=!line;
   const notice=$('npc-dialogue-duel-offer');
   if(notice){
-    notice.textContent=offersDuel?'Ce dresseur te propose un duel.':npcDialogueTrainerNotice;
+    notice.textContent=offersDuel?(champion?'Le champion t’attend. Relève le défi de cette arène.':'Ce dresseur te propose un duel.'):npcDialogueTrainerNotice;
     notice.hidden=hasNextLine||!notice.textContent;
   }
   const offersTrade=!hasNextLine&&npcDialogueMerchant!==null;
   // The last line leads to the existing merchant request, not a dead end.
   // Keep the shortcut during multi-line dialogue, never duplicate it at the end.
   $('npc-dialogue-trade').hidden=!npcDialogueMerchant||offersTrade;
-  $('npc-dialogue-next').textContent=hasNextLine?'Suivant':offersDuel?'Accepter le duel':offersTrade?'🛒 Commercer':'Terminer';
+  $('npc-dialogue-next').textContent=hasNextLine?'Suivant':offersDuel?(champion?'Défier le champion':'Accepter le duel'):offersTrade?'🛒 Commercer':'Terminer';
   $('npc-dialogue-close').textContent=offersDuel?'Refuser':'Fermer';
   renderNpcQuestOffers();
   if(npcDialogueOpen&&!$('npc-dialogue-overlay').hidden)
@@ -4595,6 +4633,7 @@ function setNavigationTesting(on,{keepMusic=false}={}){
     npcWanderAggressiveNearId=null;navTrainerReadinessPending=false;
     closeNpcDialogue();
     if($('npc-talk'))$('npc-talk').hidden=true;
+    if($('champion-arena-identity'))$('champion-arena-identity').hidden=true;
     if($('object-interact'))$('object-interact').hidden=true;
     if($('object-interact-notice'))$('object-interact-notice').hidden=true;
     clearTimeout(interactionNoticeTimer);
@@ -8399,7 +8438,8 @@ function updateSculptWorldPortalAction(){
     }
     if(isManualBuildingPortal(sculptWorldDraft,portal)){
       button.hidden=false;button.disabled=false;
-      button.textContent=target.kind==='interior'?'🚪 Entrer':'🚪 Sortir';
+      const champion=currentChampionIdentity(portal);
+      button.textContent=champion?'⚔ Entrer dans l’arène':target.kind==='interior'?'🚪 Entrer':'🚪 Sortir';
       button.title='Clique pour franchir cette porte';
     }else button.hidden=true; // Inter-map crossing remains automatic.
     return;
@@ -8746,6 +8786,7 @@ async function traverseSculptWorldPortal(sourcePoint=null){
     // persistent success banner in Capture play. Errors remain visible.
     feedback.textContent='✓ Arrivée : '+(sculptWorldArea().label??sculptWorldAreaId);
     feedback.dataset.error='false';feedback.hidden=Boolean(sculptPlayActive);
+    updateChampionArenaIdentity();
   }catch(error){
     if(source){
       try{
