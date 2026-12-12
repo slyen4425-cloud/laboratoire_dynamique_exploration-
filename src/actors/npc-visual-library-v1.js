@@ -149,7 +149,7 @@ export function mountNpcVisualLibraryV1({
    const name=document.createElement('strong');name.textContent=item.name;
    const tag=document.createElement('small');tag.textContent=item.tags.join(' · ')||labelFor(tab);
    const button=document.createElement('button');button.type='button';
-   button.textContent=item.kind==='animal'?'Utiliser les 8 animations':item.kind==='champion'?'Utiliser comme portrait':'Utiliser ce visuel';
+   button.textContent=item.kind==='animal'?'Utiliser les 8 animations':item.kind==='champion'?'Utiliser comme modèle et portrait':'Utiliser ce visuel';
    button.addEventListener('click',async()=>{
     button.disabled=true;
     status.textContent='Chargement du modèle officiel…';
@@ -174,7 +174,7 @@ export function mountNpcVisualLibraryV1({
      const image=new File([blob],item.id.replace(/[^a-z0-9_-]/gi,'-')+
       (mime==='image/png'?'.png':'.webp'),{type:mime});
      await onChoose(image,{name:item.name,kind:item.kind,sourceId:item.id});
-     status.textContent=item.kind==='champion'?'Portrait chargé : '+item.name+' · choisis aussi un visuel de carte puis Enregistrer':'Visuel chargé : '+item.name+' · renomme ou règle ton PNJ puis Enregistrer';
+     status.textContent=item.kind==='champion'?'Visuel chargé : '+item.name+' · modèle de carte et portrait · Enregistrer':'Visuel chargé : '+item.name+' · renomme ou règle ton PNJ puis Enregistrer';
     }catch(error){status.textContent='Import impossible : '+error.message;}
     finally{button.disabled=false;}
    });
