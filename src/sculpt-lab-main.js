@@ -45,7 +45,7 @@ import {sculptStairHeightAt,sculptStairCorridor} from './core/sculpt-stair-trave
 import {sculptRampVisualMesh} from './render/sculpt-ramp-renderer.js?rev=terrain-native-v77-r2';
 import {normalizeWorldArea} from './world/world-area-model.js?rev=interior-r3c-wall-materials';
 import {INTERIOR_DOOR_ASSETS,INTERIOR_CONNECTOR_ASSETS,INTERIOR_WALL_MATERIALS} from './world/interior-material-catalog.js';
-import {circleFitsWorldAreaBoundary,worldAreaBoundaryPoints,pointInWorldAreaBoundary,clampInteriorDoorPoint,interiorDoorArtworkAnchor,INTERIOR_DOOR_CLEARANCE} from './world/world-area-geometry.js';
+import {circleFitsWorldAreaBoundary,worldAreaBoundaryPoints,pointInWorldAreaBoundary,clampInteriorDoorPoint,interiorDoorArtworkAnchor,interiorDoorPointFromProjectedSurface,INTERIOR_DOOR_CLEARANCE} from './world/world-area-geometry.js';
 import {sculptInteriorShapeId,sculptInteriorBoundary,resizeSculptInterior} from './world/sculpt-interior-layout.js?rev=interior-r3c-shapes';
 import {appendInteriorWall,removeInteriorWallNear,INTERIOR_WALL_LIMIT,snapInteriorWallPoint} from './world/interior-wall-model.js';
 import {clipRoomSurface,interiorEnvelopeEdges,drawSculptInteriorWalls,interiorWallTile} from './render/sculpt-interior-walls.js?rev=interior-envelope-depth-20261212-wall-placement-20261212';
@@ -3403,7 +3403,7 @@ function stop(event){
     const gesture=interiorDoorGesture;
     if(event.pointerId!==gesture.pointerId)return;
     interiorDoorGesture=null;interiorDoorPreview=null;
-    if(event.type!=='pointercancel')commitInteriorDoor(gesture.point);
+    if(event.type==='pointerup')commitInteriorDoor(interiorDoorPointFromEvent(event)??gesture.point);
     else scheduleDraw();
     return;
   }
@@ -7194,9 +7194,12 @@ function interiorSurfacePoint(event){
   return raw;
 }
 function interiorDoorPointFromEvent(event){
-  const raw=interiorSurfacePoint(event);
+  const raw=screenToWorldPoint(event);
   if(!Number.isFinite(raw.x)||!Number.isFinite(raw.y))return null;
-  return clampInteriorDoorPoint(currentInteriorArea(),raw);
+  return interiorDoorPointFromProjectedSurface(currentInteriorArea(),raw,{
+    cellHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise,
+    levelAtRow:(x,row)=>sculptHeightAt(terrain,Math.floor(x/SCULPT_TILE.width),row)
+  });
 }
 function changeRoomFinish(patch){
   if(sculptWorldCurrentInterior())commitWorldInteriorAreaPatch(patch);
@@ -7357,6 +7360,7 @@ function updateInteriorDoorControls(){
   const portal=entry?.exitPortal??worldDoor;
   const allowed=!!portal&&(entry?entry.floorIndex===0:true);
   $('interior-door-move').disabled=!allowed;
+  $('interior-door-south').disabled=!allowed||currentInteriorArea()?.boundary?.kind==='polygon';
   $('interior-door-asset').disabled=!allowed;
   $('interior-door-asset').value=portal?.visual.assetId??'default';
   $('interior-door-scale').disabled=!allowed;
@@ -7418,6 +7422,11 @@ $('interior-door-asset').addEventListener('change',()=>{
 });
 $('interior-door-move').addEventListener('click',()=>{
   setInteriorDoorMoving(!interiorDoorMoving);
+});
+$('interior-door-south').addEventListener('click',()=>{
+  const area=currentInteriorArea(),portal=currentSculptInterior()?.exitPortal??selectedRoomExit();
+  if(!area||!portal||area.boundary?.kind==='polygon')return;
+  commitInteriorDoor(clampInteriorDoorPoint(area,{x:portal.trigger.x,y:area.height}));
 });
 $('interior-door-scale').addEventListener('input',()=>{
   if(!currentInteriorArea())return;
