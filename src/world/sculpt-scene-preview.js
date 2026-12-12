@@ -269,7 +269,7 @@ export function findSculptPreviewActorNear(raw,x,y,threshold=28){
   return best;
 }
 export function updateSculptPreviewActor(raw,id,{
-  x,y,facingX,visualScale,visualView,visualDepthZ,npc,movementOverride
+  x,y,facingX,visualScale,visualView,visualDepthZ,visualShadow,npc,movementOverride
 }={}){
   if((x!==undefined&&!Number.isFinite(x))||(y!==undefined&&!Number.isFinite(y)))
     throw new TypeError('Actor coordinates must be finite');
@@ -284,6 +284,7 @@ export function updateSculptPreviewActor(raw,id,{
       ...(visualScale===undefined?{}:{visualScale}),
       ...(visualView===undefined?{}:{visualView}),
       ...(visualDepthZ===undefined?{}:{visualDepthZ}),
+      ...(visualShadow===undefined?{}:{visualShadow}),
       ...(npc===undefined?{}:{npc}),
       ...(movementOverride===undefined?{}:{movementOverride})
     },index);

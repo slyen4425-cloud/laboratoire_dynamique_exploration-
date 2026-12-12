@@ -38,7 +38,10 @@ world=addWorldObject(world,outside.id,{
 });
 const linked=linkSculptWorldBuildingInteriorV1(world,{
  sourceAreaId:outside.id,buildingId:'browser-real-house'});
-world=structuredClone(linked.document);
+world=structuredClone(addWorldObject(linked.document,linked.targetAreaId,{
+ id:'browser-window',objectDefinitionId:'objectdef.decor.genesis.shop_window.01',
+ transform:{x:260,y:105,rotationDeg:0,scaleX:1,scaleY:1}
+}));
 world.areas.find(area=>area.id===linked.targetAreaId).actors.push({
  id:'arena-guardian',actorDefinitionId:'exploration:npc:generic-v1',
  x:80,y:80,facingX:1,npc:{kind:'trainer',name:'Léa',trainerEngagement:'offer',
@@ -134,6 +137,64 @@ try{
  if(!migrated)throw Error('Actual release failed historical document migration / source preservation');
  if(!Object.values(opened).every(Boolean))
    throw Error('Linked house still loses editor controls '+JSON.stringify(opened));
+ // Exercise the real lower-edge placement and the wall transfer UI, not
+ // just a direct mutation of a Portal or a WorldArea fixture.
+ const south=await run(`(async()=>{
+  document.querySelector('#fit').click();
+  document.querySelector('#interior-controls-details').open=true;
+  document.querySelector('#interior-door-move').click();
+  const p=window.__sculptLabProbe(),r=document.querySelector('#sculpt-canvas').getBoundingClientRect();
+  const access=await (await import('./src/storage/world-document-release-access-v1.js')).openWorldDocumentReleaseAccessV1();
+  const area=(await access.readDraft()).areas.find(a=>a.id===${JSON.stringify(ground)});
+  const {sculptWorldAreaScene}=await import('./src/builder/sculpt-world-area-link.js');
+  const terrain=sculptWorldAreaScene(area).terrain,x=area.width*.68;
+  const level=terrain.levels[(terrain.height-1)*terrain.width+Math.floor(x/28)];
+  const artY=area.height-level*18;
+  return {x:r.left+p.cameraPan.x+x*p.zoom,
+   y:r.top+p.cameraPan.y+artY*p.liveCameraPitch*p.zoom,
+   expected:area.height-12,artY,inside:artY*p.liveCameraPitch*p.zoom+p.cameraPan.y<r.height};
+ })()`);
+ if(!south.inside)throw Error('Fit must show lower border '+JSON.stringify(south));
+ await call('Input.dispatchMouseEvent',{type:'mousePressed',x:south.x,y:south.y,button:'left',clickCount:1});
+ await call('Input.dispatchMouseEvent',{type:'mouseReleased',x:south.x,y:south.y,button:'left',clickCount:1});
+ await until(`window.__sculptWorldProbe?.()?.outgoing.some(p=>p.targetAreaId===${JSON.stringify(exterior)}&&p.trigger.y===${south.expected})`,'actual south edge door click');
+ const artwork=await run('window.__sculptLabProbe().interiorDoorArtwork');
+ if(Math.abs(artwork.artY-south.artY)>1e-6)throw Error('Door artwork not at the actual lower edge '+JSON.stringify(artwork));
+ await run(`(()=>{
+  document.querySelector('#interior-door-move').click();
+  document.querySelector('#interior-controls-details').open=true;
+  document.querySelector('#interior-door-south').click();
+  document.querySelector('#mode-objects').click();
+  const action=document.querySelector('#object-action');action.value='select';action.dispatchEvent(new Event('change'));
+ })()`);
+ const windowPoint=await run(`(async()=>{
+  const canvas=document.querySelector('#sculpt-canvas'),bounds=canvas.getBoundingClientRect();
+  const {sculptWorldAreaScene}=await import('./src/builder/sculpt-world-area-link.js');
+  const {sculptObjectVisualRect}=await import('./src/render/sculpt-object-picking.js');
+  const {resolveWorldObjectPlacement}=await import('./src/world/world-object-placement-model.js');
+  const access=await (await import('./src/storage/world-document-release-access-v1.js')).openWorldDocumentReleaseAccessV1();
+  const area=(await access.readDraft()).areas.find(a=>a.id===${JSON.stringify(ground)});
+  const rect=sculptObjectVisualRect(resolveWorldObjectPlacement(area.objects.find(o=>o.id==='browser-window')),sculptWorldAreaScene(area).terrain);
+  const p=window.__sculptLabProbe();
+  return {x:bounds.left+p.cameraPan.x+rect.x*p.zoom,
+    y:bounds.top+p.cameraPan.y+(rect.y*p.liveCameraPitch-rect.height*.5)*p.zoom};
+ })()`);
+ await call('Input.dispatchMouseEvent',{type:'mousePressed',...windowPoint,button:'left',clickCount:1});
+ await call('Input.dispatchMouseEvent',{type:'mouseReleased',...windowPoint,button:'left',clickCount:1});
+ await until("window.__sculptObjectsProbe?.().selectedId==='browser-window'&&!document.querySelector('#object-mount-wall').hidden",'select actual window for wall mounting');
+ await run(`(()=>{
+  document.querySelector('#object-mount-wall').click();
+  const h=document.querySelector('#room-lift');h.value='100';h.dispatchEvent(new Event('change',{bubbles:true}));
+ })()`);
+ await until("window.__sculptLabProbe?.()?.interiorWallDecorations.some(d=>d.assetId==='object.decor.genesis.shop_window.01'&&d.elevation===1)",'window elevation at top of wall');
+ await run(`(()=>{
+  document.querySelector('#mode-objects').click();
+  document.querySelector('#actor-open').click();
+  const actor=document.querySelector('#actor-map-list');actor.value='arena-guardian';actor.dispatchEvent(new Event('change',{bubbles:true}));
+  const y=document.querySelector('#actor-shadow-y');y.value='-20';y.dispatchEvent(new Event('change',{bubbles:true}));
+  const width=document.querySelector('#actor-shadow-width');width.value='80';width.dispatchEvent(new Event('change',{bubbles:true}));
+  document.querySelector('#actor-back').click();
+ })()`);
  const enabled=await run(`(()=>{
   document.querySelector('#interior-controls-details').open=true;
   const wall=document.querySelector('#interior-wall-toggle');
@@ -196,9 +257,14 @@ try{
    [${JSON.stringify(ground)},${JSON.stringify(floorOne)}].includes(p.sourceAreaId)&&
    [${JSON.stringify(ground)},${JSON.stringify(floorOne)}].includes(p.targetAreaId));
   return {wallCount:base?.walls.length,wallMaterialId:base?.wallMaterialId,
+   wallDecorations:base?.wallDecorations,groundWindow:base?.objects.some(o=>o.id==='browser-window'),
+   npcShadow:base?.actors.find(a=>a.id==='arena-guardian')?.visualShadow,
    floorLevel:upper?.interiorFloor?.level,portals:floorPortals?.length,
    selectorCount:document.querySelector('#interior-level-select')?.options.length};
  })()`);
+ if(houseState.groundWindow||!houseState.wallDecorations?.some(d=>d.assetId==='object.decor.genesis.shop_window.01'&&d.elevation===1)||
+    houseState.npcShadow?.offsetYPct!==-20||houseState.npcShadow?.widthRatio!==.8)
+  throw Error('Wall transfer or NPC shadow lost on actual world save '+JSON.stringify(houseState));
  if(houseState.wallCount<1||houseState.wallMaterialId!=='stone'||
     houseState.floorLevel!==1||houseState.portals!==2||houseState.selectorCount!==2)
   throw Error('Wall/floor save did not roundtrip through the official world '+JSON.stringify(houseState));
