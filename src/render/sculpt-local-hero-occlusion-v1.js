@@ -1,5 +1,4 @@
-// Only the local hero's painter is clipped. No terrain raster, alpha mask,
-// collision or object draw order is added here.
+// Subtract native foreground silhouettes from the current sprite or partition.
 import {sculptSphereSilhouette,sculptSphereFrustumContours} from './sculpt-sphere-mesh.js';
 
 function southPart(points,cut){
@@ -28,6 +27,23 @@ function wallSouth(a,b,cut){
     if(a[1]<cut)a=p;else b=p;
   }
   return [a,b];
+}
+// Split at the actual tile boundaries so the visible wall and its silhouette
+// rest on exactly the same support, even when an existing room is sculpted.
+export function interiorWallSlices(terrain,{a,b},tile){
+  const dx=b.x-a.x,dy=b.y-a.y,ts=new Set([0,1]);
+  for(const [u,v,size] of [[a.x,b.x,tile.width],[a.y,b.y,tile.height]]){
+    for(let n=(Math.floor(Math.min(u,v)/size)+1)*size;n<Math.max(u,v);n+=size)
+      ts.add((n-u)/(v-u));
+  }
+  const at=t=>({x:a.x+dx*t,y:a.y+dy*t});
+  const sorted=[...ts].sort((a,b)=>a-b);
+  return sorted.slice(1).map((t,i)=>{
+    const mid=at((sorted[i]+t)/2);
+    const col=Math.max(0,Math.min(terrain.width-1,Math.floor(mid.x/tile.width)));
+    const row=Math.max(0,Math.min(terrain.height-1,Math.floor(mid.y/tile.height)));
+    return {a:at(sorted[i]),b:at(t),level:terrain.levels[row*terrain.width+col]};
+  });
 }
 const zoneSets=new WeakMap();
 function paintedZonePolygons(terrain,tile,range){
@@ -80,11 +96,15 @@ export function sculptHeroOcclusionPolygonsV1({terrain,tile,organic,actor,level,
   }
   if(room){
     for(const wall of room.walls??[]){
-      const segment=wallSouth([wall.a.x,wall.a.y],[wall.b.x,wall.b.y],y);
+      if(Math.max(wall.a.y,wall.b.y)<y)continue;
+      for(const {a,b,level:support} of interiorWallSlices(terrain,wall,tile)){
+      const segment=wallSouth([a.x,a.y],[b.x,b.y],y);
       if(!segment)continue;
-      const [[ax,ay],[bx,by]]=segment,top=wall.height/pitch;
+      const [[ax,ya],[bx,yb]]=segment,top=wall.height/pitch;
+      const ay=ya-support*tile.rise,by=yb-support*tile.rise;
       const half=Math.abs(bx-ax)<wall.thickness?wall.thickness/2:0;
       groups.push([[[ax-half,ay-top],[bx+half,by-top],[bx+half,by],[ax-half,ay]]]);
+      }
     }
     // A front row only clips a lower sprite where its real elevated cap
     // or its south face covers it. Organic regions already supply their loops.

@@ -11,7 +11,7 @@ import {createMaterialRegistry} from './materials/material-registry.js';
 import {materialPackV1} from './materials/material-pack-v1.js';
 import {resolveMaterialAsset} from './assets/material-asset-adapter.js';
 import {reliefPersonalMaterials,sculptNavigationWaterSupports,SCULPT_TERRAIN_MAX_LEVEL,createSculptTerrain,sculptDemo,applySculptStroke,applySculptWaterStroke,setSculptWaterAnimation,sculptBrushFootprint,applySculptNavigationBlockStroke,applySculptOcclusionStroke,appendSculptNavigationAllowedCorridor,removeSculptNavigationAllowedCorridorAt,sculptWaterAt,serializeSculptTerrain,importSculptTerrain,sculptHeightAt,sculptFaces,appendSculptSphere,removeSculptSphereAt,sculptSphereAt,sculptSphereDisplacementAt,sculptTerrainRampProjections,appendSculptTerrainRamp,removeSculptTerrainRampAt} from './world/sculpt-height-model.js?rev=terrain-sixteen-author-maps-three-v1-repaired-20261115-living-water-author-atlas-v1-nav-brush-20261130-map-occlusion-20261204';
-import {clipSculptLocalHeroV1} from './render/sculpt-local-hero-occlusion-v1.js?rev=map-occlusion-20261204';
+import {clipSculptLocalHeroV1,interiorWallSlices} from './render/sculpt-local-hero-occlusion-v1.js?rev=room-partition-20261212';
 import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-foreground-water-c4-status-north-c5-depth-c6-plane-c7-multi-c8-core-boundary-c9-existing-maps-c10-organic-water-shore-20261130-editor-brush-perf-20261130-painted-snow-path-cache-base-ground-ux-hero-occlusion-20261202';
 import {RELIEF_PRESETS,normalizeReliefSettings,normalizeWorldOrganicReliefV1} from './world/world-organic-relief-v1.js?rev=per-area-v1';
 import {loadAnimatedSurfaceAtlas,SURFACE_RENDER_FPS} from './render/animated-surface-sprites-v1.js';
@@ -1887,23 +1887,27 @@ function draw(){
       connectorImages:interiorVisualImages,
       wallMaterialId:(interior?.area??boundaryArea)?.wallMaterialId??'plaster',
       walls:(interior?.area??boundaryArea)?.walls??[],
+      partitionSlices:interiorWallSlices,
+      clipPartition:(actor,level,visualHeight)=>clipSculptLocalHeroV1(ctx,{
+        terrain,tile:SCULPT_TILE,view,room:{walls:[]},actor,level,visualHeight,
+        projected:true,organic:result?.heroOcclusion}),
       boundaryPoints:(interior?.area??boundaryArea)?.boundary?.kind==='polygon'?
         worldAreaBoundaryPoints(interior?.area??boundaryArea):null,
       cameraPitch:view.pitch,pass:rearEnvelopeFirst?'details':'all'});
     if(interiorWallMode==='place'&&interiorWallStart){
-      const next=interiorWallPreview??interiorWallStart;
+      const first=doorFoot(interiorWallStart),next=doorFoot(interiorWallPreview??interiorWallStart);
       ctx.save();ctx.setLineDash([8,5]);ctx.lineWidth=6;
       ctx.strokeStyle='#80f5d7';ctx.beginPath();
-      ctx.moveTo(interiorWallStart.x,interiorWallStart.y);
+      ctx.moveTo(first.x,first.y);
       ctx.lineTo(next.x,next.y);ctx.stroke();
       ctx.setLineDash([]);ctx.fillStyle='#d1ffe8';
-      for(const p of [interiorWallStart,next]){
+      for(const p of [first,next]){
         ctx.beginPath();ctx.arc(p.x,p.y,5,0,Math.PI*2);ctx.fill();
       }
       ctx.restore();
     }
     if(interiorDoorMoving){
-      const p=interiorDoorPreview??interior?.exitPortal.trigger;
+      const p=doorFoot(interiorDoorPreview??interior?.exitPortal.trigger??selectedRoomExit()?.trigger);
       if(p?.kind==='point'){
         ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle='#ffe89e';ctx.lineWidth=2;
         ctx.beginPath();ctx.arc(p.x,p.y,24,0,Math.PI*2);ctx.stroke();ctx.restore();
@@ -7169,7 +7173,7 @@ $('level-up')?.addEventListener('click',()=>changeTarget(Number($('target').valu
 // Point projection/inverse is already owned by Camera: snap only the
 // authoring input. The snapped endpoints are stored by the ONE WorldArea model.
 function interiorWallPointFromEvent(event,from=null){
-  const raw=screenToWorldPoint(event);
+  const raw=interiorSurfacePoint(event);
   if(!Number.isFinite(raw.x)||!Number.isFinite(raw.y))return null;
   return snapInteriorWallPoint(raw,currentInteriorArea()?.walls??[],{
     grid:14,snapRadius:Math.min(22,14/zoom),from,
@@ -7178,7 +7182,7 @@ function interiorWallPointFromEvent(event,from=null){
     height:terrain.height*SCULPT_TILE.height
   });
 }
-function interiorDoorPointFromEvent(event){
+function interiorSurfacePoint(event){
   const raw={...screenToWorldPoint(event)};
   // Invert the projected supporting tile at the actual pointer, retaining
   // sub-cell coordinates. The door sprite and hero stand on this same plane.
@@ -7187,6 +7191,10 @@ function interiorDoorPointFromEvent(event){
     const y=raw.y+sculptHeightAt(terrain,col,row)*SCULPT_TILE.rise;
     if(Math.floor(y/SCULPT_TILE.height)===row){raw.y=y;break;}
   }
+  return raw;
+}
+function interiorDoorPointFromEvent(event){
+  const raw=interiorSurfacePoint(event);
   if(!Number.isFinite(raw.x)||!Number.isFinite(raw.y))return null;
   return {x:Math.max(26,Math.min(terrain.width*SCULPT_TILE.width-26,raw.x)),
     y:Math.max(30,Math.min(terrain.height*SCULPT_TILE.height-17,raw.y))};
@@ -7272,20 +7280,34 @@ function selectedRoomExit(){
   const exits=interiorExits();
   return exits.find(p=>p.id===$('room-exits')?.value)??exits[0];
 }
-function accessibleDoor(point){
+function accessibleDoor(point,portal=selectedRoomExit()){
   const at=validSculptWorldAuthoringPoint(point);
   if(!circleFitsWorldAreaBoundary(currentInteriorArea(),at.x,at.y,12))
     throw Error('trop près de la limite de la pièce');
   const level=sculptNavigationSample(terrain,at.x,at.y,{cellWidth:28,cellHeight:21});
   if(!level||level.waterDepth>0||sculptSphereAt(terrain,at.x,at.y,5))
     throw Error('eau ou relief circulaire au seuil');
-  return at;
+  // Check for a way out of the trigger, including a bend around a nearby
+  // corner. Collision World alone decides whether each short step succeeds.
+  const world=navigationWorld(),context=navigationContext();
+  const radius=portal?.trigger?.radius??currentSculptInterior()?.exitPortal?.trigger?.radius??28;
+  const queue=[at],seen=new Set([at.x+','+at.y]);
+  for(const from of queue){
+    const actor={...from,radius:5,locomotion:{modes:['ground']}};
+    for(const [dx,dy] of [[4,0],[0,4],[-4,0],[0,-4]]){
+      const x=from.x+dx,y=from.y+dy,key=x+','+y;
+      if(seen.has(key)||isBlocked(world,actor,x,y,undefined,context))continue;
+      if(Math.hypot(x-at.x,y-at.y)>radius)return at;
+      seen.add(key);queue.push({x,y});
+    }
+  }
+  throw Error('aucun passage libre autour du seuil');
 }
 function verifyRoomExits(){
   const exits=activeInteriorId?[currentSculptInterior().exitPortal]:interiorExits();
   return exits.map((p,i)=>{
     const point=activeInteriorId?p.trigger:resolvePortalWaypoint(sculptWorldDraft,p);
-    try{accessibleDoor(point);return 'Sortie '+(i+1)+' · seuil libre';}
+    try{accessibleDoor(point,p);return 'Sortie '+(i+1)+' · seuil libre';}
     catch(error){return 'Sortie '+(i+1)+' inaccessible · '+error.message;}
   }).join(' / ')||'Aucune sortie de bâtiment à cet étage.';
 }
@@ -8417,7 +8439,7 @@ function commitSculptWorldPortal(point){
     throw Error('Ce passage est ancré à une porte : modifie son bâtiment propriétaire');
   const existingPoint=resolvePortalWaypoint(sculptWorldDraft,portal);
   if(existingPoint&&point.x===existingPoint.x&&point.y===existingPoint.y)return;
-  const position=interiorExits().some(p=>p.id===portal.id)?accessibleDoor(point):validSculptWorldAuthoringPoint(point);
+  const position=interiorExits().some(p=>p.id===portal.id)?accessibleDoor(point,portal):validSculptWorldAuthoringPoint(point);
   sculptWorldDraft=placeSculptWorldPortal(sculptWorldDraft,portal.id,position);
   refreshSculptWorldPanel();
   if(sculptWorldCurrentInterior())updateInteriorDoorControls();

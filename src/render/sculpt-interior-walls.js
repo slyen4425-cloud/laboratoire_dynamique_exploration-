@@ -46,7 +46,7 @@ function finish(ctx,key){
 // hero and interior stay readable at camera 35–90°. No bitmap collision masks.
 export function drawSculptInteriorWalls(ctx,terrain,{tileWidth=28,tileHeight=21,
   rise=18,wallLevels=6,doorway=null,doorScale=.58,walls=[],cameraPitch=1,
-  stairPortals=[],boundaryPoints=null,wallMaterialId='plaster',doorImage=null,connectorImages=null,decorations=[],imageFor=null,pass='all'}={}){
+  stairPortals=[],boundaryPoints=null,wallMaterialId='plaster',doorImage=null,connectorImages=null,decorations=[],imageFor=null,clipPartition=null,partitionSlices=null,pass='all'}={}){
   if(!terrain)return;
   const w=terrain.width*tileWidth,h=terrain.height*tileHeight;
   const lift=wallLevels*rise/Math.max(.5,cameraPitch);
@@ -120,7 +120,10 @@ export function drawSculptInteriorWalls(ctx,terrain,{tileWidth=28,tileHeight=21,
   for(const wall of [...walls].sort((a,b)=>
     (a.a.y+a.b.y)-(b.a.y+b.b.y))){
     const z=wall.height/Math.max(.5,cameraPitch);
-    const a=wall.a,b=wall.b;
+    for(const {a,b,level} of partitionSlices?.(terrain,wall,{width:tileWidth,height:tileHeight})??[{...wall,level:0}]){
+    ctx.save();
+    clipPartition?.({x:(a.x+b.x)/2,y:(a.y+b.y)/2},level,wall.height);
+    ctx.translate(0,-level*rise);
     const width=wall.thickness;
     ctx.fillStyle=wallFinish;
     ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
@@ -130,6 +133,8 @@ export function drawSculptInteriorWalls(ctx,terrain,{tileWidth=28,tileHeight=21,
     ctx.beginPath();ctx.moveTo(a.x,a.y-z);ctx.lineTo(b.x,b.y-z);ctx.stroke();
     ctx.strokeStyle='rgba(20,16,12,.36)';ctx.lineWidth=width;
     ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+    ctx.restore();
+    }
   }
   // Explicit perimeter: shaped rooms visibly remove the excluded corners.
   if(pass==="all"&&boundaryPoints?.length>=3){

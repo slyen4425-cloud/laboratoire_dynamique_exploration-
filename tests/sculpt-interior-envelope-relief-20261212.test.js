@@ -77,3 +77,16 @@ test('independent surface and flank IDs on adjoining native shapes, grid and wor
  assert.equal(saved.sculptTerrain.spheres[1].wallMaterial,'stone');
  assert.throws(()=>importSculptTerrain({...terrain,reliefMaterials:{'25':{wallMaterial:'url(example)'}}}));
 });
+
+import {interiorWallSlices,sculptHeroOcclusionPolygonsV1} from '../src/render/sculpt-local-hero-occlusion-v1.js';
+test('partition occlusion follows native tile supports and only masks a sprite behind it',()=>{
+ const terrain=createSculptTerrain({width:24,height:20}),tile={width:28,height:21,rise:18};
+ const wall={a:{x:14,y:112},b:{x:70,y:112},height:72,thickness:8};
+ const parts=interiorWallSlices(terrain,wall,tile);
+ assert.deepEqual(parts.map(p=>p.b.x),[28,56,70]);
+ const projected=y=>sculptHeroOcclusionPolygonsV1({terrain,tile,actor:{x:30,y},
+   level:2,pitch:1,room:{walls:[wall]}});
+ assert.equal(projected(120).length,0);
+ assert.equal(projected(80).length,3);
+ assert.equal(projected(80)[0][0][0][1],112-2*18-72);
+});
