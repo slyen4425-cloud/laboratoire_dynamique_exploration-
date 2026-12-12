@@ -655,3 +655,25 @@ export function boxFitsWorldAreaBoundary(
       )
   );
 }
+
+// Door artwork may touch the wall; its single gameplay threshold stays inside.
+export const INTERIOR_DOOR_CLEARANCE=12;
+export function clampInteriorDoorPoint(area,point){
+  const r=INTERIOR_DOOR_CLEARANCE;
+  return {x:Math.max(r,Math.min(area.width-r,Math.round(point.x))),
+    y:Math.max(r,Math.min(area.height-r,Math.round(point.y)))};
+}
+// Pure presentation projection. Never used as a Portal or a Spawn.
+export function interiorDoorArtworkAnchor(area,point){
+  const vertices=worldAreaBoundaryPoints(area);
+  let nearest=null;
+  for(let i=0;i<vertices.length;i++){
+    const a=vertices[i],b=vertices[(i+1)%vertices.length];
+    const dx=b.x-a.x,dy=b.y-a.y,len=dx*dx+dy*dy;
+    if(!len)continue;
+    const t=Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.y-a.y)*dy)/len));
+    const x=a.x+t*dx,y=a.y+t*dy,d=Math.hypot(point.x-x,point.y-y);
+    if(!nearest||d<nearest.d-1e-7)nearest={x,y,d};
+  }
+  return nearest&&nearest.d<=INTERIOR_DOOR_CLEARANCE+.5?{x:nearest.x,y:nearest.y}:{x:point.x,y:point.y};
+}
