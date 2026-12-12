@@ -92,7 +92,7 @@ test('partition occlusion follows native tile supports and only masks a sprite b
 });
 
 
-import {interiorDoorArtworkAnchor,clampInteriorDoorPoint,circleFitsWorldAreaBoundary} from '../src/world/world-area-geometry.js';
+import {interiorDoorArtworkAnchor,clampInteriorDoorPoint,circleFitsWorldAreaBoundary,interiorDoorPointFromProjectedSurface} from '../src/world/world-area-geometry.js';
 test('wall artwork touches each boundary without moving the canonical threshold',()=>{
  const area={width:560,height:420};
  for(const [raw,expected,art] of [[{x:280,y:0},{x:280,y:12},{x:280,y:0}],[{x:0,y:210},{x:12,y:210},{x:0,y:210}],[{x:560,y:210},{x:548,y:210},{x:560,y:210}],[{x:280,y:420},{x:280,y:408},{x:280,y:420}],[{x:280,y:210},{x:280,y:210},{x:280,y:210}]]){
@@ -113,4 +113,27 @@ test('wall decoration can occupy the full height at 35 and 90 degrees',()=>{
   assert.ok(translations[1][1]<translations[0][1]);
   assert.ok(Math.abs((translations[1][1]-20/cameraPitch)+108/cameraPitch)<1e-8);
  }
+});
+
+test('projected south edge is inclusive on elevated flat interiors and keeps the safe portal inside',()=>{
+ const area={width:560,height:420};
+ for(const level of [0,1,2,6]){
+  const options={cellHeight:21,rise:18,levelAtRow:()=>level};
+  const south=area.height-level*18;
+  for(const delta of [-.01,0,.01,4,36]){
+   const point=interiorDoorPointFromProjectedSurface(area,{x:280,y:south+delta},options);
+   assert.deepEqual(point,{x:280,y:408});
+   assert.deepEqual(interiorDoorArtworkAnchor(area,point),{x:280,y:420});
+   assert.ok(circleFitsWorldAreaBoundary(area,point.x,point.y,12));
+  }
+  assert.deepEqual(interiorDoorPointFromProjectedSurface(area,{x:280,y:210-level*18},options),{x:280,y:210});
+  assert.deepEqual(interiorDoorPointFromProjectedSurface(area,{x:280,y:-level*18-1},options),{x:280,y:12});
+  assert.deepEqual(interiorDoorPointFromProjectedSurface(area,{x:560,y:south},options),{x:548,y:408});
+ }
+});
+test('south edge uses the clicked column and the last supporting row',()=>{
+ const area={width:560,height:420};
+ const options={cellHeight:21,rise:18,levelAtRow:(x,row)=>row===19?(x>280?3:2):2};
+ assert.deepEqual(interiorDoorPointFromProjectedSurface(area,{x:140,y:384},options),{x:140,y:408});
+ assert.deepEqual(interiorDoorPointFromProjectedSurface(area,{x:420,y:366},options),{x:420,y:408});
 });
