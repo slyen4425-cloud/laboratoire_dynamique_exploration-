@@ -677,3 +677,20 @@ export function interiorDoorArtworkAnchor(area,point){
   }
   return nearest&&nearest.d<=INTERIOR_DOOR_CLEARANCE+.5?{x:nearest.x,y:nearest.y}:{x:point.x,y:point.y};
 }
+
+// Invert the supporting floor even at its inclusive outer edges. A pointer
+// on/beyond the last projected row has no half-open cell hit; do not fall
+// back to the uncorrected projected Y (which leaves the door inside the room).
+export function interiorDoorPointFromProjectedSurface(area,point,{cellHeight,rise,levelAtRow}){
+  const x=clampInteriorDoorPoint(area,point).x;
+  const rows=Math.ceil(area.height/cellHeight);
+  for(let row=rows-1;row>=0;row--){
+    const y=point.y+levelAtRow(x,row)*rise;
+    if(y>=row*cellHeight&&y<Math.min(area.height,(row+1)*cellHeight))
+      return clampInteriorDoorPoint(area,{x,y});
+  }
+  const south=area.height-levelAtRow(x,rows-1)*rise;
+  const north=-levelAtRow(x,0)*rise;
+  const y=point.y>=south?area.height:point.y<=north?0:point.y;
+  return clampInteriorDoorPoint(area,{x,y});
+}
