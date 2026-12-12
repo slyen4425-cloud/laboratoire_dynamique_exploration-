@@ -361,6 +361,46 @@ try{
  await clickDoor(exterior,ground);
  console.log('GREEN Chromium Jouer: pointer entry, exact resume after reload, return and re-entry',resumed);
 
+ // Two distinct facades share the SAME authored room. Use native release
+ // storage and the real door button; assert both endpoints, not just area ID.
+ for(const buildingId of ['browser-real-house','browser-second-house']){
+  const pair=await run(`(async()=>{
+   const {openWorldDocumentReleaseAccessV1}=await import('./src/storage/world-document-release-access-v1.js');
+   const {addWorldObject,updateSpawn}=await import('./src/builder/world-builder-draft.js');
+   const {linkSculptWorldBuildingInteriorV1}=await import('./src/builder/sculpt-world-area-link.js');
+   const {worldInteriorHouseDoors,changeWorldInteriorDoor}=await import('./src/builder/sculpt-world-interior-floors-v1.js');
+   const {resolvePortalWaypoint}=await import('./src/world/portal-model.js');
+   const {createNewExplorationPlay}=await import('./src/play/exploration-play-session.js');
+   const access=await openWorldDocumentReleaseAccessV1(),previous=await access.readDraft();
+   let draft=previous;
+   if(!draft.areas.find(a=>a.id===${JSON.stringify(exterior)}).objects.some(o=>o.id==='browser-second-house')){
+    draft=addWorldObject(draft,${JSON.stringify(exterior)},{id:'browser-second-house',objectDefinitionId:'objectdef.building.house.blue_cottage.01',transform:{x:820,y:260,rotationDeg:0,scaleX:1,scaleY:1}});
+    draft=linkSculptWorldBuildingInteriorV1(draft,{sourceAreaId:${JSON.stringify(exterior)},buildingId:'browser-second-house',targetAreaId:${JSON.stringify(ground)}}).document;
+    const second=worldInteriorHouseDoors(draft,${JSON.stringify(ground)}).find(d=>d.entry.trigger.objectId==='browser-second-house');
+    draft=changeWorldInteriorDoor(draft,${JSON.stringify(ground)},{exitId:second.exit.id,x:380,y:220});
+   }
+   const pairs=worldInteriorHouseDoors(draft,${JSON.stringify(ground)});
+   if(pairs.length!==2)throw Error('Expected exactly two building door pairs');
+   const selected=pairs.find(d=>d.entry.trigger.objectId===${JSON.stringify(buildingId)});
+   const outsidePoint=resolvePortalWaypoint(draft,selected.entry);
+   const insidePoint=resolvePortalWaypoint(draft,selected.exit);
+   draft=updateSpawn(draft,draft.initialAreaId,draft.initialSpawnId,{x:outsidePoint.x,y:outsidePoint.y});
+   await access.saveDraft(draft,previous);
+   const saved=await access.readDraft();
+   const sessionId=crypto.randomUUID();
+   createNewExplorationPlay(localStorage,saved,{sessionId});
+   return {sessionId,insidePoint,outsidePoint,portal:selected.exit.id};
+  })()`);
+  await call('Page.navigate',{url:'http://127.0.0.1:'+port+'/sculpt-lab.html?play=1&adventureSession='+pair.sessionId});
+  await clickDoor(exterior,ground);
+  const inside=await run('window.__sculptPlayProbe().actor');
+  if(inside.x!==pair.insidePoint.x||inside.y!==pair.insidePoint.y)throw Error('Wrong shared room entrance '+JSON.stringify({buildingId,inside,pair}));
+  await clickDoor(ground,exterior);
+  const outsideActor=await run('window.__sculptPlayProbe().actor');
+  if(outsideActor.x!==pair.outsidePoint.x||outsideActor.y!==pair.outsidePoint.y)throw Error('Wrong shared room exit '+JSON.stringify({buildingId,outsideActor,pair}));
+  console.log('GREEN Chromium Jouer: shared room returns to its own facade',JSON.stringify({buildingId,inside,outsideActor,portal:pair.portal}));
+ }
+
 }finally{
  try{socket?.close();}catch{}
  if(chrome&&chrome.exitCode===null&&chrome.signalCode===null){
