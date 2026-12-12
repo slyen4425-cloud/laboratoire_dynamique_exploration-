@@ -171,13 +171,13 @@ export function drawSculptInteriorWalls(ctx,terrain,{tileWidth=28,tileHeight=21,
   // This visible doorway is anchored to the SAME exitPortal.trigger.
   if(doorway?.kind==='point'&&Number.isFinite(doorway.x)&&
      Number.isFinite(doorway.y)){
-    const x=doorway.x; // exact canonical Portal anchor, including near-wall doors
-    const baseY=doorway.y;
+    const x=doorway.artX??doorway.x; // presentation only; the Portal is unchanged
+    const baseY=doorway.artY??doorway.y;
     const doorHeight=91/Math.max(.5,cameraPitch);
     const top=baseY-doorHeight;
     ctx.save();ctx.setLineDash([]);
     // Scale around the floor anchor. Door dimensions and gameplay Portal
-    // collision are independent; the visible foot matches the true trigger.
+    // collision are independent; a wall-mounted visual may touch the boundary.
     const size=Math.max(.35,Math.min(1.5,Number(doorScale)||.58));
     ctx.translate(x,baseY);ctx.scale(size,size);ctx.translate(-x,-baseY);
     ctx.fillStyle='rgba(0,0,0,.25)';
