@@ -48,7 +48,7 @@ import {INTERIOR_DOOR_ASSETS,INTERIOR_CONNECTOR_ASSETS} from './world/interior-m
 import {worldAreaBoundaryPoints,pointInWorldAreaBoundary} from './world/world-area-geometry.js';
 import {sculptInteriorShapeId,sculptInteriorBoundary,resizeSculptInterior} from './world/sculpt-interior-layout.js?rev=interior-r3c-shapes';
 import {appendInteriorWall,removeInteriorWallNear,INTERIOR_WALL_LIMIT,snapInteriorWallPoint} from './world/interior-wall-model.js';
-import {drawSculptInteriorWalls} from './render/sculpt-interior-walls.js?rev=interior-v79-r3e-no-stair-marker';
+import {drawSculptInteriorWalls} from './render/sculpt-interior-walls.js?rev=interior-envelope-depth-20261212';
 import {SCULPT_EXTERIOR_AREA_ID,SCULPT_INTERIOR_LIMIT,
  SCULPT_INTERIOR_TEMPLATE_LIMIT,SCULPT_INTERIOR_FLOOR_LIMIT,createSculptInteriorArea,createSculptUpperFloor,updateSculptInterior,updateSculptInteriorDoor,updateSculptFloorConnector,
  serializeSculptInteriors,importSculptInteriors,sculptInteriorTransition,sculptInteriorAvailablePortal,
@@ -1786,6 +1786,18 @@ function draw(){
   // Editor keeps the published V38 exact inverse pointer projection. In
   // Tester, project only the background texture, not standing actor sprites.
   if(!navigationTesting)ctx.transform(1,view.shear,0,view.pitch,0,0);
+  // Paint rectangular room envelope behind raised terrain: a column close
+  // to the north edge must occlude the wall, not the other way round.
+  const roomArea=activeInteriorId?sculptInteriors.find(e=>e.area.id===activeInteriorId)?.area:
+    sculptWorldCurrentInterior()?sculptWorldArea():null;
+  const rearEnvelopeFirst=!!roomArea&&roomArea.boundary?.kind!=='polygon';
+  if(rearEnvelopeFirst){
+    ctx.save();
+    if(navigationTesting)ctx.transform(1,view.shear,0,view.pitch,0,0);
+    drawSculptInteriorWalls(ctx,terrain,{tileWidth:SCULPT_TILE.width,tileHeight:SCULPT_TILE.height,
+      rise:SCULPT_TILE.rise,cameraPitch:view.pitch,wallMaterialId:roomArea.wallMaterialId??'plaster',pass:'envelope'});
+    ctx.restore();
+  }
   let result;
   if(navigationTesting||objectEditing||!drawing||navTerrainCache?.terrain===terrain){
     // Reuse the EXISTING terrain-only raster while editing object placements.
@@ -1859,7 +1871,7 @@ function draw(){
       walls:(interior?.area??boundaryArea)?.walls??[],
       boundaryPoints:(interior?.area??boundaryArea)?.boundary?.kind==='polygon'?
         worldAreaBoundaryPoints(interior?.area??boundaryArea):null,
-      cameraPitch:view.pitch});
+      cameraPitch:view.pitch,pass:rearEnvelopeFirst?'details':'all'});
     if(interiorWallMode==='place'&&interiorWallStart){
       const next=interiorWallPreview??interiorWallStart;
       ctx.save();ctx.setLineDash([8,5]);ctx.lineWidth=6;
