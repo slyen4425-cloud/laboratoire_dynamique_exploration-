@@ -8,7 +8,7 @@ export const SCULPT_TERRAIN_MAX_LEVEL=16;
 export const SCULPT_SPHERE_LIMIT=24;
 export const SCULPT_TERRAIN_RAMP_LIMIT=64;
 const sphericalKinds=new Set(['hill','basin']);
-export const SCULPT_SPHERE_WALL_MATERIALS=Object.freeze(['rock','grass','earth']);
+export const SCULPT_SPHERE_WALL_MATERIALS=Object.freeze(['rock','grass','earth','stone','brick','dark-stone','wood','plaster']);
 const sphereWallMaterials=new Set(SCULPT_SPHERE_WALL_MATERIALS);
 const validSphere=(f,w,h)=>f&&typeof f.id==='string'&&/^sculpt-sphere-[1-9][0-9]*$/.test(f.id)&&
   sphericalKinds.has(f.kind)&&[f.x,f.y,f.radius].every(Number.isFinite)&&
