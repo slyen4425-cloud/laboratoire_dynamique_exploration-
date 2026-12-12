@@ -322,6 +322,51 @@ try{
   if(played<2)throw Error('Aucun changement de pixels pendant la marche SE');
   console.log('PNJ ANIMAL GREEN: 46 PNG authentiques, 8 directions en mouvement natif et repos, IndexedDB et vraie boucle SE',animal.rendered,played);
  }
+ // Select a real official champion in a new form, without importing any file.
+ const champion=await evaluate(`(async()=>{
+  const $=s=>document.querySelector(s),delay=ms=>new Promise(ok=>setTimeout(ok,ms));
+  $('#npc-new').click();
+  for(let i=0;i<90&&$('#npc-name').value;i++)await delay(100);
+  $('#npc-visual-library').open=true;
+  $('[data-npc-visual-tab="champion"]').click();
+  let button;
+  for(let i=0;i<90;i++){
+   button=[...document.querySelectorAll('#npc-visual-cards .npc-visual-card')].find(c=>c.querySelector('strong')?.textContent==='Champion · Glace')?.querySelector('button');
+   if(button)break;await delay(120);
+  }
+  if(!button)throw Error('Champion officiel absent');
+  button.click();
+  for(let i=0;i<90&&!$('#npc-visual-library-status').textContent.includes('Visuel chargé');i++)await delay(120);
+  if(!$('#npc-visual-library-status').textContent.includes('Visuel chargé')||$('#npc-mode').value!=='image'||$('#npc-portrait-preview').hidden)
+   throw Error('Modèle ou portrait champion absent : '+$('#npc-visual-library-status').textContent);
+  if($('#npc-image').files.length||$('#npc-portrait').files.length)throw Error('Import manuel inattendu');
+  $('#npc-name').value='Champion Glace CI';
+  $('#npc-dialogue').value='Défi de glace';
+  $('#npc-height').value='80';
+  $('#npc-save').click();
+  const {createUserNpcStoreV1}=await import('./src/storage/user-npc-store-v1.js');
+  const store=createUserNpcStoreV1();
+  let record;
+  for(let i=0;i<90;i++){
+   record=(await store.list()).find(r=>r.name==='Champion Glace CI');
+   if(record&&!$('#npc-save').disabled)break;
+   await delay(120);
+  }
+  if(!record||record.assets.length!==2||record.mapVisual.animation.mode!=='image'||record.mapVisual.targetHeight!==80||record.npc.dialogue!=='Défi de glace')throw Error('Sauvegarde champion invalide : '+$('#npc-status').textContent);
+  const bytes=await(await fetch('assets/exploration/actors/champions/champion_arene_glace.png')).arrayBuffer();
+  const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b))).join(',');
+  const expected=await hash(bytes);
+  for(const a of record.assets)if(await hash(await a.blob.arrayBuffer())!==expected)throw Error('Image champion altérée '+a.id);
+  return {id:record.id,role:record.role};
+ })()`);
+ await evaluate(`location.search='?edit='+encodeURIComponent(${JSON.stringify(champion.id)});true`);
+ let championRestored=false;
+ for(let i=0;i<90;i++){
+  try{championRestored=await evaluate(`document.querySelector('#npc-saved')?.value===${JSON.stringify(champion.id)}&&document.querySelector('#npc-name')?.value==='Champion Glace CI'&&document.querySelector('#npc-mode')?.value==='image'&&!document.querySelector('#npc-portrait-preview')?.hidden&&document.querySelector('#npc-height')?.value==='80'`);}catch{}
+  if(championRestored)break;await sleep(150);
+ }
+ if(!championRestored)throw Error('Champion non restauré après rechargement');
+ console.log('PNJ CHAMPION GREEN: official PNG map + portrait, saved without manual import and reopened',champion);
  // Screenshot is captured from the REAL Chromium page, never rendered by a mock.
  await mkdir('artifacts',{recursive:true});
  const shot=await new Promise((done,fail)=>{
