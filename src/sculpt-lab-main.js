@@ -48,7 +48,7 @@ import {INTERIOR_DOOR_ASSETS,INTERIOR_CONNECTOR_ASSETS} from './world/interior-m
 import {worldAreaBoundaryPoints,pointInWorldAreaBoundary} from './world/world-area-geometry.js';
 import {sculptInteriorShapeId,sculptInteriorBoundary,resizeSculptInterior} from './world/sculpt-interior-layout.js?rev=interior-r3c-shapes';
 import {appendInteriorWall,removeInteriorWallNear,INTERIOR_WALL_LIMIT,snapInteriorWallPoint} from './world/interior-wall-model.js';
-import {drawSculptInteriorWalls} from './render/sculpt-interior-walls.js?rev=interior-envelope-depth-20261212';
+import {drawSculptInteriorWalls,interiorWallTile} from './render/sculpt-interior-walls.js?rev=interior-envelope-depth-20261212';
 import {SCULPT_EXTERIOR_AREA_ID,SCULPT_INTERIOR_LIMIT,
  SCULPT_INTERIOR_TEMPLATE_LIMIT,SCULPT_INTERIOR_FLOOR_LIMIT,createSculptInteriorArea,createSculptUpperFloor,updateSculptInterior,updateSculptInteriorDoor,updateSculptFloorConnector,
  serializeSculptInteriors,importSculptInteriors,sculptInteriorTransition,sculptInteriorAvailablePortal,
@@ -1397,7 +1397,7 @@ let exampleRoadEnabled=true;
 let waterMaterialRevision=0,groundMaterialRevision=0;
 let resolvedGroundMaterialId=null,groundLoadPending=null;
 // V76 R5: source material artwork from the existing Material Registry.
-const sphereWallImages={grass:null,earth:null};
+const sphereWallImages={grass:null,earth:null,...Object.fromEntries(['stone','brick','dark-stone','wood','plaster'].map(id=>[id,interiorWallTile(id)]))};
 let sphereTexturesLoaded=0;
 // Ground theme choices are projected from the authoritative Material Registry.
 // Include valid solid-colour ground, which can be the saved base of a new Area.
@@ -6878,6 +6878,16 @@ canvas.addEventListener('wheel',event=>{
   $('zoom').value=String(Math.round(zoom*100));scheduleDraw();
 },{passive:false});
 document.querySelectorAll('[data-mode]').forEach(button=>button.addEventListener('click',()=>selectMode(button.dataset.mode)));
+// Convenient presets of the existing continuous native sphere tool.
+// They do not create an alternate brush, schema, or collision model.
+for(const [id,mode] of [['sculpt-round-column','sphere-hill'],['sculpt-round-cave','sphere-basin']]){
+  $(id).addEventListener('click',()=>{
+    selectMode(mode);
+    $('sphere-summit-ratio').value='100';
+    $('sphere-summit-ratio').dispatchEvent(new Event('input',{bubbles:true}));
+    status(mode==='sphere-hill'?'Colonne ronde : choisis hauteur, rayon et texture des flancs.':'Cavité ronde : choisis profondeur, rayon et texture des flancs.');
+  });
+}
 $('quick-tool').addEventListener('change',()=>selectMode($('quick-tool').value));
 $('ramp-cancel').addEventListener('click',()=>{
   rampStart=null;rampEnd=null;rampGesture=null;
