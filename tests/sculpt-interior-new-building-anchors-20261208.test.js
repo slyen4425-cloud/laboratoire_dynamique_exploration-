@@ -126,3 +126,23 @@ test('relocated house exit survives roundtrip and both directions use its one re
  assert.equal(applyPortalTransition(saved,{currentAreaId:link.targetAreaId},exit).currentAreaId,sourceAreaId);
  assert.equal(saved.portals.length,link.document.portals.length);
 });
+
+
+test('near-wall doors use an interior clearance and preserve their single portal through reload',()=>{
+ let draft=createBlankWorldBuilderDraft({id:'edge-door-test',width:2240,height:1260});
+ const sourceAreaId=draft.areas[0].id;
+ draft=addWorldObject(draft,sourceAreaId,{id:'building-test',objectDefinitionId:definitions[0],transform:{x:980,y:500,rotationDeg:0,scaleX:1,scaleY:1}});
+ const link=linkSculptWorldBuildingInteriorV1(draft,{sourceAreaId,buildingId:'building-test',width:20,height:20});
+ for(const [x,y,ex,ey] of [[0,0,12,12],[560,0,548,12],[280,0,280,12],[0,210,12,210],[560,210,548,210],[280,420,280,408]]){
+   const moved=changeWorldInteriorDoor(link.document,link.targetAreaId,{x,y});
+   const saved=importWorldBuilderDocument(serializeWorldBuilderDraft(moved));
+   const exit=saved.portals.find(p=>p.sourceAreaId===link.targetAreaId);
+   const entry=buildingDoorCounterpart(saved,exit);
+   assert.deepEqual([exit.trigger.x,exit.trigger.y],[ex,ey]);
+   const inside=applyPortalTransition(saved,{currentAreaId:sourceAreaId},entry);
+   assert.deepEqual([inside.x,inside.y],[ex,ey]);
+   assert.equal(findTriggeredPortal(saved,link.targetAreaId,inside)?.id,exit.id);
+   assert.equal(applyPortalTransition(saved,inside,exit).currentAreaId,sourceAreaId);
+   assert.equal(saved.portals.length,link.document.portals.length);
+ }
+});
