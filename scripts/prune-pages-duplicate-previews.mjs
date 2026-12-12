@@ -38,6 +38,24 @@ for(const old of ['v81','docs','tests','.github','.git','node_modules']){
 for(const file of readdirSync(root)){
   if(/\.(zip|tar|gz|7z|rar)$/i.test(file))rmSync(join(root,file),{force:true});
 }
+// The copied Combat main tree includes author ZIPs, not browser media.
+// Their originals remain in Combat Git; runtime uses the certified visual
+// catalog and JSON transfers, never the source animation ZIPs.
+const combatShowcase=join(root,'combat-preview','data','capture','showcase');
+if(existsSync(combatShowcase)){
+  for(const name of readdirSync(combatShowcase)){
+    if(!/\.zip$/i.test(name))continue;
+    const archive=join(combatShowcase,name);
+    if(!statSync(archive).isFile())continue;
+    console.log('EXCLUDE COMBAT AUTHOR ARCHIVE',name,bytes(archive));
+    rmSync(archive);
+  }
+}
+// Record the largest staged directories to diagnose the budget without
+// relaxing it or dropping any catalog-referenced media.
+for(const rel of ['assets','combat-preview','capture-assets']){
+  console.log('PAGES SIZE',rel,bytes(join(root,rel)));
+}
 // Legacy preview pages preserve URL query/hash and jump to the ONE modern root.
 // They never load historical engine JS, assets, WorldDocuments, or Combat.
 function redirect(target){
