@@ -265,16 +265,17 @@ try{
  const arenaFixture=await run(`(async()=>{
   const {openWorldDocumentReleaseAccessV1}=await import('./src/storage/world-document-release-access-v1.js');
   const {createWorldBuilderDraft,updateSpawn}=await import('./src/builder/world-builder-draft.js');
-  const {resolvePortalWaypoint}=await import('./src/world/portal-model.js');
-  const {resolveWorldAreaSpawnPoint}=await import('./src/world/world-area-model.js');
+  const {resolvePortalWaypoint,buildingDoorCounterpart}=await import('./src/world/portal-model.js');
+  const {changeWorldInteriorDoor}=await import('./src/builder/sculpt-world-interior-floors-v1.js');
   const {loadCaptureShowcaseEncounterSourceV1}=await import('./src/capture/capture-showcase-encounter-source-v1.js');
   const access=await openWorldDocumentReleaseAccessV1();
   const previous=await access.readDraft();
   const entry=previous.portals.find(p=>p.sourceAreaId===${JSON.stringify(exterior)}&&p.targetAreaId===${JSON.stringify(ground)}&&p.trigger.objectId==='browser-real-house');
   const point=resolvePortalWaypoint(previous,entry);
   let draft=structuredClone(updateSpawn(previous,previous.initialAreaId,previous.initialSpawnId,{x:point.x,y:point.y}));
+  draft=structuredClone(changeWorldInteriorDoor(draft,entry.targetAreaId,{x:80,y:100}));
   const hall=draft.areas.find(a=>a.id===entry.targetAreaId);
-  const arrival=resolveWorldAreaSpawnPoint(hall,entry.targetSpawnId);
+  const arrival=resolvePortalWaypoint(draft,buildingDoorCounterpart(draft,entry));
   const guard=hall.actors.find(a=>a.id==='arena-guardian');
   const published=await loadCaptureShowcaseEncounterSourceV1();
   guard.x=arrival.x;guard.y=arrival.y>45?arrival.y-24:arrival.y+24;
@@ -312,6 +313,13 @@ try{
   throw Error('Arena identity missing on approach '+JSON.stringify({approach,arenaFixture}));
  await run("document.querySelector('#world-portal-traverse').click()");
  await until(`window.__sculptWorldProbe?.()?.areaId===${JSON.stringify(ground)}&&document.querySelector('#champion-arena-identity')?.hidden===false`,'native arena entry with retained identity');
+ await until("!document.querySelector('#world-portal-traverse').hidden&&!document.querySelector('#world-portal-traverse').disabled&&document.querySelector('#world-portal-traverse').textContent.includes('Sortir')",'moved door is actionable at the exact new point');
+ await run("document.querySelector('#world-portal-traverse').click()");
+ await until(`window.__sculptWorldProbe?.()?.areaId===${JSON.stringify(exterior)}`,'actual return via relocated door');
+ await until("!document.querySelector('#world-portal-traverse').hidden&&!document.querySelector('#world-portal-traverse').disabled",'return arrives at exterior entry');
+ await run("document.querySelector('#world-portal-traverse').click()");
+ await until(`window.__sculptWorldProbe?.()?.areaId===${JSON.stringify(ground)}&&document.querySelector('#champion-arena-identity')?.hidden===false`,'second entrance after relocated door roundtrip');
+ console.log('GREEN Chromium: relocated interior exit returns to exterior and re-enters without changing Portal IDs');
  const interiorIdentity=await run("document.querySelector('#champion-arena-identity').textContent");
  if(!interiorIdentity.includes('Léa')||!interiorIdentity.includes('Temple de la clairière'))
   throw Error('Arena entry title missing '+interiorIdentity);
