@@ -6331,6 +6331,7 @@ function syncActorSelectedControls(){
       captureActorProvider?.resolveDefinition(selected.actorDefinitionId)?.displayName||
       'sans nom'):'Aucun acteur sélectionné';
   if($('npc-authoring-open'))$('npc-authoring-open').disabled=!selected;
+  syncActorShadowControls(selected);
   if(!selected){closeNpcAuthoringDialog();
     if($('actor-npc-edit-definition'))$('actor-npc-edit-definition').hidden=true;
     npcRoleEditorRefresh();return;
@@ -6359,6 +6360,19 @@ function syncActorSelectedControls(){
     $('actor-depth-z').value=String(selected.visualDepthZ??0);$('actor-depth-value').textContent=$('actor-depth-z').value;
   }
   npcRoleEditorRefresh();
+}
+function syncActorShadowControls(selected){
+  const panel=$('actor-shadow-details');if(!panel)return;
+  panel.hidden=!selected;if(!selected){panel.open=false;return;}
+  const shadow=createPlacedMapActorView(selected,captureActorProvider?.resolveDefinition)?.mapVisual?.shadow
+    ??selected.visualShadow??normalizeMapActorVisual({role:'npc'}).shadow;
+  $('actor-shadow-enabled').checked=shadow.enabled;
+  for(const [id,value] of [['width',shadow.widthRatio*100],['height',shadow.heightRatio*100],
+    ['x',shadow.offsetXPct??0],['y',shadow.offsetYPct??0],['opacity',shadow.opacity*100]]){
+    const input=$('actor-shadow-'+id);input.value=String(Math.round(value));
+    $('actor-shadow-'+id+'-value').textContent=input.value+' %';
+  }
+  $('actor-shadow-mode').textContent=selected.visualShadow?'Personnalisée':'Modèle';
 }
 function actorProjectedAnchor(actor){
   return {x:actor.x,y:actor.y-sculptHeightAt(terrain,Math.floor(actor.x/SCULPT_TILE.width),
@@ -6575,6 +6589,23 @@ $('actor-scale').addEventListener('change',()=>
 $('actor-depth-z')?.addEventListener('input',()=>{$('actor-depth-value').textContent=$('actor-depth-z').value;});
 $('actor-depth-z')?.addEventListener('change',()=>editSelectedActor({visualDepthZ:Number($('actor-depth-z').value)}));
 $('actor-depth-reset')?.addEventListener('click',()=>editSelectedActor({visualDepthZ:0}));
+if($('actor-shadow-details')){
+  const applyActorShadow=()=>editSelectedActor({visualShadow:{
+    enabled:$('actor-shadow-enabled').checked,
+    widthRatio:Number($('actor-shadow-width').value)/100,
+    heightRatio:Number($('actor-shadow-height').value)/100,
+    offsetXPct:Number($('actor-shadow-x').value),
+    offsetYPct:Number($('actor-shadow-y').value),
+    opacity:Number($('actor-shadow-opacity').value)/100
+  }});
+  for(const id of ['width','height','x','y','opacity']){
+    const input=$('actor-shadow-'+id);
+    input.addEventListener('input',()=>{$('actor-shadow-'+id+'-value').textContent=input.value+' %';});
+    input.addEventListener('change',applyActorShadow);
+  }
+  $('actor-shadow-enabled').addEventListener('change',applyActorShadow);
+  $('actor-shadow-reset').addEventListener('click',()=>editSelectedActor({visualShadow:null}));
+}
 $('actor-facing').addEventListener('change',()=>
   editSelectedActor({facingX:Number($('actor-facing').value)}));
 $('actor-view').addEventListener('change',()=>
@@ -7413,7 +7444,7 @@ function updateInteriorDoorControls(){
   const portal=entry?.exitPortal??worldDoor;
   const allowed=!!portal&&(entry?entry.floorIndex===0:true);
   $('interior-door-move').disabled=!allowed;
-  $('interior-door-south').disabled=!allowed||currentInteriorArea()?.boundary?.kind==='polygon';
+  if($('interior-door-south'))$('interior-door-south').disabled=!allowed||currentInteriorArea()?.boundary?.kind==='polygon';
   $('interior-door-asset').disabled=!allowed;
   $('interior-door-asset').value=portal?.visual.assetId??'default';
   $('interior-door-scale').disabled=!allowed;
@@ -7476,7 +7507,7 @@ $('interior-door-asset').addEventListener('change',()=>{
 $('interior-door-move').addEventListener('click',()=>{
   setInteriorDoorMoving(!interiorDoorMoving);
 });
-$('interior-door-south').addEventListener('click',()=>{
+$('interior-door-south')?.addEventListener('click',()=>{
   const area=currentInteriorArea(),portal=currentSculptInterior()?.exitPortal??selectedRoomExit();
   if(!area||!portal||area.boundary?.kind==='polygon')return;
   commitInteriorDoor(clampInteriorDoorPoint(area,{x:portal.trigger.x,y:area.height}));
