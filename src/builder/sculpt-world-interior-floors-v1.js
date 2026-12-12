@@ -5,7 +5,6 @@ import {addWorldArea,addSpawn,connectWorldAreas,updatePortal,
   from './world-builder-draft.js';
 import {validInteriorConnectorAsset,validInteriorDoorAsset}
   from '../world/interior-material-catalog.js';
-import {buildingDoorCounterpart} from '../world/portal-model.js';
 import {circleFitsWorldAreaBoundary}
   from '../world/world-area-geometry.js';
 export const WORLD_INTERIOR_MAX_FLOORS=4;
@@ -121,7 +120,7 @@ export function changeWorldInteriorDoor(world,areaId,{x,y,assetId,scale}={}){
  if(assetId!==undefined&&!validInteriorDoorAsset(assetId))
    throw Error('Visuel de porte invalide');
  return validate(updatePortal(world,portal.id,p=>{
-   if((Number.isFinite(x)||Number.isFinite(y))&&buildingDoorCounterpart(world,portal)){
+   if(Number.isFinite(x)||Number.isFinite(y)){
      p.sharedDoorPoint=true;
      p.trigger={...p.trigger,x:xSafe,y:ySafe};
    }
