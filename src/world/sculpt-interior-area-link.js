@@ -3,7 +3,7 @@
 // Each interior keeps exactly ONE canonical SculptTerrain, distinct from exterior.
 import {createSculptTerrain,importSculptTerrain,serializeSculptTerrain} from './sculpt-height-model.js';
 import {normalizeWorldArea} from './world-area-model.js?rev=interior-r3c-wall-materials';
-import {pointInWorldAreaBoundary,circleFitsWorldAreaBoundary} from './world-area-geometry.js';
+import {pointInWorldAreaBoundary,circleFitsWorldAreaBoundary,clampInteriorDoorPoint,INTERIOR_DOOR_CLEARANCE} from './world-area-geometry.js';
 import {validInteriorDoorAsset,validInteriorConnectorAsset} from './interior-material-catalog.js';
 import {normalizePortal,portalReferencesAreValid,applyPortalTransition,
   findTriggeredPortal} from './portal-model.js?rev=interior-r3d-portal-visual-rotation';
@@ -148,11 +148,9 @@ export function updateSculptFloorConnector(entries,{sourceAreaId,portalId,x,y,as
 export function updateSculptInteriorDoor(entry,{x,y,scale,assetId}={}){
   if(!entry?.area||entry.area.kind!=='interior')throw Error('Porte : intérieur absent');
   const previous=entry.exitPortal.trigger;
-  const width=entry.area.width,height=entry.area.height;
   const bounded=(n,fallback,min,max)=>Number.isFinite(n)?
     Math.max(min,Math.min(max,n)):fallback;
-  const atX=bounded(x,previous.x,26,width-26);
-  const atY=bounded(y,previous.y,30,height-17);
+  const {x:atX,y:atY}=clampInteriorDoorPoint(entry.area,{x:Number.isFinite(x)?x:previous.x,y:Number.isFinite(y)?y:previous.y});
   const size=bounded(scale,entry.exitPortal.visual.scale??.58,.35,1.5);
   const exitPortal=normalizePortal({...entry.exitPortal,
     trigger:{...previous,x:atX,y:atY},
@@ -160,7 +158,8 @@ export function updateSculptInteriorDoor(entry,{x,y,scale,assetId}={}){
       assetId:validInteriorDoorAsset(assetId)?assetId:(entry.exitPortal.visual.assetId??'default')}});
   // Never spawn directly inside the exit trigger: entrance should have room
   // to walk, and the canonical source trigger remains the visible door.
-  const spawnY=Math.max(12,atY-(previous.radius??32)-18);
+  const gap=(previous.radius??32)+18;
+  const spawnY=atY-gap>=INTERIOR_DOOR_CLEARANCE?atY-gap:Math.min(entry.area.height-INTERIOR_DOOR_CLEARANCE,atY+gap);
   const area=normalizeWorldArea({...entry.area,
     spawns:entry.area.spawns.map(spawn=>spawn.id==='entrance'?
       {...spawn,x:atX,y:spawnY}:spawn)});
@@ -225,8 +224,8 @@ export function importSculptInteriors(raw=[],outsideObjects=[]){
     const surface=normalizeSculptSurface(item.surface);
     const door=item.exitPortal?.trigger;
     if(door?.kind!=='point'||!Number.isFinite(door.x)||!Number.isFinite(door.y)||
-      door.x<26||door.x>terrain.width*28-26||
-      door.y<30||door.y>terrain.height*21-17)
+      door.x<INTERIOR_DOOR_CLEARANCE||door.x>terrain.width*28-INTERIOR_DOOR_CLEARANCE||
+      door.y<INTERIOR_DOOR_CLEARANCE||door.y>terrain.height*21-INTERIOR_DOOR_CLEARANCE)
       throw Error('Intérieur 2,5D : position porte invalide');
     const scaled=item.exitPortal.visual?.scale??.58;
     if(!Number.isFinite(scaled)||scaled<.35||scaled>1.5)

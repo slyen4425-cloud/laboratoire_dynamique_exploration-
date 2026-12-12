@@ -90,3 +90,27 @@ test('partition occlusion follows native tile supports and only masks a sprite b
  assert.equal(projected(80).length,3);
  assert.equal(projected(80)[0][0][0][1],112-2*18-72);
 });
+
+
+import {interiorDoorArtworkAnchor,clampInteriorDoorPoint,circleFitsWorldAreaBoundary} from '../src/world/world-area-geometry.js';
+test('wall artwork touches each boundary without moving the canonical threshold',()=>{
+ const area={width:560,height:420};
+ for(const [raw,expected,art] of [[{x:280,y:0},{x:280,y:12},{x:280,y:0}],[{x:0,y:210},{x:12,y:210},{x:0,y:210}],[{x:560,y:210},{x:548,y:210},{x:560,y:210}],[{x:280,y:420},{x:280,y:408},{x:280,y:420}],[{x:280,y:210},{x:280,y:210},{x:280,y:210}]]){
+  const point=clampInteriorDoorPoint(area,raw);
+  assert.deepEqual(point,expected);
+  assert.ok(circleFitsWorldAreaBoundary(area,point.x,point.y,12));
+  assert.deepEqual(interiorDoorArtworkAnchor(area,point),art);
+ }
+});
+test('wall decoration can occupy the full height at 35 and 90 degrees',()=>{
+ const terrain=createSculptTerrain({width:20,height:20});
+ for(const cameraPitch of [Math.sin(35*Math.PI/180),1]){
+  const translations=[];
+  const ctx=new Proxy({}, {get(_t,key){return key==='translate'?(x,y)=>translations.push([x,y]):()=>{};}});
+  const img={width:62,height:40};
+  drawSculptInteriorWalls(ctx,terrain,{pass:'envelope',cameraPitch,decorations:[0,1].map(elevation=>({assetId:'window',edge:0,position:.5,elevation,size:62})),imageFor:()=>img});
+  assert.equal(translations.length,2);
+  assert.ok(translations[1][1]<translations[0][1]);
+  assert.ok(Math.abs((translations[1][1]-20/cameraPitch)+108/cameraPitch)<1e-8);
+ }
+});

@@ -45,15 +45,15 @@ import {sculptStairHeightAt,sculptStairCorridor} from './core/sculpt-stair-trave
 import {sculptRampVisualMesh} from './render/sculpt-ramp-renderer.js?rev=terrain-native-v77-r2';
 import {normalizeWorldArea} from './world/world-area-model.js?rev=interior-r3c-wall-materials';
 import {INTERIOR_DOOR_ASSETS,INTERIOR_CONNECTOR_ASSETS,INTERIOR_WALL_MATERIALS} from './world/interior-material-catalog.js';
-import {circleFitsWorldAreaBoundary,worldAreaBoundaryPoints,pointInWorldAreaBoundary} from './world/world-area-geometry.js';
+import {circleFitsWorldAreaBoundary,worldAreaBoundaryPoints,pointInWorldAreaBoundary,clampInteriorDoorPoint,interiorDoorArtworkAnchor,INTERIOR_DOOR_CLEARANCE} from './world/world-area-geometry.js';
 import {sculptInteriorShapeId,sculptInteriorBoundary,resizeSculptInterior} from './world/sculpt-interior-layout.js?rev=interior-r3c-shapes';
 import {appendInteriorWall,removeInteriorWallNear,INTERIOR_WALL_LIMIT,snapInteriorWallPoint} from './world/interior-wall-model.js';
-import {clipRoomSurface,interiorEnvelopeEdges,drawSculptInteriorWalls,interiorWallTile} from './render/sculpt-interior-walls.js?rev=interior-envelope-depth-20261212';
+import {clipRoomSurface,interiorEnvelopeEdges,drawSculptInteriorWalls,interiorWallTile} from './render/sculpt-interior-walls.js?rev=interior-envelope-depth-20261212-wall-placement-20261212';
 import {SCULPT_EXTERIOR_AREA_ID,SCULPT_INTERIOR_LIMIT,
  SCULPT_INTERIOR_TEMPLATE_LIMIT,SCULPT_INTERIOR_FLOOR_LIMIT,createSculptInteriorArea,createSculptUpperFloor,updateSculptInterior,updateSculptInteriorDoor,updateSculptFloorConnector,
  serializeSculptInteriors,importSculptInteriors,sculptInteriorTransition,sculptInteriorAvailablePortal,
  normalizeSculptInteriorTemplates,createSculptInteriorTemplate,
- applySculptInteriorTemplate} from './world/sculpt-interior-area-link.js?rev=interior-v79-r3d-connector-rotation';
+ applySculptInteriorTemplate} from './world/sculpt-interior-area-link.js?rev=interior-v79-r3d-connector-rotation-wall-placement-20261212';
 import {sculptPreviewCollisionCatalog} from './core/sculpt-preview-object-collisions.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71-ramp-v77-contact-library-20261202';
 import {sculptNavigationFrameSteps} from './core/sculpt-navigation-frame-clock.js';
 import {sculptVisualHeightStep} from './core/sculpt-visual-height-step.js';
@@ -1873,12 +1873,12 @@ function draw(){
     for(const exit of interiorExits()){
       if(exit.id===worldExit?.id)continue;
       drawSculptInteriorWalls(ctx,terrain,{pass:'details',cameraPitch:view.pitch,
-        doorway:doorFoot(resolvePortalWaypoint(sculptWorldDraft,exit)),
+        doorway:doorFoot(resolvePortalWaypoint(sculptWorldDraft,exit),true),
         doorScale:exit.visual?.scale,doorImage:interiorVisualImages.get(exit.visual?.assetId)});
     }
     drawSculptInteriorWalls(ctx,terrain,{tileWidth:SCULPT_TILE.width,
       tileHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise,
-      doorway:doorFoot(interiorDoorPreview??sculptInteriors.find(e=>e.area.id===activeInteriorId&&e.floorIndex===0)?.exitPortal.trigger??(worldExit?{kind:'point',...resolvePortalWaypoint(sculptWorldDraft,worldExit)}:null)),
+      doorway:doorFoot(interiorDoorPreview??sculptInteriors.find(e=>e.area.id===activeInteriorId&&e.floorIndex===0)?.exitPortal.trigger??(worldExit?{kind:'point',...resolvePortalWaypoint(sculptWorldDraft,worldExit)}:null),true),
       stairPortals:interiorConnectorPortals()
         .map(p=>interiorConnectorPreview?.id===p.id?
           {...p,trigger:{...p.trigger,...interiorConnectorPreview}}:p),
@@ -7196,8 +7196,7 @@ function interiorSurfacePoint(event){
 function interiorDoorPointFromEvent(event){
   const raw=interiorSurfacePoint(event);
   if(!Number.isFinite(raw.x)||!Number.isFinite(raw.y))return null;
-  return {x:Math.max(26,Math.min(terrain.width*SCULPT_TILE.width-26,raw.x)),
-    y:Math.max(30,Math.min(terrain.height*SCULPT_TILE.height-17,raw.y))};
+  return clampInteriorDoorPoint(currentInteriorArea(),raw);
 }
 function changeRoomFinish(patch){
   if(sculptWorldCurrentInterior())commitWorldInteriorAreaPatch(patch);
@@ -7224,7 +7223,13 @@ function syncRoomSettings(){
       !['building','bridge','stairs'].includes(o.kind)).sort((a,b)=>a.label.localeCompare(b.label,'fr'));
     $('room-art').replaceChildren(...art.map(o=>new Option(o.label,o.visual.assetId)));
   }
-  $('room-remove-art').disabled=!area.wallDecorations?.length;
+  const artSelect=$('room-art-selected'),previous=artSelect.value;
+  const decorations=area.wallDecorations??[];
+  artSelect.replaceChildren(new Option('Nouvelle décoration',''),...decorations.map((item,i)=>
+    new Option((i+1)+' · '+(Array.from($('room-art').options).find(o=>o.value===item.assetId)?.textContent??item.assetId),String(i))));
+  artSelect.value=previous!==''&&decorations[Number(previous)]?previous:'';
+  $('room-add-art').textContent=artSelect.value===''?'Accrocher':'Mettre à jour';
+  $('room-remove-art').disabled=artSelect.value==='';
 }
 $('wall-levels')?.addEventListener('input',event=>{
   const wallLevels=Number(event.target.value);
@@ -7232,18 +7237,35 @@ $('wall-levels')?.addEventListener('input',event=>{
   $('wall-level-value').textContent=String(wallLevels);
   fit();
 });
+$('room-art-selected')?.addEventListener('change',()=>{
+  const key=$('room-art-selected').value;
+  const item=key===''?null:currentInteriorArea()?.wallDecorations?.[Number(key)];
+  $('room-add-art').textContent=item?'Mettre à jour':'Accrocher';
+  $('room-remove-art').disabled=!item;
+  if(!item)return;
+  $('room-art').value=item.assetId;
+  $('room-edge').value=String(item.edge);
+  $('room-pos').value=String(item.position*100);
+  $('room-lift').value=String(item.elevation*100);
+  $('room-size').value=String(item.size);
+});
 $('room-add-art')?.addEventListener('click',()=>{
   const area=currentInteriorArea();
   if(!area)return;
   try{
-    changeRoomFinish({wallDecorations:[...(area.wallDecorations??[]),{
-      assetId:$('room-art').value,edge:Number($('room-edge').value),position:Number($('room-pos').value)/100,
-      elevation:Number($('room-lift').value)/100,size:Number($('room-size').value)}]});
-    syncRoomSettings();
+    const items=[...(area.wallDecorations??[])],key=$('room-art-selected').value;
+    const index=key===''?items.length:Number(key);
+    items[index]={assetId:$('room-art').value,edge:Number($('room-edge').value),position:Number($('room-pos').value)/100,
+      elevation:Number($('room-lift').value)/100,size:Number($('room-size').value)};
+    changeRoomFinish({wallDecorations:items});
+    syncRoomSettings();$('room-art-selected').value=String(index);
+    $('room-art-selected').dispatchEvent(new Event('change'));
   }catch(error){status(error.message);}
 });
 $('room-remove-art')?.addEventListener('click',()=>{
-  changeRoomFinish({wallDecorations:currentInteriorArea().wallDecorations.slice(0,-1)});syncRoomSettings();
+  const key=$('room-art-selected').value;if(key==='')return;
+  changeRoomFinish({wallDecorations:(currentInteriorArea().wallDecorations??[]).filter((_,i)=>i!==Number(key))});
+  $('room-art-selected').value='';syncRoomSettings();
 });
 for(const [a,b] of [['room-flank','sphere-wall-material'],['room-top','sphere-top-material']]){
   for(const [from,to] of [[a,b],[b,a]])$(from)?.addEventListener('change',()=>{
@@ -7266,10 +7288,12 @@ for(const key of ['room-grid','room-natural'])$(key)?.addEventListener('click',(
   if(activeInteriorId)changeRoomFinish({organicRelief:sculptOrganicRelief});
   syncOrganicReliefControls();setInteriorInspectorOpen(false);selectMode('plateau');
 });
-function doorFoot(point){
+function doorFoot(point,artwork=false){
   if(!point)return null;
   const level=sculptNavigationSample(terrain,point.x,point.y,{cellWidth:SCULPT_TILE.width,cellHeight:SCULPT_TILE.height})?.level??0;
-  return {kind:'point',x:point.x,y:point.y-level*SCULPT_TILE.rise};
+  const y=point.y-level*SCULPT_TILE.rise;
+  const anchor=artwork?interiorDoorArtworkAnchor(currentInteriorArea(),point):null;
+  return {kind:'point',x:point.x,y,...(anchor?{artX:anchor.x,artY:y+anchor.y-point.y}:{})};
 }
 function interiorExits(){
   if(!sculptWorldCurrentInterior())return [];
@@ -7282,7 +7306,7 @@ function selectedRoomExit(){
 }
 function accessibleDoor(point,portal=selectedRoomExit()){
   const at=validSculptWorldAuthoringPoint(point);
-  if(!circleFitsWorldAreaBoundary(currentInteriorArea(),at.x,at.y,12))
+  if(!circleFitsWorldAreaBoundary(currentInteriorArea(),at.x,at.y,INTERIOR_DOOR_CLEARANCE))
     throw Error('trop près de la limite de la pièce');
   const level=sculptNavigationSample(terrain,at.x,at.y,{cellWidth:28,cellHeight:21});
   if(!level||level.waterDepth>0||sculptSphereAt(terrain,at.x,at.y,5))
