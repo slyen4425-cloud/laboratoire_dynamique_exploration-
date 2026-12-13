@@ -284,6 +284,16 @@ function paintMesh(ctx,terrain,sphere,tile,texture,baseColor,opts){
   const tone=lighting.topTone>0
     ?'rgba(251,243,206,'+lighting.topTone+')'
     :'rgba(15,35,39,'+(-lighting.topTone)+')';
+  // A walkable slope joins the same ground at zero height and zero gradient.
+  // No cliff lip, rock curtain or floating ellipse at this soft boundary.
+  if(sculptWalkableHillV1(sphere)){
+    fillLayer(ctx,mesh.faces,groundColor);
+    const softShade=gradient(ctx,x,y-r,x,y+r,
+      ['rgba(255,244,209,.10)','rgba(255,244,209,0)','rgba(20,35,27,.10)'],
+      'rgba(255,244,209,.025)');
+    shadeLayer(ctx,mesh.faces,softShade);
+    return mesh;
+  }
   // R10: capped HILLS are genuine front-facing cone/cylinder silhouettes.
   // The old triangulated rear/front painter remains for the pure round dome
   // (summit=0) and excavated basins; its shared collision model is untouched.
@@ -336,8 +346,10 @@ export function drawSculptSphereMeshes(ctx,{
     const cy=sphere.y-sphere.baseLevel*tile.rise,r=sphere.radius;
     ctx.save();
     if(sphere.kind==='hill'){
-      ctx.beginPath();ctx.ellipse(sphere.x+2,cy+4,r*1.065,r*1.04,0,0,TAU);
-      ctx.fillStyle='rgba(12,24,27,.29)';ctx.fill();
+      if(!sculptWalkableHillV1(sphere)){
+       ctx.beginPath();ctx.ellipse(sphere.x+2,cy+4,r*1.065,r*1.04,0,0,TAU);
+       ctx.fillStyle='rgba(12,24,27,.29)';ctx.fill();
+      }
     }else{
       ctx.beginPath();ctx.ellipse(sphere.x,cy,r,r,0,0,TAU);
       ctx.clip();ctx.fillStyle='#182b32';ctx.fill();
