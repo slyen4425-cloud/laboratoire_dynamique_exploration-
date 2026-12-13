@@ -1,4 +1,4 @@
-import {circleIntersectsWorldObjectObstacleV1} from './world-object-contact-mask-v1.js';
+import {circleIntersectsWorldObjectObstacleV1,sweptCircleIntersectsWorldObjectObstacleV1} from './world-object-contact-mask-v1.js';
 import {interiorWallBlocksCircle} from '../world/interior-wall-model.js';
 import {
   bridgeTraversalRect,
@@ -65,18 +65,20 @@ export function createWorldObjectCollisionCacheV1(){
     source=placements;catalog=definitions;rects=next;cells=grid;large=overflow;
   }
   return Object.freeze({
-    intersects(placements,definitions,x,y,radius){
+    intersects(placements,definitions,x,y,radius,origin=null){
+      const swept=origin&&Number.isFinite(origin.x)&&Number.isFinite(origin.y);
+      const hit=r=>swept?sweptCircleIntersectsWorldObjectObstacleV1(origin.x,origin.y,x,y,radius,r):circleIntersectsWorldObjectObstacleV1(x,y,radius,r);
       // No stale geometry for mutable callers. Official Sculpt placement arrays
       // and entries are frozen by normalizeWorldObjectPlacements.
       if(!Array.isArray(placements)||!Object.isFrozen(placements))
         return resolveWorldObjectPlacements(placements,definitions).some(o=>{
-          const r=worldObjectObstacleRect(o);return r&&circleIntersectsWorldObjectObstacleV1(x,y,radius,r);
+          const r=worldObjectObstacleRect(o);return r&&hit(r);
         });
       prepare(placements,definitions);
-      const hit=r=>circleIntersectsWorldObjectObstacleV1(x,y,radius,r);
       const radiusAbs=Math.abs(radius);
-      const x0=Math.floor((x-radiusAbs-COLLISION_EPSILON)/size),x1=Math.floor((x+radiusAbs+COLLISION_EPSILON)/size);
-      const y0=Math.floor((y-radiusAbs-COLLISION_EPSILON)/size),y1=Math.floor((y+radiusAbs+COLLISION_EPSILON)/size);
+      const fromX=swept?origin.x:x,fromY=swept?origin.y:y;
+      const x0=Math.floor((Math.min(fromX,x)-radiusAbs-COLLISION_EPSILON)/size),x1=Math.floor((Math.max(fromX,x)+radiusAbs+COLLISION_EPSILON)/size);
+      const y0=Math.floor((Math.min(fromY,y)-radiusAbs-COLLISION_EPSILON)/size),y1=Math.floor((Math.max(fromY,y)+radiusAbs+COLLISION_EPSILON)/size);
       if(![x0,x1,y0,y1].every(Number.isSafeInteger)||(x1-x0+1)*(y1-y0+1)>64)return rects.some(hit);
       if(large.some(hit))return true;
       for(let cy=y0;cy<=y1;cy++)for(let cx=x0;cx<=x1;cx++){
@@ -137,12 +139,15 @@ export function isBlocked(
   const placements=world?.objects??[];
   const catalog=collisionContext?.objectCatalog??undefined;
   const cache=collisionContext?.objectCollisionCache;
+  // Only actual Sculpt movement requests sweep from the current actor.
+  // Static occupancy probes and all legacy 2D calls keep their semantics.
+  const origin=collisionContext?.sweepDecorContact===true&&collisionContext?.sculptNavigation?entity:null;
   if(cache){
-    if(cache.intersects(placements,catalog,x,y,entity.radius))return true;
+    if(cache.intersects(placements,catalog,x,y,entity.radius,origin))return true;
   }else{
     for(const object of resolveWorldObjectPlacements(placements,catalog)){
       const obstacle=worldObjectObstacleRect(object);
-      if(obstacle&&circleIntersectsWorldObjectObstacleV1(x,y,entity.radius,obstacle))return true;
+      if(obstacle&&(origin?sweptCircleIntersectsWorldObjectObstacleV1(origin.x,origin.y,x,y,entity.radius,obstacle):circleIntersectsWorldObjectObstacleV1(x,y,entity.radius,obstacle)))return true;
     }
   }
 
