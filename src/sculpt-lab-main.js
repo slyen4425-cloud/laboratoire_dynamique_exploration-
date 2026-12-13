@@ -5229,10 +5229,12 @@ function syncSculptLightingControls(){
  $('world-light-enabled').checked=!!l;$('world-light-fields').hidden=!l;
  for(const name of lightingFieldNames){const input=$('world-light-'+name);
   if(!input)continue;
-  const value=values[name]??WORLD_LIGHTING_DEFAULT_V1[name];
+  let value=values[name]??WORLD_LIGHTING_DEFAULT_V1[name];
+  if(name==='directionDeg'&&values.autoShadowAnchor)value=(value+180)%360;
   if(input.type==='checkbox')input.checked=value;else input.value=String(value);
   const output=$('world-light-'+name+'-value');if(output)output.textContent=input.value+(name.endsWith('Deg')?'°':name.endsWith('Pct')?' %':'');
  }
+ if($('world-light-direction-label'))$('world-light-direction-label').textContent=values.autoShadowAnchor?'Provenance de la lumière':'Direction des ombres';
  syncSculptFogControls();
 }
 function syncSculptFogControls(){
@@ -5260,6 +5262,7 @@ function readSculptLightingControls(){
   raw[name]=input.type==='checkbox'?input.checked:input.type==='range'?Number(input.value):input.value;
   const output=$('world-light-'+name+'-value');if(output)output.textContent=input.value+(name.endsWith('Deg')?'°':name.endsWith('Pct')?' %':'');
  }
+ if(raw.autoShadowAnchor)raw.directionDeg=(raw.directionDeg+180)%360;
  return normalizeWorldLightingV1(raw);
 }
 function commitSculptLighting(next){
@@ -5273,6 +5276,15 @@ if($('world-light-enabled')){
  $('world-light-enabled').addEventListener('change',()=>commitSculptLighting(readSculptLightingControls()));
  for(const name of lightingFieldNames){const input=$('world-light-'+name);
   if(!input)continue;
+  if(name==='autoShadowAnchor'){
+   input.addEventListener('change',()=>{
+    if(sculptPlayActive)return;
+    // Change the display convention, not the already authored light vector.
+    const direction=$('world-light-directionDeg');
+    direction.value=String((Number(direction.value)+180)%360);
+    commitSculptLighting(readSculptLightingControls());
+   });continue;
+  }
   input.addEventListener('input',()=>{if(sculptPlayActive)return;sculptLightingPreview=readSculptLightingControls();scheduleDraw();});
   input.addEventListener('change',()=>commitSculptLighting(readSculptLightingControls()));
  }
