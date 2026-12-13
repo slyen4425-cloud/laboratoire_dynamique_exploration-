@@ -75,7 +75,7 @@ export function sculptObjectVisualRect(object,terrain,{tileWidth=28,tileHeight=2
       {cellWidth:tileWidth,cellHeight:tileHeight}):null;
   const structural=['bridge','stairs','ramp'].includes(object.kind);
   const slopeLevel=!structural&&sculptWalkableHillAtV1(terrain,t.x,t.y)?sculptSphereDisplacementAt(terrain,t.x,t.y):0;
-  const level=bridgeDeck??(structural?groundLevel:sculptObjectSurfaceLevel(terrain,col,row)+slopeLevel);
+  const level=bridgeDeck??(structural?groundLevel:sculptObjectSurfaceLevel(terrain,col,row));
   // The stair picture must actually REACH the upper platform on screen.
   // Vertical world distance is the full footprint; rise adds only its
   // projected altitude, read from the same corridor as Collision World.
@@ -90,7 +90,7 @@ export function sculptObjectVisualRect(object,terrain,{tileWidth=28,tileHeight=2
   const width=verticalBridgeArt?(base?.height??80)*t.scaleY:(base?.width??80)*t.scaleX;
   const height=(verticalBridgeArt?(base?.width??80)*t.scaleX:(base?.height??80)*t.scaleY)+stairLift;
   return Object.freeze({
-    x:t.x,y:t.y-level*rise,width,height,
+    x:t.x,y:t.y-(level+slopeLevel)*rise,width,height,
     // Use the very same foot anchor as the canonical staircase corridor.
     // No independent visual or navigation axis is reconstructed here.
     ...(artFrame?{stairArtVariant:artFrame.variant,
