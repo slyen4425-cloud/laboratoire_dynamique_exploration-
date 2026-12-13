@@ -1245,6 +1245,8 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
 <div id="sphere-profile-wrap" hidden aria-label="Profil et matière des reliefs sphériques">
   <label class="control" for="sphere-summit-ratio">Largeur du sommet <b id="sphere-summit-ratio-value">0 %</b>
     <input id="sphere-summit-ratio" type="range" min="0" max="100" step="5" value="0" aria-label="Rayon du sommet plat en pourcentage du rayon du relief"></label>
+  <label class="control"><input type="checkbox" id="sphere-walkable"> Colline franchissable (pente douce)</label>
+  <small>Uniquement une nouvelle colline arrondie (sommet 0 %). Agrandis le rayon ou réduis la hauteur si la pente est trop forte. Les anciens reliefs et les falaises restent infranchissables.</small>
   <label class="control">Sommet ou fond <select id="sphere-top-material"></select></label>
   <label class="control" for="sphere-wall-material">Flancs
     <select id="sphere-wall-material" aria-label="Texture des flancs"><option value="rock">🪨 Roche</option><option value="grass">🌿 Herbe</option><option value="earth">🟤 Terre</option><option value="stone">Pierre taillée</option><option value="brick">Brique rouge</option><option value="dark-stone">Pierre de donjon</option><option value="wood">Bois</option><option value="plaster">Enduit clair</option></select></label>
@@ -2407,8 +2409,9 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
  <div class="sculpt-tool-group-content">
   <label><input type="checkbox" id="world-light-enabled"> Activer l’éclairage personnalisé</label>
   <div id="world-light-fields" class="sculpt-tool-group-content" hidden>
-   <small>Direction commune : 0° droite, 90° bas. Les exceptions d’objets et de modèles restent prioritaires.</small>
-   <label class="control">Orientation globale <output id="world-light-directionDeg-value">45°</output><input id="world-light-directionDeg" type="range" min="0" max="359" value="45"></label>
+   <label><input type="checkbox" id="world-light-autoShadowAnchor"> Ancrage automatique des ombres du décor (pixels opaques)</label>
+   <small>Mode automatique : orientation = provenance de la lumière (0° est, 90° sud, 225° nord-ouest, 135° sud-ouest). Toutes les ombres du décor s'orientent à l'opposé ; les anciens réglages manuels sont conservés mais temporairement ignorés. Désactiver pour les retrouver. Mode historique : orientation = direction de projection.</small>
+   <label class="control"><span id="world-light-direction-label">Direction des ombres</span> <output id="world-light-directionDeg-value">45°</output><input id="world-light-directionDeg" type="range" min="0" max="359" value="45"></label>
 <label class="control">Opacité des ombres <output id="world-light-shadowOpacityPct-value">35%</output><input id="world-light-shadowOpacityPct" type="range" min="0" max="65" value="35"></label>
 <label class="control">Aplatissement <output id="world-light-flattenPct-value">40%</output><input id="world-light-flattenPct" type="range" min="15" max="100" value="40"></label>
    <label>Couleur des ombres <input id="world-light-shadowColor" type="color" value="#1a1b3a"></label>

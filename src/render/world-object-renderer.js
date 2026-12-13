@@ -35,6 +35,21 @@ export function worldObjectContactShadowV1({kind,width,height,footOffset=0,pitch
   opacity:.17*settings.opacityPct/25
  });
 }
+// Opt-in world policy; manual data is never deleted. Legacy direction still
+// means direction of projection in the saved WorldDocument, including auto.
+export function worldObjectAutoShadowV1(lighting){
+ return lighting?.enabled===true&&lighting.autoShadowAnchor===true;
+}
+export function worldObjectShadowRotationV1(lighting,objectAngle,projection){
+ return lighting?.enabled!==false&&lighting&&projection.rotationDeg===undefined?
+  worldShadowLocalRotationV1(lighting.directionDeg,objectAngle,false,projection.flatten,projection.shear):
+  degreesToRadians(projection.rotationDeg??0);
+}
+export function worldObjectShadowAnchorV1(mask,{width,height,footOffset=0,flipX=false}){
+ const foot=mask?.foot??{x:.5,y:1};
+ const localX=width*(foot.x-.5);
+ return {x:localX*(flipX?-1:1),y:footOffset-height*(1-foot.y),localX};
+}
 export function drawWorldObjectContactShadowV1(ctx,args){
  // The caller mirrors the sprite. Undo that reflection for the entire shadow
  // projection; mirror only the alpha silhouette, not the light or offset.
@@ -46,6 +61,8 @@ export function drawWorldObjectContactShadowV1(ctx,args){
 }
 function drawWorldObjectShadowUnmirroredV1(ctx,args){
  if(args?.lighting?.enabled===false)args={...args,lighting:null};
+ const auto=worldObjectAutoShadowV1(args?.lighting);
+ if(auto)args={...args,shadow:null};
  const contact=worldObjectContactShadowV1(args);
  if(!contact)return false;
  if(args?.image){
@@ -57,11 +74,10 @@ function drawWorldObjectShadowUnmirroredV1(ctx,args){
    // eligible image assets. Last visible pixel stays anchored at their foot.
    const srcWidth=mask.right-mask.left,srcHeight=mask.bottom-mask.top;
    ctx.save();
-   ctx.translate(projection.x,projection.footY);
+   const anchor=auto?worldObjectShadowAnchorV1(mask,args):null;
+   ctx.translate(projection.x+(anchor?.x??0),anchor?anchor.y+1:projection.footY);
    // Rotate the single projected mask about its existing ground anchor.
-   const theta=args.lighting&&projection.rotationDeg===undefined?
-    worldShadowLocalRotationV1(args.lighting.directionDeg,args.objectAngle,false,projection.flatten,projection.shear):
-    degreesToRadians(projection.rotationDeg??0);
+   const theta=worldObjectShadowRotationV1(args.lighting,args.objectAngle,projection);
    const cos=Math.cos(theta),sin=Math.sin(theta);
    ctx.transform(projection.scaleX*cos,projection.scaleX*sin,
     projection.shear*cos-projection.flatten*sin,
@@ -69,10 +85,10 @@ function drawWorldObjectShadowUnmirroredV1(ctx,args){
    if(args.flipX===true)ctx.scale(-1,1);
    ctx.globalAlpha=projection.opacity;
    ctx.drawImage(mask.canvas,mask.left,mask.top,srcWidth,srcHeight,
-    width*(mask.left/mask.w-.5),-height*(srcHeight/mask.h),
+    width*(mask.left/mask.w-.5)-(anchor?.localX??0),-height*(srcHeight/mask.h),
     width*(srcWidth/mask.w),height*(srcHeight/mask.h));
    ctx.restore();
-   drawWorldObjectAmbientContactV1(ctx,args,contact);
+   drawWorldObjectAmbientContactV1(ctx,args,anchor?{...contact,x:contact.x+anchor.x,y:anchor.y+1}:contact);
    return true;
   }
  }
@@ -100,6 +116,7 @@ function drawWorldObjectAmbientContactV1(ctx,args,contact){
 }
 export function worldObjectShadowProjectionV1({width,height,footOffset=0,pitch=1,shadow=null,lighting=null}={}){
  if(lighting?.enabled===false)lighting=null;
+ if(worldObjectAutoShadowV1(lighting))shadow=null;
  if(!Number.isFinite(width)||width<=0||!Number.isFinite(height)||height<=0)return null;
  const settings=normalizeWorldObjectShadowSettingsV1(shadow)??WORLD_OBJECT_SHADOW_DEFAULT_V1;
  return Object.freeze({

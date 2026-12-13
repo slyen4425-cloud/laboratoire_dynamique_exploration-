@@ -10,7 +10,7 @@ import {projectDefeatedPlacedWildV1} from './actors/npc-wild-defeat-projection-v
 import {createMaterialRegistry} from './materials/material-registry.js';
 import {materialPackV1} from './materials/material-pack-v1.js';
 import {resolveMaterialAsset} from './assets/material-asset-adapter.js';
-import {reliefPersonalMaterials,sculptNavigationWaterSupports,SCULPT_TERRAIN_MAX_LEVEL,createSculptTerrain,sculptDemo,applySculptStroke,applySculptWaterStroke,setSculptWaterAnimation,sculptBrushFootprint,applySculptNavigationBlockStroke,applySculptOcclusionStroke,appendSculptNavigationAllowedCorridor,removeSculptNavigationAllowedCorridorAt,sculptWaterAt,serializeSculptTerrain,importSculptTerrain,sculptHeightAt,sculptFaces,appendSculptSphere,removeSculptSphereAt,sculptSphereAt,sculptSphereDisplacementAt,sculptTerrainRampProjections,appendSculptTerrainRamp,removeSculptTerrainRampAt} from './world/sculpt-height-model.js?rev=terrain-sixteen-author-maps-three-v1-repaired-20261115-living-water-author-atlas-v1-nav-brush-20261130-map-occlusion-20261204';
+import {reliefPersonalMaterials,sculptNavigationWaterSupports,SCULPT_TERRAIN_MAX_LEVEL,createSculptTerrain,sculptDemo,applySculptStroke,applySculptWaterStroke,setSculptWaterAnimation,sculptBrushFootprint,applySculptNavigationBlockStroke,applySculptOcclusionStroke,appendSculptNavigationAllowedCorridor,removeSculptNavigationAllowedCorridorAt,sculptWaterAt,serializeSculptTerrain,importSculptTerrain,sculptHeightAt,sculptFaces,appendSculptSphere,removeSculptSphereAt,sculptSphereAt,sculptSphereDisplacementAt,sculptWalkableHillAtV1,sculptTerrainRampProjections,appendSculptTerrainRamp,removeSculptTerrainRampAt} from './world/sculpt-height-model.js?rev=terrain-sixteen-author-maps-three-v1-repaired-20261115-living-water-author-atlas-v1-nav-brush-20261130-map-occlusion-20261204';
 import {clipSculptLocalHeroV1,interiorWallSlices} from './render/sculpt-local-hero-occlusion-v1.js?rev=room-partition-20261212';
 import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-foreground-water-c4-status-north-c5-depth-c6-plane-c7-multi-c8-core-boundary-c9-existing-maps-c10-organic-water-shore-20261130-editor-brush-perf-20261130-painted-snow-path-cache-base-ground-ux-hero-occlusion-20261202';
 import {RELIEF_PRESETS,normalizeReliefSettings,normalizeWorldOrganicReliefV1} from './world/world-organic-relief-v1.js?rev=per-area-v1';
@@ -99,7 +99,7 @@ import {createObjectLibraryLayoutControls} from './objects/object-library-layout
 import {mountSculptObjectOcclusionControlsV1} from './ui/sculpt-object-occlusion-controls-v1.js';
 import {replaceObjectOcclusionMaskV1,objectOcclusionMaskRegionsV1} from './world/world-object-occlusion-mask-v1.js';
 import {resolveWorldObjectPlacement,resolveWorldObjectPlacements,worldObjectDefaultDepthZV1,normalizeWorldObjectPlacements,normalizeWorldObjectPlacement} from './world/world-object-placement-model.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71-waterfalls-v3-ramp-v77-contact-library-20261202-object-defaults-map-occlusion-20261204-sprite-atelier';
-import {sculptObjectVisualRect,findSculptVisualObjectAtPoint,sculptObjectSurfaceLevel,sculptObjectSurfaceCellAtPoint} from './render/sculpt-object-picking.js?rev=sculpt-bridge-deck-anchor-v67-deck-v70-rails-v71-directions-v72-stairs-dynamic-v78-ramp-v77-object-depth-20261202';
+import {sculptObjectVisualRect,findSculptVisualObjectAtPoint,sculptObjectSurfaceLevel,sculptObjectSurfaceCellAtPoint,sculptWalkableSurfaceHitV1} from './render/sculpt-object-picking.js?rev=sculpt-bridge-deck-anchor-v67-deck-v70-rails-v71-directions-v72-stairs-dynamic-v78-ramp-v77-object-depth-20261202';
 import {sculptBridgeForegroundRegions,sculptBridgeDiagonalForegroundPolygon,sculptBridgeVisualFootLift,sculptBridgeDeckArtShift} from './render/sculpt-bridge-deck-layers.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-vertical-v73-diagonal-20261204';
 import {isBlocked,createWorldObjectCollisionCacheV1} from './core/collision.js?rev=sculpt-bridge-crossing-v60-deck-v70-rails-v71-north-r2-sphere-v76-stairs-v78-hero-occlusion-20261202-contact-library-20261202';
 import {SCULPT_OBJECT_LIMIT,sculptObjectCanOccupyCell,listSculptPlaceableDefinitions,appendSculptPreviewObject,
@@ -1057,7 +1057,7 @@ window.__sculptEncounterProbe=()=>Object.freeze({
 
 let navHeroRenderTransform=null; // diagnostic only: actual Canvas matrix at sprite draw
 // Display-only altitude, separate from native Collision World coordinates.
-let navVisualLevel=null;
+let navVisualLevel=null,navWasOnWalkableHill=false;
 const navKeys=new Set();
 // Preview-only navigation speed; authoritative runtime movement remains unchanged.
 const navSpeed=()=>Math.max(90,Math.min(360,Number($('navigation-speed').value)||
@@ -2370,6 +2370,8 @@ function sculptWorldPointToCell({x,y},{objectSurface=false}={}){
   if(col<0||col>=terrain.width)return null;
   const area=sculptInteriors.find(e=>e.area.id===activeInteriorId)?.area;
   if(area&&!pointInWorldAreaBoundary(area,x,y))return null;
+  const hill=sculptWalkableSurfaceHitV1(terrain,{x,y},{tileWidth:SCULPT_TILE.width,tileHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise});
+  if(hill)return {x:hill.x,y:hill.y};
   if(objectSurface){
     const hit=sculptObjectSurfaceCellAtPoint(terrain,{x,y},{tileWidth:SCULPT_TILE.width,tileHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise});
     if(hit)return {x:hit.x,y:hit.y};
@@ -2557,6 +2559,7 @@ function precisionApply(){
         x,y,radius:Number($('radius').value)*SCULPT_TILE.width,
         height:Math.max(1,Number($('target').value)),
         summitRatio:Number($('sphere-summit-ratio').value)/100,
+        walkable:selectedMode==='sphere-hill'&&$('sphere-walkable')?.checked===true,
         ...reliefFinish()});
   }else terrain=water?applySculptWaterStroke(previous,options):
     applySculptStroke(previous,{...options,...gridFinish()});
@@ -2974,7 +2977,8 @@ function stroke(event){
     if(!cell)return;
     const w=SCULPT_TILE.width,h=SCULPT_TILE.height;
     const x=Math.max(cell.x*w,Math.min((cell.x+1)*w-.001,anchor.x));
-    const y=Math.max(cell.y*h,Math.min((cell.y+1)*h-.001,anchor.y-3+sculptHeightAt(terrain,cell.x,cell.y)*SCULPT_TILE.rise));
+    const hill=sculptWalkableSurfaceHitV1(terrain,{x:anchor.x,y:anchor.y-3},{tileWidth:w,tileHeight:h,rise:SCULPT_TILE.rise});
+    const y=hill?.worldY??Math.max(cell.y*h,Math.min((cell.y+1)*h-.001,anchor.y-3+sculptHeightAt(terrain,cell.x,cell.y)*SCULPT_TILE.rise));
     const area=currentInteriorAreaForActorDrag();
     if(area&&!pointInWorldAreaBoundary(area,x,y))return;
     drag.preview=updateSculptPreviewActor(drag.before,drag.id,{x,y});
@@ -3122,13 +3126,14 @@ function stroke(event){
     const kind=activeSculptObjectCatalog().get(current?.objectDefinitionId)?.kind;
     if(kind&&!['bridge','stairs','ramp'].includes(kind)){
       const col=Math.floor(source.origin.x/SCULPT_TILE.width),row=Math.floor(source.origin.y/SCULPT_TILE.height);
-      const startLevel=sculptObjectSurfaceLevel(terrain,col,row);
+      const startHill=sculptWalkableHillAtV1(terrain,source.origin.x,source.origin.y);
+      const startLevel=sculptObjectSurfaceLevel(terrain,col,row)+(startHill?sculptSphereDisplacementAt(terrain,source.origin.x,source.origin.y):0);
       const projectedY=source.origin.y-startLevel*SCULPT_TILE.rise+world.y-source.start.y;
       const target=sculptObjectSurfaceCellAtPoint(terrain,{x,y:projectedY},{tileWidth:SCULPT_TILE.width,tileHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise});
       // Preserve historical dry-to-dry drag; crossing a shore follows the
       // visible water surface rather than the submerged riverbed.
-      if(target&&(sculptWaterAt(terrain,col,row)>0||sculptWaterAt(terrain,target.x,target.y)>0)){
-        y=Math.max(target.y*SCULPT_TILE.height,Math.min((target.y+1)*SCULPT_TILE.height-.001,projectedY+target.level*SCULPT_TILE.rise));
+      if(target&&(startHill||target.worldY!==undefined||sculptWaterAt(terrain,col,row)>0||sculptWaterAt(terrain,target.x,target.y)>0)){
+        y=target.worldY??Math.max(target.y*SCULPT_TILE.height,Math.min((target.y+1)*SCULPT_TILE.height-.001,projectedY+target.level*SCULPT_TILE.rise));
       }
     }
     // Same bounds and definition policy as placement; never changes navigation.
@@ -3203,9 +3208,10 @@ function stroke(event){
         x,y,radius:Number($('radius').value)*SCULPT_TILE.width,
         height:Math.max(1,Number($('target').value)),
         summitRatio:Number($('sphere-summit-ratio').value)/100,
+        walkable:selectedMode==='sphere-hill'&&$('sphere-walkable')?.checked===true,
         ...reliefFinish()});
     loadReliefImages(terrain);
-    if(terrain===before)status('V76 : choisissez une zone plane et sèche, avec assez de place pour tout le cercle.');
+    if(terrain===before)status($('sphere-walkable')?.checked&&selectedMode==='sphere-hill'?'Colline franchissable : sommet 0 %, rayon suffisant, terrain plat et sec. Réduis la hauteur ou augmente le rayon.':'V76 : choisissez une zone plane et sèche, avec assez de place pour tout le cercle.');
     scheduleDraw();return;
   }
   // Interpolate pointer travel so a fast thumb stroke never leaves holes.
@@ -3837,9 +3843,10 @@ function placeNpcScreenUi(actor,element,{panel=false}={}){
  const level=sculptNavigationSample(terrain,actor.x,actor.y,{
   cellWidth:SCULPT_TILE.width,cellHeight:SCULPT_TILE.height
  })?.level??0;
+ const slopeLevel=sculptWalkableHillAtV1(terrain,actor.x,actor.y)?sculptSphereDisplacementAt(terrain,actor.x,actor.y):0;
  const view=cameraView();
  const projected=sculptCameraProject(view,actor.x,
-  actor.y-level*SCULPT_TILE.rise);
+  actor.y-(level+slopeLevel)*SCULPT_TILE.rise);
  const rect=element.getBoundingClientRect();
  // Use the canonical visual definition and prepared sprite footprint, not
  // a second actor coordinate model. Peer greeting keeps its existing layout.
@@ -4570,7 +4577,14 @@ function navigationTick(time){
     if(sculptPlayActive&&sculptWorldDraft)
       sculptNeighborWarmup.pump(sculptNeighborContext());
     const previousVisualLevel=navVisualLevel;
-    navVisualLevel=sculptVisualHeightStep(navVisualLevel,navHeight(),elapsed);
+    const onWalkableHill=!navActor.sculptStairId&&!navActor.sculptBridgeId&&
+      !!sculptWalkableHillAtV1(terrain,navActor.x,navActor.y);
+    // Continuous analytic slope already interpolates in world coordinates;
+    // a second vertical easing would make the feet float on descent.
+    const targetLevel=navHeight();
+    navVisualLevel=onWalkableHill||navWasOnWalkableHill?targetLevel:
+      sculptVisualHeightStep(navVisualLevel,targetLevel,elapsed);
+    navWasOnWalkableHill=onWalkableHill;
     // Smooth only the pictured elevation and vertical follow, never collision.
     if(Math.hypot(intent.x,intent.y)>.13 ||
        Math.abs(navVisualLevel-previousVisualLevel)>.0001)
@@ -4894,9 +4908,12 @@ function drawPlacedActors(source){
     })
     .filter(Boolean)
     .map(actor=>{
-      const footY=actor.y-sculptHeightAt(terrain,
+      const groundLevel=sculptHeightAt(terrain,
         Math.floor(actor.x/SCULPT_TILE.width),
-        Math.floor(actor.y/SCULPT_TILE.height))*SCULPT_TILE.rise+3;
+        Math.floor(actor.y/SCULPT_TILE.height));
+      const slopeLevel=sculptWalkableHillAtV1(terrain,actor.x,actor.y)?
+        sculptSphereDisplacementAt(terrain,actor.x,actor.y):0;
+      const footY=actor.y-(groundLevel+slopeLevel)*SCULPT_TILE.rise+3;
       const point=navigationTesting||uprightEditor
         ?sculptCameraProject(view,actor.x,footY)
         :{x:actor.x,y:footY};
@@ -5228,9 +5245,13 @@ function syncSculptLightingControls(){
  const l=currentSculptLighting(),values=l??WORLD_LIGHTING_DEFAULT_V1;
  $('world-light-enabled').checked=!!l;$('world-light-fields').hidden=!l;
  for(const name of lightingFieldNames){const input=$('world-light-'+name);
-  if(input.type==='checkbox')input.checked=values[name];else input.value=String(values[name]);
+  if(!input)continue;
+  let value=values[name]??WORLD_LIGHTING_DEFAULT_V1[name];
+  if(name==='directionDeg'&&values.autoShadowAnchor)value=(value+180)%360;
+  if(input.type==='checkbox')input.checked=value;else input.value=String(value);
   const output=$('world-light-'+name+'-value');if(output)output.textContent=input.value+(name.endsWith('Deg')?'°':name.endsWith('Pct')?' %':'');
  }
+ if($('world-light-direction-label'))$('world-light-direction-label').textContent=values.autoShadowAnchor?'Provenance de la lumière':'Direction des ombres';
  syncSculptFogControls();
 }
 function syncSculptFogControls(){
@@ -5254,9 +5275,11 @@ function readSculptFogControls(){
 function readSculptLightingControls(){
  const raw={enabled:$('world-light-enabled').checked,fog:readSculptFogControls()};
  for(const name of lightingFieldNames){const input=$('world-light-'+name);
+  if(!input){raw[name]=currentSculptLighting()?.[name]??WORLD_LIGHTING_DEFAULT_V1[name];continue;}
   raw[name]=input.type==='checkbox'?input.checked:input.type==='range'?Number(input.value):input.value;
   const output=$('world-light-'+name+'-value');if(output)output.textContent=input.value+(name.endsWith('Deg')?'°':name.endsWith('Pct')?' %':'');
  }
+ if(raw.autoShadowAnchor)raw.directionDeg=(raw.directionDeg+180)%360;
  return normalizeWorldLightingV1(raw);
 }
 function commitSculptLighting(next){
@@ -5264,11 +5287,23 @@ function commitSculptLighting(next){
  sculptLightingPreview=undefined;
  if(sculptWorldDraft)sculptWorldDraft=createWorldBuilderDraft({...sculptWorldDraft,lighting:next});
  else sculptStandaloneLighting=next;
- syncSculptLightingControls();scheduleDraw();
+ syncSculptLightingControls();
+ refreshSelectedObjectShadowControlsV1(placedObjects.find(o=>o.id===objectSelectedId));
+ scheduleDraw();
 }
 if($('world-light-enabled')){
  $('world-light-enabled').addEventListener('change',()=>commitSculptLighting(readSculptLightingControls()));
  for(const name of lightingFieldNames){const input=$('world-light-'+name);
+  if(!input)continue;
+  if(name==='autoShadowAnchor'){
+   input.addEventListener('change',()=>{
+    if(sculptPlayActive)return;
+    // Change the display convention, not the already authored light vector.
+    const direction=$('world-light-directionDeg');
+    direction.value=String((Number(direction.value)+180)%360);
+    commitSculptLighting(readSculptLightingControls());
+   });continue;
+  }
   input.addEventListener('input',()=>{if(sculptPlayActive)return;sculptLightingPreview=readSculptLightingControls();scheduleDraw();});
   input.addEventListener('change',()=>commitSculptLighting(readSculptLightingControls()));
  }
@@ -5341,6 +5376,18 @@ function refreshSelectedObjectShadowControlsV1(selected){
   details.open=false; // Collapse again on a different selected object.
   shadowControlsOwnerId=selected?.id??null;
   $('object-shadow-scope').value='object';
+ }
+ const automatic=currentSculptLighting()?.autoShadowAnchor===true;
+ for(const id of ['scope','mode','reset','width','height','x','y','opacity','rotation']){
+  $('object-shadow-'+id).disabled=automatic;
+ }
+ if(automatic){
+  $('object-shadow-fields').hidden=true;
+  $('object-shadow-summary').textContent='Auto · éclairage mondial';
+  $('object-shadow-scope-info').textContent='Ancrage par les pixels et direction mondiale. Les anciens réglages sont conservés : désactive le mode automatique dans Éclairage et ambiance pour les retrouver.';
+  $('object-shadow-profile-undo').hidden=true;
+  $('object-shadow-profile-redo').hidden=true;
+  return;
  }
  const model=$('object-shadow-scope').value==='model';
  const assetId=selectedShadowVisualAssetId();
@@ -6413,8 +6460,9 @@ function syncActorShadowControls(selected){
   $('actor-shadow-mode').textContent=selected.visualShadow?'Personnalisée':'Modèle';
 }
 function actorProjectedAnchor(actor){
-  return {x:actor.x,y:actor.y-sculptHeightAt(terrain,Math.floor(actor.x/SCULPT_TILE.width),
-    Math.floor(actor.y/SCULPT_TILE.height))*SCULPT_TILE.rise+3};
+  const slope=sculptWalkableHillAtV1(terrain,actor.x,actor.y)?sculptSphereDisplacementAt(terrain,actor.x,actor.y):0;
+  return {x:actor.x,y:actor.y-(sculptHeightAt(terrain,Math.floor(actor.x/SCULPT_TILE.width),
+    Math.floor(actor.y/SCULPT_TILE.height))+slope)*SCULPT_TILE.rise+3};
 }
 function actorAtProjectedPoint(point){
   if(!Number.isFinite(point.x)||!Number.isFinite(point.y))return null;
@@ -6844,6 +6892,7 @@ $('object-shadow-scope').addEventListener('change',()=>{
   scheduleDraw();
 });
 function applySelectedShadowControl(){
+ if(currentSculptLighting()?.autoShadowAnchor===true)return;
  const shadow=readSelectedObjectShadowControlsV1();
  if($('object-shadow-scope').value==='model'){
    if(commitShadowModelProfile(shadow))
@@ -6871,7 +6920,7 @@ $('object-shadow-reset').addEventListener('click',()=>{
  scheduleDraw();
 });
 $('object-shadow-profile-undo').addEventListener('click',()=>{
- if(!shadowProfileHistory.length)return;
+ if(currentSculptLighting()?.autoShadowAnchor===true||!shadowProfileHistory.length)return;
  const previous=shadowProfileHistory.pop();
  shadowProfileRedo.push(currentWorldShadowProfiles());
  changeWorldShadowProfiles(previous);
@@ -6879,7 +6928,7 @@ $('object-shadow-profile-undo').addEventListener('click',()=>{
  status('Ombres de ce modèle : précédent réglage restauré.');
 });
 $('object-shadow-profile-redo').addEventListener('click',()=>{
- if(!shadowProfileRedo.length)return;
+ if(currentSculptLighting()?.autoShadowAnchor===true||!shadowProfileRedo.length)return;
  const next=shadowProfileRedo.pop();
  shadowProfileHistory.push(currentWorldShadowProfiles());
  changeWorldShadowProfiles(next);
@@ -7054,7 +7103,8 @@ document.querySelectorAll('[data-mode]').forEach(button=>button.addEventListener
 for(const [id,mode] of [['sculpt-round-column','sphere-hill'],['sculpt-round-cave','sphere-basin']]){
   $(id)?.addEventListener('click',()=>{
     selectMode(mode);
-    $('sphere-summit-ratio').value='100';
+    if($('sphere-walkable'))$('sphere-walkable').checked=false;
+  $('sphere-summit-ratio').value='100';
     $('sphere-summit-ratio').dispatchEvent(new Event('input',{bubbles:true}));
     status(mode==='sphere-hill'?'Colonne ronde : choisis hauteur, rayon et texture des flancs.':'Cavité ronde : choisis profondeur, rayon et texture des flancs.');
   });
@@ -7254,7 +7304,11 @@ $('zoom').addEventListener('input',()=>{
  else clampSculptEditorCamera();
  scheduleDraw();
 });
+$('sphere-walkable')?.addEventListener('change',()=>{
+ if($('sphere-walkable').checked){$('sphere-summit-ratio').value='0';$('sphere-summit-ratio').dispatchEvent(new Event('input',{bubbles:true}));}
+});
 $('sphere-summit-ratio').addEventListener('input',()=>{
+  if(Number($('sphere-summit-ratio').value)>0&&$('sphere-walkable'))$('sphere-walkable').checked=false;
   $('sphere-summit-ratio-value').textContent=$('sphere-summit-ratio').value+' %';
   spherePreviewDismissed=false;scheduleDraw();
 });

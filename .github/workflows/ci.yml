@@ -178,6 +178,17 @@ jobs:
         run: node scripts/smoke-relief-canyon-pilot.mjs
       - name: Real Chromium sculptable terrain lab brush and material smoke
         run: node scripts/smoke-sculpt-terrain-lab.mjs
+      - name: Upload native engine relief and shadow review
+        if: always() && (github.head_ref == 'work/engine-relief-shadow-integration-20261213' || github.ref_name == 'work/engine-relief-shadow-integration-20261213')
+        uses: actions/upload-artifact@v4
+        with:
+          name: gensrpg-engine-review-${{ github.run_id }}
+          path: |
+            artifacts/engine-shadow-preview.png
+            artifacts/engine-hill-*.png
+            artifacts/engine-hill-traversal.json
+          if-no-files-found: warn
+          retention-days: 7
       - name: Upload actual curved road preview for author review
         if: always()
         uses: actions/upload-artifact@v4

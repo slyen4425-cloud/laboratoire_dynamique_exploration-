@@ -73,7 +73,47 @@ export function sculptStairSupportGeometry(stair,{cellWidth=28,cellHeight=21}={}
   const head=authoredHead??{x:foot.x+ux*length,y:foot.y+uy*length};
   return Object.freeze({id:stair.id,kind:stair.kind,foot:Object.freeze(foot),head:Object.freeze(head),ux,uy,length,width,custom,artFrame});
 }
+// Read-only memoization of the existing support geometry. Canonical
+// immutable terrain and resolved objects get one computation per cell size;
+// mutable editor callers keep the original uncached calculation.
+const corridorCache=new WeakMap(),immutableTerrain=new WeakSet();
+const immutableStairs=new WeakSet();
+function frozenScalarRecord(value){
+ if(!value||typeof value!=='object'||!Object.isFrozen(value))return false;
+ return Object.values(Object.getOwnPropertyDescriptors(value)).every(d=>
+  Object.hasOwn(d,'value')&&(d.value===null||typeof d.value!=='object'&&typeof d.value!=='function'));
+}
+function cacheableTerrain(t){
+ if(!t||!Object.isFrozen(t))return false;
+ if(immutableTerrain.has(t))return true;
+ if(!Array.isArray(t.levels)||!Object.isFrozen(t.levels)||!t.levels.every(Number.isFinite)||
+    !Array.isArray(t.waterLevels)||!Object.isFrozen(t.waterLevels)||!t.waterLevels.every(Number.isFinite)||
+    !Array.isArray(t.spheres)||!Object.isFrozen(t.spheres)||!t.spheres.every(frozenScalarRecord))return false;
+ immutableTerrain.add(t);return true;
+}
+function cacheableStair(stair){
+ if(!stair||!Object.isFrozen(stair))return false;
+ if(immutableStairs.has(stair))return true;
+ if(!frozenScalarRecord(stair.transform)||!frozenScalarRecord(stair.baseSize)||
+    (stair.visual&&!frozenScalarRecord(stair.visual))||
+    (stair.stairTraversal&&!frozenScalarRecord(stair.stairTraversal)))return false;
+ const fields=Object.getOwnPropertyDescriptors(stair);
+ if(Object.values(fields).some(d=>!Object.hasOwn(d,'value')))return false;
+ immutableStairs.add(stair);return true;
+}
 export function sculptStairCorridor(terrain,stair,options={}){
+ const w=options.cellWidth??28,h=options.cellHeight??21;
+ if(!Number.isFinite(w)||w<=0||!Number.isFinite(h)||h<=0||
+    !cacheableStair(stair)||!cacheableTerrain(terrain))
+  return computeSculptStairCorridor(terrain,stair,options);
+ let cache=corridorCache.get(terrain);
+ if(!cache){cache=new WeakMap();corridorCache.set(terrain,cache);}
+ const prior=cache.get(stair);
+ if(prior?.w===w&&prior.h===h)return prior.result;
+ const result=computeSculptStairCorridor(terrain,stair,{cellWidth:w,cellHeight:h});
+ cache.set(stair,{w,h,result});return result;
+}
+function computeSculptStairCorridor(terrain,stair,options={}){
   if(!terrain)return null;
   const geometry=sculptStairSupportGeometry(stair,options);if(!geometry)return null;
   const {foot,head,ux,uy,length,width,custom,artFrame}=geometry;
