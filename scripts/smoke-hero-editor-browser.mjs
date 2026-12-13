@@ -209,6 +209,67 @@ try{
     throw Error('Official hero 8-way animation import failed '+JSON.stringify(official));
  await read("document.querySelector('#hero-preview-direction').value='NW'; document.querySelector('#hero-preview-direction').dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#hero-preview-walk').click()");
  await sleep(280);
+ // Actual browser IndexedDB migration, current real PNG downloads and a
+ // concurrent save during an asynchronous migration. Synthetic historical
+ // fingerprints are isolated to this fixture; the node gate checks real ones.
+ const migration=await read(`(async()=>{
+  const {createUserHeroStoreV1}=await import('/src/storage/user-hero-store-v1.js');
+  const {createUserHeroDefinitionV1}=await import('/src/actors/user-hero-definition-v1.js');
+  const {prepareLegacyOfficialHeroRefreshV1,loadOfficialHeroCatalogV1}=await import('/src/actors/official-hero-presets-v1.js');
+  const {OFFICIAL_HERO_FINGERPRINT_DIRECTIONS_V1:dirs,OFFICIAL_HERO_SPRITE_HISTORY_V1:history}=await import('/src/actors/official-hero-sprite-history-v1.js');
+  const raw=createUserHeroStoreV1({prepareOfficialRefresh:null});
+  const current=(await raw.list()).find(r=>r.mapVisual.animation.mode==='directions');
+  const model=(await loadOfficialHeroCatalogV1()).heroes[0];
+  const byId=new Map(current.assets.map(a=>[a.id,a]));
+  const older=Object.fromEntries(dirs.map(dir=>[dir,current.mapVisual.animation.directions[dir].map((id,i)=>{
+   const image=byId.get(id);
+   return {...image,blob:new Blob([image.blob,'legacy fixture '+dir+i],{type:'image/png'})};
+  })]));
+  const fingerprint=async asset=>{
+   const prefix=new TextEncoder().encode('blob '+asset.blob.size+String.fromCharCode(0));
+   const bytes=new Uint8Array(prefix.length+asset.blob.size);bytes.set(prefix);
+   bytes.set(new Uint8Array(await asset.blob.arrayBuffer()),prefix.length);
+   const hex=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+   return [asset.blob.size,hex];
+  };
+  const old=await Promise.all(dirs.flatMap(dir=>older[dir]).map(fingerprint));
+  const fixtureHistory={[model.id]:{legacy:[old],current:history[model.id].current}};
+  const make=()=>createUserHeroDefinitionV1({id:'hero.user.'+crypto.randomUUID(),name:'Copie historique test',
+   base:older.S[0],portrait:current.assets[0],mode:'directions',directions:older,
+   targetHeight:42,framesPerSecond:8,now:new Date().toISOString()});
+  const legacy=make();await raw.put(legacy);
+  const migrate=record=>prepareLegacyOfficialHeroRefreshV1(record,{history:fixtureHistory});
+  const migrating=createUserHeroStoreV1({prepareOfficialRefresh:migrate});
+  const next=await migrating.get(legacy.id);
+  const persisted=await raw.get(legacy.id);
+  const sameVisual=JSON.stringify(next.mapVisual)===JSON.stringify(legacy.mapVisual);
+  const sprite=next.assets.find(a=>a.id===next.mapVisual.assetId);
+  const goodSprite=JSON.stringify(await fingerprint(sprite))===JSON.stringify(history[model.id].current[24]);
+  const portrait=next.assets.find(a=>a.id.endsWith('.portrait'));
+  const goodPortrait=JSON.stringify(await fingerprint(portrait))===JSON.stringify(await fingerprint(current.assets[0]));
+  const persistedSprite=persisted.assets.find(a=>a.id===persisted.mapVisual.assetId);
+  const stable=JSON.stringify(await fingerprint(persistedSprite))===JSON.stringify(await fingerprint(sprite));
+  const raced=make();await raw.put(raced);
+  let release,started;
+  const gate=new Promise(ok=>release=ok),ready=new Promise(ok=>started=ok);
+  const racing=createUserHeroStoreV1({prepareOfficialRefresh:async record=>{
+   const proposal=await migrate(record);started();await gate;return proposal;
+  }});
+  const inFlight=racing.get(raced.id);await ready;
+  await raw.put({...raced,name:'Modification concurrente'});release();
+  const afterRace=await inFlight;
+  const offline=make();await raw.put(offline);
+  const unavailable=createUserHeroStoreV1({prepareOfficialRefresh:async()=>{throw Error('offline fixture');}});
+  const afterOffline=await unavailable.get(offline.id);
+  const preservedOffline=JSON.stringify(await fingerprint(afterOffline.assets[0]))===JSON.stringify(old[24]);
+  const count=(await raw.list()).length;
+  return {sameId:next.id===legacy.id,sameVisual,goodSprite,goodPortrait,stable,
+   racePreserved:afterRace.name==='Modification concurrente',preservedOffline,count};
+ })()`);
+ if(!migration.sameId||!migration.sameVisual||!migration.goodSprite||!migration.goodPortrait||
+    !migration.stable||!migration.racePreserved||!migration.preservedOffline||migration.count!==5)
+  throw Error('Verified hero migration failed in real IndexedDB '+JSON.stringify(migration));
+ console.log('GREEN legacy official hero refresh, exact PNGs, retained UUID/portrait/settings, concurrent save and offline fallback',JSON.stringify(migration));
  if(exceptions.length)throw Error('Unexpected page exception '+exceptions.join(' | '));
  console.log('GREEN official 12 heroes gallery, one selected 8-direction 6-frame actor persisted in IndexedDB',JSON.stringify(official));
  console.log('GREEN real Chromium (932x430 landscape): PNG -> IndexedDB -> reload -> 3 walk sprites -> same hero -> native animated renderer',
