@@ -32,7 +32,7 @@ export function worldObjectShadowMaskV1(image,asset,color='#081116'){
  const frameKey=frame?[frame.frames,frame.columns,frame.frameWidth,frame.frameHeight,frame.fps].join(':'):'static';
  const sameSource=cached&&cached.source===source&&cached.srcW===srcW&&cached.srcH===srcH&&cached.frameKey===frameKey;
  if(sameSource&&cached.color===color)return cached.mask;
- if(sameSource){
+ if(sameSource&&/^#[0-9a-f]{6}$/i.test(cached.color)&&/^#[0-9a-f]{6}$/i.test(color)){
   const old=cached.mask,canvas=doc.createElement('canvas');
   canvas.width=old.w;canvas.height=old.h;
   const c=canvas.getContext('2d');
