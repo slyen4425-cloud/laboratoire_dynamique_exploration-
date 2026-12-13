@@ -8,6 +8,7 @@ import { once } from 'node:events';
 import {checkSculptWaterPassage} from './check-sculpt-water-passage.mjs';
 import {checkSculptWaterObjectPlacement} from './check-sculpt-water-object-placement.mjs';
 import {checkSculptMotionPerf} from './check-sculpt-motion-perf.mjs';
+import {checkWalkableHillBrowser} from './check-walkable-hill-browser.mjs';
 import {checkLocalHeroReliefOcclusion} from './check-local-hero-relief-occlusion.mjs';
 import {checkSculptContactImport} from './check-sculpt-contact-import.mjs';
 import {checkOrganicRockCrestSeams} from './check-organic-rock-crest-seams.mjs';
@@ -5852,6 +5853,7 @@ try{
   })()`);
   if(immersionPixels.underwater<20||immersionPixels.dryLeak!==0||immersionPixels.exposed<20||!immersionPixels.maskUnchanged)throw Error('Aquatic immersion native mask: '+JSON.stringify(immersionPixels));
   console.log('GREEN native aquatic immersion mask / sprite pixel isolation',JSON.stringify(immersionPixels));
+  await checkWalkableHillBrowser({send,run,sleep,url});
   await checkSculptMotionPerf({send,run,sleep,url});
   console.log('GREEN: sculpt lab Chromium',JSON.stringify({
     initialFaces:boot.faceCount,initialLevels:boot.levelSpread,canvas:pixelInfo,
