@@ -2,7 +2,7 @@
 // authority: it calls this pure geometry check through collisionContext only.
 // Never persist this preview adapter in WorldDocument or a gameplay save.
 import {SCULPT_TERRAIN_MAX_LEVEL,sculptHeightAt,sculptWaterAt,sculptSphereAt,
-  sculptSphereDisplacementAt} from '../world/sculpt-height-model.js?rev=sphere-frustum-v76-r9';
+  sculptSphereDisplacementAt,sculptWalkableHillV1} from '../world/sculpt-height-model.js?rev=sphere-frustum-v76-r9';
 import {bridgeTraversalRect} from '../world/world-object-model.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71';
 import {sculptPassageMaskBlocksV1,sculptBridgeSupportFitsV2,sculptBridgeHasPhysicalSectionsV2} from './sculpt-object-passage-mask-v1.js';
 import {orientedLocalPoint} from './geometry.js';
@@ -197,7 +197,7 @@ export function sculptSphereProjectionBlock(terrain,x,y,{
   if(!ground)return null;
   const bodyRadius=Math.max(0,Number(radius)||0);
   for(const hill of terrain.spheres??[]){
-    if(hill.kind!=='hill'||hill.height<=0||ground.level!==hill.baseLevel)continue;
+    if(hill.kind!=='hill'||hill.height<=0||ground.level!==hill.baseLevel||sculptWalkableHillV1(hill))continue;
     const dx=x-hill.x,absX=Math.abs(dx);
     if(absX>hill.radius+bodyRadius)continue;
     // R12: at the eastern/western hairline the sphere projects less than
@@ -607,7 +607,8 @@ export function sculptNavigationRoute({
         // spherical collision footprint. No painted pixels or extra obstacles.
         // Spheres remain inaccessible on foot until authored V77 ramps; a
         // stranded actor already inside may retreat radially OUT, never enter.
-        const sphere=sculptSphereAt(terrain,x,y,radius);
+        const candidateSphere=sculptSphereAt(terrain,x,y,radius);
+        const sphere=sculptWalkableHillV1(candidateSphere)?null:candidateSphere;
         const priorSphere=sculptSphereAt(terrain,previousX,previousY,radius);
         const supportedTop=sphere&&sculptSphereSupportedSummit(terrain,x,y,radius);
         const previousTop=supportedTop&&sculptSphereSupportedSummit(
