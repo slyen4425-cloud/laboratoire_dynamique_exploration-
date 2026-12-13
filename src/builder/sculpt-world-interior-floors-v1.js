@@ -116,7 +116,7 @@ export function changeWorldInteriorConnector(world,portalId,{x,y,assetId,rotatio
  });
  return validate(next);
 }
-export function changeWorldInteriorDoor(world,areaId,{x,y,assetId,scale,exitId}={}){
+export function changeWorldInteriorDoor(world,areaId,{x,y,assetId,scale,exitId,doorArtOffsetY}={}){
  const house=worldInteriorHouseExit(world,areaId,exitId);
  if(!house||house.rootAreaId!==areaId)
    throw Error('Ouvre le rez-de-chaussée pour modifier la porte');
@@ -133,6 +133,7 @@ export function changeWorldInteriorDoor(world,areaId,{x,y,assetId,scale,exitId}=
    }
    p.visual={...p.visual,
      ...(assetId!==undefined?{assetId}:{}),
-     ...(Number.isFinite(scale)?{scale}: {})};
+     ...(Number.isFinite(scale)?{scale}: {}),
+     ...(Number.isFinite(doorArtOffsetY)||Number.isFinite(x)||Number.isFinite(y)?{doorArtOffsetY:doorArtOffsetY??0}: {})};
  }));
 }

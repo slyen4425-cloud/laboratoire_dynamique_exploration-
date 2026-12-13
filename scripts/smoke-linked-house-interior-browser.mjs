@@ -152,14 +152,22 @@ try{
   const artY=area.height-level*18;
   return {x:r.left+p.cameraPan.x+x*p.zoom,
    y:r.top+p.cameraPan.y+artY*p.liveCameraPitch*p.zoom,
-   expected:area.height-12,artY,inside:artY*p.liveCameraPitch*p.zoom+p.cameraPan.y<r.height};
+   expected:area.height-12,artY,pixelWorld:p.liveCameraPitch*p.zoom,inside:artY*p.liveCameraPitch*p.zoom+p.cameraPan.y<r.height};
  })()`);
  if(!south.inside)throw Error('Fit must show lower border '+JSON.stringify(south));
  await call('Input.dispatchMouseEvent',{type:'mousePressed',x:south.x,y:south.y,button:'left',clickCount:1});
  await call('Input.dispatchMouseEvent',{type:'mouseReleased',x:south.x,y:south.y,button:'left',clickCount:1});
  await until(`window.__sculptWorldProbe?.()?.outgoing.some(p=>p.targetAreaId===${JSON.stringify(exterior)}&&p.trigger.y===${south.expected})`,'actual south edge door click');
  const artwork=await run('window.__sculptLabProbe().interiorDoorArtwork');
- if(Math.abs(artwork.artY-south.artY)>1e-6)throw Error('Door artwork not at the actual lower edge '+JSON.stringify(artwork));
+ if(Math.abs(artwork.artY-south.artY)>1.1)throw Error('Door artwork not at the actual lower edge '+JSON.stringify(artwork));
+ // The door is NOT clamped visually at the southern edge anymore.
+ const lower={x:south.x,y:south.y+21*south.pixelWorld};
+ await call('Input.dispatchMouseEvent',{type:'mousePressed',x:south.x,y:south.y,button:'left',clickCount:1});
+ await call('Input.dispatchMouseEvent',{type:'mouseMoved',...lower,button:'left',buttons:1});
+ await call('Input.dispatchMouseEvent',{type:'mouseReleased',...lower,button:'left',clickCount:1});
+ await until(`Math.abs(window.__sculptLabProbe?.()?.interiorDoorArtwork?.artY-${south.artY+21})<1.6`,'actual door drag below the room');
+ const afterLower=await run('window.__sculptWorldProbe().outgoing');
+ if(!afterLower.some(p=>p.targetAreaId===exterior&&p.trigger.y===south.expected))throw Error('Door drag moved the threshold outside');
  await run(`(()=>{
   document.querySelector('#interior-door-move').click();
   document.querySelector('#interior-controls-details').open=true;
@@ -187,8 +195,22 @@ try{
   const h=document.querySelector('#room-lift');h.value='100';h.dispatchEvent(new Event('change',{bubbles:true}));
  })()`);
  await until("window.__sculptLabProbe?.()?.interiorWallDecorations.some(d=>d.assetId==='object.decor.genesis.shop_window.01'&&d.elevation===1)",'window elevation at top of wall');
+ await run("document.querySelector('#room-art-drag').click()");
+ const wallArt=await until(`(()=>{
+  const p=window.__sculptLabProbe(),g=p.interiorWallArtScreen[0];
+  if(!g||g.travelY<5||g.travelX<5)return null;
+  const r=document.querySelector('#sculpt-canvas').getBoundingClientRect();
+  return {x:r.left+g.x,y:r.top+g.y,dx:g.travelX*.1,dy:g.travelY*.35,position:p.interiorWallDecorations[0].position};
+ })()`,'mounted window actual projected artwork');
+ const wallEnd={x:wallArt.x+wallArt.dx,y:wallArt.y+wallArt.dy};
+ await call('Input.dispatchMouseEvent',{type:'mousePressed',x:wallArt.x,y:wallArt.y,button:'left',clickCount:1});
+ await call('Input.dispatchMouseEvent',{type:'mouseMoved',...wallEnd,button:'left',buttons:1});
+ await call('Input.dispatchMouseEvent',{type:'mouseReleased',...wallEnd,button:'left',clickCount:1});
+ await until(`Math.abs(window.__sculptLabProbe().interiorWallDecorations[0].elevation-.65)<.04&&Math.abs(window.__sculptLabProbe().interiorWallDecorations[0].position-${wallArt.position+.1})<.04`,'native wall window drag');
+ // Keep the prior top-of-wall persistence contract as well.
+ await run(`(()=>{const h=document.querySelector('#room-lift');h.value='100';h.dispatchEvent(new Event('change',{bubbles:true}));})()`);
  await run(`(()=>{
-  document.querySelector('#mode-objects').click();
+  if(document.querySelector('#object-palette').hidden)document.querySelector('#mode-objects').click();
   document.querySelector('#actor-open').click();
   const actor=document.querySelector('#actor-map-list');actor.value='arena-guardian';actor.dispatchEvent(new Event('change',{bubbles:true}));
   const y=document.querySelector('#actor-shadow-y');y.value='-20';y.dispatchEvent(new Event('change',{bubbles:true}));

@@ -45,10 +45,10 @@ import {sculptStairHeightAt,sculptStairCorridor} from './core/sculpt-stair-trave
 import {sculptRampVisualMesh} from './render/sculpt-ramp-renderer.js?rev=terrain-native-v77-r2';
 import {normalizeWorldArea} from './world/world-area-model.js?rev=interior-r3c-wall-materials';
 import {INTERIOR_DOOR_ASSETS,INTERIOR_CONNECTOR_ASSETS,INTERIOR_WALL_MATERIALS} from './world/interior-material-catalog.js';
-import {circleFitsWorldAreaBoundary,worldAreaBoundaryPoints,pointInWorldAreaBoundary,clampInteriorDoorPoint,interiorDoorArtworkAnchor,interiorDoorPointFromProjectedSurface,INTERIOR_DOOR_CLEARANCE} from './world/world-area-geometry.js';
+import {circleFitsWorldAreaBoundary,worldAreaBoundaryPoints,pointInWorldAreaBoundary,clampInteriorDoorPoint,interiorDoorArtworkAnchor,interiorDoorDragPoint,INTERIOR_DOOR_CLEARANCE,INTERIOR_DOOR_MAX_ART_OFFSET,INTERIOR_DOOR_SOUTH_EXTENSION} from './world/world-area-geometry.js';
 import {sculptInteriorShapeId,sculptInteriorBoundary,resizeSculptInterior} from './world/sculpt-interior-layout.js?rev=interior-r3c-shapes';
 import {appendInteriorWall,removeInteriorWallNear,INTERIOR_WALL_LIMIT,snapInteriorWallPoint} from './world/interior-wall-model.js';
-import {clipRoomSurface,interiorEnvelopeEdges,drawSculptInteriorWalls,interiorWallTile} from './render/sculpt-interior-walls.js?rev=interior-envelope-depth-20261212-wall-placement-20261212';
+import {clipRoomSurface,interiorEnvelopeEdges,drawSculptInteriorWalls,interiorWallTile,interiorWallDecorationGeometry,interiorWallDecorationContains,moveInteriorWallDecoration} from './render/sculpt-interior-walls.js?rev=interior-envelope-depth-20261212-wall-placement-20261212-direct-placement-20261213';
 import {SCULPT_EXTERIOR_AREA_ID,SCULPT_INTERIOR_LIMIT,
  SCULPT_INTERIOR_TEMPLATE_LIMIT,SCULPT_INTERIOR_FLOOR_LIMIT,createSculptInteriorArea,createSculptUpperFloor,updateSculptInterior,updateSculptInteriorDoor,updateSculptFloorConnector,
  serializeSculptInteriors,importSculptInteriors,sculptInteriorTransition,sculptInteriorAvailablePortal,
@@ -284,6 +284,7 @@ let sculptWorldAreaMounted=false; // derived from a successful canonical 2.5D Wo
 let sculptInteriorTemplates=Object.freeze([]);
 let interiorWallMode=null,interiorWallStart=null,interiorWallPreview=null;
 let interiorWallGesture=null,interiorDoorMoving=false,interiorDoorGesture=null,interiorDoorPreview=null;
+let interiorArtGesture=null,interiorArtSelection=null;
 let interiorWallHistory=[],interiorWallRedo=[];
 let interiorConnectorMode=false,interiorConnectorGesture=null,interiorConnectorPreview=null;
 const SCULPT_INTERIOR_TEMPLATE_STORAGE='gensrpg-exploration-sculpt-room-templates-v1';
@@ -1583,7 +1584,7 @@ function cameraBounds(){
   const room=currentInteriorArea();
   const maxZ=room?Math.max(16,(room.wallLevels??6)/view.pitch+terrain.levels[0],
     ...terrain.spheres.map(s=>s.baseLevel+s.height)):16;
-  const coreBounds=sculptCameraBounds(view,coreW,coreH,maxZ*SCULPT_TILE.rise);
+  const coreBounds=sculptCameraBounds(view,coreW,coreH+(room&&!navigationTesting?INTERIOR_DOOR_SOUTH_EXTENSION:0),maxZ*SCULPT_TILE.rise);
   // The playable WorldArea is now the only visible and editable map.
   return navigationTesting&&navActor&&!activeInteriorId&&!sculptWorldCurrentInterior()
     ?sculptExteriorSouthEdgeAtActorV1({bounds:coreBounds,view,coreWidth:coreW,coreHeight:coreH,actorX:navActor.x})
@@ -1824,7 +1825,8 @@ function draw(){
     ctx.translate(0,-floorLevel*SCULPT_TILE.rise);
     drawSculptInteriorWalls(ctx,terrain,{tileWidth:SCULPT_TILE.width,tileHeight:SCULPT_TILE.height,
       rise:SCULPT_TILE.rise,cameraPitch:view.pitch,wallLevels:roomArea.wallLevels??6,
-      boundaryPoints:polygon,decorations:roomArea.wallDecorations,imageFor:objectImage,
+      boundaryPoints:polygon,decorations:interiorArtGesture?.areaId===roomArea.id?roomArea.wallDecorations.map((item,i)=>i===interiorArtGesture.index?interiorArtGesture.preview:item):roomArea.wallDecorations,imageFor:objectImage,
+      selectedDecoration:!navigationTesting&&objectEditing&&interiorArtSelection?.areaId===roomArea.id?interiorArtSelection.index:-1,
       wallMaterialId:roomArea.wallMaterialId??'plaster',pass:'envelope'});
     ctx.restore();
     if(polygon){
@@ -1873,12 +1875,12 @@ function draw(){
     for(const exit of interiorExits()){
       if(exit.id===worldExit?.id)continue;
       drawSculptInteriorWalls(ctx,terrain,{pass:'details',cameraPitch:view.pitch,
-        doorway:doorFoot(resolvePortalWaypoint(sculptWorldDraft,exit),true),
+        doorway:doorFoot(resolvePortalWaypoint(sculptWorldDraft,exit),true,exit.visual?.doorArtOffsetY),
         doorScale:exit.visual?.scale,doorImage:interiorVisualImages.get(exit.visual?.assetId)});
     }
     drawSculptInteriorWalls(ctx,terrain,{tileWidth:SCULPT_TILE.width,
       tileHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise,
-      doorway:doorFoot(interiorDoorPreview??sculptInteriors.find(e=>e.area.id===activeInteriorId&&e.floorIndex===0)?.exitPortal.trigger??(worldExit?{kind:'point',...resolvePortalWaypoint(sculptWorldDraft,worldExit)}:null),true),
+      doorway:doorFoot(interiorDoorPreview??sculptInteriors.find(e=>e.area.id===activeInteriorId&&e.floorIndex===0)?.exitPortal.trigger??(worldExit?{kind:'point',...resolvePortalWaypoint(sculptWorldDraft,worldExit)}:null),true,interiorDoorPreview?.doorArtOffsetY??interior?.exitPortal?.visual?.doorArtOffsetY??worldExit?.visual?.doorArtOffsetY),
       stairPortals:interiorConnectorPortals()
         .map(p=>interiorConnectorPreview?.id===p.id?
           {...p,trigger:{...p.trigger,...interiorConnectorPreview}}:p),
@@ -2838,6 +2840,18 @@ function begin(event){
     interiorWallStart=first;interiorWallPreview=point;
     updateInteriorWallControls();scheduleDraw();return;
   }
+  if(objectEditing&&!actorSubmode&&$('object-action').value==='select'&&currentInteriorArea()){
+    const hit=pickInteriorArt(event);
+    if(hit){
+      event.preventDefault();canvas.setPointerCapture(event.pointerId);
+      interiorArtSelection={areaId:hit.areaId,index:hit.index};
+      interiorArtGesture={...hit,pointerId:event.pointerId,preview:hit.item};
+      objectSelectedId=null;syncObjectSelectedControls();
+      selectInteriorArt(hit.index);status('Décoration murale sélectionnée : glisse pour la déplacer');
+      scheduleDraw();return;
+    }
+    interiorArtSelection=null;
+  }
   if(objectEditing&&actorSubmode){
     const at=screenToWorldPoint(event);
     // Hit the displayed anchor, including the native height projection.
@@ -2930,6 +2944,12 @@ function begin(event){
   stroke(event);
 }
 function stroke(event){
+  if(interiorArtGesture){
+    const g=interiorArtGesture;if(g.pointerId!==event.pointerId)return;
+    const p=screenToWorldPoint(event);
+    g.preview=moveInteriorWallDecoration(g.item,g.geometry,{x:p.x-g.start.x,y:p.y-g.start.y});
+    scheduleDraw();return;
+  }
   if(localEncounterGesture){
     const g=localEncounterGesture;
     if(g.pointerId!==event.pointerId)return;
@@ -3211,6 +3231,18 @@ function stroke(event){
   scheduleDraw();
 }
 function stop(event){
+  if(interiorArtGesture){
+    const g=interiorArtGesture;if(g.pointerId!==event.pointerId)return;
+    interiorArtGesture=null;
+    if(event.type==='pointerup'&&currentInteriorArea()?.id===g.areaId){
+      const p=screenToWorldPoint(event),item=moveInteriorWallDecoration(g.item,g.geometry,{x:p.x-g.start.x,y:p.y-g.start.y});
+      const items=[...currentInteriorArea().wallDecorations];
+      if(items[g.index]){
+        items[g.index]=item;try{changeRoomFinish({wallDecorations:items});selectInteriorArt(g.index);status('Décoration murale déplacée');}catch(error){status(error.message);}
+      }
+    }
+    scheduleDraw();return;
+  }
   if(localEncounterGesture){
     const g=localEncounterGesture;if(g.pointerId!==event.pointerId)return;
     localEncounterGesture=null;
@@ -7272,7 +7304,7 @@ function interiorSurfacePoint(event){
 function interiorDoorPointFromEvent(event){
   const raw=screenToWorldPoint(event);
   if(!Number.isFinite(raw.x)||!Number.isFinite(raw.y))return null;
-  return interiorDoorPointFromProjectedSurface(currentInteriorArea(),raw,{
+  return interiorDoorDragPoint(currentInteriorArea(),raw,{
     cellHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise,
     levelAtRow:(x,row)=>sculptHeightAt(terrain,Math.floor(x/SCULPT_TILE.width),row)
   });
@@ -7286,6 +7318,31 @@ function changeRoomFinish(patch){
   }
   scheduleDraw();
 }
+function pickInteriorArt(event){
+  const area=currentInteriorArea();
+  if(!area?.wallDecorations?.length)return null;
+  const start=screenToWorldPoint(event),point={x:start.x,y:start.y+Math.min(...terrain.levels)*SCULPT_TILE.rise};
+  const edges=interiorEnvelopeEdges(worldAreaBoundaryPoints(area));
+  for(let index=area.wallDecorations.length-1;index>=0;index--){
+    const item=area.wallDecorations[index],edge=edges.find(e=>e.index===item.edge);
+    const geometry=interiorWallDecorationGeometry(edge,item,objectImage(item.assetId),{
+      wallLevels:area.wallLevels??6,rise:SCULPT_TILE.rise,cameraPitch:cameraView().pitch});
+    if(interiorWallDecorationContains(geometry,point,4/zoom))return {areaId:area.id,index,item,geometry,start};
+  }
+  return null;
+}
+function selectInteriorArt(index){
+  syncRoomSettings();
+  $('room-art-selected').value=String(index);
+  $('room-art-selected').dispatchEvent(new Event('change'));
+}
+$('room-art-drag')?.addEventListener('click',()=>{
+  setInteriorInspectorOpen(false);
+  if(!objectEditing||waypointsEditing)setObjectEditing(true);
+  if(actorSubmode)setActorSubmode(false);
+  $('object-action').value='select';$('object-action').dispatchEvent(new Event('change'));
+  status('Sélectionne la fenêtre sur le mur et fais-la glisser.');
+});
 function syncRoomSettings(){
   const area=currentInteriorArea();
   if(!area||!$('wall-levels'))return;
@@ -7375,11 +7432,11 @@ for(const key of ['room-grid','room-natural'])$(key)?.addEventListener('click',(
   if(activeInteriorId)changeRoomFinish({organicRelief:sculptOrganicRelief});
   syncOrganicReliefControls();setInteriorInspectorOpen(false);selectMode('plateau');
 });
-function doorFoot(point,artwork=false){
+function doorFoot(point,artwork=false,offset=0){
   if(!point)return null;
   const level=sculptNavigationSample(terrain,point.x,point.y,{cellWidth:SCULPT_TILE.width,cellHeight:SCULPT_TILE.height})?.level??0;
   const y=point.y-level*SCULPT_TILE.rise;
-  const anchor=artwork?interiorDoorArtworkAnchor(currentInteriorArea(),point):null;
+  const anchor=artwork?(offset>0?{x:point.x,y:point.y+offset}:interiorDoorArtworkAnchor(currentInteriorArea(),point)):null;
   return {kind:'point',x:point.x,y,...(anchor?{artX:anchor.x,artY:y+anchor.y-point.y}:{})};
 }
 function interiorExits(){
@@ -7476,7 +7533,19 @@ function setInteriorDoorMoving(on){
 function commitInteriorDoor(point,{scale=null,assetId=null}={}){
   if($('room-door-warning'))$('room-door-warning').textContent='';
   if(Number.isFinite(point.x)){
-    try{point=accessibleDoor(point);}
+    try{
+      const offset=point.doorArtOffsetY??0,artY=point.y+offset;
+      if(offset>0){
+        let safe=null,lastError;
+        // The visual may cross the edge; find the nearest free interior threshold.
+        for(let delta=0;delta<=72;delta+=4){
+          try{safe=accessibleDoor({x:point.x,y:point.y-delta});break;}
+          catch(error){lastError=error;}
+        }
+        if(!safe)throw lastError??Error('aucun seuil accessible');
+        point={...safe,doorArtOffsetY:Math.min(INTERIOR_DOOR_MAX_ART_OFFSET,artY-safe.y)};
+      }else point={...accessibleDoor(point),doorArtOffsetY:0};
+    }
     catch(error){
       const warning='Sortie inaccessible · '+error.message+'. Porte inchangée.';
       if($('room-door-warning'))$('room-door-warning').textContent=warning;
@@ -7510,7 +7579,7 @@ $('interior-door-move').addEventListener('click',()=>{
 $('interior-door-south')?.addEventListener('click',()=>{
   const area=currentInteriorArea(),portal=currentSculptInterior()?.exitPortal??selectedRoomExit();
   if(!area||!portal||area.boundary?.kind==='polygon')return;
-  commitInteriorDoor(clampInteriorDoorPoint(area,{x:portal.trigger.x,y:area.height}));
+  commitInteriorDoor({...clampInteriorDoorPoint(area,{x:portal.trigger.x,y:area.height}),doorArtOffsetY:INTERIOR_DOOR_CLEARANCE+21});
 });
 $('interior-door-scale').addEventListener('input',()=>{
   if(!currentInteriorArea())return;
@@ -7754,7 +7823,7 @@ function mountSculptArea(snapshot,{preserveSharedLighting=false}={}){
   if($('scenery-fringe-toggle'))$('scenery-fringe-toggle').checked=false;
   history=[];redoHistory=[];objectHistory=[];objectRedo=[];
   actorHistory=[];actorRedo=[];surfaceHistory=[];surfaceRedo=[];
-  objectSelectedId=null;actorSelectedId=null;actorDrag=null;
+  objectSelectedId=null;actorSelectedId=null;actorDrag=null;interiorArtGesture=null;interiorArtSelection=null;
   canvas.classList.remove('object-dragging');
   rampStart=null;rampEnd=null;rampGesture=null;hoverCell=null;precisionCell=null;
   navTerrainCache=null;navBridgePlacements=null;navStairProjection=null;
@@ -8282,8 +8351,17 @@ window.__sculptLabProbe=(screenPoint=null)=>Object.freeze({
   interiorCount:sculptInteriors.length,
   interiorWallCount:currentInteriorArea()?.walls.length??0,
   interiorWallMode,interiorWallPending:!!interiorWallStart,
-  interiorDoorArtwork:currentInteriorArea()?doorFoot(currentSculptInterior()?.exitPortal.trigger??selectedRoomExit()?.trigger,true):null,
+  interiorDoorArtwork:currentInteriorArea()?doorFoot(currentSculptInterior()?.exitPortal.trigger??selectedRoomExit()?.trigger,true,currentSculptInterior()?.exitPortal.visual?.doorArtOffsetY??selectedRoomExit()?.visual?.doorArtOffsetY):null,
   interiorWallDecorations:currentInteriorArea()?.wallDecorations??[],
+  interiorWallArtScreen:currentInteriorArea()?(()=>{
+    const area=currentInteriorArea(),view=cameraView(),edges=interiorEnvelopeEdges(worldAreaBoundaryPoints(area));
+    return (area.wallDecorations??[]).map(item=>{
+      const g=interiorWallDecorationGeometry(edges.find(e=>e.index===item.edge),item,objectImage(item.assetId),{wallLevels:area.wallLevels??6,rise:SCULPT_TILE.rise,cameraPitch:view.pitch});
+      if(!g)return null;
+      const p=sculptCameraProject(view,g.x,g.y-Math.min(...terrain.levels)*SCULPT_TILE.rise);
+      return {x:pan.x+p.x*zoom,y:pan.y+p.y*zoom,travelY:Math.max(0,g.lift-g.height)*view.pitch*zoom,travelX:Math.abs(g.dx)*(g.length-g.width)/g.length*zoom};
+    });
+  })():[],
   gameDoorVisible:!$('navigation-area-door').hidden,
   gameDoorInPlayfield:canvas.parentElement.contains($('navigation-area-door')),
   currentInteriorBuildingId:sculptInteriors.find(e=>e.area.id===activeInteriorId)?.buildingId??null,

@@ -146,3 +146,22 @@ test('near-wall doors use an interior clearance and preserve their single portal
    assert.equal(saved.portals.length,link.document.portals.length);
  }
 });
+
+test('south artwork offset persists without shifting the linked threshold and resets on ordinary movement',()=>{
+ let draft=createBlankWorldBuilderDraft({id:'door-offset-test',width:2240,height:1260});
+ const sourceAreaId=draft.areas[0].id;
+ draft=addWorldObject(draft,sourceAreaId,{id:'building-test',objectDefinitionId:definitions[0],transform:{x:980,y:500,rotationDeg:0,scaleX:1,scaleY:1}});
+ const link=linkSculptWorldBuildingInteriorV1(draft,{sourceAreaId,buildingId:'building-test',width:20,height:20});
+ const moved=changeWorldInteriorDoor(link.document,link.targetAreaId,{x:280,y:408,doorArtOffsetY:54});
+ const saved=importWorldBuilderDocument(serializeWorldBuilderDraft(moved));
+ const exit=saved.portals.find(p=>p.sourceAreaId===link.targetAreaId);
+ assert.equal(exit.visual.doorArtOffsetY,54);
+ assert.deepEqual([exit.trigger.x,exit.trigger.y],[280,408]);
+ const entry=buildingDoorCounterpart(saved,exit);
+ const inside=applyPortalTransition(saved,{currentAreaId:sourceAreaId},entry);
+ assert.deepEqual([inside.x,inside.y],[280,408]);
+ assert.equal(findTriggeredPortal(saved,link.targetAreaId,inside)?.id,exit.id);
+ assert.equal(applyPortalTransition(saved,inside,exit).currentAreaId,sourceAreaId);
+ const reset=changeWorldInteriorDoor(saved,link.targetAreaId,{x:200,y:200});
+ assert.equal(reset.portals.find(p=>p.id===exit.id).visual.doorArtOffsetY,undefined);
+});

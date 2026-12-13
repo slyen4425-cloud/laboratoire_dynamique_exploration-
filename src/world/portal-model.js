@@ -53,6 +53,9 @@ function normalizePortalVisual(raw) {
     ...(Number.isFinite(visual.rotationDeg)?{
       rotationDeg:((visual.rotationDeg%360)+360)%360
     }:{}),
+    ...(Number.isFinite(visual.doorArtOffsetY)&&visual.doorArtOffsetY>0 ? {
+      doorArtOffsetY:Math.min(128,visual.doorArtOffsetY)
+    }:{}),
     ...(Number.isFinite(visual.scale) ? {
       scale:finiteNumber(visual.scale,1,{min:.35,max:1.5})
     }: {})

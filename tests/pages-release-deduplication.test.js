@@ -46,3 +46,28 @@ test('missing main source fails before deleting historical payload',()=>{
  assert.notEqual(r.status,0);assert.equal(existsSync(join(root,'preview','encounters-v80','src','old.js')),true);}
  finally{rmSync(root,{recursive:true,force:true});}
 });
+
+test('staged Combat author ZIP deposits are removed while browser assets and catalog remain byte-identical',()=>{
+ const root=fixture();
+ try{
+   const files=[
+     ['combat-preview/Pieuvre_Animations_dos.zip',Buffer.alloc(500000,1)],
+     ['combat-preview/data/capture/showcase/Carglasse_Animations_WebP_renommees.zip',Buffer.alloc(300000,2)],
+     ['combat-preview/assets/library/capture/idle.webp',Buffer.from('runtime idle')],
+     ['combat-preview/data/capture/showcase/encounter-bundle.v1.json',Buffer.from('runtime data')],
+     ['capture-assets/assets/library/capture/animation.webp',Buffer.from('official media')]
+   ];
+   for(const [rel,data] of files){
+     const parts=rel.split('/');mkdirSync(join(root,...parts.slice(0,-1)),{recursive:true});writeFileSync(join(root,rel),data);
+   }
+   const catalog=readFileSync(join(root,core[6]));
+   const r=spawnSync(process.execPath,[script,root,'--budget-bytes=500000'],{encoding:'utf8'});
+   assert.equal(r.status,0,r.stderr);
+   for(const [rel,data] of files){
+     if(rel.endsWith('.zip'))assert.equal(existsSync(join(root,rel)),false,rel);
+     else assert.deepEqual(readFileSync(join(root,rel)),data,rel);
+   }
+   assert.deepEqual(readFileSync(join(root,core[6])),catalog);
+   assert.match(r.stdout,/EXCLUDED COMBAT AUTHOR ARCHIVE BYTES 800000/);
+ }finally{rmSync(root,{recursive:true,force:true});}
+});
