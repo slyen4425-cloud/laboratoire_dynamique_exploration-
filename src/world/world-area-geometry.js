@@ -694,3 +694,25 @@ export function interiorDoorPointFromProjectedSurface(area,point,{cellHeight,ris
   const y=point.y>=south?area.height:point.y<=north?0:point.y;
   return clampInteriorDoorPoint(area,{x,y});
 }
+
+// Door-only authoring: the visual foot may extend two tiles beyond the
+// local south boundary. The canonical threshold stays on the walkable floor.
+export const INTERIOR_DOOR_SOUTH_EXTENSION=42;
+export const INTERIOR_DOOR_MAX_ART_OFFSET=128;
+export function interiorDoorDragPoint(area,point,options){
+  const safe=interiorDoorPointFromProjectedSurface(area,point,options);
+  const x=safe.x,points=worldAreaBoundaryPoints(area),ys=[];
+  for(let i=0;i<points.length;i++){
+    const a=points[i],b=points[(i+1)%points.length];
+    if(x<Math.min(a.x,b.x)||x>Math.max(a.x,b.x))continue;
+    if(a.x===b.x){ys.push(a.y,b.y);continue;}
+    ys.push(a.y+(b.y-a.y)*(x-a.x)/(b.x-a.x));
+  }
+  const south=ys.length?Math.max(...ys):area.height;
+  const row=Math.max(0,Math.ceil(south/options.cellHeight)-1);
+  const projectedSouth=south-options.levelAtRow(x,row)*options.rise;
+  if(point.y<projectedSouth-INTERIOR_DOOR_CLEARANCE)return {...safe,doorArtOffsetY:0};
+  const y=Math.min(safe.y,Math.round(south-INTERIOR_DOOR_CLEARANCE));
+  const artY=Math.min(south+INTERIOR_DOOR_SOUTH_EXTENSION,south+point.y-projectedSouth);
+  return {x,y,doorArtOffsetY:Math.max(0,Math.round(artY-y))};
+}
