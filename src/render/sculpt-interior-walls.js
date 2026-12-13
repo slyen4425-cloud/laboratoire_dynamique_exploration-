@@ -40,13 +40,40 @@ function finish(ctx,key){
   const tile=interiorWallTile(key);
   return (tile&&typeof ctx.createPattern==='function'?ctx.createPattern(tile,'repeat'):null)??interiorWallMaterial(key).fill;
 }
+// One projected art rectangle for painting, picking and direct wall drag.
+export function interiorWallDecorationGeometry(edge,item,img,{wallLevels=6,rise=18,cameraPitch=1}={}){
+  if(!edge||!img?.width||!img.height)return null;
+  const {a,b}=edge,dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
+  if(!length)return null;
+  const lift=wallLevels*rise/Math.max(.5,cameraPitch);
+  const width=Math.min(item.size,length,wallLevels*rise*img.width/img.height);
+  const height=width*img.height/img.width/cameraPitch;
+  const t=(width/2+(length-width)*item.position)/length;
+  const side=Math.abs(dx)<1,sx=side?Math.min(1,14/width):dx/length,sy=side?0:dy/length;
+  return {x:a.x+t*dx,y:a.y+t*dy-height/2-(lift-height)*item.elevation,
+    width,height,lift,dx,dy,length,sx,sy};
+}
+export function interiorWallDecorationContains(g,point,padding=0){
+  if(!g||!g.sx)return false;
+  const x=(point.x-g.x)/g.sx,y=point.y-g.y-g.sy*x;
+  return Math.abs(x)<=g.width/2+padding/Math.abs(g.sx)&&Math.abs(y)<=g.height/2+padding;
+}
+export function moveInteriorWallDecoration(item,g,delta){
+  const clamp=n=>Math.max(0,Math.min(1,n));
+  const span=g.length-g.width;
+  const position=Math.abs(g.dx)>=1&&span>0?clamp(item.position+delta.x*g.length/(g.dx*span)):item.position;
+  const dy=(position-item.position)*span*g.dy/g.length;
+  const free=g.lift-g.height;
+  const elevation=free>0?clamp(item.elevation+(dy-delta.y)/free):item.elevation;
+  return {...item,position,elevation};
+}
 // Read-only V79 room envelope, authored in the SAME terrain/camera coordinate
 // space as the existing Sculpt renderer. Collision remains in Collision World.
 // Back and side walls are visible; the south/front wall is cut away so the
 // hero and interior stay readable at camera 35–90°. No bitmap collision masks.
 export function drawSculptInteriorWalls(ctx,terrain,{tileWidth=28,tileHeight=21,
   rise=18,wallLevels=6,doorway=null,doorScale=.58,walls=[],cameraPitch=1,
-  stairPortals=[],boundaryPoints=null,wallMaterialId='plaster',doorImage=null,connectorImages=null,decorations=[],imageFor=null,clipPartition=null,partitionSlices=null,pass='all'}={}){
+  stairPortals=[],boundaryPoints=null,wallMaterialId='plaster',doorImage=null,connectorImages=null,decorations=[],imageFor=null,clipPartition=null,partitionSlices=null,selectedDecoration=-1,pass='all'}={}){
   if(!terrain)return;
   const w=terrain.width*tileWidth,h=terrain.height*tileHeight;
   const lift=wallLevels*rise/Math.max(.5,cameraPitch);
@@ -98,20 +125,17 @@ export function drawSculptInteriorWalls(ctx,terrain,{tileWidth=28,tileHeight=21,
   if(pass!=='details'&&decorations.length&&imageFor){
     const points=boundaryPoints??[{x:0,y:0},{x:w,y:0},{x:w,y:h},{x:0,y:h}];
     const edges=interiorEnvelopeEdges(points);
-    for(const item of decorations){
-      const edge=edges.find(e=>e.index===item.edge);
-      if(!edge)continue;
-      const {a,b}=edge,img=imageFor(item.assetId);
-      if(!img?.width||!img.height)continue;
-      const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
-      const width=Math.min(item.size,length,wallLevels*rise*img.width/img.height);
-      const height=width*img.height/img.width/cameraPitch;
-      const t=(width/2+(length-width)*item.position)/length;
-      const x=a.x+t*dx,y=a.y+t*dy-height/2-(lift-height)*item.elevation;
-      ctx.save();ctx.translate(x,y);
-      if(Math.abs(dx)<1)ctx.scale(Math.min(1,14/width),1);
-      else ctx.transform(dx/length,dy/length,0,1,0,0);
-      ctx.drawImage(img,-width/2,-height/2,width,height);ctx.restore();
+    for(const [index,item] of decorations.entries()){
+      const edge=edges.find(e=>e.index===item.edge),img=imageFor(item.assetId);
+      const g=interiorWallDecorationGeometry(edge,item,img,{wallLevels,rise,cameraPitch});
+      if(!g)continue;
+      const {x,y,width,height,sx,sy}=g;
+      ctx.save();ctx.translate(x,y);ctx.transform(sx,sy,0,1,0,0);
+      ctx.drawImage(img,-width/2,-height/2,width,height);
+      if(index===selectedDecoration){
+        ctx.strokeStyle='#ffe89e';ctx.lineWidth=2;ctx.strokeRect(-width/2,-height/2,width,height);
+      }
+      ctx.restore();
     }
   }
   if(pass==='envelope'){ctx.restore();return;}
