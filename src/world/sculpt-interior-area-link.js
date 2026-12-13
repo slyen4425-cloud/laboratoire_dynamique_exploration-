@@ -155,7 +155,7 @@ export function updateSculptInteriorDoor(entry,{x,y,scale,assetId,doorArtOffsetY
   const exitPortal=normalizePortal({...entry.exitPortal,
     trigger:{...previous,x:atX,y:atY},
     visual:{...entry.exitPortal.visual,scale:size,
-      ...(Number.isFinite(doorArtOffsetY)?{doorArtOffsetY}:{}),
+      ...(Number.isFinite(doorArtOffsetY)||Number.isFinite(x)||Number.isFinite(y)?{doorArtOffsetY:doorArtOffsetY??0}:{}),
       assetId:validInteriorDoorAsset(assetId)?assetId:(entry.exitPortal.visual.assetId??'default')}});
   // Never spawn directly inside the exit trigger: entrance should have room
   // to walk, and the canonical source trigger remains the visible door.
@@ -238,7 +238,7 @@ export function importSculptInteriors(raw=[],outsideObjects=[]){
       wallMaterialId:item.area?.wallMaterialId});
     const entry=floorIndex===0?
       updateSculptInteriorDoor({...reference,area:resized},
-        {x:door.x,y:door.y,scale:scaled,assetId:item.exitPortal.visual?.assetId}):
+        {x:door.x,y:door.y,scale:scaled,assetId:item.exitPortal.visual?.assetId,doorArtOffsetY:item.exitPortal.visual?.doorArtOffsetY}):
       Object.freeze({...reference,area:resized,
         entryPortal:normalizePortal({...reference.entryPortal,
           trigger:item.entryPortal.trigger,visual:item.entryPortal.visual}),
