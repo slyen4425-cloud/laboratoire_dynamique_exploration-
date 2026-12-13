@@ -36,13 +36,13 @@ export function worldObjectContactShadowV1({kind,width,height,footOffset=0,pitch
  });
 }
 // Opt-in world policy; manual data is never deleted. Legacy direction still
-// means direction of projection. Auto direction means source of light.
+// means direction of projection in the saved WorldDocument, including auto.
 export function worldObjectAutoShadowV1(lighting){
  return lighting?.enabled===true&&lighting.autoShadowAnchor===true;
 }
 export function worldObjectShadowRotationV1(lighting,objectAngle,projection){
  return lighting?.enabled!==false&&lighting&&projection.rotationDeg===undefined?
-  worldShadowLocalRotationV1(lighting.directionDeg+(worldObjectAutoShadowV1(lighting)?180:0),objectAngle,false,projection.flatten,projection.shear):
+  worldShadowLocalRotationV1(lighting.directionDeg,objectAngle,false,projection.flatten,projection.shear):
   degreesToRadians(projection.rotationDeg??0);
 }
 export function worldObjectShadowAnchorV1(mask,{width,height,footOffset=0,flipX=false}){
