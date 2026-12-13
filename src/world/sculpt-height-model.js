@@ -21,6 +21,20 @@ export function reliefPersonalMaterials(terrain){
 }
 const validFinish=f=>f&&(f.wallMaterial===undefined||isReliefMaterial(f.wallMaterial))&&
   (f.topMaterial===undefined||isReliefMaterial(f.topMaterial));
+// Gentle hills use a C1 continuous profile: height and slope both reach
+// zero at the foot. The maximum gradient of (1-r²)² is 8/(3√3).
+// Keep it below 0.65 (world rise = 18 pixels per height level), including
+// the projected north face. Old domes, basins and vertical walls stay solid.
+export function sculptWalkableHillV1(f){
+ return f?.walkable===true&&f.kind==='hill'&&(f.summitRatio??0)===0&&
+  Number.isFinite(f.radius)&&f.radius>0&&Number.isFinite(f.height)&&f.height>0&&
+  (8/(3*Math.sqrt(3)))*18*f.height/f.radius<=.65;
+}
+export function sculptWalkableHillAtV1(terrain,x,y){
+ if(!Number.isFinite(x)||!Number.isFinite(y))return null;
+ return (terrain?.spheres??[]).find(f=>sculptWalkableHillV1(f)&&
+  (x-f.x)**2+(y-f.y)**2<f.radius**2)??null;
+}
 const validSphere=(f,w,h)=>f&&typeof f.id==='string'&&/^sculpt-sphere-[1-9][0-9]*$/.test(f.id)&&
   sphericalKinds.has(f.kind)&&[f.x,f.y,f.radius].every(Number.isFinite)&&
   f.radius>=14&&f.radius<=448&&f.x-f.radius>=0&&f.y-f.radius>=0&&
@@ -28,6 +42,7 @@ const validSphere=(f,w,h)=>f&&typeof f.id==='string'&&/^sculpt-sphere-[1-9][0-9]
   Number.isInteger(f.height)&&f.height>=1&&f.height<=16&&
   Number.isInteger(f.baseLevel)&&f.baseLevel>=0&&f.baseLevel<=16&&
   (f.summitRatio===undefined||(Number.isFinite(f.summitRatio)&&f.summitRatio>=0&&f.summitRatio<=1))&&
+  (f.walkable===undefined||f.walkable===false||sculptWalkableHillV1(f))&&
   validFinish(f);
 export function sculptSphereDisplacementAt(terrain,x,y){
   if(!terrain||!Number.isFinite(x)||!Number.isFinite(y))return 0;
@@ -40,7 +55,7 @@ export function sculptSphereDisplacementAt(terrain,x,y){
       // Legacy round domes stay spherical. A flat-topped hill uses the user's
       // requested conical/frustum sides; 100% is a vertical-sided round plateau.
       const summit=f.summitRatio??0,radial=Math.sqrt(d2);
-      const lift=summit>=1?1:summit>0?
+      const lift=sculptWalkableHillV1(f)?(1-d2)**2:summit>=1?1:summit>0?
         Math.max(0,Math.min(1,(1-radial)/(1-summit))):
         Math.sqrt(Math.max(0,1-d2));
       offset+=(f.kind==='hill'?1:-1)*f.height*lift;
@@ -53,7 +68,7 @@ export function sculptSphereAt(terrain,x,y,padding=0){
   return (terrain.spheres??[]).find(f=>Math.hypot(x-f.x,y-f.y)<f.radius+Math.max(0,padding))??null;
 }
 export function appendSculptSphere(terrain,{kind='hill',x,y,radius=112,height=3,
-  summitRatio=0,wallMaterial='rock',topMaterial}={}){
+  summitRatio=0,wallMaterial='rock',topMaterial,walkable=false}={}){
   if(!terrain||!sphericalKinds.has(kind)||!Number.isFinite(x)||!Number.isFinite(y)||
      !Number.isFinite(radius)||!Number.isInteger(height)||height<1||height>16||
      (terrain.spheres?.length??0)>=SCULPT_SPHERE_LIMIT)return terrain;
@@ -61,7 +76,7 @@ export function appendSculptSphere(terrain,{kind='hill',x,y,radius=112,height=3,
   const ids=new Set((terrain.spheres??[]).map(f=>f.id));
   let index=1;while(ids.has('sculpt-sphere-'+index))index++;
   const f=Object.freeze({id:'sculpt-sphere-'+index,kind,x,y,radius,height,baseLevel,
-    summitRatio,wallMaterial,...(topMaterial?{topMaterial}:{})});
+    summitRatio,wallMaterial,...(walkable?{walkable:true}:{}),...(topMaterial?{topMaterial}:{})});
   if(!validSphere(f,terrain.width,terrain.height))return terrain;
   // For V76, keep caps truly continuous: place only over a dry, flat patch
   // without overlapping another sphere or secretly modifying grid heights.
