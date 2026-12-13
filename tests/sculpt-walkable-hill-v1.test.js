@@ -38,3 +38,16 @@ test('explicit red navigation restriction still blocks walking across the slope'
  const terrain=createSculptTerrain({...hill,navigationBlockedCells:[12*36+18]});
  assert.equal(route(terrain,349,252,504,252)?.kind,'navigation-block');
 });
+
+test('decor and projected selection share the same continuous surface height',async()=>{
+ const {sculptObjectVisualRect,sculptWalkableSurfaceHitV1}=await import('../src/render/sculpt-object-picking.js');
+ for(const [x,y] of [[504,252],[504,180],[540,300],[600,252],[504,370]]){
+  const level=2+sculptSphereDisplacementAt(hill,x,y);
+  const object={kind:'tree',baseSize:{width:80,height:120},transform:{x,y,scaleX:1,scaleY:1,rotationDeg:0}};
+  const rect=sculptObjectVisualRect(object,hill);
+  assert.ok(Math.abs(rect.y-(y-level*18))<1e-8);
+  const hit=sculptWalkableSurfaceHitV1(hill,{x,y:rect.y});
+  assert.ok(hit&&Math.abs(hit.worldY-y)<.0001);
+ }
+ assert.equal(sculptWalkableSurfaceHitV1(plain,{x:504,y:216}),null);
+});
