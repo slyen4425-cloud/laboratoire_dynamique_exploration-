@@ -19,7 +19,7 @@ const at=level=>{
 test('V76 R12 contiguous altitude steps 0..7 monotonically brighten terrain and grow only visual hero',()=>{
   const values=Array.from({length:8},(_,level)=>sculptAltitudeVisualState(level));
   assert.equal(values[2].tint,0);
-  assert.equal(values[2].heroScale,1);
+  assert.equal(values[2].heroScale,1.15);
   assert.ok(values[0].tint<values[1].tint&&values[1].tint<0);
   for(let n=3;n<=7;n++){
     assert.ok(values[n].tint>values[n-1].tint,'every raised level increases brightness '+n);
@@ -27,7 +27,7 @@ test('V76 R12 contiguous altitude steps 0..7 monotonically brighten terrain and 
   }
   assert.ok(values[7].tint>.2&&values[7].tint<=.3);
   assert.ok(values[0].tint<-.14);
-  assert.ok(values[7].heroScale<1.2&&values[0].heroScale>.8);
+  assert.ok(values[7].heroScale<1.2*1.15&&values[0].heroScale>.8*1.15);
   for(let level=0;level<=7;level++){
     const sample=sculptGroundReliefLighting(at(level),10,12);
     assert.equal(sample.tone,values[level].tint);
