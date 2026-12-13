@@ -3,6 +3,19 @@
 import {drawWorldObjectSprite} from './world-object-frame-selector.js?rev=waterfalls-v3';
 const shadowSilhouettes=new WeakMap();
 
+// The foot is the median support column near the lowest opaque row.
+// Symmetric multi-foot sprites center naturally; an asymmetric tree uses
+// its trunk instead of the center of the padded bitmap. One pass per mask.
+export function worldObjectAlphaFootV1(bottomColumns,w,h,top,bottom){
+ if(!(w>0&&h>0&&bottom>top))return Object.freeze({x:.5,y:1});
+ const band=Math.max(1,Math.round((bottom-top)*.05));
+ const support=[];
+ for(let x=0;x<w;x++)if(bottomColumns[x]>=bottom-1-band)support.push(x+.5);
+ const n=support.length;
+ const x=n?(support[(n-1)>>1]+support[n>>1])/2:w/2;
+ return Object.freeze({x:x/w,y:bottom/h});
+}
+
 export function worldObjectShadowMaskV1(image,asset,color='#081116'){
  if(!image||typeof image!=='object')return null;
  const doc=image.ownerDocument??globalThis.document;
@@ -34,7 +47,7 @@ export function worldObjectShadowMaskV1(image,asset,color='#081116'){
   c.fillStyle=color;c.fillRect(0,0,w,h);
   c.globalCompositeOperation='source-over';
   const base=Object.freeze({canvas,w,h,left,top,right:1+right,bottom:1+bottom,
-   bottomColumns:Object.freeze(bottomColumns)});
+   bottomColumns:Object.freeze(bottomColumns),foot:worldObjectAlphaFootV1(bottomColumns,w,h,top,1+bottom)});
   shadowSilhouettes.set(image,{color,mask:base});
   return base;
  }catch{return null;}
