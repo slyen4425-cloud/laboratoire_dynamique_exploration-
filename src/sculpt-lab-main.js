@@ -5228,7 +5228,9 @@ function syncSculptLightingControls(){
  const l=currentSculptLighting(),values=l??WORLD_LIGHTING_DEFAULT_V1;
  $('world-light-enabled').checked=!!l;$('world-light-fields').hidden=!l;
  for(const name of lightingFieldNames){const input=$('world-light-'+name);
-  if(input.type==='checkbox')input.checked=values[name];else input.value=String(values[name]);
+  if(!input)continue;
+  const value=values[name]??WORLD_LIGHTING_DEFAULT_V1[name];
+  if(input.type==='checkbox')input.checked=value;else input.value=String(value);
   const output=$('world-light-'+name+'-value');if(output)output.textContent=input.value+(name.endsWith('Deg')?'°':name.endsWith('Pct')?' %':'');
  }
  syncSculptFogControls();
@@ -5254,6 +5256,7 @@ function readSculptFogControls(){
 function readSculptLightingControls(){
  const raw={enabled:$('world-light-enabled').checked,fog:readSculptFogControls()};
  for(const name of lightingFieldNames){const input=$('world-light-'+name);
+  if(!input){raw[name]=currentSculptLighting()?.[name]??WORLD_LIGHTING_DEFAULT_V1[name];continue;}
   raw[name]=input.type==='checkbox'?input.checked:input.type==='range'?Number(input.value):input.value;
   const output=$('world-light-'+name+'-value');if(output)output.textContent=input.value+(name.endsWith('Deg')?'°':name.endsWith('Pct')?' %':'');
  }
@@ -5269,6 +5272,7 @@ function commitSculptLighting(next){
 if($('world-light-enabled')){
  $('world-light-enabled').addEventListener('change',()=>commitSculptLighting(readSculptLightingControls()));
  for(const name of lightingFieldNames){const input=$('world-light-'+name);
+  if(!input)continue;
   input.addEventListener('input',()=>{if(sculptPlayActive)return;sculptLightingPreview=readSculptLightingControls();scheduleDraw();});
   input.addEventListener('change',()=>commitSculptLighting(readSculptLightingControls()));
  }
