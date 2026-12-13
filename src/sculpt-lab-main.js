@@ -5270,7 +5270,9 @@ function commitSculptLighting(next){
  sculptLightingPreview=undefined;
  if(sculptWorldDraft)sculptWorldDraft=createWorldBuilderDraft({...sculptWorldDraft,lighting:next});
  else sculptStandaloneLighting=next;
- syncSculptLightingControls();scheduleDraw();
+ syncSculptLightingControls();
+ refreshSelectedObjectShadowControlsV1(placedObjects.find(o=>o.id===objectSelectedId));
+ scheduleDraw();
 }
 if($('world-light-enabled')){
  $('world-light-enabled').addEventListener('change',()=>commitSculptLighting(readSculptLightingControls()));
@@ -5357,6 +5359,18 @@ function refreshSelectedObjectShadowControlsV1(selected){
   details.open=false; // Collapse again on a different selected object.
   shadowControlsOwnerId=selected?.id??null;
   $('object-shadow-scope').value='object';
+ }
+ const automatic=currentSculptLighting()?.autoShadowAnchor===true;
+ for(const id of ['scope','mode','reset','width','height','x','y','opacity','rotation']){
+  $('object-shadow-'+id).disabled=automatic;
+ }
+ if(automatic){
+  $('object-shadow-fields').hidden=true;
+  $('object-shadow-summary').textContent='Auto · éclairage mondial';
+  $('object-shadow-scope-info').textContent='Ancrage par les pixels et direction mondiale. Les anciens réglages sont conservés : désactive le mode automatique dans Éclairage et ambiance pour les retrouver.';
+  $('object-shadow-profile-undo').hidden=true;
+  $('object-shadow-profile-redo').hidden=true;
+  return;
  }
  const model=$('object-shadow-scope').value==='model';
  const assetId=selectedShadowVisualAssetId();
@@ -6860,6 +6874,7 @@ $('object-shadow-scope').addEventListener('change',()=>{
   scheduleDraw();
 });
 function applySelectedShadowControl(){
+ if(currentSculptLighting()?.autoShadowAnchor===true)return;
  const shadow=readSelectedObjectShadowControlsV1();
  if($('object-shadow-scope').value==='model'){
    if(commitShadowModelProfile(shadow))
@@ -6887,7 +6902,7 @@ $('object-shadow-reset').addEventListener('click',()=>{
  scheduleDraw();
 });
 $('object-shadow-profile-undo').addEventListener('click',()=>{
- if(!shadowProfileHistory.length)return;
+ if(currentSculptLighting()?.autoShadowAnchor===true||!shadowProfileHistory.length)return;
  const previous=shadowProfileHistory.pop();
  shadowProfileRedo.push(currentWorldShadowProfiles());
  changeWorldShadowProfiles(previous);
@@ -6895,7 +6910,7 @@ $('object-shadow-profile-undo').addEventListener('click',()=>{
  status('Ombres de ce modèle : précédent réglage restauré.');
 });
 $('object-shadow-profile-redo').addEventListener('click',()=>{
- if(!shadowProfileRedo.length)return;
+ if(currentSculptLighting()?.autoShadowAnchor===true||!shadowProfileRedo.length)return;
  const next=shadowProfileRedo.pop();
  shadowProfileHistory.push(currentWorldShadowProfiles());
  changeWorldShadowProfiles(next);
