@@ -63,7 +63,7 @@ export async function loadOfficialHeroCatalogV1({fetchAsset=fetch,baseUrl=docume
 }
 export async function installOfficialHeroPresetV1({
   hero,store,fetchAsset=fetch,baseUrl=document.baseURI,
-  mintId=()=>crypto.randomUUID(),now=()=>new Date().toISOString()
+  mintId=()=>crypto.randomUUID(),now=()=>new Date().toISOString(),replaceRecord=null
 }={}){
   if(typeof store?.put!=='function')throw new Error('Bibliothèque de héros indisponible');
   // Validate entry against the same strict published format; never accept URLs
@@ -81,7 +81,7 @@ export async function installOfficialHeroPresetV1({
   // Only compare the immutable published S/0 PNG and the unedited 49-image
   // model signature. A renamed or re-sprited hero stays distinct; an installed
   // original whose size/FPS was tuned remains intact and is NOT installed twice.
-  if(typeof store.list==='function'){
+  if(replaceRecord===null&&typeof store.list==='function'){
     const saved=await store.list();
     const candidates=saved.filter(record=>record.name===hero.name&&
       record.mapVisual.animation.mode==='directions'&&
@@ -140,11 +140,13 @@ export async function installOfficialHeroPresetV1({
     }
   }
   await Promise.all(Array.from({length:6},()=>worker()));
-  const id='hero.user.'+mintId();
+  const id=replaceRecord?.id??'hero.user.'+mintId();
   const record=createUserHeroDefinitionV1({
-    id,name:hero.name,base:files.S[0],mode:'directions',
-    directions:files,framesPerSecond:hero.fps,
-     targetHeight:hero.targetHeight??DEFAULT_HERO_VISUAL_SETTINGS_V1.targetHeight,now:now()
+    id,name:replaceRecord?.name??hero.name,base:files.S[0],mode:'directions',
+    portrait:replaceRecord?.assets.find(asset=>asset.id===id+'.portrait')??null,
+    sourceFacingX:replaceRecord?.mapVisual.sourceFacingX??1,motion:replaceRecord?.mapVisual.motion,
+    directions:files,framesPerSecond:replaceRecord?.mapVisual.animation.framesPerSecond??hero.fps,
+     targetHeight:replaceRecord?.mapVisual.targetHeight??hero.targetHeight??DEFAULT_HERO_VISUAL_SETTINGS_V1.targetHeight,now:replaceRecord?.createdAt??now()
   });
   await store.put(record);
   return record;
