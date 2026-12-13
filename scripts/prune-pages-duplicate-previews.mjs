@@ -41,16 +41,24 @@ for(const file of readdirSync(root)){
 // The copied Combat main tree includes author ZIPs, not browser media.
 // Their originals remain in Combat Git; runtime uses the certified visual
 // catalog and JSON transfers, never the source animation ZIPs.
-const combatShowcase=join(root,'combat-preview','data','capture','showcase');
-if(existsSync(combatShowcase)){
-  for(const name of readdirSync(combatShowcase)){
+// The Combat repository root also contains author deposits (animation packs,
+// sheets and source archives). Only trim these two known author locations in
+// the staged copy; never delete from Git or from the runtime asset library.
+let excludedCombatArchiveBytes=0;
+for(const rel of ['combat-preview','combat-preview/data/capture/showcase']){
+  const folder=join(root,rel);
+  if(!existsSync(folder))continue;
+  for(const name of readdirSync(folder)){
     if(!/\.zip$/i.test(name))continue;
-    const archive=join(combatShowcase,name);
+    const archive=join(folder,name);
     if(!statSync(archive).isFile())continue;
-    console.log('EXCLUDE COMBAT AUTHOR ARCHIVE',name,bytes(archive));
+    const size=bytes(archive);
+    excludedCombatArchiveBytes+=size;
+    console.log('EXCLUDE COMBAT AUTHOR ARCHIVE',rel+'/'+name,size);
     rmSync(archive);
   }
 }
+console.log('EXCLUDED COMBAT AUTHOR ARCHIVE BYTES',excludedCombatArchiveBytes);
 // Record the largest staged directories to diagnose the budget without
 // relaxing it or dropping any catalog-referenced media.
 for(const rel of ['assets','combat-preview','capture-assets']){
