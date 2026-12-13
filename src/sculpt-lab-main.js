@@ -45,7 +45,7 @@ import {sculptStairHeightAt,sculptStairCorridor} from './core/sculpt-stair-trave
 import {sculptRampVisualMesh} from './render/sculpt-ramp-renderer.js?rev=terrain-native-v77-r2';
 import {normalizeWorldArea} from './world/world-area-model.js?rev=interior-r3c-wall-materials';
 import {INTERIOR_DOOR_ASSETS,INTERIOR_CONNECTOR_ASSETS,INTERIOR_WALL_MATERIALS} from './world/interior-material-catalog.js';
-import {circleFitsWorldAreaBoundary,worldAreaBoundaryPoints,pointInWorldAreaBoundary,clampInteriorDoorPoint,interiorDoorArtworkAnchor,interiorDoorDragPoint,INTERIOR_DOOR_CLEARANCE,INTERIOR_DOOR_MAX_ART_OFFSET} from './world/world-area-geometry.js';
+import {circleFitsWorldAreaBoundary,worldAreaBoundaryPoints,pointInWorldAreaBoundary,clampInteriorDoorPoint,interiorDoorArtworkAnchor,interiorDoorDragPoint,INTERIOR_DOOR_CLEARANCE,INTERIOR_DOOR_MAX_ART_OFFSET,INTERIOR_DOOR_SOUTH_EXTENSION} from './world/world-area-geometry.js';
 import {sculptInteriorShapeId,sculptInteriorBoundary,resizeSculptInterior} from './world/sculpt-interior-layout.js?rev=interior-r3c-shapes';
 import {appendInteriorWall,removeInteriorWallNear,INTERIOR_WALL_LIMIT,snapInteriorWallPoint} from './world/interior-wall-model.js';
 import {clipRoomSurface,interiorEnvelopeEdges,drawSculptInteriorWalls,interiorWallTile,interiorWallDecorationGeometry,interiorWallDecorationContains,moveInteriorWallDecoration} from './render/sculpt-interior-walls.js?rev=interior-envelope-depth-20261212-wall-placement-20261212-direct-placement-20261213';
@@ -1584,7 +1584,7 @@ function cameraBounds(){
   const room=currentInteriorArea();
   const maxZ=room?Math.max(16,(room.wallLevels??6)/view.pitch+terrain.levels[0],
     ...terrain.spheres.map(s=>s.baseLevel+s.height)):16;
-  const coreBounds=sculptCameraBounds(view,coreW,coreH,maxZ*SCULPT_TILE.rise);
+  const coreBounds=sculptCameraBounds(view,coreW,coreH+(room&&!navigationTesting?INTERIOR_DOOR_SOUTH_EXTENSION:0),maxZ*SCULPT_TILE.rise);
   // The playable WorldArea is now the only visible and editable map.
   return navigationTesting&&navActor&&!activeInteriorId&&!sculptWorldCurrentInterior()
     ?sculptExteriorSouthEdgeAtActorV1({bounds:coreBounds,view,coreWidth:coreW,coreHeight:coreH,actorX:navActor.x})
@@ -8352,6 +8352,15 @@ window.__sculptLabProbe=(screenPoint=null)=>Object.freeze({
   interiorWallMode,interiorWallPending:!!interiorWallStart,
   interiorDoorArtwork:currentInteriorArea()?doorFoot(currentSculptInterior()?.exitPortal.trigger??selectedRoomExit()?.trigger,true,currentSculptInterior()?.exitPortal.visual?.doorArtOffsetY??selectedRoomExit()?.visual?.doorArtOffsetY):null,
   interiorWallDecorations:currentInteriorArea()?.wallDecorations??[],
+  interiorWallArtScreen:currentInteriorArea()?(()=>{
+    const area=currentInteriorArea(),view=cameraView(),edges=interiorEnvelopeEdges(worldAreaBoundaryPoints(area));
+    return (area.wallDecorations??[]).map(item=>{
+      const g=interiorWallDecorationGeometry(edges.find(e=>e.index===item.edge),item,objectImage(item.assetId),{wallLevels:area.wallLevels??6,rise:SCULPT_TILE.rise,cameraPitch:view.pitch});
+      if(!g)return null;
+      const p=sculptCameraProject(view,g.x,g.y-Math.min(...terrain.levels)*SCULPT_TILE.rise);
+      return {x:pan.x+p.x*zoom,y:pan.y+p.y*zoom,travelY:Math.max(0,g.lift-g.height)*view.pitch*zoom,travelX:Math.abs(g.dx)*(g.length-g.width)/g.length*zoom};
+    });
+  })():[],
   gameDoorVisible:!$('navigation-area-door').hidden,
   gameDoorInPlayfield:canvas.parentElement.contains($('navigation-area-door')),
   currentInteriorBuildingId:sculptInteriors.find(e=>e.area.id===activeInteriorId)?.buildingId??null,
