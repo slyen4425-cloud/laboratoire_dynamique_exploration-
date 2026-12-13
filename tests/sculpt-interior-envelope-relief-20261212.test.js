@@ -137,3 +137,30 @@ test('south edge uses the clicked column and the last supporting row',()=>{
  assert.deepEqual(interiorDoorPointFromProjectedSurface(area,{x:140,y:384},options),{x:140,y:408});
  assert.deepEqual(interiorDoorPointFromProjectedSurface(area,{x:420,y:366},options),{x:420,y:408});
 });
+
+import {interiorDoorDragPoint,INTERIOR_DOOR_SOUTH_EXTENSION} from '../src/world/world-area-geometry.js';
+import {interiorWallDecorationGeometry,interiorWallDecorationContains,moveInteriorWallDecoration} from '../src/render/sculpt-interior-walls.js';
+test('south-only visual drag crosses the border without crossing the physical threshold',()=>{
+ const area={width:560,height:420};
+ for(const level of [0,2,6]){
+  const opts={cellHeight:21,rise:18,levelAtRow:()=>level};
+  const south=420-level*18;
+  for(const dy of [0,15,42,100]){
+   const p=interiorDoorDragPoint(area,{x:280,y:south+dy},opts);
+   assert.deepEqual(p,{x:280,y:408,doorArtOffsetY:12+Math.min(dy,INTERIOR_DOOR_SOUTH_EXTENSION)});
+   assert.ok(circleFitsWorldAreaBoundary(area,p.x,p.y,12));
+  }
+  assert.equal(interiorDoorDragPoint(area,{x:280,y:210-level*18},opts).doorArtOffsetY,0);
+ }
+});
+test('wall art pick and drag use the rendered center and full height at 35 and 90 degrees',()=>{
+ const edge={a:{x:0,y:0},b:{x:560,y:0}},item={assetId:'window',edge:0,size:62,position:.5,elevation:.5};
+ for(const cameraPitch of [Math.sin(35*Math.PI/180),1]){
+  const g=interiorWallDecorationGeometry(edge,item,{width:62,height:40},{cameraPitch});
+  assert.ok(interiorWallDecorationContains(g,{x:g.x,y:g.y}));
+  assert.ok(!interiorWallDecorationContains(g,{x:g.x,y:g.y+g.height}));
+  const moved=moveInteriorWallDecoration(item,g,{x:1000,y:-1000});
+  assert.equal(moved.position,1);assert.equal(moved.elevation,1);
+  assert.deepEqual(moveInteriorWallDecoration(item,g,{x:0,y:0}),item);
+ }
+});
