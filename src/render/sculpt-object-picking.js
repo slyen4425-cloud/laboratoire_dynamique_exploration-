@@ -4,7 +4,7 @@ import {worldObjectDrawDepthV1} from './world-object-depth-v1.js';
 import {sculptCameraProject,sculptInteriorBillboardKindV1} from './sculpt-camera-projection.js';
 // Visual-only hit testing for the SAME resolved WorldObject rectangles
 // used by the sculpt renderer. Never creates a gameplay collision shape.
-import {sculptHeightAt} from '../world/sculpt-height-model.js';
+import {sculptHeightAt,sculptWalkableHillAtV1,sculptWalkableHillV1,sculptSphereDisplacementAt} from '../world/sculpt-height-model.js';
 import {worldObjectBaseDimensions} from '../world/world-object-model.js?rev=sculpt-bridge-dimensions-v63-deck-v70-rails-v71';
 import {sculptBridgeDeckHeight} from '../core/sculpt-navigation-collision.js?rev=sculpt-bridge-crossing-v60-deck-v70-rails-v71';
 import {sculptStairCorridor,sculptStairArtFrame} from '../core/sculpt-stair-traversal.js?rev=natural-ramp-v77';
@@ -17,7 +17,30 @@ export function sculptObjectSurfaceLevel(terrain,col,row){
   if(!terrain||col<0||row<0||col>=terrain.width||row>=terrain.height)return 0;
   return Math.max(sculptHeightAt(terrain,col,row),terrain.waterLevels?.[row*terrain.width+col]??-1);
 }
+// The continuous hill profile is monotonic under the native projection
+// because its maximum slope is < 1. Invert only opt-in hills; leave the
+// existing cell/water/cliff picker untouched elsewhere.
+export function sculptWalkableSurfaceHitV1(terrain,{x,y},{tileWidth=28,tileHeight=21,rise=18}={}){
+ if(!Number.isFinite(x)||!Number.isFinite(y))return null;
+ for(const f of terrain?.spheres??[]){
+  if(!sculptWalkableHillV1(f)||Math.abs(x-f.x)>=f.radius)continue;
+  const half=Math.sqrt(f.radius*f.radius-(x-f.x)**2);
+  let lo=f.y-half,hi=f.y+half;
+  if(y<lo-f.baseLevel*rise||y>hi-f.baseLevel*rise)continue;
+  for(let i=0;i<24;i++){
+   const mid=(lo+hi)/2;
+   const projected=mid-(f.baseLevel+sculptSphereDisplacementAt(terrain,x,mid))*rise;
+   if(projected<y)lo=mid;else hi=mid;
+  }
+  const worldY=(lo+hi)/2;
+  return {x:Math.floor(x/tileWidth),y:Math.floor(worldY/tileHeight),
+   level:f.baseLevel+sculptSphereDisplacementAt(terrain,x,worldY),worldY};
+ }
+ return null;
+}
 export function sculptObjectSurfaceCellAtPoint(terrain,{x,y},{tileWidth=28,tileHeight=21,rise=18}={}){
+  const hill=sculptWalkableSurfaceHitV1(terrain,{x,y},{tileWidth,tileHeight,rise});
+  if(hill)return hill;
   if(!terrain||!Number.isFinite(x)||!Number.isFinite(y))return null;
   const col=Math.floor(x/tileWidth);
   if(col<0||col>=terrain.width)return null;
@@ -51,7 +74,8 @@ export function sculptObjectVisualRect(object,terrain,{tileWidth=28,tileHeight=2
     ?sculptBridgeDeckHeight(terrain,[object],t.x,t.y,
       {cellWidth:tileWidth,cellHeight:tileHeight}):null;
   const structural=['bridge','stairs','ramp'].includes(object.kind);
-  const level=bridgeDeck??(structural?groundLevel:sculptObjectSurfaceLevel(terrain,col,row));
+  const slopeLevel=!structural&&sculptWalkableHillAtV1(terrain,t.x,t.y)?sculptSphereDisplacementAt(terrain,t.x,t.y):0;
+  const level=bridgeDeck??(structural?groundLevel:sculptObjectSurfaceLevel(terrain,col,row)+slopeLevel);
   // The stair picture must actually REACH the upper platform on screen.
   // Vertical world distance is the full footprint; rise adds only its
   // projected altitude, read from the same corridor as Collision World.
