@@ -80,13 +80,14 @@ export function createUserHeroStoreV1({
    };
   });
  }
- async function refresh(raw){
+ const refreshDeadline=()=>typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?AbortSignal.timeout(8000):undefined;
+ async function refresh(raw,signal){
   const record=decode(raw);
-  if(!record||!prepareOfficialRefresh)return record;
+  if(!record||!prepareOfficialRefresh||signal?.aborted||globalThis.navigator?.onLine===false)return record;
   if(refreshing.has(record.id))return refreshing.get(record.id);
   const task=(async()=>{
    try{
-    const candidate=await prepareOfficialRefresh(record);
+    const candidate=await prepareOfficialRefresh(record,{signal});
     if(!candidate)return record;
     if(candidate.id!==record.id)throw new Error('Hero visual migration changed identity');
     await writeRecord(candidate,record);
@@ -104,16 +105,16 @@ export function createUserHeroStoreV1({
  return Object.freeze({
   async list(){
    const rows=await transact('readonly',store=>store.getAll());
-   const result=[];
+   const result=[],signal=refreshDeadline();
    for(const raw of rows??[]){
-    const record=await refresh(raw);
+    const record=await refresh(raw,signal);
     if(record)result.push(record);
    }
    return Object.freeze(result.sort((a,b)=>a.name.localeCompare(b.name,'fr')));
   },
   async get(id){
    if(typeof id!=='string')throw new TypeError('Hero definition id required');
-   return refresh(await transact('readonly',store=>store.get(id)));
+   return refresh(await transact('readonly',store=>store.get(id)),refreshDeadline());
   },
   async put(record){
    await writeRecord(record);
