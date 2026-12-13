@@ -101,6 +101,7 @@ export function placeSculptWorldPortal(draft,portalId,{x,y}={}){
   const area=areaById(draft,portal.sourceAreaId);inBounds(area,x,y);
   const next=updatePortal(draft,portalId,p=>{
     if(paired){
+      if(p.trigger.kind==='point'&&p.visual)delete p.visual.doorArtOffsetY;
       p.sharedDoorPoint=true;
       p.trigger=p.trigger.kind==='object-anchor'?{...p.trigger,doorPoint:{x,y}}:
         {...p.trigger,x,y};
