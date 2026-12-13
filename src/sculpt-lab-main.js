@@ -45,7 +45,7 @@ import {sculptStairHeightAt,sculptStairCorridor} from './core/sculpt-stair-trave
 import {sculptRampVisualMesh} from './render/sculpt-ramp-renderer.js?rev=terrain-native-v77-r2';
 import {normalizeWorldArea} from './world/world-area-model.js?rev=interior-r3c-wall-materials';
 import {INTERIOR_DOOR_ASSETS,INTERIOR_CONNECTOR_ASSETS,INTERIOR_WALL_MATERIALS} from './world/interior-material-catalog.js';
-import {circleFitsWorldAreaBoundary,worldAreaBoundaryPoints,pointInWorldAreaBoundary,clampInteriorDoorPoint,interiorDoorArtworkAnchor,interiorDoorPointFromProjectedSurface,INTERIOR_DOOR_CLEARANCE} from './world/world-area-geometry.js';
+import {circleFitsWorldAreaBoundary,worldAreaBoundaryPoints,pointInWorldAreaBoundary,clampInteriorDoorPoint,interiorDoorArtworkAnchor,interiorDoorDragPoint,INTERIOR_DOOR_CLEARANCE,INTERIOR_DOOR_MAX_ART_OFFSET} from './world/world-area-geometry.js';
 import {sculptInteriorShapeId,sculptInteriorBoundary,resizeSculptInterior} from './world/sculpt-interior-layout.js?rev=interior-r3c-shapes';
 import {appendInteriorWall,removeInteriorWallNear,INTERIOR_WALL_LIMIT,snapInteriorWallPoint} from './world/interior-wall-model.js';
 import {clipRoomSurface,interiorEnvelopeEdges,drawSculptInteriorWalls,interiorWallTile} from './render/sculpt-interior-walls.js?rev=interior-envelope-depth-20261212-wall-placement-20261212';
@@ -1873,12 +1873,12 @@ function draw(){
     for(const exit of interiorExits()){
       if(exit.id===worldExit?.id)continue;
       drawSculptInteriorWalls(ctx,terrain,{pass:'details',cameraPitch:view.pitch,
-        doorway:doorFoot(resolvePortalWaypoint(sculptWorldDraft,exit),true),
+        doorway:doorFoot(resolvePortalWaypoint(sculptWorldDraft,exit),true,exit.visual?.doorArtOffsetY),
         doorScale:exit.visual?.scale,doorImage:interiorVisualImages.get(exit.visual?.assetId)});
     }
     drawSculptInteriorWalls(ctx,terrain,{tileWidth:SCULPT_TILE.width,
       tileHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise,
-      doorway:doorFoot(interiorDoorPreview??sculptInteriors.find(e=>e.area.id===activeInteriorId&&e.floorIndex===0)?.exitPortal.trigger??(worldExit?{kind:'point',...resolvePortalWaypoint(sculptWorldDraft,worldExit)}:null),true),
+      doorway:doorFoot(interiorDoorPreview??sculptInteriors.find(e=>e.area.id===activeInteriorId&&e.floorIndex===0)?.exitPortal.trigger??(worldExit?{kind:'point',...resolvePortalWaypoint(sculptWorldDraft,worldExit)}:null),true,interiorDoorPreview?.doorArtOffsetY??interior?.exitPortal?.visual?.doorArtOffsetY??worldExit?.visual?.doorArtOffsetY),
       stairPortals:interiorConnectorPortals()
         .map(p=>interiorConnectorPreview?.id===p.id?
           {...p,trigger:{...p.trigger,...interiorConnectorPreview}}:p),
@@ -7272,7 +7272,7 @@ function interiorSurfacePoint(event){
 function interiorDoorPointFromEvent(event){
   const raw=screenToWorldPoint(event);
   if(!Number.isFinite(raw.x)||!Number.isFinite(raw.y))return null;
-  return interiorDoorPointFromProjectedSurface(currentInteriorArea(),raw,{
+  return interiorDoorDragPoint(currentInteriorArea(),raw,{
     cellHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise,
     levelAtRow:(x,row)=>sculptHeightAt(terrain,Math.floor(x/SCULPT_TILE.width),row)
   });
@@ -7375,11 +7375,11 @@ for(const key of ['room-grid','room-natural'])$(key)?.addEventListener('click',(
   if(activeInteriorId)changeRoomFinish({organicRelief:sculptOrganicRelief});
   syncOrganicReliefControls();setInteriorInspectorOpen(false);selectMode('plateau');
 });
-function doorFoot(point,artwork=false){
+function doorFoot(point,artwork=false,offset=0){
   if(!point)return null;
   const level=sculptNavigationSample(terrain,point.x,point.y,{cellWidth:SCULPT_TILE.width,cellHeight:SCULPT_TILE.height})?.level??0;
   const y=point.y-level*SCULPT_TILE.rise;
-  const anchor=artwork?interiorDoorArtworkAnchor(currentInteriorArea(),point):null;
+  const anchor=artwork?(offset>0?{x:point.x,y:point.y+offset}:interiorDoorArtworkAnchor(currentInteriorArea(),point)):null;
   return {kind:'point',x:point.x,y,...(anchor?{artX:anchor.x,artY:y+anchor.y-point.y}:{})};
 }
 function interiorExits(){
@@ -7476,7 +7476,19 @@ function setInteriorDoorMoving(on){
 function commitInteriorDoor(point,{scale=null,assetId=null}={}){
   if($('room-door-warning'))$('room-door-warning').textContent='';
   if(Number.isFinite(point.x)){
-    try{point=accessibleDoor(point);}
+    try{
+      const offset=point.doorArtOffsetY??0,artY=point.y+offset;
+      if(offset>0){
+        let safe=null,lastError;
+        // The visual may cross the edge; find the nearest free interior threshold.
+        for(let delta=0;delta<=72;delta+=4){
+          try{safe=accessibleDoor({x:point.x,y:point.y-delta});break;}
+          catch(error){lastError=error;}
+        }
+        if(!safe)throw lastError??Error('aucun seuil accessible');
+        point={...safe,doorArtOffsetY:Math.min(INTERIOR_DOOR_MAX_ART_OFFSET,artY-safe.y)};
+      }else point={...accessibleDoor(point),doorArtOffsetY:0};
+    }
     catch(error){
       const warning='Sortie inaccessible · '+error.message+'. Porte inchangée.';
       if($('room-door-warning'))$('room-door-warning').textContent=warning;
@@ -7510,7 +7522,7 @@ $('interior-door-move').addEventListener('click',()=>{
 $('interior-door-south')?.addEventListener('click',()=>{
   const area=currentInteriorArea(),portal=currentSculptInterior()?.exitPortal??selectedRoomExit();
   if(!area||!portal||area.boundary?.kind==='polygon')return;
-  commitInteriorDoor(clampInteriorDoorPoint(area,{x:portal.trigger.x,y:area.height}));
+  commitInteriorDoor({...clampInteriorDoorPoint(area,{x:portal.trigger.x,y:area.height}),doorArtOffsetY:INTERIOR_DOOR_CLEARANCE+21});
 });
 $('interior-door-scale').addEventListener('input',()=>{
   if(!currentInteriorArea())return;
@@ -8282,7 +8294,7 @@ window.__sculptLabProbe=(screenPoint=null)=>Object.freeze({
   interiorCount:sculptInteriors.length,
   interiorWallCount:currentInteriorArea()?.walls.length??0,
   interiorWallMode,interiorWallPending:!!interiorWallStart,
-  interiorDoorArtwork:currentInteriorArea()?doorFoot(currentSculptInterior()?.exitPortal.trigger??selectedRoomExit()?.trigger,true):null,
+  interiorDoorArtwork:currentInteriorArea()?doorFoot(currentSculptInterior()?.exitPortal.trigger??selectedRoomExit()?.trigger,true,currentSculptInterior()?.exitPortal.visual?.doorArtOffsetY??selectedRoomExit()?.visual?.doorArtOffsetY):null,
   interiorWallDecorations:currentInteriorArea()?.wallDecorations??[],
   gameDoorVisible:!$('navigation-area-door').hidden,
   gameDoorInPlayfield:canvas.parentElement.contains($('navigation-area-door')),
