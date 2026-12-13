@@ -7338,7 +7338,8 @@ function selectInteriorArt(index){
 }
 $('room-art-drag')?.addEventListener('click',()=>{
   setInteriorInspectorOpen(false);
-  $('mode-objects').click();
+  if(!objectEditing||waypointsEditing)setObjectEditing(true);
+  if(actorSubmode)setActorSubmode(false);
   $('object-action').value='select';$('object-action').dispatchEvent(new Event('change'));
   status('Sélectionne la fenêtre sur le mur et fais-la glisser.');
 });
