@@ -20,12 +20,31 @@ export function worldObjectShadowMaskV1(image,asset,color='#081116'){
  if(!image||typeof image!=='object')return null;
  const doc=image.ownerDocument??globalThis.document;
  const cached=shadowSilhouettes.get(image);
- if(cached?.color===color)return cached.mask;
  if(typeof doc?.createElement!=='function')return null;
  const frame=asset?.animation;
  const srcW=Number.isFinite(frame?.frameWidth)?frame.frameWidth:(image.naturalWidth??image.width);
  const srcH=Number.isFinite(frame?.frameHeight)?frame.frameHeight:(image.naturalHeight??image.height);
  if(!(srcW>0&&srcH>0))return null;
+ // A new tint does not change alpha, dimensions or the inferred support.
+ // Reuse the scanned geometry and the previous alpha raster, even during
+ // live world-light color editing. Keep just one tinted canvas per image.
+ const source=image.currentSrc||image.src||null;
+ const frameKey=frame?[frame.frames,frame.columns,frame.frameWidth,frame.frameHeight,frame.fps].join(':'):'static';
+ const sameSource=cached&&cached.source===source&&cached.srcW===srcW&&cached.srcH===srcH&&cached.frameKey===frameKey;
+ if(sameSource&&cached.color===color)return cached.mask;
+ if(sameSource){
+  const old=cached.mask,canvas=doc.createElement('canvas');
+  canvas.width=old.w;canvas.height=old.h;
+  const c=canvas.getContext('2d');
+  if(c)try{
+   c.drawImage(old.canvas,0,0);
+   c.globalCompositeOperation='source-in';c.fillStyle=color;c.fillRect(0,0,old.w,old.h);
+   c.globalCompositeOperation='source-over';
+   const mask=Object.freeze({...old,canvas});
+   shadowSilhouettes.set(image,{...cached,color,mask});
+   return mask;
+  }catch{/* fall through to the canonical scan */}
+ }
  const scale=Math.min(1,192/Math.max(srcW,srcH));
  const w=Math.max(1,Math.round(srcW*scale)),h=Math.max(1,Math.round(srcH*scale));
  const canvas=doc.createElement('canvas');
@@ -48,7 +67,7 @@ export function worldObjectShadowMaskV1(image,asset,color='#081116'){
   c.globalCompositeOperation='source-over';
   const base=Object.freeze({canvas,w,h,left,top,right:1+right,bottom:1+bottom,
    bottomColumns:Object.freeze(bottomColumns),foot:worldObjectAlphaFootV1(bottomColumns,w,h,top,1+bottom)});
-  shadowSilhouettes.set(image,{color,mask:base});
+  shadowSilhouettes.set(image,{color,mask:base,source,srcW,srcH,frameKey});
   return base;
  }catch{return null;}
 }
