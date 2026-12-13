@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {normalizeWorldLightingV1} from '../src/world/world-lighting-v1.js';
-import {worldObjectAlphaFootV1} from '../src/render/world-object-shadow-silhouette-v1.js';
+import {worldObjectAlphaFootV1,worldObjectShadowMaskV1} from '../src/render/world-object-shadow-silhouette-v1.js';
 import {worldObjectShadowAnchorV1,worldObjectShadowProjectionV1,worldObjectShadowRotationV1} from '../src/render/world-object-renderer.js';
 import {sculptStaticVisualBoundsV1} from '../src/render/sculpt-static-visual-bounds-v1.js';
 
@@ -60,4 +60,26 @@ test('conservative raster bounds contain alpha-foot shadow at any supported anch
    }
   }
  }
+});
+
+test('changing opaque world shadow tint reuses alpha support, not a second pixel scan',()=>{
+ let scans=0,draws=0;
+ const source={width:10,height:20,src:'tree.png',ownerDocument:{createElement(){
+  const canvas={width:0,height:0,getContext(){return {
+   drawImage(){draws++;},
+   getImageData(){scans++;const data=new Uint8ClampedArray(canvas.width*canvas.height*4);
+    for(let y=2;y<18;y++)for(let x=6;x<8;x++)data[(y*canvas.width+x)*4+3]=255;
+    return {data};
+   },fillRect(){}
+  }}};
+  return canvas;
+ }}};
+ const a=worldObjectShadowMaskV1(source,null,'#112233');
+ const b=worldObjectShadowMaskV1(source,null,'#445566');
+ assert.ok(a&&b);assert.equal(scans,1);assert.equal(draws,2);
+ assert.equal(a.foot,b.foot);assert.notEqual(a.canvas,b.canvas);
+ assert.equal(worldObjectShadowMaskV1(source,null,'#445566'),b);
+ source.src='other-tree.png';
+ const c=worldObjectShadowMaskV1(source,null,'#445566');
+ assert.ok(c);assert.equal(scans,2);assert.notEqual(c,b);
 });
