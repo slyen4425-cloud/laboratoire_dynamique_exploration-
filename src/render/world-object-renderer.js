@@ -49,7 +49,7 @@ function drawWorldObjectShadowUnmirroredV1(ctx,args){
  const contact=worldObjectContactShadowV1(args);
  if(!contact)return false;
  if(args?.image){
-  const mask=worldObjectShadowMaskV1(args.image,args.asset,args.lighting?.shadowColor);
+  const mask=worldObjectShadowMaskV1(args.image,args.asset,args.lighting?.shadowColor,args.lighting?.shadowSoftnessPct);
   const projection=worldObjectShadowProjectionV1(args);
   if(mask&&projection&&typeof ctx?.transform==='function'){
    const {width,height}=args;
