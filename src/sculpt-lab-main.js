@@ -99,7 +99,7 @@ import {createObjectLibraryLayoutControls} from './objects/object-library-layout
 import {mountSculptObjectOcclusionControlsV1} from './ui/sculpt-object-occlusion-controls-v1.js';
 import {replaceObjectOcclusionMaskV1,objectOcclusionMaskRegionsV1} from './world/world-object-occlusion-mask-v1.js';
 import {resolveWorldObjectPlacement,resolveWorldObjectPlacements,worldObjectDefaultDepthZV1,normalizeWorldObjectPlacements,normalizeWorldObjectPlacement} from './world/world-object-placement-model.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71-waterfalls-v3-ramp-v77-contact-library-20261202-object-defaults-map-occlusion-20261204-sprite-atelier';
-import {sculptObjectVisualRect,findSculptVisualObjectAtPoint,sculptObjectSurfaceLevel,sculptObjectSurfaceCellAtPoint} from './render/sculpt-object-picking.js?rev=sculpt-bridge-deck-anchor-v67-deck-v70-rails-v71-directions-v72-stairs-dynamic-v78-ramp-v77-object-depth-20261202';
+import {sculptObjectVisualRect,findSculptVisualObjectAtPoint,sculptObjectSurfaceLevel,sculptObjectSurfaceCellAtPoint,sculptWalkableSurfaceHitV1} from './render/sculpt-object-picking.js?rev=sculpt-bridge-deck-anchor-v67-deck-v70-rails-v71-directions-v72-stairs-dynamic-v78-ramp-v77-object-depth-20261202';
 import {sculptBridgeForegroundRegions,sculptBridgeDiagonalForegroundPolygon,sculptBridgeVisualFootLift,sculptBridgeDeckArtShift} from './render/sculpt-bridge-deck-layers.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-vertical-v73-diagonal-20261204';
 import {isBlocked,createWorldObjectCollisionCacheV1} from './core/collision.js?rev=sculpt-bridge-crossing-v60-deck-v70-rails-v71-north-r2-sphere-v76-stairs-v78-hero-occlusion-20261202-contact-library-20261202';
 import {SCULPT_OBJECT_LIMIT,sculptObjectCanOccupyCell,listSculptPlaceableDefinitions,appendSculptPreviewObject,
@@ -2370,6 +2370,8 @@ function sculptWorldPointToCell({x,y},{objectSurface=false}={}){
   if(col<0||col>=terrain.width)return null;
   const area=sculptInteriors.find(e=>e.area.id===activeInteriorId)?.area;
   if(area&&!pointInWorldAreaBoundary(area,x,y))return null;
+  const hill=sculptWalkableSurfaceHitV1(terrain,{x,y},{tileWidth:SCULPT_TILE.width,tileHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise});
+  if(hill)return {x:hill.x,y:hill.y};
   if(objectSurface){
     const hit=sculptObjectSurfaceCellAtPoint(terrain,{x,y},{tileWidth:SCULPT_TILE.width,tileHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise});
     if(hit)return {x:hit.x,y:hit.y};
@@ -2975,7 +2977,8 @@ function stroke(event){
     if(!cell)return;
     const w=SCULPT_TILE.width,h=SCULPT_TILE.height;
     const x=Math.max(cell.x*w,Math.min((cell.x+1)*w-.001,anchor.x));
-    const y=Math.max(cell.y*h,Math.min((cell.y+1)*h-.001,anchor.y-3+sculptHeightAt(terrain,cell.x,cell.y)*SCULPT_TILE.rise));
+    const hill=sculptWalkableSurfaceHitV1(terrain,{x:anchor.x,y:anchor.y-3},{tileWidth:w,tileHeight:h,rise:SCULPT_TILE.rise});
+    const y=hill?.worldY??Math.max(cell.y*h,Math.min((cell.y+1)*h-.001,anchor.y-3+sculptHeightAt(terrain,cell.x,cell.y)*SCULPT_TILE.rise));
     const area=currentInteriorAreaForActorDrag();
     if(area&&!pointInWorldAreaBoundary(area,x,y))return;
     drag.preview=updateSculptPreviewActor(drag.before,drag.id,{x,y});
@@ -3123,13 +3126,14 @@ function stroke(event){
     const kind=activeSculptObjectCatalog().get(current?.objectDefinitionId)?.kind;
     if(kind&&!['bridge','stairs','ramp'].includes(kind)){
       const col=Math.floor(source.origin.x/SCULPT_TILE.width),row=Math.floor(source.origin.y/SCULPT_TILE.height);
-      const startLevel=sculptObjectSurfaceLevel(terrain,col,row);
+      const startHill=sculptWalkableHillAtV1(terrain,source.origin.x,source.origin.y);
+      const startLevel=sculptObjectSurfaceLevel(terrain,col,row)+(startHill?sculptSphereDisplacementAt(terrain,source.origin.x,source.origin.y):0);
       const projectedY=source.origin.y-startLevel*SCULPT_TILE.rise+world.y-source.start.y;
       const target=sculptObjectSurfaceCellAtPoint(terrain,{x,y:projectedY},{tileWidth:SCULPT_TILE.width,tileHeight:SCULPT_TILE.height,rise:SCULPT_TILE.rise});
       // Preserve historical dry-to-dry drag; crossing a shore follows the
       // visible water surface rather than the submerged riverbed.
-      if(target&&(sculptWaterAt(terrain,col,row)>0||sculptWaterAt(terrain,target.x,target.y)>0)){
-        y=Math.max(target.y*SCULPT_TILE.height,Math.min((target.y+1)*SCULPT_TILE.height-.001,projectedY+target.level*SCULPT_TILE.rise));
+      if(target&&(startHill||target.worldY!==undefined||sculptWaterAt(terrain,col,row)>0||sculptWaterAt(terrain,target.x,target.y)>0)){
+        y=target.worldY??Math.max(target.y*SCULPT_TILE.height,Math.min((target.y+1)*SCULPT_TILE.height-.001,projectedY+target.level*SCULPT_TILE.rise));
       }
     }
     // Same bounds and definition policy as placement; never changes navigation.
@@ -6426,8 +6430,9 @@ function syncActorShadowControls(selected){
   $('actor-shadow-mode').textContent=selected.visualShadow?'Personnalisée':'Modèle';
 }
 function actorProjectedAnchor(actor){
-  return {x:actor.x,y:actor.y-sculptHeightAt(terrain,Math.floor(actor.x/SCULPT_TILE.width),
-    Math.floor(actor.y/SCULPT_TILE.height))*SCULPT_TILE.rise+3};
+  const slope=sculptWalkableHillAtV1(terrain,actor.x,actor.y)?sculptSphereDisplacementAt(terrain,actor.x,actor.y):0;
+  return {x:actor.x,y:actor.y-(sculptHeightAt(terrain,Math.floor(actor.x/SCULPT_TILE.width),
+    Math.floor(actor.y/SCULPT_TILE.height))+slope)*SCULPT_TILE.rise+3};
 }
 function actorAtProjectedPoint(point){
   if(!Number.isFinite(point.x)||!Number.isFinite(point.y))return null;
