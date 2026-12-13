@@ -1,7 +1,6 @@
 // Render-only conservative bounds for upright static WorldObjects. Reuse
 // the actual native shadow projection, never a collision rectangle.
-import {worldObjectContactShadowV1,worldObjectShadowProjectionV1} from './world-object-renderer.js';
-import {worldShadowLocalRotationV1} from '../world/world-lighting-v1.js';
+import {worldObjectContactShadowV1,worldObjectShadowProjectionV1,worldObjectAutoShadowV1,worldObjectShadowRotationV1} from './world-object-renderer.js';
 
 const eligible=new Set(['tree','rock','decor','building']);
 export function sculptStaticVisualBoundsV1({kind,width,height,angle=0,flipX=false,footOffset=0,pitch=1,shadow=null,lighting=null}){
@@ -18,17 +17,24 @@ export function sculptStaticVisualBoundsV1({kind,width,height,angle=0,flipX=fals
  };
  // Exact bitmap destination before object rotation/mirror.
  corners(-width/2,-height+footOffset,width/2,footOffset);
- const args={kind,width,height,footOffset,pitch,shadow,lighting,objectAngle:angle,flipX};
+ const auto=worldObjectAutoShadowV1(lighting);
+ const args={kind,width,height,footOffset,pitch,shadow:auto?null:shadow,lighting,objectAngle:angle,flipX};
  const contact=worldObjectContactShadowV1(args),p=worldObjectShadowProjectionV1(args);
  if(contact&&p){
-  const theta=lighting&&p.rotationDeg===undefined
-   ?worldShadowLocalRotationV1(lighting.directionDeg,angle,false,p.flatten,p.shear)
-   :(p.rotationDeg??0)*Math.PI/180;
+  const theta=worldObjectShadowRotationV1(lighting,angle,p);
   const c=Math.cos(theta),s=Math.sin(theta);
   const a=p.scaleX*c,b=p.scaleX*s,d=p.shear*c-p.flatten*s,e=p.shear*s+p.flatten*c;
   // Native alpha mask may trim the image, so bound the FULL untrimmed
   // silhouette, including every rotation, offset and flatten setting.
-  corners(-width/2,-height,width/2,0,(x,y)=>point(p.x+a*x+d*y,p.footY+b*x+e*y,1));
+  if(auto){
+   // The cached bounds may be evaluated before the bitmap is ready.
+   // Enclose every possible alpha anchor, including padding and mirroring.
+   for(const anchorX of [-width/2,width/2])for(const anchorY of [footOffset-height,footOffset]){
+    corners(-width,-height,width,0,(x,y)=>point(anchorX+a*x+d*y,anchorY+1+b*x+e*y,1));
+    const ax=Math.max(3,contact.radiusX*.72),ay=Math.max(2,contact.radiusY*.8);
+    corners(anchorX-ax,anchorY+1-ay,anchorX+ax,anchorY+1+ay,(x,y)=>point(x,y,1));
+   }
+  }else corners(-width/2,-height,width/2,0,(x,y)=>point(p.x+a*x+d*y,p.footY+b*x+e*y,1));
   // Bound the actual rotated fallback ellipse, not an oversized square
   // with its horizontal radius on the vertical axis. Ambient is unrotated.
   const fallbackTheta=(p.rotationDeg??0)*Math.PI/180;
