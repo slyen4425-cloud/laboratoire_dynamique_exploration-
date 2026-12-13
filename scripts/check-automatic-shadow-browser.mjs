@@ -1,4 +1,5 @@
 // Native Canvas raster validation using three actual library assets.
+import {mkdir,writeFile} from 'node:fs/promises';
 export async function checkAutomaticShadowBrowser({run}){
  const result=await run(`(async()=>{
   const {resolveWorldObjectAsset}=await import('./src/assets/world-object-asset-adapter.js');
@@ -10,6 +11,21 @@ export async function checkAutomaticShadowBrowser({run}){
   const manual={mode:'custom',widthPct:150,heightPct:130,offsetXPct:20,offsetYPct:10,opacityPct:20,rotationDeg:60};
   const ids=[['tree','object.tree.snow.spruce_dense_01'],['building','object.building.house.blue_cottage.01'],['rock','object.rock.gray.round_boulder.01']];
   const rows=[];
+  const sheet=document.createElement('canvas');sheet.width=1200;sheet.height=960;
+  const sheetCtx=sheet.getContext('2d');sheetCtx.fillStyle='#e6e9df';sheetCtx.fillRect(0,0,sheet.width,sheet.height);
+  function paintReviewTile(canvas,bounds,kind,directionDeg,flipX){
+   const i=rows.length,x=(i%4)*300,y=Math.floor(i/4)*320;
+   sheetCtx.fillStyle='#b8c5a5';sheetCtx.fillRect(x+4,y+4,292,312);
+   sheetCtx.fillStyle='#1f2b24';sheetCtx.font='bold 15px sans-serif';
+   sheetCtx.fillText(kind==='tree'?'Sapin':kind==='building'?'Maison':'Rocher',x+14,y+25);
+   sheetCtx.font='12px sans-serif';
+   sheetCtx.fillText('Lumière '+(directionDeg===45?'nord-ouest':'sud-est')+(flipX?' · miroir + rotation':''),x+14,y+45);
+   const w=Math.max(1,bounds.maxX-bounds.minX),h=Math.max(1,bounds.maxY-bounds.minY);
+   const scale=Math.min(1,270/w,248/h);
+   sheetCtx.save();sheetCtx.beginPath();sheetCtx.rect(x+8,y+56,284,256);sheetCtx.clip();
+   sheetCtx.translate(x+150-scale*(bounds.minX+bounds.maxX)/2,y+184-scale*(bounds.minY+bounds.maxY)/2);
+   sheetCtx.scale(scale,scale);sheetCtx.drawImage(canvas,-400,-400);sheetCtx.restore();
+  }
   const make=()=>{const canvas=document.createElement('canvas');canvas.width=800;canvas.height=800;
    const c=canvas.getContext('2d',{willReadFrequently:true});c.translate(400,400);return c;};
   const pixels=c=>c.getImageData(0,0,800,800).data;
@@ -44,12 +60,16 @@ export async function checkAutomaticShadowBrowser({run}){
      if(a[i+3]>16){visible++;if(b[i+3]<4)missing++;}
      meanDelta+=Math.abs(a[i+3]-b[i+3]);
     }
+    paintReviewTile(direct.canvas,bounds,kind,directionDeg,flipX);
     rows.push({id,directionDeg,angle,flipX,foot:worldObjectShadowAnchorV1(mask,args),count,clipped,overrideDiff,visible,missing,meanAlphaDelta:meanDelta/(800*800)});
    }
   }
-  return rows;
+  return {rows,png:sheet.toDataURL('image/png').split(',')[1]};
  })()`);
- if(result.length!==12||result.some(r=>r.count<20||r.clipped||r.overrideDiff||r.missing>Math.max(4,r.visible*.01)))
-  throw Error('Native automatic shadow raster mismatch '+JSON.stringify(result));
- console.log('AUTOMATIC_SHADOW_NATIVE_PIXELS '+JSON.stringify(result));
+ const {rows,png}=result;
+ await mkdir('artifacts',{recursive:true});
+ await writeFile('artifacts/engine-shadow-preview.png',Buffer.from(png,'base64'));
+ if(rows.length!==12||rows.some(r=>r.count<20||r.clipped||r.overrideDiff||r.missing>Math.max(4,r.visible*.01)))
+  throw Error('Native automatic shadow raster mismatch '+JSON.stringify(rows));
+ console.log('AUTOMATIC_SHADOW_NATIVE_PIXELS '+JSON.stringify(rows));
 }

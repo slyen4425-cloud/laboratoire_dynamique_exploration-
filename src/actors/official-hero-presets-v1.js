@@ -2,7 +2,8 @@
 // Choosing one creates an ordinary UserHeroDefinition in its existing IndexedDB.
 // The same renderer, previews, saves and GenSRPG selection read this one store.
 import {MAP_ACTOR_COMPASS_DIRECTIONS_V1,DEFAULT_HERO_VISUAL_SETTINGS_V1,normalizeMapActorVisual} from './map-actor-visual-model.js';
-import {createUserHeroDefinitionV1} from './user-hero-definition-v1.js';
+import {createUserHeroDefinitionV1,validateUserHeroDefinitionV1} from './user-hero-definition-v1.js';
+import {OFFICIAL_HERO_FINGERPRINT_DIRECTIONS_V1 as fingerprintDirs,OFFICIAL_HERO_SPRITE_HISTORY_V1 as spriteHistory} from './official-hero-sprite-history-v1.js';
 
 export const OFFICIAL_HERO_CATALOG_URL_V1='assets/exploration/actors/official/catalog.json';
 
@@ -63,7 +64,7 @@ export async function loadOfficialHeroCatalogV1({fetchAsset=fetch,baseUrl=docume
 }
 export async function installOfficialHeroPresetV1({
   hero,store,fetchAsset=fetch,baseUrl=document.baseURI,
-  mintId=()=>crypto.randomUUID(),now=()=>new Date().toISOString()
+  mintId=()=>crypto.randomUUID(),now=()=>new Date().toISOString(),replaceRecord=null
 }={}){
   if(typeof store?.put!=='function')throw new Error('Bibliothèque de héros indisponible');
   // Validate entry against the same strict published format; never accept URLs
@@ -81,7 +82,7 @@ export async function installOfficialHeroPresetV1({
   // Only compare the immutable published S/0 PNG and the unedited 49-image
   // model signature. A renamed or re-sprited hero stays distinct; an installed
   // original whose size/FPS was tuned remains intact and is NOT installed twice.
-  if(typeof store.list==='function'){
+  if(replaceRecord===null&&typeof store.list==='function'){
     const saved=await store.list();
     const candidates=saved.filter(record=>record.name===hero.name&&
       record.mapVisual.animation.mode==='directions'&&
@@ -115,6 +116,30 @@ export async function installOfficialHeroPresetV1({
       }
     }
   }
+  const files=await downloadOfficialHeroMediaV1(hero,{fetchAsset,baseUrl});
+  if(replaceRecord!==null){
+    validateUserHeroDefinitionV1(replaceRecord);
+    if(replaceRecord.name!==hero.name||replaceRecord.mapVisual.animation.mode!=='directions')
+      throw new Error('Le héros sélectionné ne correspond pas au modèle officiel');
+    const record=replaceOfficialHeroMediaV1(replaceRecord,files);
+    if(typeof store.replaceVisuals==='function'){
+      if(!await store.replaceVisuals(replaceRecord,record))
+        throw new Error('Le héros a changé depuis sa sélection. Recharge-le avant de réessayer.');
+    }else await store.put(record);
+    return record;
+  }
+  const id='hero.user.'+mintId();
+  const record=createUserHeroDefinitionV1({
+    id,name:hero.name,base:files.S[0],mode:'directions',
+    directions:files,framesPerSecond:hero.fps,
+    targetHeight:hero.targetHeight??DEFAULT_HERO_VISUAL_SETTINGS_V1.targetHeight,now:now()
+  });
+  await store.put(record);
+  return record;
+}
+
+async function downloadOfficialHeroMediaV1(hero,{fetchAsset,baseUrl}){
+  const {directions}=hero;
   const files={};
   const queue=MAP_ACTOR_COMPASS_DIRECTIONS_V1.flatMap(dir=>
     directions[dir].map((path,i)=>({dir,i,path})));
@@ -140,12 +165,74 @@ export async function installOfficialHeroPresetV1({
     }
   }
   await Promise.all(Array.from({length:6},()=>worker()));
-  const id='hero.user.'+mintId();
-  const record=createUserHeroDefinitionV1({
-    id,name:hero.name,base:files.S[0],mode:'directions',
-    directions:files,framesPerSecond:hero.fps,
-     targetHeight:hero.targetHeight??DEFAULT_HERO_VISUAL_SETTINGS_V1.targetHeight,now:now()
-  });
-  await store.put(record);
-  return record;
+  return files;
+}
+
+// Keep the complete record and existing visual contract; only replace the
+// bytes associated with its base and directional references.
+function replaceOfficialHeroMediaV1(record,files){
+  const animation=record.mapVisual.animation;
+  if(animation.mode!=='directions')throw new Error('Héros directionnel requis');
+  const media=new Map([[record.mapVisual.assetId,files.S[0]]]);
+  for(const dir of fingerprintDirs)
+    for(let i=0;i<6;i++)media.set(animation.directions[dir][i],files[dir][i]);
+  if(media.size!==49)throw new Error('Références directionnelles ambiguës');
+  const assets=record.assets.map(asset=>media.has(asset.id)
+    ?Object.freeze({...asset,...media.get(asset.id)}):asset);
+  return validateUserHeroDefinitionV1(Object.freeze({...record,assets:Object.freeze(assets)}));
+}
+
+function fingerprintAssets(record){
+  if(record.mapVisual.animation.mode!=='directions')return null;
+  const byId=new Map(record.assets.map(asset=>[asset.id,asset]));
+  const frames=fingerprintDirs.flatMap(dir=>record.mapVisual.animation.directions[dir].map(id=>byId.get(id)));
+  const base=byId.get(record.mapVisual.assetId);
+  if(new Set(frames.map(a=>a?.id)).size!==48||!base||frames.some(a=>!a||a.id===base.id||a.width!==128||a.height!==160||a.mimeType!=='image/png')||
+    base.width!==128||base.height!==160||base.mimeType!=='image/png')return null;
+  return {frames,base};
+}
+
+// Git blob fingerprints identify byte-exact historical official PNGs.
+// This is local provenance matching, not an authentication mechanism.
+async function gitBlobFingerprint(blob,digest){
+  const prefix=new TextEncoder().encode('blob '+blob.size+'\0');
+  const bytes=new Uint8Array(prefix.length+blob.size);
+  bytes.set(prefix);bytes.set(new Uint8Array(await blob.arrayBuffer()),prefix.length);
+  const hash=await digest(bytes);
+  return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+}
+const fingerprintSizesMatch=(frames,version)=>version.length===48&&frames.every((asset,i)=>asset.blob.size===version[i][0]);
+const fingerprintsMatch=(hashes,version)=>hashes.every((hash,i)=>hash===version[i][1]);
+
+// Prepare an update only when ALL 48 old sprites AND the base are an exact
+// historical official model. No name heuristic, no write, no new ID.
+// Offline, unknown or edited visuals are left entirely untouched by the store.
+export async function prepareLegacyOfficialHeroRefreshV1(record,{
+  fetchAsset=fetch,baseUrl=new URL('../../',import.meta.url).href,
+  history=spriteHistory,digest=bytes=>crypto.subtle.digest('SHA-1',bytes),signal
+}={}){
+  if(signal?.aborted)return null;
+  const images=fingerprintAssets(record);
+  if(!images)return null;
+  const {frames,base}=images;
+  const candidates=Object.entries(history).filter(([,entry])=>entry.legacy.some(version=>
+    base.blob.size===version[24][0]&&fingerprintSizesMatch(frames,version)));
+  if(!candidates.length)return null;
+  const hashes=await Promise.all(frames.map(a=>gitBlobFingerprint(a.blob,digest)));
+  const baseHash=await gitBlobFingerprint(base.blob,digest);
+  if(baseHash!==hashes[24])return null;
+  const matches=candidates.filter(([,entry])=>!fingerprintsMatch(hashes,entry.current)&&
+    entry.legacy.some(version=>fingerprintsMatch(hashes,version)));
+  if(matches.length!==1)return null;
+  const [id,entry]=matches[0];
+  const freshFetch=(url,options={})=>fetchAsset(url,{...options,cache:'no-store',signal});
+  const catalog=await loadOfficialHeroCatalogV1({fetchAsset:freshFetch,baseUrl});
+  const hero=catalog.heroes.find(item=>item.id===id);
+  if(!hero)throw new Error('Modèle officiel historique absent du catalogue');
+  const files=await downloadOfficialHeroMediaV1(hero,{fetchAsset:freshFetch,baseUrl});
+  const next=fingerprintDirs.flatMap(dir=>files[dir]);
+  if(!fingerprintSizesMatch(next,entry.current)||
+    !fingerprintsMatch(await Promise.all(next.map(a=>gitBlobFingerprint(a.blob,digest))),entry.current))
+    throw new Error('Les sprites officiels téléchargés ne correspondent pas aux empreintes certifiées');
+  return replaceOfficialHeroMediaV1(record,files);
 }

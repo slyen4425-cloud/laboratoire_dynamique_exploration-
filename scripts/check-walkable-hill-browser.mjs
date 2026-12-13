@@ -1,5 +1,6 @@
 // Real native Tester traversal on a disposable gentle hill. No production
 // hooks, no fake actor positioning, no changes to the collision authority.
+import {mkdir,writeFile} from 'node:fs/promises';
 export async function checkWalkableHillBrowser({send,run,sleep,url}){
  await send('Emulation.setDeviceMetricsOverride',{width:873,height:393,deviceScaleFactor:1,mobile:true});
  await send('Emulation.setCPUThrottlingRate',{rate:1});
@@ -41,11 +42,14 @@ export async function checkWalkableHillBrowser({send,run,sleep,url}){
   throw Error('Hill fixture spawn mismatch: '+JSON.stringify(start));
  const key={key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39,nativeVirtualKeyCode:39};
  const samples=[];
+ const canvasPng="document.querySelector('#sculpt-canvas').toDataURL('image/png').split(',')[1]";
+ const startPng=await run(canvasPng);
+ await run('window.__hillAuditPeakPng=null;true');
  await send('Input.dispatchKeyEvent',{type:'keyDown',...key});
  try{
   for(let i=0;i<160;i++){
    await sleep(40);
-   const p=await run("(()=>{const n=__sculptNavProbe();return {x:n.player?.x,y:n.player?.y,height:n.player?.level,visual:n.actorVisualLevel,blocked:n.blocked,reason:n.blockReason,inputMs:n.inputElapsedMs,frames:n.activeFrames,motion:n.actorMotion,encounter:__sculptEncounterProbe().pending}})()");
+   const p=await run("(()=>{const n=__sculptNavProbe();if(n.player?.level>=2.9&&!window.__hillAuditPeakPng)window.__hillAuditPeakPng=document.querySelector('#sculpt-canvas').toDataURL('image/png').split(',')[1];return {x:n.player?.x,y:n.player?.y,height:n.player?.level,visual:n.actorVisualLevel,blocked:n.blocked,reason:n.blockReason,inputMs:n.inputElapsedMs,frames:n.activeFrames,motion:n.actorMotion,encounter:__sculptEncounterProbe().pending}})()");
    samples.push(p);
    if(p.x>280)break;
   }
@@ -58,5 +62,13 @@ export async function checkWalkableHillBrowser({send,run,sleep,url}){
  if(!on.length||end.x<=280||peak<2.8||Math.abs(end.height-2)>.01||maxVisualError>.03||on.some(p=>p.blocked))
   throw Error('Native hill traversal failed: '+JSON.stringify({start:start.player,peak,end,maxVisualError,keys,encounter:await run('__sculptEncounterProbe()'),samples:samples.filter((_,i)=>i%10===0)}));
  console.log('WALKABLE_HILL_BROWSER '+JSON.stringify({start:start.player,peak,end,maxVisualError,frames:on.length}));
+ await sleep(100);
+ const peakPng=await run('window.__hillAuditPeakPng');
+ const endPng=await run(canvasPng);
+ await mkdir('artifacts',{recursive:true});
+ for(const [name,png] of [['start',startPng],['summit',peakPng],['end',endPng]]){
+  if(png)await writeFile('artifacts/engine-hill-'+name+'.png',Buffer.from(png,'base64'));
+ }
+ await writeFile('artifacts/engine-hill-traversal.json',JSON.stringify({start:start.player,peak,end,maxVisualError,samples,peakCapture:!!peakPng},null,2));
  await run("document.querySelector('#navigation-toggle').click();true");
 }
