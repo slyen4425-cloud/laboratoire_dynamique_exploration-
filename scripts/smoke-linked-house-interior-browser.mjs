@@ -210,7 +210,7 @@ try{
  // Keep the prior top-of-wall persistence contract as well.
  await run(`(()=>{const h=document.querySelector('#room-lift');h.value='100';h.dispatchEvent(new Event('change',{bubbles:true}));})()`);
  await run(`(()=>{
-  document.querySelector('#mode-objects').click();
+  if(document.querySelector('#object-palette').hidden)document.querySelector('#mode-objects').click();
   document.querySelector('#actor-open').click();
   const actor=document.querySelector('#actor-map-list');actor.value='arena-guardian';actor.dispatchEvent(new Event('change',{bubbles:true}));
   const y=document.querySelector('#actor-shadow-y');y.value='-20';y.dispatchEvent(new Event('change',{bubbles:true}));
