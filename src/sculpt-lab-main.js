@@ -57,7 +57,7 @@ import {SCULPT_EXTERIOR_AREA_ID,SCULPT_INTERIOR_LIMIT,
 import {sculptPreviewCollisionCatalog} from './core/sculpt-preview-object-collisions.js?rev=sculpt-bridge-crossing-v55-deck-v70-rails-v71-ramp-v77-contact-library-20261202';
 import {sculptNavigationFrameSteps} from './core/sculpt-navigation-frame-clock.js';
 import {sculptVisualHeightStep} from './core/sculpt-visual-height-step.js';
-import {sculptAltitudeVisualState} from './render/sculpt-altitude-visual.js?rev=hero-depth-v76-r13';
+import {sculptAltitudeVisualState} from './render/sculpt-altitude-visual.js?rev=hero-depth-v76-r13-base115';
 import {createVirtualStick} from './input/virtual-stick.js';
 import {resolveMapActorAsset,createMapActorAssetResolver} from './assets/map-actor-asset-adapter.js';
 import {createImageAssetLoader} from './assets/image-asset-loader.js';
