@@ -1,6 +1,6 @@
 // V76 R5: cached analytic projected geometry + one seamless material projection.
 // World Model still owns all geometry. This file neither stores nor edits collision.
-import {sculptSphereDisplacementAt} from '../world/sculpt-height-model.js?rev=sphere-frustum-v76-r9';
+import {sculptSphereDisplacementAt,sculptWalkableHillV1} from '../world/sculpt-height-model.js?rev=sphere-frustum-v76-r9';
 import {sculptCliffHDLayers} from './sculpt-cliff-hd.js';
 import {sculptAltitudeVisualState} from './sculpt-altitude-visual.js';
 const TAU=2*Math.PI, SECTORS=36, BANDS=10;
@@ -11,6 +11,8 @@ const meshCache=new WeakMap();
 // At summitRatio > 0, this radius is EXACTLY the World Model's flat plateau.
 // For legacy round spheres (summitRatio = 0), retain a curved grass crown.
 export function sculptSphereVisualContact(sphere){
+  // Walkable green slopes use the surface material all the way to the foot.
+  if(sculptWalkableHillV1(sphere))return 1;
   const flat=sphere?.summitRatio??0;
   // A 100%-wide summit has a vertical wall. The canonical height remains
   // full until radius=1 and drops precisely at the perimeter; the tiny inner
