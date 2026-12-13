@@ -145,7 +145,7 @@ export function updateSculptFloorConnector(entries,{sourceAreaId,portalId,x,y,as
 // The physical doorway position is exactly exitPortal.trigger; the interior
 // arrival Spawn is moved in the SAME WorldArea contract, offset into the room.
 // The external facade entrance is still building-door object-anchor (unchanged).
-export function updateSculptInteriorDoor(entry,{x,y,scale,assetId}={}){
+export function updateSculptInteriorDoor(entry,{x,y,scale,assetId,doorArtOffsetY}={}){
   if(!entry?.area||entry.area.kind!=='interior')throw Error('Porte : intérieur absent');
   const previous=entry.exitPortal.trigger;
   const bounded=(n,fallback,min,max)=>Number.isFinite(n)?
@@ -155,6 +155,7 @@ export function updateSculptInteriorDoor(entry,{x,y,scale,assetId}={}){
   const exitPortal=normalizePortal({...entry.exitPortal,
     trigger:{...previous,x:atX,y:atY},
     visual:{...entry.exitPortal.visual,scale:size,
+      ...(Number.isFinite(doorArtOffsetY)?{doorArtOffsetY}:{}),
       assetId:validInteriorDoorAsset(assetId)?assetId:(entry.exitPortal.visual.assetId??'default')}});
   // Never spawn directly inside the exit trigger: entrance should have room
   // to walk, and the canonical source trigger remains the visible door.
