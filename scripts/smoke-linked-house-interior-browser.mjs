@@ -190,25 +190,22 @@ try{
  await call('Input.dispatchMouseEvent',{type:'mousePressed',...windowPoint,button:'left',clickCount:1});
  await call('Input.dispatchMouseEvent',{type:'mouseReleased',...windowPoint,button:'left',clickCount:1});
  await until("window.__sculptObjectsProbe?.().selectedId==='browser-window'&&!document.querySelector('#object-mount-wall').hidden",'select actual window for wall mounting');
- await run(`(()=>{
-  document.querySelector('#object-mount-wall').click();
-  const h=document.querySelector('#room-lift');h.value='100';h.dispatchEvent(new Event('change',{bubbles:true}));
- })()`);
- await until("window.__sculptLabProbe?.()?.interiorWallDecorations.some(d=>d.assetId==='object.decor.genesis.shop_window.01'&&d.elevation===1)",'window elevation at top of wall');
- await run("document.querySelector('#room-art-drag').click()");
+ await run("document.querySelector('#object-mount-wall').click()");
+ await until("window.__sculptLabProbe?.()?.interiorWallDecorations.some(d=>d.assetId==='object.decor.genesis.shop_window.01'&&d.elevation===.55)",'window mounted directly in object mode');
+ await until("!document.querySelector('#object-palette').hidden&&document.querySelector('#object-action').value==='select'&&!document.querySelector('#object-wall-size-wrap').hidden&&!document.querySelector('#room-art')",'no redundant interior decoration inspector');
  const wallArt=await until(`(()=>{
-  const p=window.__sculptLabProbe(),g=p.interiorWallArtScreen[0];
+  const p=window.__sculptLabProbe(),g=p.interiorWallArtScreen[0],item=p.interiorWallDecorations[0];
   if(!g||g.travelY<5||g.travelX<5)return null;
-  const r=document.querySelector('#sculpt-canvas').getBoundingClientRect();
-  return {x:r.left+g.x,y:r.top+g.y,dx:g.travelX*.1,dy:g.travelY*.35,position:p.interiorWallDecorations[0].position};
+  const r=document.querySelector('#sculpt-canvas').getBoundingClientRect(),step=item.position>.8?-.1:.1;
+  return {x:r.left+g.x,y:r.top+g.y,dx:g.travelX*step,dy:-g.travelY*.50,position:item.position+step};
  })()`,'mounted window actual projected artwork');
  const wallEnd={x:wallArt.x+wallArt.dx,y:wallArt.y+wallArt.dy};
  await call('Input.dispatchMouseEvent',{type:'mousePressed',x:wallArt.x,y:wallArt.y,button:'left',clickCount:1});
  await call('Input.dispatchMouseEvent',{type:'mouseMoved',...wallEnd,button:'left',buttons:1});
  await call('Input.dispatchMouseEvent',{type:'mouseReleased',...wallEnd,button:'left',clickCount:1});
- await until(`Math.abs(window.__sculptLabProbe().interiorWallDecorations[0].elevation-.65)<.04&&Math.abs(window.__sculptLabProbe().interiorWallDecorations[0].position-${wallArt.position+.1})<.04`,'native wall window drag');
- // Keep the prior top-of-wall persistence contract as well.
- await run(`(()=>{const h=document.querySelector('#room-lift');h.value='100';h.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+ await until(`window.__sculptLabProbe().interiorWallDecorations[0].elevation===1&&Math.abs(window.__sculptLabProbe().interiorWallDecorations[0].position-${wallArt.position})<.04`,'native wall window drag to top');
+ await run(`(()=>{const input=document.querySelector('#object-wall-size');input.value='48';input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+ await until("window.__sculptLabProbe().interiorWallDecorations[0].size===48",'contextual wall decoration size');
  await run(`(()=>{
   if(document.querySelector('#object-palette').hidden)document.querySelector('#mode-objects').click();
   document.querySelector('#actor-open').click();
