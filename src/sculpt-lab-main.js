@@ -10,7 +10,7 @@ import {projectDefeatedPlacedWildV1} from './actors/npc-wild-defeat-projection-v
 import {createMaterialRegistry} from './materials/material-registry.js';
 import {materialPackV1} from './materials/material-pack-v1.js';
 import {resolveMaterialAsset} from './assets/material-asset-adapter.js';
-import {reliefPersonalMaterials,sculptNavigationWaterSupports,SCULPT_TERRAIN_MAX_LEVEL,createSculptTerrain,sculptDemo,applySculptStroke,applySculptWaterStroke,setSculptWaterAnimation,sculptBrushFootprint,applySculptNavigationBlockStroke,applySculptOcclusionStroke,appendSculptNavigationAllowedCorridor,removeSculptNavigationAllowedCorridorAt,sculptWaterAt,serializeSculptTerrain,importSculptTerrain,sculptHeightAt,sculptFaces,appendSculptSphere,removeSculptSphereAt,sculptSphereAt,sculptSphereDisplacementAt,sculptTerrainRampProjections,appendSculptTerrainRamp,removeSculptTerrainRampAt} from './world/sculpt-height-model.js?rev=terrain-sixteen-author-maps-three-v1-repaired-20261115-living-water-author-atlas-v1-nav-brush-20261130-map-occlusion-20261204';
+import {reliefPersonalMaterials,sculptNavigationWaterSupports,SCULPT_TERRAIN_MAX_LEVEL,createSculptTerrain,sculptDemo,applySculptStroke,applySculptWaterStroke,setSculptWaterAnimation,sculptBrushFootprint,applySculptNavigationBlockStroke,applySculptOcclusionStroke,appendSculptNavigationAllowedCorridor,removeSculptNavigationAllowedCorridorAt,sculptWaterAt,serializeSculptTerrain,importSculptTerrain,sculptHeightAt,sculptFaces,appendSculptSphere,removeSculptSphereAt,sculptSphereAt,sculptSphereDisplacementAt,sculptWalkableHillAtV1,sculptTerrainRampProjections,appendSculptTerrainRamp,removeSculptTerrainRampAt} from './world/sculpt-height-model.js?rev=terrain-sixteen-author-maps-three-v1-repaired-20261115-living-water-author-atlas-v1-nav-brush-20261130-map-occlusion-20261204';
 import {clipSculptLocalHeroV1,interiorWallSlices} from './render/sculpt-local-hero-occlusion-v1.js?rev=room-partition-20261212';
 import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-foreground-water-c4-status-north-c5-depth-c6-plane-c7-multi-c8-core-boundary-c9-existing-maps-c10-organic-water-shore-20261130-editor-brush-perf-20261130-painted-snow-path-cache-base-ground-ux-hero-occlusion-20261202';
 import {RELIEF_PRESETS,normalizeReliefSettings,normalizeWorldOrganicReliefV1} from './world/world-organic-relief-v1.js?rev=per-area-v1';
@@ -1057,7 +1057,7 @@ window.__sculptEncounterProbe=()=>Object.freeze({
 
 let navHeroRenderTransform=null; // diagnostic only: actual Canvas matrix at sprite draw
 // Display-only altitude, separate from native Collision World coordinates.
-let navVisualLevel=null;
+let navVisualLevel=null,navWasOnWalkableHill=false;
 const navKeys=new Set();
 // Preview-only navigation speed; authoritative runtime movement remains unchanged.
 const navSpeed=()=>Math.max(90,Math.min(360,Number($('navigation-speed').value)||
@@ -2557,6 +2557,7 @@ function precisionApply(){
         x,y,radius:Number($('radius').value)*SCULPT_TILE.width,
         height:Math.max(1,Number($('target').value)),
         summitRatio:Number($('sphere-summit-ratio').value)/100,
+        walkable:selectedMode==='sphere-hill'&&$('sphere-walkable')?.checked===true,
         ...reliefFinish()});
   }else terrain=water?applySculptWaterStroke(previous,options):
     applySculptStroke(previous,{...options,...gridFinish()});
@@ -3203,9 +3204,10 @@ function stroke(event){
         x,y,radius:Number($('radius').value)*SCULPT_TILE.width,
         height:Math.max(1,Number($('target').value)),
         summitRatio:Number($('sphere-summit-ratio').value)/100,
+        walkable:selectedMode==='sphere-hill'&&$('sphere-walkable')?.checked===true,
         ...reliefFinish()});
     loadReliefImages(terrain);
-    if(terrain===before)status('V76 : choisissez une zone plane et sèche, avec assez de place pour tout le cercle.');
+    if(terrain===before)status($('sphere-walkable')?.checked&&selectedMode==='sphere-hill'?'Colline franchissable : sommet 0 %, rayon suffisant, terrain plat et sec. Réduis la hauteur ou augmente le rayon.':'V76 : choisissez une zone plane et sèche, avec assez de place pour tout le cercle.');
     scheduleDraw();return;
   }
   // Interpolate pointer travel so a fast thumb stroke never leaves holes.
@@ -3837,9 +3839,10 @@ function placeNpcScreenUi(actor,element,{panel=false}={}){
  const level=sculptNavigationSample(terrain,actor.x,actor.y,{
   cellWidth:SCULPT_TILE.width,cellHeight:SCULPT_TILE.height
  })?.level??0;
+ const slopeLevel=sculptWalkableHillAtV1(terrain,actor.x,actor.y)?sculptSphereDisplacementAt(terrain,actor.x,actor.y):0;
  const view=cameraView();
  const projected=sculptCameraProject(view,actor.x,
-  actor.y-level*SCULPT_TILE.rise);
+  actor.y-(level+slopeLevel)*SCULPT_TILE.rise);
  const rect=element.getBoundingClientRect();
  // Use the canonical visual definition and prepared sprite footprint, not
  // a second actor coordinate model. Peer greeting keeps its existing layout.
@@ -4570,7 +4573,14 @@ function navigationTick(time){
     if(sculptPlayActive&&sculptWorldDraft)
       sculptNeighborWarmup.pump(sculptNeighborContext());
     const previousVisualLevel=navVisualLevel;
-    navVisualLevel=sculptVisualHeightStep(navVisualLevel,navHeight(),elapsed);
+    const onWalkableHill=!navActor.sculptStairId&&!navActor.sculptBridgeId&&
+      !!sculptWalkableHillAtV1(terrain,navActor.x,navActor.y);
+    // Continuous analytic slope already interpolates in world coordinates;
+    // a second vertical easing would make the feet float on descent.
+    const targetLevel=navHeight();
+    navVisualLevel=onWalkableHill||navWasOnWalkableHill?targetLevel:
+      sculptVisualHeightStep(navVisualLevel,targetLevel,elapsed);
+    navWasOnWalkableHill=onWalkableHill;
     // Smooth only the pictured elevation and vertical follow, never collision.
     if(Math.hypot(intent.x,intent.y)>.13 ||
        Math.abs(navVisualLevel-previousVisualLevel)>.0001)
@@ -4894,9 +4904,12 @@ function drawPlacedActors(source){
     })
     .filter(Boolean)
     .map(actor=>{
-      const footY=actor.y-sculptHeightAt(terrain,
+      const groundLevel=sculptHeightAt(terrain,
         Math.floor(actor.x/SCULPT_TILE.width),
-        Math.floor(actor.y/SCULPT_TILE.height))*SCULPT_TILE.rise+3;
+        Math.floor(actor.y/SCULPT_TILE.height));
+      const slopeLevel=sculptWalkableHillAtV1(terrain,actor.x,actor.y)?
+        sculptSphereDisplacementAt(terrain,actor.x,actor.y):0;
+      const footY=actor.y-(groundLevel+slopeLevel)*SCULPT_TILE.rise+3;
       const point=navigationTesting||uprightEditor
         ?sculptCameraProject(view,actor.x,footY)
         :{x:actor.x,y:footY};
@@ -7054,7 +7067,8 @@ document.querySelectorAll('[data-mode]').forEach(button=>button.addEventListener
 for(const [id,mode] of [['sculpt-round-column','sphere-hill'],['sculpt-round-cave','sphere-basin']]){
   $(id)?.addEventListener('click',()=>{
     selectMode(mode);
-    $('sphere-summit-ratio').value='100';
+    if($('sphere-walkable'))$('sphere-walkable').checked=false;
+  $('sphere-summit-ratio').value='100';
     $('sphere-summit-ratio').dispatchEvent(new Event('input',{bubbles:true}));
     status(mode==='sphere-hill'?'Colonne ronde : choisis hauteur, rayon et texture des flancs.':'Cavité ronde : choisis profondeur, rayon et texture des flancs.');
   });
@@ -7254,7 +7268,11 @@ $('zoom').addEventListener('input',()=>{
  else clampSculptEditorCamera();
  scheduleDraw();
 });
+$('sphere-walkable')?.addEventListener('change',()=>{
+ if($('sphere-walkable').checked){$('sphere-summit-ratio').value='0';$('sphere-summit-ratio').dispatchEvent(new Event('input',{bubbles:true}));}
+});
 $('sphere-summit-ratio').addEventListener('input',()=>{
+  if(Number($('sphere-summit-ratio').value)>0&&$('sphere-walkable'))$('sphere-walkable').checked=false;
   $('sphere-summit-ratio-value').textContent=$('sphere-summit-ratio').value+' %';
   spherePreviewDismissed=false;scheduleDraw();
 });
