@@ -209,8 +209,9 @@ const fingerprintsMatch=(hashes,version)=>hashes.every((hash,i)=>hash===version[
 // Offline, unknown or edited visuals are left entirely untouched by the store.
 export async function prepareLegacyOfficialHeroRefreshV1(record,{
   fetchAsset=fetch,baseUrl=new URL('../../',import.meta.url).href,
-  history=spriteHistory,digest=bytes=>crypto.subtle.digest('SHA-1',bytes)
+  history=spriteHistory,digest=bytes=>crypto.subtle.digest('SHA-1',bytes),signal
 }={}){
+  if(signal?.aborted)return null;
   const images=fingerprintAssets(record);
   if(!images)return null;
   const {frames,base}=images;
@@ -224,10 +225,11 @@ export async function prepareLegacyOfficialHeroRefreshV1(record,{
     entry.legacy.some(version=>fingerprintsMatch(hashes,version)));
   if(matches.length!==1)return null;
   const [id,entry]=matches[0];
-  const catalog=await loadOfficialHeroCatalogV1({fetchAsset,baseUrl});
+  const freshFetch=(url,options={})=>fetchAsset(url,{...options,cache:'no-store',signal});
+  const catalog=await loadOfficialHeroCatalogV1({fetchAsset:freshFetch,baseUrl});
   const hero=catalog.heroes.find(item=>item.id===id);
   if(!hero)throw new Error('Modèle officiel historique absent du catalogue');
-  const files=await downloadOfficialHeroMediaV1(hero,{fetchAsset,baseUrl});
+  const files=await downloadOfficialHeroMediaV1(hero,{fetchAsset:freshFetch,baseUrl});
   const next=fingerprintDirs.flatMap(dir=>files[dir]);
   if(!fingerprintSizesMatch(next,entry.current)||
     !fingerprintsMatch(await Promise.all(next.map(a=>gitBlobFingerprint(a.blob,digest))),entry.current))
