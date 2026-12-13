@@ -394,7 +394,23 @@ async function installPresetGallery(){
        message.textContent=record.name+' est disponible dans la sélection de héros.';
      }finally{button.disabled=false;}
    }));
-   card.append(image,label,button);grid.append(card);
+   const refresh=document.createElement('button');refresh.type='button';
+   refresh.textContent='Actualiser le héros sélectionné';
+   refresh.addEventListener('click',()=>run(async()=>{
+    const previous=selected;
+    if(!previous||previous.mapVisual.animation.mode!=='directions'||previous.name!==hero.name)
+     throw new Error('Sélectionne le héros enregistré portant le même nom.');
+    if(dirty)throw new Error('Enregistre ou annule les modifications en cours.');
+    if(!confirm('Remplacer les 48 sprites de '+previous.name+' par le modèle officiel actuel ? Identifiant, portrait et réglages conservés.'))return;
+    refresh.disabled=true;
+    try{
+     if(universeHeroes)universeHeroes.requireReady(universeId);
+     const record=await installOfficialHeroPresetV1({hero,store,replaceRecord:previous});
+     await refreshCatalog(record.id);
+     message.textContent='Visuels officiels actualisés : '+record.name;
+    }finally{refresh.disabled=false;}
+   }));
+   card.append(image,label,button,refresh);grid.append(card);
   }
   message.textContent=catalog.heroes.length+' modèles officiels disponibles · bibliothèque unique';
  }catch(error){
