@@ -90,14 +90,14 @@ test('both editors show the native official and personal card shelves, with guar
 });
 
 
-test('one visible card picker, two independently foldable shelves, and a folded Charger panel',()=>{
+test('one visible card picker, two independently foldable shelves, and a folded Gérer mes mondes panel',()=>{
   const world=readFileSync(new URL('../world-assembler.html',import.meta.url),'utf8');
   const map=readFileSync(new URL('../sculpt-lab.html',import.meta.url),'utf8');
   const builder=readFileSync(new URL('../src/builder/world-assembler-main.js',import.meta.url),'utf8');
   const sculpt=readFileSync(new URL('../src/sculpt-lab-main.js',import.meta.url),'utf8');
   const gallery=readFileSync(new URL('../src/builder/sculpt-map-preset-choices-ui-v1.js',import.meta.url),'utf8');
   assert.match(world,/<details class="world-library-controls" aria-labelledby="world-library-title">/);
-  assert.match(world,/<summary id="world-library-title">📂 Charger<\/summary>/);
+  assert.match(world,/<summary id="world-library-title">📂 Gérer mes mondes<\/summary>/);
   assert.match(world,/id="world-library-open"/);
   assert.match(world,/id="world-library-save"/);
   assert.match(world,/id="world-library-delete"/);
