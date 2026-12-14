@@ -85,6 +85,8 @@ import {drawWorldObjectContactShadowV1} from './render/world-object-renderer.js'
 import {createSculptStaticVisualBoundsCacheV1,sculptStaticVisualOutsideV1} from './render/sculpt-static-visual-bounds-v1.js';
 import {createSculptStaticSpriteCacheV1} from './render/sculpt-static-sprite-cache-v1.js';
 import {worldObjectDrawDepthV1} from './render/world-object-depth-v1.js';
+import {solidDecorBehindHeroV1} from './render/sculpt-solid-contact-depth-v1.js';
+import {worldObjectObstacleRect} from './world/world-object-model.js';
 import {createSculptDecorPortionCacheV1,sculptDecorPortionsActiveV1} from './render/sculpt-decor-portion-cache-v1.js?rev=object-depth-20261202';
 import {normalizeWorldLightingV1,WORLD_LIGHTING_DEFAULT_V1,WORLD_FOG_DEFAULT_V1} from './world/world-lighting-v1.js';
 import {drawSculptWarmLightV1,drawSculptWorldCloudShadowsV1,drawSculptAtmosphericFogV1} from './render/sculpt-world-lighting-v1.js';
@@ -1939,10 +1941,13 @@ function draw(){
     const painted=localPaintedOcclusionObjects(view,[layeredBridge?.id,activeStair?.id]);
     const frontPainted=painted.filter(o=>worldObjectDrawDepthV1(o)>heroDepth);
     const frontPaintedIds=new Set(frontPainted.map(o=>o.id));
+    const contactFront=layeredBridge||activeStair?[]:localSolidDecorBehindHero();
+    const contactFrontIds=new Set(contactFront.map(o=>o.id));
     drawObjectsAndActorsByDepth(heroDepth,-Infinity,layeredBridge?.id,activeStair?.id);
-    // Native foreground objects with custom masks are first painted behind
-    // the hero; their normal foreground pass will contain only blue pixels.
-    for(const object of frontPainted)drawPreviewObject(object);
+    // Keep authored blue masks authoritative. Other near solid objects can
+    // precede the hero when the actual contact boundary proves he is in front.
+    const beforeHero=[...frontPainted,...contactFront].sort((a,b)=>worldObjectDrawDepthV1(a)-worldObjectDrawDepthV1(b));
+    for(const object of beforeHero)drawPreviewObject(object);
     drawExplorationPeerActors(navActor?.y??Infinity);
     if(activeStair)drawPreviewObject(activeStair);
     if(deckBridge)drawPreviewObject(deckBridge);
@@ -1954,7 +1959,7 @@ function draw(){
     // behind its low front rail. Do not promote it to the deck in the renderer.
     if(underBridge)drawPreviewObject(underBridge);
     if($('navigation-show-bridge-corridor')?.checked)drawNavigationBridgeCorridors();
-    drawObjectsAndActorsByDepth(Infinity,heroDepth,layeredBridge?.id,activeStair?.id,frontPaintedIds);
+    drawObjectsAndActorsByDepth(Infinity,heroDepth,layeredBridge?.id,activeStair?.id,frontPaintedIds,contactFrontIds);
     drawExplorationPeerActors(Infinity,navActor?.y??Infinity);
   }else{
     drawObjectsAndActorsByDepth();
@@ -4864,17 +4869,17 @@ window.__sculptNavProbe=()=>Object.freeze({
 /* Native WorldObject definitions/placements and asset resolver own the catalog,
    dimensions and collision semantics. Sculpt remains geometry-only. */
 function actorDrawDepth(actor){return actor.y+(actor.visualDepthZ??0);}
-function drawObjectsAndActorsByDepth(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipStairId=null,foregroundMaskIds=null){
+function drawObjectsAndActorsByDepth(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipStairId=null,foregroundMaskIds=null,contactFrontIds=null){
  const source=!navigationTesting&&actorDrag?.preview?actorDrag.preview:gameplayPlacedActors();
  const actors=captureActorProvider&&captureActorRenderer?source.filter(p=>actorDrawDepth(p)>minY&&actorDrawDepth(p)<=maxY).sort((a,b)=>actorDrawDepth(a)-actorDrawDepth(b)):[];
  let from=minY;
  for(let i=0;i<actors.length;){
   const depth=actorDrawDepth(actors[i]);let end=i+1;
   while(end<actors.length&&actorDrawDepth(actors[end])===depth)end++;
-  drawPreviewObjects(depth,from,skipBridgeId,skipStairId,foregroundMaskIds);
+  drawPreviewObjects(depth,from,skipBridgeId,skipStairId,foregroundMaskIds,contactFrontIds);
   drawPlacedActors(actors.slice(i,end));from=depth;i=end;
  }
- drawPreviewObjects(maxY,from,skipBridgeId,skipStairId,foregroundMaskIds);
+ drawPreviewObjects(maxY,from,skipBridgeId,skipStairId,foregroundMaskIds,contactFrontIds);
 }
 function clipInteriorSprite(point,view){
   const room=currentInteriorArea();if(!room)return;
@@ -5138,7 +5143,32 @@ function localPaintedOcclusionObjects(view,excluded=[]){
   return Math.abs(p.x-foot.x)<=reach&&Math.abs(p.y-foot.y)<=reach;
  });
 }
-function drawPreviewObjects(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipStairId=null,foregroundMaskIds=null){
+// Derived from the very same catalog used by navigationContext / Collision World.
+// Cache only immutable scene geometry, never a hero position or a hit result.
+let solidContactSource=null,solidContactCatalog=null,solidContactRects=new Map();
+function localSolidDecorBehindHero(){
+  if(!navActor||currentInteriorArea())return [];
+  const catalog=activeSculptCollisionCatalog();
+  if(solidContactSource!==placedObjects||solidContactCatalog!==catalog||!Object.isFrozen(placedObjects)){
+    solidContactSource=placedObjects;solidContactCatalog=catalog;
+    solidContactRects=new Map(resolveWorldObjectPlacements(placedObjects,catalog)
+      .map(o=>[o.id,worldObjectObstacleRect(o)]).filter(([,rect])=>rect));
+  }
+  const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:true});
+  const level=navHeight(),front=[];
+  for(const object of objects){
+    const rect=solidContactRects.get(object.id);
+    if(!solidDecorBehindHeroV1(object,rect,navActor))continue;
+    const t=object.transform;
+    // Do not change layering across elevation, on water or in interiors.
+    if(Math.abs(sculptObjectSurfaceLevel(terrain,Math.floor(t.x/SCULPT_TILE.width),
+      Math.floor(t.y/SCULPT_TILE.height))-level)>1e-6||
+      sculptObjectWaterImmersionV1(object,terrain,SCULPT_TILE.width,SCULPT_TILE.height))continue;
+    front.push(object);
+  }
+  return front;
+}
+function drawPreviewObjects(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipStairId=null,foregroundMaskIds=null,contactFrontIds=null){
   const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:navigationTesting});
   const projection=cameraView();
   if(!currentInteriorArea()&&sculptDecorPortionsEnabled()){
@@ -5149,7 +5179,7 @@ function drawPreviewObjects(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipS
     const close=v=>Math.abs(v-scale)<=Math.max(1,scale)*1e-6;
     if(close(matrix.a)&&close(matrix.d)&&scale>0&&matrix.b===0&&matrix.c===0&&Object.isFrozen(terrain)){
       const groups=planSculptDecorForView(objects,projection,scale);
-      sculptDecorPortions.draw(ctx,groups,{minY,maxY,skipIds:[skipBridgeId,skipStairId],viewport:previewObjectViewport,scale,padding:4/Math.max(.32,zoom),
+      sculptDecorPortions.draw(ctx,groups,{minY,maxY,skipIds:[skipBridgeId,skipStairId,...(contactFrontIds??[])],viewport:previewObjectViewport,scale,padding:4/Math.max(.32,zoom),
         native:object=>drawPreviewObject(object,{projection,foregroundRailOnly:foregroundMaskIds?.has(object.id)===true}),resolveImage:resolveSculptDecorArt});
       return;
     }
@@ -5159,7 +5189,7 @@ function drawPreviewObjects(maxY=Infinity,minY=-Infinity,skipBridgeId=null,skipS
   while(first<last){const mid=(first+last)>>>1;if(worldObjectDrawDepthV1(objects[mid])<=minY)first=mid+1;else last=mid;}
   for(let index=first;index<objects.length;index++){
     const object=objects[index];if(worldObjectDrawDepthV1(object)>maxY)break;
-    if(object.id===skipBridgeId||object.id===skipStairId)continue;
+    if(object.id===skipBridgeId||object.id===skipStairId||contactFrontIds?.has(object.id))continue;
     const clip=!!currentInteriorArea()&&sculptInteriorBillboardKindV1(object.kind);
     if(clip){ctx.save();clipInteriorSprite(object.transform,projection);}
     drawPreviewObject(object,{projection,foregroundRailOnly:foregroundMaskIds?.has(object.id)===true});
