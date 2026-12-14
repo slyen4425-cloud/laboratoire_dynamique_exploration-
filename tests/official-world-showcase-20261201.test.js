@@ -17,7 +17,10 @@ function storage(){
 }
 test('official release validates exact author bytes, installs once, activates empty library',async()=>{
  const {document,revision}=await loadOfficialWorldShowcaseV1({fetcher,subtle:webcrypto.subtle});
- assert.equal(document.areas.length,8);
+ assert.equal(document.areas.length,9);
+ assert.equal(document.portals.length,14);
+ assert.equal(document.initialAreaId,'foret-01');
+ assert.equal(revision,'23d47d8006e8e09c8b7157cc5ab16ff61625fc32626fda933d67a89818592234');
  const s=storage(),lib=createExplorationWorldDocumentLibraryV1({storage:s});
  const first=lib.installOfficialShowcase(document,{revision});
  assert.equal(first.id,document.id);
