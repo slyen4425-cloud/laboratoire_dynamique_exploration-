@@ -1,7 +1,7 @@
 // Optional canonical world lighting. Absence preserves the historic renderer.
 export const WORLD_LIGHTING_DEFAULT_V1=Object.freeze({
  directionDeg:45,shadowColor:'#1a1b3a',shadowOpacityPct:35,flattenPct:40,
- ambientOcclusionPct:25,warmthPct:8,warmColor:'#ffdc9b',
+ autoShadowAnchor:false,ambientOcclusionPct:25,warmthPct:8,warmColor:'#ffdc9b',
  cloudsEnabled:false,cloudOpacityPct:10,cloudSpeed:12,cloudSize:500,cloudDirectionDeg:45
 });
 const number=(v,d,min,max)=>Number.isFinite(Number(v))&&v!=null?Math.max(min,Math.min(max,Math.round(Number(v)))):d;
@@ -25,6 +25,7 @@ export function normalizeWorldLightingV1(raw){
   shadowColor:color(raw.shadowColor,d.shadowColor),
   shadowOpacityPct:number(raw.shadowOpacityPct,d.shadowOpacityPct,0,65),
   flattenPct:number(raw.flattenPct,d.flattenPct,15,100),
+  ...(raw.autoShadowAnchor===true?{autoShadowAnchor:true}:{}),
   ambientOcclusionPct:number(raw.ambientOcclusionPct,d.ambientOcclusionPct,0,50),
   warmthPct:number(raw.warmthPct,d.warmthPct,0,30),warmColor:color(raw.warmColor,d.warmColor),
   cloudsEnabled:raw.cloudsEnabled===true,

@@ -2407,8 +2407,9 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
  <div class="sculpt-tool-group-content">
   <label><input type="checkbox" id="world-light-enabled"> Activer l’éclairage personnalisé</label>
   <div id="world-light-fields" class="sculpt-tool-group-content" hidden>
-   <small>Direction commune : 0° droite, 90° bas. Les exceptions d’objets et de modèles restent prioritaires.</small>
-   <label class="control">Orientation globale <output id="world-light-directionDeg-value">45°</output><input id="world-light-directionDeg" type="range" min="0" max="359" value="45"></label>
+   <label><input type="checkbox" id="world-light-autoShadowAnchor"> Ancrage automatique des ombres du décor (pixels opaques)</label>
+   <small>Mode automatique : orientation = provenance de la lumière (0° est, 90° sud, 225° nord-ouest, 135° sud-ouest). Toutes les ombres du décor s'orientent à l'opposé ; les anciens réglages manuels sont conservés mais temporairement ignorés. Désactiver pour les retrouver. Mode historique : orientation = direction de projection.</small>
+   <label class="control"><span id="world-light-direction-label">Direction des ombres</span> <output id="world-light-directionDeg-value">45°</output><input id="world-light-directionDeg" type="range" min="0" max="359" value="45"></label>
 <label class="control">Opacité des ombres <output id="world-light-shadowOpacityPct-value">35%</output><input id="world-light-shadowOpacityPct" type="range" min="0" max="65" value="35"></label>
 <label class="control">Aplatissement <output id="world-light-flattenPct-value">40%</output><input id="world-light-flattenPct" type="range" min="15" max="100" value="40"></label>
    <label>Couleur des ombres <input id="world-light-shadowColor" type="color" value="#1a1b3a"></label>

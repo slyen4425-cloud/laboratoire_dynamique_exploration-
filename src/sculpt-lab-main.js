@@ -5228,9 +5228,13 @@ function syncSculptLightingControls(){
  const l=currentSculptLighting(),values=l??WORLD_LIGHTING_DEFAULT_V1;
  $('world-light-enabled').checked=!!l;$('world-light-fields').hidden=!l;
  for(const name of lightingFieldNames){const input=$('world-light-'+name);
-  if(input.type==='checkbox')input.checked=values[name];else input.value=String(values[name]);
+  if(!input)continue;
+  let value=values[name]??WORLD_LIGHTING_DEFAULT_V1[name];
+  if(name==='directionDeg'&&values.autoShadowAnchor)value=(value+180)%360;
+  if(input.type==='checkbox')input.checked=value;else input.value=String(value);
   const output=$('world-light-'+name+'-value');if(output)output.textContent=input.value+(name.endsWith('Deg')?'°':name.endsWith('Pct')?' %':'');
  }
+ if($('world-light-direction-label'))$('world-light-direction-label').textContent=values.autoShadowAnchor?'Provenance de la lumière':'Direction des ombres';
  syncSculptFogControls();
 }
 function syncSculptFogControls(){
@@ -5254,9 +5258,11 @@ function readSculptFogControls(){
 function readSculptLightingControls(){
  const raw={enabled:$('world-light-enabled').checked,fog:readSculptFogControls()};
  for(const name of lightingFieldNames){const input=$('world-light-'+name);
+  if(!input){raw[name]=currentSculptLighting()?.[name]??WORLD_LIGHTING_DEFAULT_V1[name];continue;}
   raw[name]=input.type==='checkbox'?input.checked:input.type==='range'?Number(input.value):input.value;
   const output=$('world-light-'+name+'-value');if(output)output.textContent=input.value+(name.endsWith('Deg')?'°':name.endsWith('Pct')?' %':'');
  }
+ if(raw.autoShadowAnchor)raw.directionDeg=(raw.directionDeg+180)%360;
  return normalizeWorldLightingV1(raw);
 }
 function commitSculptLighting(next){
@@ -5264,11 +5270,23 @@ function commitSculptLighting(next){
  sculptLightingPreview=undefined;
  if(sculptWorldDraft)sculptWorldDraft=createWorldBuilderDraft({...sculptWorldDraft,lighting:next});
  else sculptStandaloneLighting=next;
- syncSculptLightingControls();scheduleDraw();
+ syncSculptLightingControls();
+ refreshSelectedObjectShadowControlsV1(placedObjects.find(o=>o.id===objectSelectedId));
+ scheduleDraw();
 }
 if($('world-light-enabled')){
  $('world-light-enabled').addEventListener('change',()=>commitSculptLighting(readSculptLightingControls()));
  for(const name of lightingFieldNames){const input=$('world-light-'+name);
+  if(!input)continue;
+  if(name==='autoShadowAnchor'){
+   input.addEventListener('change',()=>{
+    if(sculptPlayActive)return;
+    // Change the display convention, not the already authored light vector.
+    const direction=$('world-light-directionDeg');
+    direction.value=String((Number(direction.value)+180)%360);
+    commitSculptLighting(readSculptLightingControls());
+   });continue;
+  }
   input.addEventListener('input',()=>{if(sculptPlayActive)return;sculptLightingPreview=readSculptLightingControls();scheduleDraw();});
   input.addEventListener('change',()=>commitSculptLighting(readSculptLightingControls()));
  }
@@ -5341,6 +5359,18 @@ function refreshSelectedObjectShadowControlsV1(selected){
   details.open=false; // Collapse again on a different selected object.
   shadowControlsOwnerId=selected?.id??null;
   $('object-shadow-scope').value='object';
+ }
+ const automatic=currentSculptLighting()?.autoShadowAnchor===true;
+ for(const id of ['scope','mode','reset','width','height','x','y','opacity','rotation']){
+  $('object-shadow-'+id).disabled=automatic;
+ }
+ if(automatic){
+  $('object-shadow-fields').hidden=true;
+  $('object-shadow-summary').textContent='Auto · éclairage mondial';
+  $('object-shadow-scope-info').textContent='Ancrage par les pixels et direction mondiale. Les anciens réglages sont conservés : désactive le mode automatique dans Éclairage et ambiance pour les retrouver.';
+  $('object-shadow-profile-undo').hidden=true;
+  $('object-shadow-profile-redo').hidden=true;
+  return;
  }
  const model=$('object-shadow-scope').value==='model';
  const assetId=selectedShadowVisualAssetId();
@@ -6844,6 +6874,7 @@ $('object-shadow-scope').addEventListener('change',()=>{
   scheduleDraw();
 });
 function applySelectedShadowControl(){
+ if(currentSculptLighting()?.autoShadowAnchor===true)return;
  const shadow=readSelectedObjectShadowControlsV1();
  if($('object-shadow-scope').value==='model'){
    if(commitShadowModelProfile(shadow))
@@ -6871,7 +6902,7 @@ $('object-shadow-reset').addEventListener('click',()=>{
  scheduleDraw();
 });
 $('object-shadow-profile-undo').addEventListener('click',()=>{
- if(!shadowProfileHistory.length)return;
+ if(currentSculptLighting()?.autoShadowAnchor===true||!shadowProfileHistory.length)return;
  const previous=shadowProfileHistory.pop();
  shadowProfileRedo.push(currentWorldShadowProfiles());
  changeWorldShadowProfiles(previous);
@@ -6879,7 +6910,7 @@ $('object-shadow-profile-undo').addEventListener('click',()=>{
  status('Ombres de ce modèle : précédent réglage restauré.');
 });
 $('object-shadow-profile-redo').addEventListener('click',()=>{
- if(!shadowProfileRedo.length)return;
+ if(currentSculptLighting()?.autoShadowAnchor===true||!shadowProfileRedo.length)return;
  const next=shadowProfileRedo.pop();
  shadowProfileHistory.push(currentWorldShadowProfiles());
  changeWorldShadowProfiles(next);
