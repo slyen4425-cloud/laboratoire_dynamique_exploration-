@@ -132,27 +132,28 @@ export function removeUniformBackground(
 
   if (!backgroundColor) return output;
 
-  for (let index = 0; index < output.length; index += 4) {
-    const color = {
-      r: output[index],
-      g: output[index + 1],
-      b: output[index + 2]
-    };
-    const distance = colorDistance(color, backgroundColor);
-
-    if (distance <= transparentDistance) {
-      output[index + 3] = 0;
-      continue;
-    }
-
-    if (distance < featherDistance) {
-      const ratio =
-        (distance - transparentDistance) /
-        Math.max(1, featherDistance - transparentDistance);
-      output[index + 3] = Math.round(
-        output[index + 3] * clamp(ratio, 0, 1)
-      );
-    }
+  // Only remove background-like pixels connected to the outside of the
+  // image. Global color keying punched holes in similarly colored clothing,
+  // skin and highlights even when surrounded by the actual sprite.
+  const count=width*height,visited=new Uint8Array(count),queue=new Int32Array(count);
+  let head=0,tail=0;
+  const visit=(x,y)=>{
+    if(x<0||x>=width||y<0||y>=height)return;
+    const p=y*width+x;
+    if(visited[p])return;
+    visited[p]=1;
+    const index=p*4;
+    const distance=colorDistance({r:data[index],g:data[index+1],b:data[index+2]},backgroundColor);
+    if(distance>=featherDistance&&distance>transparentDistance)return;
+    if(distance<=transparentDistance)output[index+3]=0;
+    else output[index+3]=Math.round(data[index+3]*clamp((distance-transparentDistance)/Math.max(1,featherDistance-transparentDistance),0,1));
+    queue[tail++]=p;
+  };
+  for(let x=0;x<width;x++){visit(x,0);visit(x,height-1);}
+  for(let y=1;y<height-1;y++){visit(0,y);visit(width-1,y);}
+  while(head<tail){
+    const p=queue[head++],x=p%width,y=Math.floor(p/width);
+    visit(x-1,y);visit(x+1,y);visit(x,y-1);visit(x,y+1);
   }
 
   return output;
