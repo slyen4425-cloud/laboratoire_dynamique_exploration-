@@ -18,6 +18,10 @@ export function stepMovement(
   traversalRegistry = defaultTraversalRuleRegistry,
   collisionContext = {}
 ) {
+  // Swept decor contact is scoped to real Sculpt movement, not spawn,
+  // editor picking or legacy 2D calls. Reuse the same Collision World.
+  if(collisionContext?.sculptNavigation)
+    collisionContext={...collisionContext,sweepDecorContact:true};
   const direction = normalize(input.x, input.y);
 
   const traversal = resolveSurfaceTraversal(

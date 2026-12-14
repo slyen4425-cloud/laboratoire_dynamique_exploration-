@@ -31,6 +31,8 @@ import {loadCombatArenaOptionsV1} from '../capture/combat-arena-options-v1.js';
 import {mountAreaCombatArenaControlsV1} from '../ui/area-combat-arena-controls-v1.js';
 import {exportWorldWithArenasV1,importWorldWithArenasV1} from './world-arena-portable-export-v1.js';
 
+import {filterWorldLibraryV1} from './world-library-view-v1.js';
+
 const byId=id=>document.getElementById(id);
 const pretty=id=>String(id??'').replace(/[-_]+/g,' ').replace(/\b\p{L}/gu,c=>c.toUpperCase());
 const kindIcon=area=>area.siteKind==='dungeon'?'🗝':area.kind==='interior'?'🏠':'🌲';
@@ -156,18 +158,34 @@ export async function installWorldAssembler({owner=null,store=null}={}){
   let arenaOptions = null;
   let loadingArenaOptions = false;
   if(worldProjects)byId('world-name').readOnly=true;
+  let libraryWorlds=[];
+  const libraryPicker=byId('world-library-select');
+  const librarySearch=byId('world-library-search');
+  const librarySort=byId('world-library-sort');
+  const libraryCount=byId('world-library-count');
+  const libraryExport=byId('world-library-export');
+  const libraryDeleteNote=byId('world-library-delete-note');
+  function syncWorldLibraryActions(){
+    const selected=libraryWorlds.some(w=>w.id===libraryPicker.value);
+    byId('world-library-open').disabled=!selected;
+    byId('world-library-delete').disabled=Boolean(worldProjects)||!selected;
+    if(libraryExport)libraryExport.disabled=!selected;
+  }
+  function renderWorldLibrary({preferActive=false}={}){
+    const selected=libraryPicker.value;
+    const worlds=filterWorldLibraryV1(libraryWorlds,{query:librarySearch?.value,sort:librarySort?.value});
+    libraryPicker.replaceChildren(new Option(worlds.length?'Choisir un monde':'Aucun monde correspondant',''),
+      ...worlds.map(w=>new Option(w.id+' · '+w.areaCount+' zone(s)'+(w.id===draft.id?' · Ouvert':''),w.id)));
+    if(worlds.some(w=>w.id===selected))libraryPicker.value=selected;
+    else if(preferActive&&worlds.some(w=>w.id===draft.id))libraryPicker.value=draft.id;
+    libraryPicker.disabled=!worlds.length;
+    if(libraryCount)libraryCount.textContent=worlds.length+' / '+libraryWorlds.length+' monde(s)';
+    if(libraryDeleteNote&&worldProjects)libraryDeleteNote.textContent='Suppression désactivée dans cet univers : protection des parties associées. Tu peux exporter chaque monde.';
+    syncWorldLibraryActions();
+  }
   async function refreshWorldLibrary(){
-    const picker=byId('world-library-select');
-    const selected=picker.value;
-    const worlds=await access.list();
-    picker.replaceChildren(...(worlds.length?worlds.map(w=>
-      new Option(w.id+' · '+w.areaCount+' zone(s)',w.id))
-      :[new Option('Aucun monde enregistré','')]));
-    if(worlds.some(w=>w.id===selected))picker.value=selected;
-    else if(worlds.some(w=>w.id===draft.id))picker.value=draft.id;
-    picker.disabled=!worlds.length;
-    byId('world-library-open').disabled=!worlds.length;
-    byId('world-library-delete').disabled=Boolean(worldProjects)||!worlds.length;
+    libraryWorlds=await access.list();
+    renderWorldLibrary({preferActive:true});
   }
   function libraryStatus(message,error=false){
     const out=byId('world-library-status');
@@ -256,8 +274,27 @@ export async function installWorldAssembler({owner=null,store=null}={}){
       libraryStatus('✓ Monde '+opened.id+' chargé sans supprimer les autres.');
     }catch(error){libraryStatus(error.message,true);}finally{transitionBusy=false;}
   });
-  on(byId('world-library-select'),'change',()=>{
-    byId('world-library-delete').disabled=Boolean(worldProjects)||!byId('world-library-select').value;
+  on(byId('world-library-select'),'change',syncWorldLibraryActions);
+  if(librarySearch)on(librarySearch,'input',()=>renderWorldLibrary());
+  if(librarySort)on(librarySort,'change',()=>renderWorldLibrary());
+  if(libraryExport)on(libraryExport,'click',async()=>{
+    const id=libraryPicker.value;
+    if(!id||transitionBusy)return;
+    transitionBusy=true;
+    try{
+      const document=await access.load(id);
+      if(!document||document.id!==id)throw Error('Monde enregistré introuvable');
+      const json=await exportWorldWithArenasV1(document);
+      const blob=new Blob([json],{type:'application/json'});
+      const url=URL.createObjectURL(blob);
+      try{
+        const link=window.document.createElement('a');
+        link.href=url;link.download=(id.replace(/[^a-z0-9-_]+/gi,'-')||'monde')+'.world.json';
+        window.document.body.append(link);link.click();link.remove();
+      }finally{URL.revokeObjectURL(url);}
+      libraryStatus('✓ Monde « '+id+' » exporté sans changer le monde ouvert.');
+    }catch(error){libraryStatus('Export impossible : '+error.message,true);}
+    finally{transitionBusy=false;}
   });
   on(byId('world-library-delete'),'click',async()=>{
     if(worldProjects){libraryStatus('Suppression de carte interdite tant que ses sauvegardes ne sont pas vérifiées.',true);return;}

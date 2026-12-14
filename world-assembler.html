@@ -137,18 +137,31 @@
      </div>
     </details>
     <details class="world-library-controls" aria-labelledby="world-library-title">
-     <summary id="world-library-title">📂 Charger</summary>
+     <summary id="world-library-title">📂 Gérer mes mondes</summary>
      <div class="world-library-content">
      <p>Enregistre ce monde sous son nom avant d'en ouvrir un autre. Les mondes précédents restent dans ta bibliothèque.</p>
      <button id="world-library-save" type="button">💾 Enregistrer ce monde</button>
+     <label class="field">Rechercher un monde
+      <input id="world-library-search" type="search" placeholder="Nom du monde" autocomplete="off">
+     </label>
+     <label class="field">Trier par
+      <select id="world-library-sort">
+       <option value="name">Nom (A → Z)</option>
+       <option value="name-desc">Nom (Z → A)</option>
+       <option value="areas">Nombre de zones</option>
+      </select>
+     </label>
+     <output id="world-library-count" aria-live="polite"></output>
      <label class="field">Choisir un monde
       <select id="world-library-select" aria-label="Mes mondes enregistrés">
        <option value="">Aucun monde archivé</option>
       </select>
      </label>
      <button id="world-library-open" type="button">🌍 Ouvrir le monde choisi</button>
+     <button id="world-library-export" type="button" disabled>↓ Exporter le monde choisi</button>
      <button id="world-library-delete" class="danger" type="button" disabled>🗑️ Supprimer le monde choisi</button>
-     <p class="help-note">Confirmation obligatoire. Seul ce monde est retiré de Mes mondes et du choix des nouvelles aventures. Les autres mondes et sauvegardes ne sont pas supprimés.</p>
+     <p class="help-note">L’export concerne la version enregistrée, sans ouvrir le monde. Les mondes sont locaux à cet appareil. Exporte une copie avant toute suppression.</p>
+     <p id="world-library-delete-note" class="help-note">Confirmation obligatoire. Ne supprime pas un monde utilisé par une partie à conserver.</p>
      <output id="world-library-status" role="status" aria-live="polite"></output>
      </div>
     </details>
