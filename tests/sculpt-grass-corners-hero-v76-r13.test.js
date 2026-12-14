@@ -52,13 +52,13 @@ test('R13 rounded region paints one continuous grass rim, no per-tile rectangles
 
 test('R13 stronger hero perspective is monotone, sprite-only and bounded',()=>{
   const values=Array.from({length:8},(_,i)=>sculptAltitudeVisualState(i));
-  assert.equal(values[2].heroScale,1.15);
-  assert.ok(Math.abs(values[7].heroScale-1.19*1.15)<1e-9);
-  assert.ok(Math.abs(values[0].heroScale-.924*1.15)<1e-9);
+  assert.equal(values[2].heroScale,1);
+  assert.ok(Math.abs(values[7].heroScale-1.19)<1e-9);
+  assert.ok(Math.abs(values[0].heroScale-.924)<1e-9);
   for(let i=1;i<=7;i++)
     assert.ok(values[i].heroScale>values[i-1].heroScale,'no dead perspective level '+i);
-  assert.ok(sculptAltitudeVisualState(-5).heroScale>=.75*1.15);
-  assert.ok(sculptAltitudeVisualState(20).heroScale<=1.24*1.15);
+  assert.ok(sculptAltitudeVisualState(-5).heroScale>=.75);
+  assert.ok(sculptAltitudeVisualState(20).heroScale<=1.24);
   const source=readFileSync(new URL('../src/sculpt-lab-main.js',import.meta.url),'utf8');
   assert.match(source,/visualScale:sculptAltitudeVisualState\(navVisualLevel\?\?navHeight\(\)\)\.heroScale/);
   // Navigation and Collision World remain the already accepted R12 versions.

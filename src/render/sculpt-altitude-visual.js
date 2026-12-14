@@ -3,7 +3,9 @@
 // Default sculpt plane is level 2. Levels 3..7 brighten progressively;
 // levels 1 and 0 darken, with symmetric visual hero perspective scaling.
 // No actual negative-height cells exist in sculpt schema v1.
-export const SCULPT_MAP_HERO_BASE_SCALE=1.15;
+// Restore the last accepted baseline; authored targetHeight is unchanged.
+// Altitude perspective remains visual-only and must not change collision geometry.
+export const SCULPT_MAP_HERO_BASE_SCALE=1;
 export function sculptAltitudeVisualState(level,{baseline=2}={}){
   const current=Number.isFinite(level)?level:baseline;
   const base=Number.isFinite(baseline)?baseline:2;
