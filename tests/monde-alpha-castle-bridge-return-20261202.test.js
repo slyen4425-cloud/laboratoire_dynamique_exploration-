@@ -21,7 +21,7 @@ const config={terrain,bridges:[bridge],stairs:[],projectionRise:18,shoreEntryFra
 const actor=s=>({...point(s),radius:5,locomotion:{modes:['ground']}});
 
 test('Monde Alpha castle bridge has unequal banks and the return exit is traversable',()=>{
-  assert.equal(bridge.id,'sculpt-object-1');
+  assert.equal(bridge.id,'sculpt-object-15');
   assert.equal(bridge.objectDefinitionId,'objectdef.bridge.castle_2p5d.01');
   assert.deepEqual(sculptBridgeBankHeights(terrain,rect),[3,6]);
   const a={...actor(-110),sculptBridgeId:bridge.id},to=point(-116);
