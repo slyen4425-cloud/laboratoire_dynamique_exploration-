@@ -1,0 +1,30 @@
+name: Reconstruct blue hero opacity and audit actual sprite pixels
+on:
+  push:
+    branches:
+      - work/hero-blue-opacity-size-20261214
+    paths:
+      - scripts/repair-hero-blue-alpha-20261214.py
+      - .github/workflows/hero-blue-opacity-20261214.yml
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip install Pillow==11.3.0
+      - run: python3 scripts/repair-hero-blue-alpha-20261214.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blue-hero-before-after-all-directions
+          path: artifacts/hero-blue-opacity-20261214/
+      - name: Commit only the 48 repaired canonical blue PNGs and exact migration fingerprints
+        run: |
+          git add assets/exploration/actors/official/01_heros_bleu/frames src/actors/official-hero-sprite-history-v1.js
+          test "$(git diff --cached --name-only | wc -l)" = 49
+          git diff --cached --stat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Fix blue hero interior alpha on all 48 canonical frames; retain historical fingerprints"
+          git push origin HEAD:refs/heads/work/hero-blue-opacity-size-20261214
