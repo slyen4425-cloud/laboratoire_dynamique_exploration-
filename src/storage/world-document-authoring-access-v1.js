@@ -90,6 +90,10 @@ export function createWorldAuthoringAccessV1({storage,sessionStorage,universeId=
    if(confirmed!==true)throw Error('Import du monde du salon : confirmation requise');
    return run(({library,projects})=>universeId===null?library.save(document,{replace:false}):projects.importShared(universeId,document,{confirmed:true}));
   },
+  async importPortable(document,{confirmed=false}={}){
+   if(universeId===null||confirmed!==true)throw Error('Import de fichier dans un univers : confirmation requise');
+   return run(({projects})=>projects.importPortable(universeId,document,{confirmed:true}));
+  },
   async addBlank(options){if(universeId===null)throw Error('Projet univers requis');return run(({projects})=>projects.addBlank(universeId,options));},
   async remove(id,options){if(universeId!==null)throw Error('Suppression de monde de projet non autorisée');return run(({library})=>library.remove(id,options));},
   async writeHandoff(document,areaId){
