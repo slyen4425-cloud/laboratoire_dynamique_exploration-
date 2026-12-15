@@ -1113,19 +1113,30 @@ export async function installWorldAssembler({owner=null,store=null}={}){
       const link=document.createElement('a');link.href=url;
       link.download=(draft.id.replace(/[^a-z0-9-_]+/gi,'-')||'monde')+'.world.json';
       document.body.append(link);link.click();link.remove();
-      URL.revokeObjectURL(url);status('Monde complet exporté au format JSON, avec les arènes personnelles référencées si nécessaire.');
+      URL.revokeObjectURL(url);status('Monde complet exporté avec les PNJ personnalisés et les arènes personnelles référencés.');
     }catch(error){status(error.message,true);}
   });
   on(byId('import-world'),'change',async event=>{
     const input=event.currentTarget,file=input.files?.[0];
     if(!file)return;
+    if(transitionBusy){input.value='';return;}
+    transitionBusy=true;
     try{
-      if(worldProjects)throw new Error('Importe une carte via la fonction de copie validée du projet, sans écraser la carte courante');
+      if(worldProjects){
+        if(!window.confirm('Importer ce monde dans cet univers ? Les mondes existants restent conservés. Une carte historique recevra un nouvel identifiant.'))return;
+        if(!await archiveCurrentWorld())return;
+      }
       const imported=await importWorldWithArenasV1(await file.text());
-      await apply(()=>imported,'Monde importé et validé. Les passages et zones sont conservés.',
-        {onAccepted:()=>{selectedId=draft.initialAreaId;}});
+      if(worldProjects){
+        const saved=await access.importPortable(imported,{confirmed:true});
+        const opened=await access.activate(saved.id);
+        draft=opened;lastCommitted=opened;selectedId=draft.initialAreaId;
+        render();await refreshWorldLibrary();
+        status('Monde importé et validé dans cet univers. Les PNJ et les dépendances incluses sont conservés.');
+      }else await apply(()=>imported,'Monde importé et validé. Les dépendances incluses, passages et zones sont conservés.',
+        {internal:true,onAccepted:()=>{selectedId=draft.initialAreaId;}});
     }catch(error){status('Import refusé : '+error.message,true);}
-    finally{input.value='';}
+    finally{transitionBusy=false;input.value='';}
   });
   on(byId('center-world'),'click',()=>{
     byId('graph-scroll').scrollTo({left:0,top:0,behavior:'smooth'});

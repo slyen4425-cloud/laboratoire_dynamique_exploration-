@@ -181,6 +181,23 @@ function decodeAsset(raw){
  return {blob:new Blob([bytes],{type:raw.mimeType}),
   width:raw.width,height:raw.height,mimeType:raw.mimeType};
 }
+// World transfer preserves the existing UUID and media IDs. The standalone
+// library import below intentionally still creates a new UUID.
+export function decodeWorldNpcBundleV1(input){
+ if(input?.schema!==USER_NPC_BUNDLE_SCHEMA_V1||input.version!==1||
+  !input.definition||!Array.isArray(input.definition.assets)||
+  input.definition.assets.length<1||input.definition.assets.length>65)
+  throw new TypeError('Archive PNJ monde invalide');
+ const saved=input.definition;
+ const record={
+  schema:saved.schema,version:saved.version,id:saved.id,name:saved.name,
+  role:saved.role,createdAt:saved.createdAt,updatedAt:saved.updatedAt,
+  mapVisual:saved.mapVisual,npc:saved.npc,
+  ...(saved.archived===true?{archived:true}:{}),
+  assets:saved.assets.map(raw=>({id:raw.id,...decodeAsset(raw)}))
+ };
+ return validateUserNpcDefinitionV1(record);
+}
 export function importUserNpcBundleV1(text,{mintId=mintUserNpcIdV1}={}){
  const input=JSON.parse(text);
  if(input?.schema!==USER_NPC_BUNDLE_SCHEMA_V1||input.version!==1||

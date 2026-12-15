@@ -50,6 +50,23 @@ export function createUserNpcStoreV1({indexedDBFactory=typeof indexedDB==='undef
    await transaction('readwrite',s=>s.put(record));
    return record.id;
   },
+  // Import only new definitions in one transaction. A concurrent insert
+  // aborts the whole batch; never overwrite an existing authored profile.
+  async addMissing(records){
+   if(!Array.isArray(records))throw new TypeError('Liste PNJ requise');
+   const ids=new Set();
+   for(const record of records){
+    validateUserNpcDefinitionV1(record);
+    if(ids.has(record.id))throw Error('PNJ importé en double : '+record.id);
+    ids.add(record.id);
+   }
+   if(!records.length)return;
+   await transaction('readwrite',s=>{
+    let last;
+    for(const record of records)last=s.add(record);
+    return last;
+   });
+  },
   // Explicit library removal is reversible: old map placements must keep resolving their stable ID.
   async setArchived(id,archived=true){
    const record=await transaction('readonly',s=>s.get(id));
