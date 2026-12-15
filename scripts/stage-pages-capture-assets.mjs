@@ -27,7 +27,7 @@ async function prepareReleaseTransport(catalog){
     {signal:AbortSignal.timeout(60000)});
    if(!response.ok)throw Error('Transport Release officiel indisponible : '+rel);
    const bytes=Buffer.from(await response.arrayBuffer());
-   const blobSha=createHash('sha1').update('blob '+bytes.length+'\\0').update(bytes).digest('hex');
+   const blobSha=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
    if(blobSha!==expected)throw Error('Transport Release modifié : '+rel);
    const target=join(work,rel);
    mkdirSync(dirname(target),{recursive:true});writeFileSync(target,bytes);
