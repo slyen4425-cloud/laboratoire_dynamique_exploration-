@@ -86,3 +86,28 @@ test('confirmed shared world import is additive, idempotent, scoped and never ac
  assert.equal(serializeWorldBuilderDraft(p.load(a,host.id)),serializeWorldBuilderDraft(host));
  for(const [project,doc] of [[a,A],[b,B]])assert.equal(s.getItem('gensrpg.exploration.universe.workspace.v1:'+project+':gensrpg.world-assembler.document.v1'),before['gensrpg.exploration.universe.workspace.v1:'+project+':gensrpg.world-assembler.document.v1']);
 });
+
+test('portable file import in a custom universe preserves original IDs when valid and safely copies legacy worlds',()=>{
+ const s=store();s.removeItem('gensrpg.world-assembler.document.v1');let i=0;
+ const p=createExplorationUniverseWorldProjectsV1({storage:s,makeId:()=>String(++i).padStart(8,'0')});
+ const A=p.createBlank(a),B=p.createBlank(b),before=s.snapshot();
+ const host=createBlankWorldBuilderDraft({id:'world-transfer1234'});
+ assert.throws(()=>p.importPortable(a,host),/confirmation/);
+ assert.deepEqual(s.snapshot(),before);
+ const imported=p.importPortable(a,host,{confirmed:true});
+ assert.equal(imported.id,host.id);
+ const after=s.snapshot();
+ assert.equal(p.importPortable(a,host,{confirmed:true}).id,host.id);
+ assert.deepEqual(s.snapshot(),after);
+ assert.throws(()=>p.importPortable(b,host,{confirmed:true}),/autre univers/);
+ const changed={...host,areas:host.areas.map(area=>({...area,label:'Modifié'}))};
+ assert.throws(()=>p.importPortable(a,changed,{confirmed:true}),/existe déjà/);
+ assert.deepEqual(s.snapshot(),after);
+ const old=createBlankWorldBuilderDraft({id:'Monde-alpha'});
+ const copy=p.importPortable(a,old,{confirmed:true});
+ assert.match(copy.id,/^world-/);assert.notEqual(copy.id,old.id);
+ assert.equal(serializeWorldBuilderDraft(copy),serializeWorldBuilderDraft({...old,id:copy.id}));
+ assert.equal(p.list(a).length,3);assert.equal(p.list(b).length,1);
+ for(const [project,doc] of [[a,A],[b,B]])assert.equal(JSON.parse(s.getItem('gensrpg.exploration.universe.workspace.v1:'+project+':gensrpg.world-assembler.document.v1')).id,doc.id);
+ assert.equal(p.activate(a,copy.id).id,copy.id);
+});
