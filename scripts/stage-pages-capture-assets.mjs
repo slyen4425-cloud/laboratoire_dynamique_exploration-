@@ -2,8 +2,42 @@
 // Package ONLY the assets referenced by the official Capture visual catalog.
 // The global-assets author branch (and its originals, ZIPs, drafts and .git)
 // is never touched. The copied files retain their original relative paths.
-import {readFileSync,mkdirSync,copyFileSync,statSync,existsSync} from 'node:fs';
+import {readFileSync,mkdirSync,copyFileSync,statSync,existsSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {dirname,join,posix,resolve} from 'node:path';
+import {tmpdir} from 'node:os';
+import {createHash} from 'node:crypto';
+import {pathToFileURL} from 'node:url';
+
+// Reuse the canonical Hub transport at its immutable approved commit.
+// Only the transport and descriptor are downloaded, never another catalog.
+const hubCommit='bceae82fc072afd8a4961ef34806a4a066b9cd1e';
+const transportFiles={
+ 'tools/prepare_official_release_media_v1.mjs':'26607081339828c098e1bd1ecec06e2c4839bf46',
+ 'tools/materialize_veldra_release_v2.py':'979ffe043a7ae541e464b9e8ada2f75208a092ab',
+ 'release-packs/veldra-animations-v2.json':'fe489d2cd80387fac88c7b20a356abac2235dc75'
+};
+async function prepareReleaseTransport(catalog){
+ const rows=catalog.assets.filter(a=>a.resource?.file?.startsWith('capture/creatures/veldra/release-v2/'));
+ if(!rows.length)return {files:new Map(),proof:[],dispose(){}};
+ const work=mkdtempSync(join(tmpdir(),'exploration-release-transport-'));
+ let prepared;
+ try{
+  for(const [rel,expected] of Object.entries(transportFiles)){
+   const response=await fetch('https://raw.githubusercontent.com/slyen4425-cloud/Zombicide-40k/'+hubCommit+'/'+rel,
+    {signal:AbortSignal.timeout(60000)});
+   if(!response.ok)throw Error('Transport Release officiel indisponible : '+rel);
+   const bytes=Buffer.from(await response.arrayBuffer());
+   const blobSha=createHash('sha1').update('blob '+bytes.length+'\\0').update(bytes).digest('hex');
+   if(blobSha!==expected)throw Error('Transport Release modifié : '+rel);
+   const target=join(work,rel);
+   mkdirSync(dirname(target),{recursive:true});writeFileSync(target,bytes);
+  }
+  const pin=JSON.parse(readFileSync(join(work,'release-packs/veldra-animations-v2.json'),'utf8'));
+  const {prepareOfficialReleaseMediaV1}=await import(pathToFileURL(join(work,'tools/prepare_official_release_media_v1.mjs')).href);
+  prepared=prepareOfficialReleaseMediaV1({catalog,packs:[{id:pin.id,sha256:pin.sha256,assetId:pin.assetId}]});
+  return {files:prepared.files,proof:prepared.proof,dispose(){try{prepared.dispose();}finally{rmSync(work,{recursive:true,force:true});}}};
+ }catch(error){try{prepared?.dispose();}finally{rmSync(work,{recursive:true,force:true});}throw error;}
+}
 
 const source=resolve(process.argv[2]??'capture-source');
 const dest=resolve(process.argv[3]??'site/preview/encounters-v80/capture-assets');
@@ -16,8 +50,9 @@ function safeRel(value){
  return normalized;
 }
 function full(base,rel){return join(base,safeRel(rel));}
-function stage(rel){
- const src=full(source,rel),target=full(dest,rel);
+function stage(rel,releaseFiles){
+ const src=rel.startsWith(library)?releaseFiles.get(rel.slice(library.length))??full(source,rel):full(source,rel);
+ const target=full(dest,rel);
  if(!existsSync(src)||!statSync(src).isFile())throw Error('Asset Capture publié manquant: '+rel);
  mkdirSync(dirname(target),{recursive:true});
  copyFileSync(src,target);
@@ -45,10 +80,13 @@ for(const asset of catalog.assets){
   }
  }
 }
+const release=await prepareReleaseTransport(catalog);
+try{
 let bytes=0;
-for(const rel of [...needed].sort())bytes+=stage(rel);
+for(const rel of [...needed].sort())bytes+=stage(rel,release.files);
 console.log(JSON.stringify({
  type:'capture-public-assets-v1',catalog:catalog.catalogId,assets:catalog.assets.length,
- stagedFiles:needed.size,bytes,source:'Combat global-assets',dest,
+ stagedFiles:needed.size,bytes,releaseMedia:release.proof,source:'Combat global-assets',dest,
  statement:'Only catalog-referenced files. No author originals or archives deleted.'
 }));
+}finally{release.dispose();}
