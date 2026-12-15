@@ -144,5 +144,24 @@ export function createExplorationUniverseWorldProjectsV1({storage,makeId}={}){
   if(!p.worldIds.includes(world))register(id,world,{extend:true});
   return owned(id,world);
  }
- return Object.freeze({list,load:owned,createBlank,addBlank,copy,activate,save,importShared});
+ // Explicit local file import, separate from multiplayer reception. Valid
+ // project world IDs remain stable. Historical IDs require a new project ID.
+ function importPortable(id,document,{confirmed=false}={}){
+  if(confirmed!==true)throw Error('Import de fichier monde : confirmation requise');
+  const index=read(),p=entry(id,index);
+  if(!p)throw Error('Univers de destination introuvable');
+  let candidate=createWorldBuilderDraft(document);
+  if(!worldId.test(candidate.id)){
+   const identifier='world-'+String(makeId()).toLowerCase();
+   if(!worldId.test(identifier)||archive.list().some(w=>w.id===identifier))
+    throw Error('Nouvel identifiant de WorldDocument invalide ou en collision');
+   candidate=createWorldBuilderDraft({...candidate,id:identifier});
+  }
+  if(index.projects.some(x=>x.id!==id&&x.worldIds.includes(candidate.id)))
+   throw Error('WorldDocument déjà attribué à un autre univers');
+  archive.save(candidate,{replace:false});
+  if(!p.worldIds.includes(candidate.id))register(id,candidate.id,{extend:true});
+  return owned(id,candidate.id);
+ }
+ return Object.freeze({list,load:owned,createBlank,addBlank,copy,activate,save,importShared,importPortable});
 }
