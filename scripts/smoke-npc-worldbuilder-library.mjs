@@ -381,6 +381,39 @@ try{
     result.dialogue!=='Défi portable !'||result.assets!==4||result.portraitBytes!==archive.bytes)
   throw Error('Cross-device champion transfer failed '+JSON.stringify(result));
  console.log('WORLD NPC PORTABILITY GREEN: fresh origin, native file import, original champion ID, team and real portrait');
+ // The same file must also import through a scoped Capture universe, not
+ // overwrite its current map or create a duplicate NPC on reimport.
+ const projectId='unv_portable1234';
+ const originalWorld=await evalJs(`(async()=>{
+  const {openWorldDocumentReleaseAccessV1}=await import('./src/storage/world-document-release-access-v1.js');
+  const access=await openWorldDocumentReleaseAccessV1();
+  return (await access.projects.createBlank('${projectId}',{width:560,height:420})).id;
+ })()`);
+ await cmd('Page.navigate',{url:destination+'?universe='+projectId});
+ await until("location.search.includes('universe=')&&typeof window.__worldAssemblerProbe==='function'&&window.__worldAssemblerProbe().worldId==="+JSON.stringify(originalWorld),'scoped World Builder');
+ await evalJs(`(()=>{
+  // Simulate the author's explicit affirmative choice in this UI test.
+  window.confirm=()=>true;
+  const input=document.querySelector('#import-world'),files=new DataTransfer();
+  files.items.add(new File([${JSON.stringify(archive.json)}],'transfert.world.json',{type:'application/json'}));
+  input.files=files.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+ })()`);
+ await until("window.__worldAssemblerProbe()?.worldId!=="+JSON.stringify(originalWorld)+"&&document.querySelector('#status-toast')?.textContent.includes('Monde importé et validé dans cet univers')",'scoped native file import');
+ const scoped=await evalJs(`(async()=>{
+  const {openWorldDocumentReleaseAccessV1}=await import('./src/storage/world-document-release-access-v1.js');
+  const {createUserNpcStoreV1}=await import('./src/storage/user-npc-store-v1.js');
+  const access=await openWorldDocumentReleaseAccessV1({universeId:'${projectId}'});
+  const worlds=await access.list(),world=await access.readDraft();
+  const npc=await createUserNpcStoreV1().get('${id}');
+  return {worldId:world.id,worlds:worlds.map(w=>w.id),
+   guardian:world.areas.find(a=>a.id===${JSON.stringify(archive.interiorId)})?.actors[0]?.actorDefinitionId,
+   npcCount:(await createUserNpcStoreV1().list()).length,dialogue:npc?.npc.dialogue};
+ })()`);
+ if(!scoped.worldId.startsWith('world-')||scoped.worlds.length!==2||
+    !scoped.worlds.includes(originalWorld)||scoped.guardian!==id||
+    scoped.npcCount!==1||scoped.dialogue!=='Défi portable !')
+  throw Error('Scoped portable world import failed '+JSON.stringify(scoped));
+ console.log('SCOPED WORLD NPC PORTABILITY GREEN: preserved previous world and reused original NPC');
  process.stdout.write('NPC WORLDBUILDER GREEN '+JSON.stringify({id,bytes:staged.bytes,
   placement:restore.actor,dialogue:talk})+'\n');
 }finally{
