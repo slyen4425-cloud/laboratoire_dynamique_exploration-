@@ -7,6 +7,7 @@ import {dirname,join,posix,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
+import {execFileSync} from 'node:child_process';
 
 // Reuse the canonical Hub transport at its immutable approved commit.
 // Only the transport and descriptor are downloaded, never another catalog.
@@ -34,7 +35,17 @@ async function prepareReleaseTransport(catalog){
   }
   const pin=JSON.parse(readFileSync(join(work,'release-packs/veldra-animations-v2.json'),'utf8'));
   const {prepareOfficialReleaseMediaV1}=await import(pathToFileURL(join(work,'tools/prepare_official_release_media_v1.mjs')).href);
-  prepared=prepareOfficialReleaseMediaV1({catalog,packs:[{id:pin.id,sha256:pin.sha256,assetId:pin.assetId}]});
+  // Match the canonical Hub publisher's pinned Pillow version.
+  const pythonDeps=join(work,'python');
+  execFileSync('python3',['-m','pip','install','--target',pythonDeps,'Pillow==11.3.0'],{stdio:'inherit',timeout:120000});
+  const previousPythonPath=process.env.PYTHONPATH;
+  process.env.PYTHONPATH=[pythonDeps,previousPythonPath].filter(Boolean).join(':');
+  try{
+   prepared=prepareOfficialReleaseMediaV1({catalog,packs:[{id:pin.id,sha256:pin.sha256,assetId:pin.assetId}]});
+  }finally{
+   if(previousPythonPath===undefined)delete process.env.PYTHONPATH;
+   else process.env.PYTHONPATH=previousPythonPath;
+  }
   return {files:prepared.files,proof:prepared.proof,dispose(){try{prepared.dispose();}finally{rmSync(work,{recursive:true,force:true});}}};
  }catch(error){try{prepared?.dispose();}finally{rmSync(work,{recursive:true,force:true});}throw error;}
 }
