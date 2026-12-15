@@ -1113,7 +1113,7 @@ export async function installWorldAssembler({owner=null,store=null}={}){
       const link=document.createElement('a');link.href=url;
       link.download=(draft.id.replace(/[^a-z0-9-_]+/gi,'-')||'monde')+'.world.json';
       document.body.append(link);link.click();link.remove();
-      URL.revokeObjectURL(url);status('Monde complet exporté au format JSON, avec les arènes personnelles référencées si nécessaire.');
+      URL.revokeObjectURL(url);status('Monde complet exporté avec les PNJ personnalisés et les arènes personnelles référencés.');
     }catch(error){status(error.message,true);}
   });
   on(byId('import-world'),'change',async event=>{
@@ -1122,7 +1122,7 @@ export async function installWorldAssembler({owner=null,store=null}={}){
     try{
       if(worldProjects)throw new Error('Importe une carte via la fonction de copie validée du projet, sans écraser la carte courante');
       const imported=await importWorldWithArenasV1(await file.text());
-      await apply(()=>imported,'Monde importé et validé. Les passages et zones sont conservés.',
+      await apply(()=>imported,'Monde importé et validé. Les dépendances incluses, passages et zones sont conservés.',
         {onAccepted:()=>{selectedId=draft.initialAreaId;}});
     }catch(error){status('Import refusé : '+error.message,true);}
     finally{input.value='';}
