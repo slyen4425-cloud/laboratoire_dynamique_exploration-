@@ -56,7 +56,14 @@ test('world export carries referenced custom NPCs once, with original UUID, real
  assert.equal(raw.kind,WORLD_DEPENDENCIES_EXPORT_KIND);
  assert.deepEqual(referencedWorldNpcsV1(world),[npcId]);assert.equal(raw.npcMedia.length,1);
  const restored=await importWorldWithArenasV1(json,{getNpcStore:()=>target,getBackup});
- assert.ok(arenaRestored);assert.deepEqual(restored,world);
+ assert.ok(arenaRestored);
+ // Serialization is the canonical normalization boundary, including the
+ // actor schemaVersion added by the existing WorldDocument validator.
+ assert.deepEqual(restored,raw.world);
+ assert.equal(serializeWorldBuilderDraft(restored),serializeWorldBuilderDraft(world));
+ const beforeActors=world.areas.find(a=>a.id===world.initialAreaId).actors;
+ const afterActors=restored.areas.find(a=>a.id===world.initialAreaId).actors;
+ assert.deepEqual(afterActors,beforeActors.map(actor=>({...actor,schemaVersion:1})));
  assert.equal(target.writes,1);
  const npc=target.map.get(npcId);
  assert.equal(npc.id,original.id);assert.equal(npc.createdAt,original.createdAt);
