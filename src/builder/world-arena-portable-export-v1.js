@@ -1,5 +1,39 @@
 import {serializeWorldBuilderDraft,importWorldBuilderDocument} from './world-builder-draft.js';
 
+import {createUserNpcStoreV1} from '../storage/user-npc-store-v1.js';
+import {exportUserNpcBundleV1,decodeWorldNpcBundleV1} from '../actors/user-npc-definition-v1.js';
+
+export const WORLD_DEPENDENCIES_EXPORT_KIND='gensrpg.world-with-dependencies.v1';
+export function referencedWorldNpcsV1(world){
+ return [...new Set((world.areas??[]).flatMap(area=>(area.actors??[])
+  .map(actor=>actor.actorDefinitionId)
+  .filter(id=>typeof id==='string'&&id.startsWith('npc.user.'))))].sort();
+}
+const loadNpcStore=()=>createUserNpcStoreV1();
+async function npcPayload(record){
+ const payload=JSON.parse(await exportUserNpcBundleV1(record));
+ // Local archival status and modification dates do not change the NPC's gameplay identity.
+ const {createdAt,updatedAt,archived,...definition}=payload.definition;
+ const canonical=value=>Array.isArray(value)?value.map(canonical):
+  value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort()
+   .map(key=>[key,canonical(value[key])])):value;
+ return JSON.stringify(canonical(definition));
+}
+async function prepareNpcRestore(raw,ids,store){
+ if(!Array.isArray(raw)||raw.length!==ids.length)throw Error('Archive PNJ du monde incomplète.');
+ const expected=new Set(ids),missing=[];
+ for(const item of raw){
+  const record=decodeWorldNpcBundleV1(item);
+  if(!expected.delete(record.id))throw Error('PNJ étranger ou dupliqué : '+record.id);
+  const local=await store.get(record.id);
+  if(!local)missing.push(record);
+  else if(await npcPayload(local)!==await npcPayload(record))
+   throw Error('Conflit de fiche PNJ « '+record.name+' » : la version locale est différente. Aucun écrasement automatique.');
+ }
+ if(expected.size)throw Error('PNJ manquant dans le monde.');
+ return missing;
+}
+
 const isPersonal=id=>typeof id==='string'&&/^user-arena:[a-f0-9]{64}$/.test(id);
 export const WORLD_ARENA_EXPORT_KIND='gensrpg.world-with-arenas.v1';
 export function referencedPersonalArenasV1(world){
@@ -15,20 +49,44 @@ async function loadBackup(){
  const {createPersonalArenaBackupV1}=await import('../../combat-preview/src/assets/personal-arena-backup-v1.js');
  return createPersonalArenaBackupV1();
 }
-export async function exportWorldWithArenasV1(draft,{getBackup=loadBackup}={}){
- const json=serializeWorldBuilderDraft(draft),world=JSON.parse(json),ids=referencedPersonalArenasV1(world);
- if(!ids.length)return json; // Historical format unchanged.
- const backup=await getBackup(),arenaMedia=await backup.export(ids);
- return JSON.stringify({kind:WORLD_ARENA_EXPORT_KIND,version:1,world,arenaMedia});
+export async function exportWorldWithArenasV1(draft,{getBackup=loadBackup,getNpcStore=loadNpcStore}={}){
+ const json=serializeWorldBuilderDraft(draft),world=JSON.parse(json);
+ const ids=referencedPersonalArenasV1(world),npcIds=referencedWorldNpcsV1(world);
+ if(!ids.length&&!npcIds.length)return json; // Historical format unchanged.
+ let npcMedia;
+ if(npcIds.length){
+  const store=await getNpcStore();
+  npcMedia=[];
+  for(const id of npcIds){
+   const record=await store.get(id);
+   if(!record||record.id!==id)throw Error('Fiche PNJ manquante : '+id+'. Export incomplet refusé.');
+   npcMedia.push(JSON.parse(await exportUserNpcBundleV1(record)));
+  }
+ }
+ const arenaMedia=ids.length?await (await getBackup()).export(ids):null;
+ if(!npcIds.length)return JSON.stringify({kind:WORLD_ARENA_EXPORT_KIND,version:1,world,arenaMedia});
+ return JSON.stringify({kind:WORLD_DEPENDENCIES_EXPORT_KIND,version:1,world,npcMedia,arenaMedia});
 }
-export async function importWorldWithArenasV1(json,{getBackup=loadBackup}={}){
+export async function importWorldWithArenasV1(json,{getBackup=loadBackup,getNpcStore=loadNpcStore}={}){
  const raw=JSON.parse(json);
- if(raw?.kind!==WORLD_ARENA_EXPORT_KIND)return importWorldBuilderDocument(json);
- if(raw.version!==1||!raw.world||!raw.arenaMedia)throw Error('Export monde/arènes invalide.');
+ if(raw?.kind!==WORLD_ARENA_EXPORT_KIND&&raw?.kind!==WORLD_DEPENDENCIES_EXPORT_KIND)
+  return importWorldBuilderDocument(json);
+ if(raw.version!==1||!raw.world)throw Error('Export monde/dépendances invalide.');
  const world=importWorldBuilderDocument(JSON.stringify(raw.world));
- const ids=referencedPersonalArenasV1(world),backup=await getBackup();
- // Validate world and complete referenced media before applying the world.
- // Media are additive: a later world storage failure cannot erase old media.
- await backup.restore(raw.arenaMedia,{requiredIds:ids});
+ const ids=referencedPersonalArenasV1(world),npcIds=referencedWorldNpcsV1(world);
+ let store,missing=[];
+ if(raw.kind===WORLD_DEPENDENCIES_EXPORT_KIND){
+  if(!Array.isArray(raw.npcMedia)||raw.npcMedia.length!==npcIds.length)
+   throw Error('Archive PNJ du monde incomplète.');
+  if(npcIds.length){
+   store=await getNpcStore();
+   missing=await prepareNpcRestore(raw.npcMedia,npcIds,store);
+  }
+  if(Boolean(raw.arenaMedia)!==Boolean(ids.length))throw Error('Archive arènes du monde incomplète.');
+ }else if(!raw.arenaMedia)throw Error('Export monde/arènes invalide.');
+ // Validate and restore dependencies before activating the imported world.
+ // Both libraries are additive: no existing media or definitions are overwritten.
+ if(raw.arenaMedia)await (await getBackup()).restore(raw.arenaMedia,{requiredIds:ids});
+ if(missing.length)await store.addMissing(missing);
  return world;
 }
