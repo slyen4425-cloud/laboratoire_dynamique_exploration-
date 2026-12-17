@@ -1,6 +1,7 @@
 import {mountChampionArenaControls} from './ui/champion-arena-controls.js';
 import {championArenaIdentityV1} from './world/champion-arena.js';
 import {createSculptObjectInteractionControlsV1} from './ui/sculpt-object-interaction-controls-v1.js';
+import {mountWorldQuickQuestV1} from './builder/world-quick-quest-ui-v1.js';
 import {createQuestProgressionClientV1} from './play/quest-progression-client-v1.js';
 import {mountSculptQuestJournalV1} from './ui/sculpt-quest-journal-v1.js';
 import {nearestSculptObjectInteractionV1,objectInteractionDescriptorV1,objectInteractionPreviewV1,objectInteractionKeyV1,createObjectInteractionStateQueryV1,EXPLORATION_OBJECT_INTERACTION_COMMITTED_V1} from './play/sculpt-object-interaction-runtime-v1.js';
@@ -8984,6 +8985,7 @@ function commitCurrentSculptWorldArea(){
   if(snapshot)sculptWorldDraft=snapshot;
   return snapshot;
 }
+let sculptMapQuestEditor=null;
 function mountWorldSculptArea(areaId,validatedScene=null){
   sculptWorldAreaMounted=false;
   const area=sculptWorldDraft?.areas.find(a=>a.id===areaId);
@@ -9020,6 +9022,7 @@ function mountWorldSculptArea(areaId,validatedScene=null){
   if(!sculptPlayRequested){
     refreshSculptEncounterEditor();
     refreshSculptWorldPanel();
+    sculptMapQuestEditor?.refresh();
     setTheme(); // Editor-only refresh; mountSculptArea already loaded the texture.
   }
   fit();
@@ -9920,6 +9923,27 @@ export async function installSculptWorldAreaEditing(access=sculptWorldAccess){
   }
   try{
     mountWorldSculptArea(transfer.areaId);
+    const questRoot=$('map-quick-quest'),questButton=$('mode-quests');
+    sculptMapQuestEditor=mountWorldQuickQuestV1({
+      root:questRoot,readAreaId:()=>sculptWorldAreaId,
+      readWorld:()=>snapshotCurrentSculptWorldArea(),catalog:activeSculptObjectCatalog(),
+      apply:async command=>{
+        if(!sculptWorldAreaMounted||sculptPlayRequested||navigationTesting)throw Error('Édition de carte inactive.');
+        return sculptWorldPersistence.transition(async save=>{
+          const next=command(snapshotCurrentSculptWorldArea());
+          await save(next);sculptWorldDraft=next;return true;
+        });
+      }
+    });
+    questButton.hidden=false;
+    questButton.addEventListener('click',()=>{
+      if(questRoot.open){questRoot.open=false;return;}
+      questRoot.hidden=false;questRoot.open=true;
+    });
+    questRoot.addEventListener('toggle',()=>{
+      questRoot.hidden=!questRoot.open;
+      questButton.setAttribute('aria-expanded',String(questRoot.open));
+    });
     const arrivalParams=new URL(window.location.href).searchParams;
     if(arrivalParams.get('tool')==='encounters')setSculptEncounterEditorOpen(true);
     const arrivalId=arrivalParams.get('arrivalSpawnId');

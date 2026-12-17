@@ -1141,6 +1141,23 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
 .object-occlusion-dialog canvas{display:block;width:100%;height:auto;touch-action:none;background:repeating-conic-gradient(#2c3f43 0% 25%,#354b4e 0% 50%) 0 0/24px 24px;outline:1px solid #557d78;box-sizing:border-box}
 .object-occlusion-dialog output[data-occlusion=status]{display:block;padding:6px;color:#c9ffe3}
 
+
+/* Authoring only; the journal in play remains a separate read-only view. */
+#map-quick-quest{position:fixed;z-index:90;top:calc(env(safe-area-inset-top,0px) + 60px);left:8px;
+ width:min(390px,calc(100vw - 16px));max-height:calc(100dvh - 76px);
+ overflow:auto;overscroll-behavior:contain;background:#122d39f5;border:1px solid #78b7ab;
+ border-radius:11px;padding:8px;box-shadow:0 10px 26px #000d;color:#eef8ff}
+#map-quick-quest[hidden],#mode-quests[hidden],body.sculpt-play-mode #map-quick-quest,
+body.navigation-testing #map-quick-quest,body.world-area-unavailable #map-quick-quest,
+body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:none!important}
+#map-quick-quest summary{cursor:pointer;min-height:32px;font-weight:700}
+#map-quick-quest .world-library-content,#map-quick-quest form,#map-quick-quest .field{display:grid;gap:6px}
+#map-quick-quest .world-library-content{padding-top:6px}
+#map-quick-quest input:not([type=checkbox]),#map-quick-quest select{max-width:100%;width:100%;min-width:0}
+#map-quick-quest .quest-asset-preview:not([hidden]){display:flex;align-items:center;gap:6px}
+#map-quick-quest [hidden]{display:none!important}
+#map-quick-quest ul{padding-left:20px;margin:4px 0}
+
 </style>
 <script>
  // Play-mode cover is activated before module imports and before the first
@@ -1191,6 +1208,90 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
 <button id="play-menu-button" type="button" hidden aria-label="Enregistrer et revenir à l'écran titre">☰ Menu</button>
 <output id="play-location" hidden aria-live="polite"></output>
 <button id="quest-journal-button" type="button" aria-controls="quest-journal-panel" aria-expanded="false" hidden>📜 Quêtes</button>
+    <details id="map-quick-quest" class="map-quick-quest" hidden>
+     <summary>📜 Quêtes de la carte · fermer</summary>
+     <div class="world-library-content">
+      <small>Carte : <strong data-quest="area-name"></strong></small>
+      <p><a href="./quest-lab.html" target="_blank" rel="noopener">▶ Tester les quêtes (recette isolée)</a></p>
+      <p data-quest="empty">Aucune quête créée.</p>
+      <ul data-quest="list" aria-label="Quêtes de cette carte"></ul>
+      <label class="field">Carte de la cible (création et étapes) <select data-quest="target-area"></select></label>
+      <small>Choisis un modèle (tous ses exemplaires) ou un placement précis. Les étapes sont suivies dans l’ordre.</small>
+      <form data-quest="form">
+       <label class="field">Nom de la quête <input data-quest="name" required maxlength="120" placeholder="Les fleurs du village"></label>
+       <label class="field">PNJ donneur <select data-quest="giver" required><option value="">Choisir un PNJ</option></select></label>
+       <label class="field">Objectif <select data-quest="kind"><option value="collect">Ramasser un objet</option><option value="talk">Parler à un PNJ</option><option value="victory">Vaincre un gardien</option><option value="visit">Explorer une zone</option></select></label>
+       <label class="field">Cible <select data-quest="target" required><option value="">Choisir un objectif</option></select></label>
+       <div data-quest="target-preview" hidden class="quest-asset-preview"></div>
+       <label class="field" data-quest="quantity-row">Quantité <input data-quest="quantity" type="number" min="1" max="999" step="1" value="1" required></label>
+       <label><input data-quest="return" type="checkbox" checked> Revenir voir le PNJ</label>
+       <label data-quest="consume-row"><input data-quest="consume" type="checkbox" checked> Remettre les objets collectés</label>
+       <details><summary>Options avancées</summary>
+        <label class="field">Récompense (monnaie) <input data-quest="currency" type="number" min="0" max="999999" step="1" value="0"></label>
+        <label class="field">Quête précédente <select data-quest="previous"><option value="">Aucune</option></select></label>
+       </details>
+       <button data-quest="submit" class="accent" type="submit">＋ Créer la quête</button>
+       <output data-quest="status" role="status" aria-live="polite"></output>
+      </form>
+      <details>
+       <summary>Modifier une quête / ajouter une étape</summary>
+       <label class="field">Quête <select data-quest="edit-select"></select></label>
+       <label class="field">Nom <input data-quest="edit-name" maxlength="120"></label>
+       <button type="button" data-quest="rename">Enregistrer le nom</button>
+       <details><summary>🎁 Récompenses de la quête</summary>
+        <p data-quest="reward-catalog-status" role="status">Chargement du bestiaire…</p>
+        <p data-quest="reward-summary"></p>
+        <form data-quest="reward-form">
+         <label class="field">Monnaie <input data-quest="reward-currency" type="number" min="0" max="999999" step="1" value="0" required></label>
+         <label class="field">Objet ou fragment à offrir <select data-quest="reward-item"></select></label>
+         <div data-quest="reward-item-preview" hidden class="quest-asset-preview"></div>
+         <label class="field">Quantité de cet objet (0 pour retirer) <input data-quest="reward-quantity" type="number" min="0" max="999" step="1" value="1" required></label>
+         <label class="field">Pierres d’XP (0 = aucune) <input data-quest="xp-stone-quantity" type="number" min="0" max="99" step="1" value="0" required></label>
+         <label class="field">XP par pierre <input data-quest="xp-stone-xp" type="number" min="1" max="100000000" step="1" value="100" required></label>
+         <button type="submit" data-quest="reward-save">Enregistrer les récompenses</button>
+        </form>
+        <small>Les pierres d’XP sont des récompenses à utiliser sur la créature de son choix, jamais un gain direct. Les fragments proviennent du bestiaire officiel. Les objets de jeu sont proposés lorsque le catalogue Aventure est disponible.</small>
+       </details>
+       <form data-quest="step-form">
+        <label class="field">Étape suivante <select data-quest="step-kind"><option value="collect">Ramasser un objet</option><option value="talk">Parler à un PNJ</option><option value="victory">Vaincre un gardien</option><option value="visit">Explorer une zone</option></select></label>
+        <label class="field">Cible <select data-quest="step-target" required></select></label>
+       <div data-quest="step-target-preview" hidden class="quest-asset-preview"></div>
+        <label class="field" data-quest="step-quantity-row">Quantité <input data-quest="step-quantity" type="number" min="1" max="999" value="1" required></label>
+        <label data-quest="step-consume-row"><input data-quest="step-consume" type="checkbox"> Remettre les objets au PNJ final</label>
+        <button data-quest="step-submit" type="submit">＋ Ajouter cette étape</button>
+       </form>
+      </details>
+      <details>
+       <summary>🏷 Noms des assets pour ce monde</summary>
+       <p>Personnalise leur nom dans les quêtes et le sac, sans renommer le fichier ni modifier les placements. Un nom vide rétablit le nom du catalogue.</p>
+       <form data-quest="asset-label-form">
+        <label class="field">Asset placé <select data-quest="asset-label-target" required></select></label>
+        <div data-quest="asset-label-target-preview" hidden class="quest-asset-preview"></div>
+        <label class="field">Nom affiché <input data-quest="asset-label-name" maxlength="80"></label>
+        <button data-quest="asset-label-save" type="submit">Enregistrer le nom de l’asset</button>
+       </form>
+      </details>
+      <details>
+       <summary>🔒 Obstacles et passages</summary>
+       <p>Choisis ce qui bloque et ce qui lève le verrou.</p>
+       <ul data-quest="gate-list" aria-label="Verrous de cette carte"></ul>
+       <form data-quest="gate-form">
+        <label class="field">Bloquer <select data-quest="gate-kind"><option value="object">Objet / obstacle</option><option value="actor">Créature gardienne</option><option value="portal">Passage entre zones</option></select></label>
+        <label class="field">Élément <select data-quest="gate-target" required></select></label>
+       <div data-quest="gate-target-preview" hidden class="quest-asset-preview"></div>
+        <label class="field">Débloquer si <select data-quest="gate-condition"><option value="questCompleted">Quête terminée</option><option value="hasItem">Objet possédé</option><option value="victory">Gardien vaincu</option></select></label>
+        <label class="field">Condition <select data-quest="gate-condition-target" required></select></label>
+       <div data-quest="gate-condition-target-preview" hidden class="quest-asset-preview"></div>
+        <label data-quest="gate-consume-row"><input type="checkbox" data-quest="gate-consume"> Consommer l’objet utilisé</label>
+        <label class="field">Message si bloqué <input data-quest="gate-message" maxlength="240" placeholder="Le passage est bloqué."></label>
+        <button data-quest="gate-submit" type="submit">＋ Créer le verrou</button>
+       </form>
+      </details>
+      <output data-quest="advanced-status" role="status" aria-live="polite"></output>
+
+     </div>
+    </details>
+
 <section id="quest-journal-panel" aria-label="Journal de quêtes" hidden>
  <header><strong>Journal de quêtes</strong><button id="quest-journal-close" type="button" aria-label="Fermer le journal">✕</button></header>
  <div id="quest-journal-current"></div>
@@ -1217,6 +1318,7 @@ body.navigation-testing #base-ground-shortcut,body.sculpt-play-mode #base-ground
 <button type="button" id="mode-waypoints" aria-controls="waypoints-palette" aria-pressed="false" title="Placer les départs, entrées et sorties sur la carte">📍 Passages</button>
 <button type="button" id="mode-surface" aria-pressed="false">🎨 Textures</button>
 <button type="button" id="base-ground-shortcut" aria-controls="surface-base-settings" title="Choisir le matériau de fond sans repeindre toute la carte">🌍 Sol de base</button>
+<button type="button" id="mode-quests" hidden aria-expanded="false" aria-controls="map-quick-quest">📜 Quêtes</button>
 <button type="button" id="mode-encounters" aria-pressed="false" aria-controls="sculpt-encounter-editor">🐾 Rencontres</button>
 <button type="button" id="navigation-toggle" aria-pressed="false">🚶 Tester</button>
 <button type="button" id="new-map-toggle" aria-expanded="false" aria-controls="new-map-panel">🗺 Nouvelle carte</button>
