@@ -7,7 +7,7 @@ import {resolvePlacedNpcDefinitionsV1} from '../actors/user-npc-definition-v1.js
 import {npcFragmentRewardChoicesV1} from '../actors/map-actor-npc-settings-v1.js';
 
 export function quickQuestChoicesV1(world,catalog,resolveNpcDefinition=()=>null){
- const npcs=[],guardians=[],areas=[],obstacles=[],items=new Map(),assets=new Map();
+ const npcs=[],guardians=[],areas=[],obstacles=[],pickupPlacements=[],items=new Map(),assets=new Map();
  const aliases=new Map((world.questProgression?.assetLabels??[]).map(x=>[x.definitionId,x.label]));
  for(const area of world.areas){
   const areaName=area.label||area.id;
@@ -29,22 +29,51 @@ export function quickQuestChoicesV1(world,catalog,resolveNpcDefinition=()=>null)
     continue;
    }
    const id=assetQuestItemIdV1(object.objectDefinitionId);
+   pickupPlacements.push({id:worldProgressionPlacementRefV1('object',area.id,object.id),itemId:id,
+    definitionId:object.objectDefinitionId,areaId:area.id,placementId:object.id,
+    label:label+' · '+areaName+' · placement nº '+(index+1)+' ('+Math.round(object.transform.x)+', '+Math.round(object.transform.y)+')',
+    quantity:object.overrides.interaction.quantity??1,location:areaName});
    if(!items.has(id))items.set(id,{id,label,definitionId:object.objectDefinitionId,count:0,areas:[]});
    const row=items.get(id);row.count++;if(!row.areas.includes(areaName))row.areas.push(areaName);
   }
  }
- return {npcs,guardians,areas,obstacles,assets:[...assets.values()].sort((a,b)=>a.label.localeCompare(b.label,'fr')),portals:(world.portals??[]).map(p=>({id:p.id,label:(areas.find(a=>a.id===p.sourceAreaId)?.label??p.sourceAreaId)+' → '+(areas.find(a=>a.id===p.targetAreaId)?.label??p.targetAreaId)})),items:[...items.values()].map(({areas,...row})=>({...row,location:areas.join(', ')})).sort((a,b)=>a.label.localeCompare(b.label,'fr')),quests:(world.questProgression?.quests??[]).map(q=>({id:q.id,label:q.name}))};
+ return {npcs,guardians,areas,obstacles,pickupPlacements,assets:[...assets.values()].sort((a,b)=>a.label.localeCompare(b.label,'fr')),portals:(world.portals??[]).map(p=>({id:p.id,label:(areas.find(a=>a.id===p.sourceAreaId)?.label??p.sourceAreaId)+' → '+(areas.find(a=>a.id===p.targetAreaId)?.label??p.targetAreaId)})),items:[...items.values()].map(({areas,...row})=>({...row,location:areas.join(', ')})).sort((a,b)=>a.label.localeCompare(b.label,'fr')),quests:(world.questProgression?.quests??[]).map(q=>({id:q.id,label:q.name}))};
+}
+// Authoring projection only: all progression remains in the single WorldDocument.
+export function quickQuestAreaChoicesV1(world,catalog,resolveNpcDefinition=()=>null,areaId){
+ const area=world.areas.find(a=>a.id===areaId);
+ if(!area)throw Error('Carte de quête introuvable.');
+ const full=quickQuestChoicesV1(world,catalog,resolveNpcDefinition);
+ const portals=(world.portals??[]).filter(p=>p.sourceAreaId===areaId);
+ const local=quickQuestChoicesV1({...world,areas:[area],portals},catalog,resolveNpcDefinition);
+ const giverIds=new Set(local.npcs.map(n=>n.id));
+ const questIds=new Set((world.questProgression?.quests??[]).filter(q=>giverIds.has(q.giverId)).map(q=>q.id));
+ return {...local,portals:full.portals.filter(p=>portals.some(x=>x.id===p.id)),
+  quests:full.quests.filter(q=>questIds.has(q.id))};
 }
 export function quickQuestTargetsV1(choices,kind){
- return ({collect:choices.items,talk:choices.npcs,victory:choices.guardians,visit:choices.areas})[kind]??[];
+ return ({collect:[...choices.items,...(choices.pickupPlacements??[])],talk:choices.npcs,victory:choices.guardians,visit:choices.areas})[kind]??[];
+}
+function selectedPickupGroupV1(choices,target,input){
+ const extra=input.additionalPickupIds??[];
+ if(!Array.isArray(extra))throw Error('Sélection de placements invalide.');
+ if(!extra.length)return null;
+ if(input.kind!=='collect'||!target.placementId||extra.length>998)throw Error('Sélectionne des placements récupérables.');
+ const ids=[target.id,...extra];
+ if(new Set(ids).size!==ids.length)throw Error('Chaque placement doit être distinct.');
+ const rows=ids.map(id=>choices.pickupPlacements.find(p=>p.id===id));
+ if(rows.some(row=>!row||row.itemId!==target.itemId))throw Error('Les placements doivent partager le même modèle.');
+ return rows.map(({areaId,placementId})=>({areaId,placementId}));
 }
 export function appendQuickQuestV1(world,input,{catalog,resolveNpcDefinition,cryptoApi=globalThis.crypto}={}){
  const choices=quickQuestChoicesV1(world,catalog,resolveNpcDefinition);
  const giver=choices.npcs.find(n=>n.id===input.giverId);
  const target=quickQuestTargetsV1(choices,input.kind).find(t=>t.id===input.targetId);
  if(!giver||!target)throw new Error('Choisis un PNJ et un objectif existants.');
- const quantity=input.kind==='collect'?Number(input.quantity):1;
+ const pickupGroup=selectedPickupGroupV1(choices,target,input);
+ const quantity=pickupGroup?.length??(input.kind==='collect'?Number(input.quantity):1);
  if(!Number.isSafeInteger(quantity)||quantity<1||quantity>999)throw new Error('Quantité invalide.');
+ if(!pickupGroup&&target.placementId&&quantity>target.quantity)throw Error('Quantité supérieure à celle du placement choisi.');
  const turnInId=input.returnToGiver?giver.id:null;
  if(input.consume&&(!turnInId||input.kind!=='collect'))throw new Error('La remise des objets nécessite un retour au PNJ.');
  if(input.previousQuestId&&!choices.quests.some(q=>q.id===input.previousQuestId))throw new Error('Quête précédente introuvable.');
@@ -55,9 +84,9 @@ export function appendQuickQuestV1(world,input,{catalog,resolveNpcDefinition,cry
  const action={collect:'Ramasser '+quantity+' × ',talk:'Parler à ',victory:'Vaincre ',visit:'Explorer '};
  const quest={
   id:mintProgressionIdV1(cryptoApi),name,giverId:giver.id,turnInId,
-  objectives:[{id:mintProgressionIdV1(cryptoApi),kind:input.kind,targetId:target.id,
-    label:(action[input.kind]+target.label).slice(0,240),quantity}],
-  turnInItems:input.consume?[{itemId:target.id,quantity}]:[],
+  objectives:[{id:mintProgressionIdV1(cryptoApi),kind:input.kind,targetId:target.itemId??target.id,...(pickupGroup?{pickupGroup}:target.placementId?{pickup:{areaId:target.areaId,placementId:target.placementId}}:{}),
+    label:(pickupGroup?action.collect+(choices.items.find(i=>i.id===target.itemId)?.label??'objet')+' · placements désignés':action[input.kind]+target.label).slice(0,240),quantity}],
+  turnInItems:input.consume?[{itemId:target.itemId??target.id,quantity}]:[],
   reward:{currency,items:[]},
   ...(input.previousQuestId?{requires:{kind:'questCompleted',targetId:input.previousQuestId}}:{})
  };
@@ -85,16 +114,18 @@ export function appendQuestObjectiveV1(world,questId,input,{catalog,resolveNpcDe
  if(!quest)throw new Error('Quête introuvable.');
  const choices=quickQuestChoicesV1(world,catalog,resolveNpcDefinition),target=quickQuestTargetsV1(choices,input.kind).find(t=>t.id===input.targetId);
  if(!target)throw new Error('Choisis un objectif existant.');
- const quantity=input.kind==='collect'?Number(input.quantity):1;
+ const pickupGroup=selectedPickupGroupV1(choices,target,input);
+ const quantity=pickupGroup?.length??(input.kind==='collect'?Number(input.quantity):1);
  if(!Number.isSafeInteger(quantity)||quantity<1||quantity>999)throw new Error('Quantité invalide.');
+ if(!pickupGroup&&target.placementId&&quantity>target.quantity)throw Error('Quantité supérieure à celle du placement choisi.');
  if(input.consume&&(input.kind!=='collect'||!quest.turnInId))throw new Error('La remise nécessite une collecte et un PNJ de retour.');
  const action={collect:'Ramasser '+quantity+' × ',talk:'Parler à ',victory:'Vaincre ',visit:'Explorer '};
- const objective={id:mintProgressionIdV1(cryptoApi),kind:input.kind,targetId:target.id,
-  label:(action[input.kind]+target.label).slice(0,240),quantity};
+ const objective={id:mintProgressionIdV1(cryptoApi),kind:input.kind,targetId:target.itemId??target.id,...(pickupGroup?{pickupGroup}:target.placementId?{pickup:{areaId:target.areaId,placementId:target.placementId}}:{}),
+  label:(pickupGroup?action.collect+(choices.items.find(i=>i.id===target.itemId)?.label??'objet')+' · placements désignés':action[input.kind]+target.label).slice(0,240),quantity};
  const items=[...quest.turnInItems];
  if(input.consume){
-  const existing=items.findIndex(i=>i.itemId===target.id);
-  if(existing<0)items.push({itemId:target.id,quantity});
+  const existing=items.findIndex(i=>i.itemId===(target.itemId??target.id));
+  if(existing<0)items.push({itemId:target.itemId??target.id,quantity});
   else items[existing]={...items[existing],quantity:items[existing].quantity+quantity};
  }
  return replaceScenario(world,{...scenario,quests:scenario.quests.map(q=>q.id===questId?

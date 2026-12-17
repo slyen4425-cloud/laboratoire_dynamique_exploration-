@@ -60,7 +60,15 @@ function xpStoneReward(raw){
 }
 function objective(raw){
   if(!eventKinds.includes(raw.kind))throw new Error('Unknown objective');
-  return {id:ref(raw.id),label:label(raw.label),kind:raw.kind,targetId:ref(raw.targetId),quantity:count(raw.quantity)};
+  if(raw.pickup!=null&&raw.kind!=='collect')throw Error('Pickup filter requires a collect objective');
+  const pickup=raw.pickup==null?null:{areaId:ref(raw.pickup.areaId),placementId:ref(raw.pickup.placementId)};
+  const quantity=count(raw.quantity);
+  const pickupGroup=raw.pickupGroup==null?null:list(raw.pickupGroup).map(p=>({areaId:ref(p.areaId),placementId:ref(p.placementId)}));
+  if(pickupGroup){
+    if(raw.kind!=='collect'||pickup||pickupGroup.length<2||pickupGroup.length!==quantity)throw Error('Invalid pickup group');
+    distinct(pickupGroup.map(pickupKey));
+  }
+  return {id:ref(raw.id),label:label(raw.label),kind:raw.kind,targetId:ref(raw.targetId),quantity,...(pickup?{pickup}:{}),...(pickupGroup?{pickupGroup}:{})};
 }
 function quest(raw){
   const objectives=list(raw.objectives).map(objective);
@@ -146,7 +154,17 @@ export function readQuestProgressionStateV1(def,state){
     if(firstIncomplete>=0&&progress.slice(firstIncomplete+1).some(n=>n!==0))throw new Error('Invalid objective order');
     if((entry.status==='active')!==(firstIncomplete>=0))throw new Error('Invalid quest status');
     if(entry.status==='ready'&&!q.turnInId)throw new Error('Unexpected turn-in');
-    return {id:q.id,status:entry.status,progress:[...progress]};
+    const pickupProgress=list(entry.pickupProgress).map(row=>{
+      const index=q.objectives.findIndex(o=>o.id===row.objectiveId&&o.pickupGroup);
+      if(index<0)throw Error('Unknown pickup group progress');
+      const picked=list(row.picked).map(p=>({areaId:ref(p.areaId),placementId:ref(p.placementId)}));
+      distinct(picked.map(pickupKey));
+      if(picked.length!==progress[index]||picked.some(p=>!q.objectives[index].pickupGroup.some(x=>pickupKey(x)===pickupKey(p))))throw Error('Invalid pickup group progress');
+      return {objectiveId:row.objectiveId,picked};
+    });
+    distinct(pickupProgress.map(row=>row.objectiveId));
+    if(q.objectives.some((o,i)=>o.pickupGroup&&progress[i]>0&&!pickupProgress.some(row=>row.objectiveId===o.id)))throw Error('Missing pickup group progress');
+    return {id:q.id,status:entry.status,progress:[...progress],...(pickupProgress.length?{pickupProgress}:{})};
   });
   const openedGateIds=list(state.openedGateIds).map(ref),eventIds=list(state.eventIds).map(ref);
   distinct(quests.map(x=>x.id));distinct(openedGateIds);distinct(eventIds);
@@ -215,7 +233,7 @@ export function applyQuestProgressionV1(def,previous,command,inventory){
     entry.status='completed';
     if(q.reward.currency||q.reward.items.length||q.reward.xpStones)effects.push({kind:'reward',questId:q.id,...q.reward});
   };
-  const advanceEvent=(kind,targetId,quantity)=>{
+  const advanceEvent=(kind,targetId,quantity,pickup=null)=>{
     if(tracksEvent(def,kind,targetId)&&!state.facts.some(f=>f.kind===kind&&f.targetId===targetId))state.facts.push({kind,targetId});
     for(const entry of state.quests){
       if(entry.status!=='active')continue;
@@ -223,7 +241,16 @@ export function applyQuestProgressionV1(def,previous,command,inventory){
       const index=q.objectives.findIndex((o,i)=>entry.progress[i]<o.quantity);
       const o=q.objectives[index];
       if(o.kind!==kind||o.targetId!==targetId)continue;
-      entry.progress[index]=Math.min(o.quantity,entry.progress[index]+quantity);
+      if(o.pickup&&(!pickup||o.pickup.areaId!==pickup.areaId||o.pickup.placementId!==pickup.placementId))continue;
+      if(o.pickupGroup){
+        if(!pickup||!o.pickupGroup.some(p=>pickupKey(p)===pickupKey(pickup)))continue;
+        entry.pickupProgress??=[];
+        let row=entry.pickupProgress.find(x=>x.objectiveId===o.id);
+        if(!row){row={objectiveId:o.id,picked:[]};entry.pickupProgress.push(row);}
+        if(row.picked.some(p=>pickupKey(p)===pickupKey(pickup)))continue;
+        row.picked.push({areaId:pickup.areaId,placementId:pickup.placementId});
+        entry.progress[index]=row.picked.length;
+      }else entry.progress[index]=Math.min(o.quantity,entry.progress[index]+quantity);
       if(entry.progress.every((n,i)=>n===q.objectives[i].quantity)){
         if(q.turnInId)entry.status='ready';else complete(q,entry);
       }
@@ -253,7 +280,7 @@ export function applyQuestProgressionV1(def,previous,command,inventory){
     // One confirmed arrival also advances visit objectives, without a second event ID.
     advanceEvent('visit',to,1);
   }else if(eventKinds.includes(command.kind)||command.kind==='pickup'){
-    let kind=command.kind,targetId,quantity;
+    let kind=command.kind,targetId,quantity,pickup=null;
     if(kind==='pickup'){
       const p=def.pickups.find(x=>x.areaId===command.areaId&&x.placementId===command.placementId);
       if(!p||!worldPickupAvailableV1(def,state,p.areaId,p.placementId,command.now))return reject('unavailable');
@@ -261,11 +288,11 @@ export function applyQuestProgressionV1(def,previous,command,inventory){
       state.collectedPickups=state.collectedPickups.filter(x=>pickupKey(x)!==pickupKey(p));
       state.collectedPickups.push({areaId:p.areaId,placementId:p.placementId,pickedAt});
       effects.push({kind:'grantPickup',areaId:p.areaId,placementId:p.placementId,items:[{itemId:p.itemId,quantity:p.quantity}]});
-      kind='collect';targetId=p.itemId;quantity=p.quantity;
+      kind='collect';targetId=p.itemId;quantity=p.quantity;pickup=p;
     }else{
       targetId=ref(command.targetId);quantity=count(command.quantity);
     }
-    advanceEvent(kind,targetId,quantity);
+    advanceEvent(kind,targetId,quantity,pickup);
   }else if(command.kind!=='refresh')return reject('unknown-command');
   // Evaluate automatic unlocks against the projected transaction balance.
   // The host must commit all returned effects and state together or discard both.

@@ -593,6 +593,28 @@ try{
     if(sculptReady)break;await sleep(150);
   }
   if(!sculptReady)throw Error('Actual durable Sculpt did not mount');
+  // The actual quest tool belongs to the mounted map, not the world overview.
+  const questPanel=await run(`(()=>{
+    const button=document.querySelector('#mode-quests'),root=document.querySelector('#map-quick-quest');
+    if(!button||button.hidden||!root)return {available:false};
+    button.click();return {available:true,open:root.open,hidden:root.hidden};
+  })()`);
+  if(!questPanel.available||!questPanel.open||questPanel.hidden)throw Error('Native quest map panel missing '+JSON.stringify(questPanel));
+  let questScope=false;
+  for(let i=0;i<60;i++){
+    try{questScope=await run(`(()=>{
+      const root=document.querySelector('#map-quick-quest'),scope=root.querySelector('[data-quest="target-area"]');
+      const bounds=root.getBoundingClientRect();
+      return root.querySelector('[data-quest="area-name"]').textContent===scope.selectedOptions[0]?.textContent&&
+        scope.value===${JSON.stringify(sculptArea)}&&[...scope.options].some(o=>o.value==='*')&&
+        root.querySelector('[data-quest="submit"]').disabled===true&&bounds.width>0&&bounds.height>0;
+    })()`);}catch{}
+    if(questScope)break;await sleep(100);
+  }
+  if(!questScope)throw Error('Quest authoring did not default to the active native map');
+  await run("document.querySelector('#mode-quests').click()");
+  console.log('GREEN native map quest panel: current card, cross-card target selector, no giver means no creation');
+
   const authored=await run(`(()=>{
     document.querySelector('#mode-encounters').click();
     // This smoke tests storage, not Combat catalogue availability (covered

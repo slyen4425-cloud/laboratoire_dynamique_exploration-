@@ -99,7 +99,13 @@ export function validateWorldQuestReferencesV1(world,definition){
  for(const q of definition.quests){
   requireTarget('actor',q.giverId);
   if(q.turnInId)requireTarget('actor',q.turnInId);
-  for(const o of q.objectives)checkEvent(o.kind,o.targetId);
+  for(const o of q.objectives){
+   checkEvent(o.kind,o.targetId);
+   if(o.pickup){const p=definition.pickups.find(p=>p.areaId===o.pickup.areaId&&p.placementId===o.pickup.placementId);
+    if(!p||p.itemId!==o.targetId||o.quantity>p.quantity)throw Error('Unknown or invalid quest pickup placement');}
+   for(const selected of o.pickupGroup??[]){const p=definition.pickups.find(p=>p.areaId===selected.areaId&&p.placementId===selected.placementId);
+    if(!p||p.itemId!==o.targetId)throw Error('Unknown or mismatched quest pickup group placement');}
+  }
   checkCondition(q.requires);
  }
  for(const g of definition.gates){

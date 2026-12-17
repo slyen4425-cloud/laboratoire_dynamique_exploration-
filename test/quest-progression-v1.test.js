@@ -607,3 +607,75 @@ test('Adventure owner composes guardian quest victory with the canonical Combat 
  assert.equal(owner.composeCombat({previous,result,envelope:{...envelope,result:{outcome:'defeat'}},now:100}),result);
  assert.throws(()=>owner.composeCombat({previous,result:{...result,session:{...result.session,processedEncounterKeys:[]}},envelope,now:100}),/Unconfirmed/);
 });
+
+test('authoring is scoped to the current map but can target a different map and a precise pickup',async()=>{
+ const {normalizeWorldDocument}=await import('../src/world/world-document-model.js');
+ const {quickQuestAreaChoicesV1,quickQuestChoicesV1,appendQuickQuestV1}=await import('../src/builder/world-quick-quest-v1.js');
+ const {compileWorldQuestProgressionV1}=await import('../src/world/world-quest-progression-v1.js');
+ const mkArea=(id,label)=>({id,label,width:1000,height:1000,spawns:[{id:'start',x:200,y:200}],
+  actors:[{id:'npc',actorDefinitionId:'npc.example',x:200,y:200,npc:{kind:'quest',name:label}}],
+  objects:['a','b'].map((id,i)=>({id,objectDefinitionId:'flower.blue',transform:{x:50+i*30,y:50},overrides:{interaction:{
+   enabled:true,action:'pickup',label:'Ramasser',message:'Fleur récupérée',radius:30,once:true}}}))});
+ const world=normalizeWorldDocument({id:'story',areas:[mkArea('forest','Forêt'),mkArea('village','Village')]});
+ const catalog={get:()=>({label:'Fleur bleue'})};
+ const forest=quickQuestAreaChoicesV1(world,catalog,undefined,'forest');
+ const village=quickQuestAreaChoicesV1(world,catalog,undefined,'village');
+ assert.equal(forest.npcs.length,1);assert.equal(village.npcs.length,1);
+ assert.notEqual(forest.npcs[0].id,village.npcs[0].id);
+ assert.equal(forest.items[0].count,2);assert.equal(quickQuestChoicesV1(world,catalog).items[0].count,4);
+ assert.equal(forest.pickupPlacements.length,2);
+ assert.notEqual(forest.pickupPlacements[0].id,village.pickupPlacements[0].id);
+ let seq=0;const cryptoApi={randomUUID:()=> 'e3b0c442-98fc-4c14-9afb-'+String(++seq).padStart(12,'0')};
+ const target=village.pickupPlacements[0];
+ const next=appendQuickQuestV1(world,{name:'Fleur précise',giverId:forest.npcs[0].id,kind:'collect',
+  targetId:target.id,quantity:1,returnToGiver:true,consume:true},{catalog,cryptoApi});
+ const q=next.questProgression.quests[0];
+ assert.deepEqual(q.objectives[0].pickup,{areaId:'village',placementId:'a'});
+ assert.deepEqual(q.turnInItems,[{itemId:'asset:flower.blue',quantity:1}]);
+ assert.equal(quickQuestAreaChoicesV1(next,catalog,undefined,'forest').quests.length,1);
+ assert.equal(quickQuestAreaChoicesV1(next,catalog,undefined,'village').quests.length,0);
+ const d=compileWorldQuestProgressionV1(normalizeWorldDocument(JSON.parse(JSON.stringify(next))));
+ let s=apply(d,fresh(),{id:'accept',kind:'accept',questId:q.id,actorId:q.giverId}).state;
+ s=apply(d,s,{id:'wrong-area',kind:'pickup',areaId:'forest',placementId:'a',now:1}).state;
+ s=apply(d,s,{id:'wrong-placement',kind:'pickup',areaId:'village',placementId:'b',now:2}).state;
+ s=apply(d,s,{id:'generic',kind:'collect',targetId:'asset:flower.blue',quantity:1}).state;
+ assert.equal(s.quests[0].progress[0],0);
+ s=apply(d,s,{id:'correct',kind:'pickup',areaId:'village',placementId:'a',now:3}).state;
+ assert.equal(s.quests[0].status,'ready');
+});
+
+test('precise pickup group counts each selected placement once in any order even after respawn and save',()=>{
+ const selected=['a','b','c'].map(placementId=>({areaId:'forest',placementId}));
+ const d=normalize({quests:[{id:'flowers',name:'Trois fleurs',giverId:'npc',turnInId:'npc',
+  objectives:[{id:'collection',kind:'collect',targetId:'asset:flower.blue',label:'Trois fleurs précises',quantity:3,pickupGroup:selected}],
+  turnInItems:[{itemId:'asset:flower.blue',quantity:3}]}],
+  pickups:[...selected,{areaId:'forest',placementId:'other'},{areaId:'village',placementId:'a'}].map(p=>({...p,objectDefinitionId:'flower.blue',quantity:1,respawn:'delay',delaySeconds:1}))});
+ let s=apply(d,fresh(),{id:'accept-group',kind:'accept',questId:'flowers',actorId:'npc'}).state;
+ const pick=(id,areaId,placementId,now)=>{s=apply(d,s,{id,kind:'pickup',areaId,placementId,now}).state;};
+ pick('third','forest','c',1);pick('unselected','forest','other',2);pick('foreign','village','a',3);
+ assert.equal(s.quests[0].progress[0],1);
+ s=read(d,JSON.parse(JSON.stringify(s)));
+ pick('third-again','forest','c',2001);assert.equal(s.quests[0].progress[0],1);
+ pick('first','forest','a',2002);pick('second','forest','b',2003);
+ assert.equal(s.quests[0].status,'ready');assert.equal(s.quests[0].progress[0],3);
+ assert.equal(s.quests[0].pickupProgress[0].picked.length,3);
+ assert.equal(apply(d,s,{id:'finish',kind:'turnIn',questId:'flowers',actorId:'npc'},inventory({'asset:flower.blue':3})).state.quests[0].status,'completed');
+});
+test('author can group a set of same-model placements and retains an ordinary inventory turn-in',async()=>{
+ const {normalizeWorldDocument}=await import('../src/world/world-document-model.js');
+ const {quickQuestAreaChoicesV1,appendQuickQuestV1}=await import('../src/builder/world-quick-quest-v1.js');
+ const {compileWorldQuestProgressionV1}=await import('../src/world/world-quest-progression-v1.js');
+ const world=normalizeWorldDocument({id:'story',areas:[{id:'forest',width:1000,height:1000,spawns:[{id:'start',x:200,y:200}],
+  actors:[{id:'npc',actorDefinitionId:'npc.example',x:200,y:200,npc:{kind:'quest',name:'Jardinier'}}],
+  objects:['a','b','c'].map((id,i)=>({id,objectDefinitionId:'flower.blue',transform:{x:50+i*30,y:50},overrides:{interaction:{enabled:true,action:'pickup',label:'Ramasser',message:'Fleur récupérée',radius:30,once:true}}}))}]});
+ const catalog={get:()=>({label:'Fleur bleue'})};
+ const local=quickQuestAreaChoicesV1(world,catalog,undefined,'forest');
+ let seq=0;const cryptoApi={randomUUID:()=> 'e3b0c442-98fc-4c14-9afb-'+String(++seq).padStart(12,'0')};
+ const input={name:'Les fleurs',giverId:local.npcs[0].id,kind:'collect',targetId:local.pickupPlacements[0].id,quantity:1,additionalPickupIds:local.pickupPlacements.slice(1).map(p=>p.id),returnToGiver:true,consume:true};
+ const next=appendQuickQuestV1(world,input,{catalog,cryptoApi});
+ const d=compileWorldQuestProgressionV1(normalizeWorldDocument(JSON.parse(JSON.stringify(next))));
+ assert.equal(d.quests[0].objectives[0].quantity,3);
+ assert.equal(d.quests[0].objectives[0].pickupGroup.length,3);
+ assert.deepEqual(d.quests[0].turnInItems,[{itemId:'asset:flower.blue',quantity:3}]);
+ assert.throws(()=>appendQuickQuestV1(world,{...input,additionalPickupIds:[input.targetId]},{catalog,cryptoApi}),/distinct/);
+});

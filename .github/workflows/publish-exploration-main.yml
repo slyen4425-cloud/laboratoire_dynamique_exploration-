@@ -101,7 +101,7 @@ jobs:
           node site/scripts/stage-capture-author-showcase.mjs combat-author combat-source
           mkdir -p site/combat-preview site/capture-assets
           rsync -a --exclude='.git' combat-source/ site/combat-preview/
-          rsync -a --exclude='.git' capture-source/ site/capture-assets/
+          node site/scripts/stage-pages-capture-assets.mjs capture-source site/capture-assets
           test -s site/sculpt-lab.html
           test -s site/world-assembler.html
           test -s site/play.html
@@ -114,14 +114,6 @@ jobs:
           (cd site && node scripts/smoke-sculpt-terrain-lab.mjs)
           (cd site && node scripts/smoke-world-assembler-authoring-layout.mjs)
           (cd site && node scripts/smoke-modern-combat-preview.mjs)
-      - name: Compact official Capture assets without losing authored sprites
-        shell: bash
-        run: |
-          set -euo pipefail
-          rm -rf site/capture-assets
-          node site/scripts/stage-pages-capture-assets.mjs capture-source site/capture-assets
-          test -s site/capture-assets/data/assets/catalog/global-visual-assets.v1.json
-          test -s site/combat-preview/data/capture/showcase/encounter-bundle.v1.json
       - name: Record one immutable main release provenance
         id: provenance
         shell: bash
