@@ -1,6 +1,6 @@
 // Read-only client of the Adventure save owner. No persistence or local grant.
-import {compileWorldQuestProgressionV1,projectWorldQuestAreaV1,worldProgressionPlacementRefV1} from '../world/world-quest-progression-v1.js';
-import {readQuestProgressionStateV1,progressionTargetBlockedV1,worldPickupAvailableV1} from '../world/quest-progression-v1.js';
+import {compileWorldQuestProgressionV1,projectWorldQuestAreaV1,worldProgressionPlacementRefV1,questPortalGatesV1} from '../world/world-quest-progression-v1.js';
+import {readQuestProgressionStateV1,worldPickupAvailableV1} from '../world/quest-progression-v1.js';
 import {questJournalV1,questActorOffersV1,normalizeQuestOfferAvailabilityV1,questActorDialogueV1} from '../world/quest-journal-v1.js';
 export const QUEST_PROGRESSION_SNAPSHOT_SCHEMA_V1='gensrpg.capture.v2.quest-progression.snapshot.v1';
 
@@ -64,11 +64,10 @@ export function createQuestProgressionClientV1({world,sessionId,worldFingerprint
    return !!snapshot&&worldPickupAvailableV1(definition,snapshot.state,areaId,placementId,snapshot.now);
   },
   portalAllowed(portalId){
-   const gate=definition.gates.find(g=>g.targetKind==='portal'&&g.targetId===portalId);
-   return !gate||!!snapshot&&!progressionTargetBlockedV1(definition,snapshot.state,'portal',portalId);
+   return questPortalGatesV1(world,definition,portalId).every(g=>!!snapshot&&snapshot.state.openedGateIds.includes(g.id));
   },
   blockedMessage(portalId){
-   const gate=definition.gates.find(g=>g.targetKind==='portal'&&g.targetId===portalId);
+   const gate=questPortalGatesV1(world,definition,portalId).find(g=>!snapshot?.state.openedGateIds.includes(g.id));
    return snapshot?gate?.blockedMessage??'Passage bloqué.':'Progression de la partie non confirmée.';
   },
   // Host time only; schedule a bounded requery at the next due respawn.

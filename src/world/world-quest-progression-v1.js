@@ -1,4 +1,4 @@
-import {normalizeQuestProgressionV1,progressionTargetBlockedV1,worldPickupAvailableV1,readQuestProgressionStateV1} from './quest-progression-v1.js';
+import {normalizeQuestProgressionV1,worldPickupAvailableV1,readQuestProgressionStateV1} from './quest-progression-v1.js';
 import {normalizeWorldObjectInteractionV1} from './world-object-interaction-v1.js';
 
 // WorldDocument owns placements. Scenario pickup entries are a pure projection,
@@ -75,7 +75,7 @@ export function validateWorldQuestReferencesV1(world,definition){
  if(!definition.quests.length&&!definition.gates.length&&!definition.pickups.length)return;
  const index=worldReferenceIndex(world);
  function requireTarget(kind,id){
-  const valid=kind==='object'?index.objects.has(id):kind==='actor'?index.actors.has(id):index.portals.has(id);
+  const valid=kind==='area'?index.areas.has(id):kind==='object'?index.objects.has(id):kind==='actor'?index.actors.has(id):index.portals.has(id);
   if(!valid)throw new Error('Unknown '+kind+' progression target: '+id);
  }
  function checkEvent(kind,id){
@@ -142,5 +142,11 @@ export function worldQuestPortalAllowedV1(world,definition,committedState,portal
  const portal=world.portals?.find(p=>p.id===portalId);
  if(!portal||portal.enabled!==true)return false;
  const state=readQuestProgressionStateV1(definition,committedState);
- return !progressionTargetBlockedV1(definition,state,'portal',portalId);
+ return questPortalGatesV1(world,definition,portalId).every(g=>state.openedGateIds.includes(g.id));
+}
+// A passage is closed by its own lock or by a lock on the map it leads to.
+export function questPortalGatesV1(world,definition,portalId){
+ const areaId=world.portals?.find(p=>p.id===portalId)?.targetAreaId;
+ return definition.gates.filter(g=>g.targetKind==='portal'&&g.targetId===portalId||
+  g.targetKind==='area'&&g.targetId===areaId);
 }

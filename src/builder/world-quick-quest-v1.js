@@ -37,7 +37,10 @@ export function quickQuestChoicesV1(world,catalog,resolveNpcDefinition=()=>null)
    const row=items.get(id);row.count++;if(!row.areas.includes(areaName))row.areas.push(areaName);
   }
  }
- return {npcs,guardians,areas,obstacles,pickupPlacements,assets:[...assets.values()].sort((a,b)=>a.label.localeCompare(b.label,'fr')),portals:(world.portals??[]).map(p=>({id:p.id,label:(areas.find(a=>a.id===p.sourceAreaId)?.label??p.sourceAreaId)+' → '+(areas.find(a=>a.id===p.targetAreaId)?.label??p.targetAreaId)})),items:[...items.values()].map(({areas,...row})=>({...row,location:areas.join(', ')})).sort((a,b)=>a.label.localeCompare(b.label,'fr')),quests:(world.questProgression?.quests??[]).map(q=>({id:q.id,label:q.name}))};
+ return {npcs,guardians,areas,obstacles,pickupPlacements,assets:[...assets.values()].sort((a,b)=>a.label.localeCompare(b.label,'fr')),portals:(world.portals??[]).map(p=>({id:p.id,label:(areas.find(a=>a.id===p.sourceAreaId)?.label??p.sourceAreaId)+' → '+(areas.find(a=>a.id===p.targetAreaId)?.label??p.targetAreaId)})),items:[...items.values()].map(({areas,...row})=>({...row,location:areas.join(', ')})).sort((a,b)=>a.label.localeCompare(b.label,'fr')),quests:(world.questProgression?.quests??[]).map(q=>({id:q.id,label:q.name})),
+  steps:(world.questProgression?.quests??[]).flatMap(q=>q.objectives.map((o,i)=>({id:JSON.stringify([q.id,o.id]),questId:q.id,objectiveId:o.id,label:q.name+' — étape '+(i+1)+' : '+o.label}))),
+  // Only a map with an entrance can be closed.
+  lockableAreas:areas.filter(a=>(world.portals??[]).some(p=>p.targetAreaId===a.id))};
 }
 // Authoring projection only: all progression remains in the single WorldDocument.
 export function quickQuestAreaChoicesV1(world,catalog,resolveNpcDefinition=()=>null,areaId){
@@ -48,7 +51,7 @@ export function quickQuestAreaChoicesV1(world,catalog,resolveNpcDefinition=()=>n
  const local=quickQuestChoicesV1({...world,areas:[area],portals},catalog,resolveNpcDefinition);
  const giverIds=new Set(local.npcs.map(n=>n.id));
  const questIds=new Set((world.questProgression?.quests??[]).filter(q=>giverIds.has(q.giverId)).map(q=>q.id));
- return {...local,portals:full.portals.filter(p=>portals.some(x=>x.id===p.id)),
+ return {...local,lockableAreas:full.lockableAreas,portals:full.portals.filter(p=>portals.some(x=>x.id===p.id)),
   quests:full.quests.filter(q=>questIds.has(q.id))};
 }
 export function quickQuestTargetsV1(choices,kind){
@@ -132,27 +135,66 @@ export function appendQuestObjectiveV1(world,questId,input,{catalog,resolveNpcDe
   {...q,objectives:[...q.objectives,objective],turnInItems:items}:q)});
 }
 export function quickGateTargetsV1(choices,kind){
- return ({object:choices.obstacles,actor:choices.guardians,portal:choices.portals})[kind]??[];
+ return ({area:choices.lockableAreas,object:choices.obstacles,actor:choices.guardians,portal:choices.portals})[kind]??[];
 }
 export function quickGateConditionsV1(choices,kind){
- return ({questCompleted:choices.quests,hasItem:choices.items,victory:choices.guardians})[kind]??[];
+ return ({questCompleted:choices.quests,objectiveReached:choices.steps,hasItem:choices.items,victory:choices.guardians})[kind]??[];
 }
+// Passing input.gateId rewrites that lock in place and keeps its identity.
 export function appendQuickGateV1(world,input,{catalog,resolveNpcDefinition,cryptoApi=globalThis.crypto}={}){
  const choices=quickQuestChoicesV1(world,catalog,resolveNpcDefinition);
  const target=quickGateTargetsV1(choices,input.targetKind).find(t=>t.id===input.targetId);
  const condition=quickGateConditionsV1(choices,input.conditionKind).find(t=>t.id===input.conditionTargetId);
- if(!target||!condition)throw new Error('Choisis un obstacle et une condition existants.');
+ if(!target||!condition)throw new Error('Choisis ce qui est fermé et ce qui l’ouvre.');
  const scenario=world.questProgression??{quests:[],gates:[]};
- if(scenario.gates.some(g=>g.targetKind===input.targetKind&&g.targetId===target.id))throw new Error('Ce placement possède déjà un verrou.');
+ const previous=input.gateId?scenario.gates.find(g=>g.id===input.gateId):null;
+ if(input.gateId&&!previous)throw new Error('Verrou introuvable.');
+ if(scenario.gates.some(g=>g!==previous&&g.targetKind===input.targetKind&&g.targetId===target.id))throw new Error('Cet élément est déjà verrouillé : modifie ou supprime le verrou existant.');
  const hasItem=input.conditionKind==='hasItem';
  const trigger=hasItem&&input.targetKind==='object'?'interaction':'automatic';
  if(input.consume&&(!hasItem||trigger!=='interaction'))throw new Error('La consommation nécessite un objet activé manuellement.');
  const requires=input.conditionKind==='victory'?{kind:'eventOccurred',eventKind:'victory',targetId:condition.id}:
+  input.conditionKind==='objectiveReached'?{kind:'objectiveReached',targetId:condition.questId,objectiveId:condition.objectiveId}:
   {kind:input.conditionKind,targetId:condition.id,...(hasItem?{quantity:1}:{})};
- const gate={id:mintProgressionIdV1(cryptoApi),targetKind:input.targetKind,targetId:target.id,trigger,requires,
+ if(input.targetKind==='area')refuseUnreachableKey(scenario,target.id,requires);
+ const gate={id:previous?.id??mintProgressionIdV1(cryptoApi),targetKind:input.targetKind,targetId:target.id,trigger,requires,
   blockedMessage:String(input.blockedMessage??'').trim()||'Le passage est bloqué.',
   consume:input.consume?[{itemId:condition.id,quantity:1}]:[]};
- return replaceScenario(world,{...scenario,gates:[...scenario.gates,gate]});
+ return replaceScenario(world,{...scenario,gates:previous?scenario.gates.map(g=>g===previous?gate:g):[...scenario.gates,gate]});
+}
+// Refuse the obvious dead end: the way to open a map is inside that same map.
+function refuseUnreachableKey(scenario,areaId,requires){
+ const inside=kind=>'placed:'+kind+':'+areaId.length+':'+areaId+':';
+ const inMap=id=>id.startsWith(inside('actor'))||id.startsWith(inside('object'));
+ let needed=[];
+ if(requires.kind==='eventOccurred')needed=[requires.targetId];
+ else if(requires.kind==='questCompleted'||requires.kind==='objectiveReached'){
+  const quest=scenario.quests.find(q=>q.id===requires.targetId);
+  const last=requires.kind==='objectiveReached'?quest.objectives.findIndex(o=>o.id===requires.objectiveId):quest.objectives.length-1;
+  needed=[quest.giverId,...(requires.kind==='questCompleted'&&quest.turnInId?[quest.turnInId]:[]),
+   ...quest.objectives.slice(0,last+1).flatMap(o=>o.kind==='visit'?[o.targetId===areaId?inside('actor'):'']:
+    o.pickup||o.pickupGroup?(o.pickupGroup??[o.pickup]).map(p=>p.areaId===areaId?inside('object'):''):[o.targetId])];
+ }
+ if(needed.some(inMap))throw new Error('Blocage impossible à lever : ce qui ouvre cette carte se trouve à l’intérieur.');
+}
+function conditionUses(c,kind,id){
+ return Boolean(c&&(c.conditions?c.conditions.some(x=>conditionUses(x,kind,id)):c.kind===kind&&c.targetId===id));
+}
+export function removeGateV1(world,gateId){
+ const scenario=world.questProgression;
+ if(!scenario?.gates.some(g=>g.id===gateId))throw new Error('Verrou introuvable.');
+ if([...scenario.gates,...scenario.quests].some(x=>conditionUses(x.requires,'gateOpened',gateId)))
+  throw new Error('Un autre élément dépend de ce verrou : supprime-le d’abord.');
+ return replaceScenario(world,{...scenario,gates:scenario.gates.filter(g=>g.id!==gateId)});
+}
+export function removeQuestV1(world,questId){
+ const scenario=world.questProgression;
+ if(!scenario?.quests.some(q=>q.id===questId))throw new Error('Quête introuvable.');
+ const uses=x=>['questCompleted','objectiveReached'].some(kind=>conditionUses(x.requires,kind,questId));
+ if(scenario.gates.some(uses))throw new Error('Un verrou dépend de cette quête : modifie-le ou supprime-le d’abord.');
+ const next=scenario.quests.find(uses);
+ if(next)throw new Error('La quête « '+next.name+' » suit celle-ci : supprime-la d’abord.');
+ return replaceScenario(world,{...scenario,quests:scenario.quests.filter(q=>q.id!==questId)});
 }
 
 // Reward editing changes only scenario data; the existing Adventure owner

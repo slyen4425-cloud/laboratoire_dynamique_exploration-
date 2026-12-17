@@ -1158,6 +1158,9 @@ body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:
 #map-quick-quest [hidden]{display:none!important}
 #map-quick-quest .quest-pickup-group{display:grid;gap:6px;max-height:160px;overflow:auto}
 #map-quick-quest ul{padding-left:20px;margin:4px 0}
+#map-quick-quest [data-quest=gate-list]{list-style:none;padding:0;display:grid;gap:6px}
+#map-quick-quest [data-quest=gate-list] li{display:grid;grid-template-columns:1fr 1fr;gap:4px;border:1px solid #78b7ab;border-radius:8px;padding:6px}
+#map-quick-quest [data-quest=gate-list] li span{grid-column:1/-1}
 
 </style>
 <script>
@@ -1214,6 +1217,26 @@ body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:
      <div class="world-library-content">
       <small>Carte : <strong data-quest="area-name"></strong></small>
       <p><a href="./quest-lab.html" target="_blank" rel="noopener">▶ Tester les quêtes (recette isolée)</a></p>
+      <details data-quest="gate-section">
+       <summary>🔒 Verrous : fermer une carte, un passage…</summary>
+       <p data-quest="gate-empty">Aucun verrou.</p>
+       <ul data-quest="gate-list" aria-label="Verrous"></ul>
+       <form data-quest="gate-form">
+        <strong data-quest="gate-title">Nouveau verrou</strong>
+        <label class="field">1. Fermer quoi ? <select data-quest="gate-kind"><option value="area">Une carte entière</option><option value="portal">Un seul passage</option><option value="object">Un obstacle</option><option value="actor">Une créature gardienne</option></select></label>
+        <label class="field">Lequel ? <select data-quest="gate-target" required></select></label>
+        <div data-quest="gate-target-preview" hidden class="quest-asset-preview"></div>
+        <label class="field">2. Ouvrir quand ? <select data-quest="gate-condition"><option value="objectiveReached">Une étape de quête est réussie</option><option value="questCompleted">Une quête est terminée</option><option value="hasItem">Le joueur possède un objet (clé)</option><option value="victory">Un gardien est vaincu</option></select></label>
+        <label class="field">Lequel ? <select data-quest="gate-condition-target" required></select></label>
+        <div data-quest="gate-condition-target-preview" hidden class="quest-asset-preview"></div>
+        <label data-quest="gate-consume-row"><input type="checkbox" data-quest="gate-consume"> L’objet disparaît du sac à l’ouverture</label>
+        <label class="field">Message si c’est fermé <input data-quest="gate-message" maxlength="240" placeholder="Le passage est bloqué."></label>
+        <small data-quest="gate-hint" role="status"></small>
+        <button data-quest="gate-submit" class="accent" type="submit">🔒 Verrouiller</button>
+        <button data-quest="gate-cancel" type="button" hidden>Annuler la modification</button>
+        <output data-quest="gate-status" role="status" aria-live="polite"></output>
+       </form>
+      </details>
       <p data-quest="empty">Aucune quête créée.</p>
       <ul data-quest="list" aria-label="Quêtes de cette carte"></ul>
       <label class="field">Carte de la cible (création et étapes) <select data-quest="target-area"></select></label>
@@ -1240,6 +1263,7 @@ body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:
        <label class="field">Quête <select data-quest="edit-select"></select></label>
        <label class="field">Nom <input data-quest="edit-name" maxlength="120"></label>
        <button type="button" data-quest="rename">Enregistrer le nom</button>
+       <button type="button" data-quest="quest-delete">🗑 Supprimer cette quête</button>
        <details><summary>🎁 Récompenses de la quête</summary>
         <p data-quest="reward-catalog-status" role="status">Chargement du bestiaire…</p>
         <p data-quest="reward-summary"></p>
@@ -1272,22 +1296,6 @@ body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:
         <div data-quest="asset-label-target-preview" hidden class="quest-asset-preview"></div>
         <label class="field">Nom affiché <input data-quest="asset-label-name" maxlength="80"></label>
         <button data-quest="asset-label-save" type="submit">Enregistrer le nom de l’asset</button>
-       </form>
-      </details>
-      <details>
-       <summary>🔒 Obstacles et passages</summary>
-       <p>Choisis ce qui bloque et ce qui lève le verrou.</p>
-       <ul data-quest="gate-list" aria-label="Verrous de cette carte"></ul>
-       <form data-quest="gate-form">
-        <label class="field">Bloquer <select data-quest="gate-kind"><option value="object">Objet / obstacle</option><option value="actor">Créature gardienne</option><option value="portal">Passage entre zones</option></select></label>
-        <label class="field">Élément <select data-quest="gate-target" required></select></label>
-       <div data-quest="gate-target-preview" hidden class="quest-asset-preview"></div>
-        <label class="field">Débloquer si <select data-quest="gate-condition"><option value="questCompleted">Quête terminée</option><option value="hasItem">Objet possédé</option><option value="victory">Gardien vaincu</option></select></label>
-        <label class="field">Condition <select data-quest="gate-condition-target" required></select></label>
-       <div data-quest="gate-condition-target-preview" hidden class="quest-asset-preview"></div>
-        <label data-quest="gate-consume-row"><input type="checkbox" data-quest="gate-consume"> Consommer l’objet utilisé</label>
-        <label class="field">Message si bloqué <input data-quest="gate-message" maxlength="240" placeholder="Le passage est bloqué."></label>
-        <button data-quest="gate-submit" type="submit">＋ Créer le verrou</button>
        </form>
       </details>
       <output data-quest="advanced-status" role="status" aria-live="polite"></output>
