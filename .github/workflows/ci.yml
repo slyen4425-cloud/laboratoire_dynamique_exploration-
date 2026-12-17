@@ -147,6 +147,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Stage immutable official Release-backed Combat media
+        run: node scripts/stage-pages-capture-assets.mjs capture-assets capture-assets --release-only
       - name: Materialize approved aquatic PNGs for browser tests
         run: npm run build:aquatic-assets
       - name: Verify runtime ownership and native adapter contracts

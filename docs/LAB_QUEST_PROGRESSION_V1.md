@@ -96,3 +96,8 @@ Le premier lot n'est pas jouable : aucun branchement au runtime ni publication. 
 - Déplacer le formulaire auteur de l’assembleur vers le panneau Quêtes de Sculpt 2,5D. Donneur, quêtes et verrous de la carte ouverte; choix explicite de la carte cible pour les étapes inter-zones. Les récompenses et dépendances restent mondiales.
 - Collecte: choix du modèle (tous exemplaires, comme avant) ou du placement précis qualifié par carte + ID existant. Le moteur ne compte un placement précis que lors d’un pickup confirmé correspondant; la pile et la remise restent celles du modèle. Chaque étape reste ordonnée; les placements précis sont des étapes individuelles, pas une liste non ordonnée. Aucun deuxième stockage, aucun ID saisi.
 - La sauvegarde Sculpt existante confirme le WorldDocument complet avant succès. Tests unitaires de portée, qualification inter-cartes, refus des autres placements et roundtrip ajoutés. CI et recette sur téléphone à confirmer avant publication PWA.
+
+
+### Complément 17/12 — groupe de placements et transport (NON GREEN)
+- Un objectif de collecte peut désigner plusieurs placements du même modèle, sans imposer leur ordre. Le compteur sauvegardé mémorise chaque placement qualifié déjà compté, même après réapparition. Remise : un exemplaire par placement sélectionné. Les étapes entre objectifs restent ordonnées. Les anciennes quêtes sans groupe gardent exactement leur structure.
+- La CI a identifié deux échecs de média externe (Moussados et chargement Combat). Le transport Exploration réutilise le publisher Hub certifié b69cd5cc et ses descripteurs immuables, sans dupliquer de catalogue ou de média dans Git ; les tests navigateur consomment les mêmes bytes matérialisés avant la compilation. CI et recette encore requises.

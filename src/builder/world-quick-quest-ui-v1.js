@@ -40,6 +40,30 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog}
   if(src){const img=document.createElement('img');img.src=src;img.alt=row.label;img.width=56;img.height=56;img.style.objectFit='contain';preview.append(img);}
   const label=document.createElement('span');label.textContent=row.label+(row.location?' · '+row.location:'')+(row.count?' · '+row.count+' placement(s)':'');preview.append(label);
  }
+ function additionalPickupIds(selectId){
+  return [...el(selectId+'-group').querySelectorAll('input:checked')].map(input=>input.value);
+ }
+ function renderPickupGroup(selectId,kind){
+  const fieldset=el(selectId+'-group'),list=el(selectId+'-group-list');
+  const quantity=el(selectId==='target'?'quantity':'step-quantity');
+  const target=kind==='collect'?targetChoices?.pickupPlacements.find(p=>p.id===el(selectId).value):null;
+  const rows=target?targetChoices.pickupPlacements.filter(p=>p.id!==target.id&&p.itemId===target.itemId):[];
+  const prior=fieldset.dataset.anchor===target?.id?new Set(additionalPickupIds(selectId)):new Set();
+  const wasGroup=quantity.dataset.pickupGroup==='true';
+  fieldset.dataset.anchor=target?.id??'';
+  fieldset.hidden=!rows.length;list.replaceChildren();
+  const sync=()=>{
+   const n=additionalPickupIds(selectId).length;
+   if(n){quantity.value=String(n+1);quantity.disabled=true;quantity.dataset.pickupGroup='true';}
+   else{if(quantity.dataset.pickupGroup==='true'||wasGroup)quantity.value='1';quantity.dataset.pickupGroup='false';quantity.disabled=kind!=='collect';}
+  };
+  for(const row of rows){
+   const label=document.createElement('label'),input=document.createElement('input');
+   input.type='checkbox';input.value=row.id;input.checked=prior.has(row.id);
+   input.addEventListener('change',sync);label.append(input,' '+row.label);list.append(label);
+  }
+  sync();
+ }
  const resolveNpcDefinition=id=>npcDefs.get(id)??null;
  async function refreshNpcCatalog(){
   if(catalogLoading)return;catalogLoading=true;
@@ -61,7 +85,7 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog}
   const kind=el('kind').value,collect=kind==='collect';
   fill(el('target'),objectiveRows(kind),'Choisir un objectif');
   renderPreview('target',objectiveRows(kind));
-  el('quantity-row').hidden=!collect;el('quantity').disabled=!collect;
+  el('quantity-row').hidden=!collect;renderPickupGroup('target',kind);
   el('consume-row').hidden=!collect||!el('return').checked;
   el('submit').disabled=busy||!localChoices.npcs.length||!objectiveRows(kind).length;
  }
@@ -85,7 +109,7 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog}
    el('reward-save').disabled=busy||!quest;
    el('reward-summary').textContent=quest?(quest.reward.currency+' pièces'+quest.reward.items.map(i=>' · '+(rewardRows.find(x=>x.id===i.itemId)?.label??'Objet')+' × '+i.quantity).join('')+(quest.reward.xpStones?' · '+quest.reward.xpStones.quantity+' pierre(s) d’XP de '+quest.reward.xpStones.xp+' XP':'')):'';
   }
-  el('step-quantity-row').hidden=!collect;el('step-quantity').disabled=!collect;
+  el('step-quantity-row').hidden=!collect;renderPickupGroup('step-target',kind);
   el('step-consume-row').hidden=!collect||!quest?.turnInId;
   el('rename').disabled=busy||!quest;el('step-submit').disabled=busy||!quest||!targets.length;
  }
@@ -160,6 +184,7 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog}
    el('reward-quantity').value=String(q?.reward.items.find(i=>i.itemId===el(field).value)?.quantity??1);
   }
   renderPreview(field,rows);
+  if(field==='target'||field==='step-target')renderPickupGroup(field,el(field==='target'?'kind':'step-kind').value);
  });
  el('reward-form')?.addEventListener('submit',event=>{
   event.preventDefault();const id=el('edit-select').value;
@@ -185,7 +210,7 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog}
   busy=true;el('submit').disabled=true;
   const kind=el('kind').value;
   const input={name:el('name').value,giverId:el('giver').value,kind,targetId:el('target').value,
-   quantity:el('quantity').value,returnToGiver:el('return').checked,
+   quantity:el('quantity').value,additionalPickupIds:kind==='collect'?additionalPickupIds('target'):[],returnToGiver:el('return').checked,
    consume:kind==='collect'&&el('return').checked&&el('consume').checked,
    currency:el('currency').value,previousQuestId:el('previous').value};
   try{
@@ -211,7 +236,7 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog}
   event.preventDefault();
   const id=el('edit-select').value,kind=el('step-kind').value;
   const q=readWorld().questProgression?.quests.find(q=>q.id===id);
-  const input={kind,targetId:el('step-target').value,quantity:el('step-quantity').value,
+  const input={kind,targetId:el('step-target').value,quantity:el('step-quantity').value,additionalPickupIds:kind==='collect'?additionalPickupIds('step-target'):[],
    consume:kind==='collect'&&!!q?.turnInId&&el('step-consume').checked};
   return advancedAction(world=>appendQuestObjectiveV1(world,id,input,{catalog:displayCatalog,resolveNpcDefinition}),'Étape ajoutée.',()=>el('step-form').reset());
  });

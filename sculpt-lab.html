@@ -1156,6 +1156,7 @@ body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:
 #map-quick-quest input:not([type=checkbox]),#map-quick-quest select{max-width:100%;width:100%;min-width:0}
 #map-quick-quest .quest-asset-preview:not([hidden]){display:flex;align-items:center;gap:6px}
 #map-quick-quest [hidden]{display:none!important}
+#map-quick-quest .quest-pickup-group{display:grid;gap:6px;max-height:160px;overflow:auto}
 #map-quick-quest ul{padding-left:20px;margin:4px 0}
 
 </style>
@@ -1216,13 +1217,14 @@ body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:
       <p data-quest="empty">Aucune quête créée.</p>
       <ul data-quest="list" aria-label="Quêtes de cette carte"></ul>
       <label class="field">Carte de la cible (création et étapes) <select data-quest="target-area"></select></label>
-      <small>Choisis un modèle (tous ses exemplaires) ou un placement précis. Les étapes sont suivies dans l’ordre.</small>
+      <small>Choisis un modèle (tous ses exemplaires) ou des placements précis à ramasser dans n’importe quel ordre. Les étapes restent ordonnées.</small>
       <form data-quest="form">
        <label class="field">Nom de la quête <input data-quest="name" required maxlength="120" placeholder="Les fleurs du village"></label>
        <label class="field">PNJ donneur <select data-quest="giver" required><option value="">Choisir un PNJ</option></select></label>
        <label class="field">Objectif <select data-quest="kind"><option value="collect">Ramasser un objet</option><option value="talk">Parler à un PNJ</option><option value="victory">Vaincre un gardien</option><option value="visit">Explorer une zone</option></select></label>
        <label class="field">Cible <select data-quest="target" required><option value="">Choisir un objectif</option></select></label>
        <div data-quest="target-preview" hidden class="quest-asset-preview"></div>
+       <fieldset data-quest="target-group" hidden><legend>Autres exemplaires précis (ordre libre)</legend><div class="quest-pickup-group" data-quest="target-group-list"></div></fieldset>
        <label class="field" data-quest="quantity-row">Quantité <input data-quest="quantity" type="number" min="1" max="999" step="1" value="1" required></label>
        <label><input data-quest="return" type="checkbox" checked> Revenir voir le PNJ</label>
        <label data-quest="consume-row"><input data-quest="consume" type="checkbox" checked> Remettre les objets collectés</label>
@@ -1256,6 +1258,7 @@ body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:
         <label class="field">Étape suivante <select data-quest="step-kind"><option value="collect">Ramasser un objet</option><option value="talk">Parler à un PNJ</option><option value="victory">Vaincre un gardien</option><option value="visit">Explorer une zone</option></select></label>
         <label class="field">Cible <select data-quest="step-target" required></select></label>
        <div data-quest="step-target-preview" hidden class="quest-asset-preview"></div>
+       <fieldset data-quest="step-target-group" hidden><legend>Autres exemplaires précis (ordre libre)</legend><div class="quest-pickup-group" data-quest="step-target-group-list"></div></fieldset>
         <label class="field" data-quest="step-quantity-row">Quantité <input data-quest="step-quantity" type="number" min="1" max="999" value="1" required></label>
         <label data-quest="step-consume-row"><input data-quest="step-consume" type="checkbox"> Remettre les objets au PNJ final</label>
         <button data-quest="step-submit" type="submit">＋ Ajouter cette étape</button>
