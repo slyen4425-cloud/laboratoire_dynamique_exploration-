@@ -101,3 +101,9 @@ Le premier lot n'est pas jouable : aucun branchement au runtime ni publication. 
 ### Complément 17/12 — groupe de placements et transport (NON GREEN)
 - Un objectif de collecte peut désigner plusieurs placements du même modèle, sans imposer leur ordre. Le compteur sauvegardé mémorise chaque placement qualifié déjà compté, même après réapparition. Remise : un exemplaire par placement sélectionné. Les étapes entre objectifs restent ordonnées. Les anciennes quêtes sans groupe gardent exactement leur structure.
 - La CI a identifié deux échecs de média externe (Moussados et chargement Combat). Le transport Exploration réutilise le publisher Hub certifié b69cd5cc et ses descripteurs immuables, sans dupliquer de catalogue ou de média dans Git ; les tests navigateur consomment les mêmes bytes matérialisés avant la compilation. CI et recette encore requises.
+
+## Verrous : reprise ergonomie — 17/12 (NON GREEN)
+- Nouvelle cible `area` : ferme tous les Portals menant à une carte, sans un verrou par porte. Nouvelle condition `objectiveReached` (quête + étape).
+- Panneau : section « Verrous » en tête, modification et suppression des verrous, suppression d'une quête (refusée tant qu'un verrou ou une quête en dépend), explication quand une liste est vide, refus d'un verrou de carte dont la clé est directement à l'intérieur (pas d'analyse des chemins indirects).
+- L'hôte Aventure doit reprendre cette version de la bibliothèque avant que ces deux nouveautés fonctionnent dans la PWA.
+- Vérifié : tests Node, panneau isolé dans Chromium au format téléphone. Restent à faire : éditeur complet, parcours en jeu, téléphone réel, CI.

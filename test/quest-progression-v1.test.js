@@ -679,3 +679,25 @@ test('author can group a set of same-model placements and retains an ordinary in
  assert.deepEqual(d.quests[0].turnInItems,[{itemId:'asset:flower.blue',quantity:3}]);
  assert.throws(()=>appendQuickQuestV1(world,{...input,additionalPickupIds:[input.targetId]},{catalog,cryptoApi}),/distinct/);
 });
+
+import {applyQuestProgressionV1,newQuestProgressionStateV1} from '../src/world/quest-progression-v1.js';
+test('a map lock closes every passage into the map and opens on a reached quest step; locks and quests can be removed',async()=>{
+ const {appendQuickGateV1,removeGateV1,removeQuestV1}=await import('../src/builder/world-quick-quest-v1.js');
+ const {compileWorldQuestProgressionV1,questPortalGatesV1,worldQuestPortalAllowedV1,worldProgressionPlacementRefV1:placedRef}=await import('../src/world/world-quest-progression-v1.js');
+ const actor=placedRef('actor','village','npc');
+ const world={areas:[{id:'village',actors:[{id:'npc'}],objects:[]},{id:'cave',actors:[],objects:[]}],
+  portals:[{id:'door',sourceAreaId:'village',targetAreaId:'cave',enabled:true},{id:'back',sourceAreaId:'cave',targetAreaId:'village',enabled:true}],
+  questProgression:{gates:[{id:'lock',targetKind:'area',targetId:'cave',trigger:'automatic',requires:{kind:'objectiveReached',targetId:'q',objectiveId:'first'}}],
+   quests:[{id:'q',name:'Deux étapes',giverId:actor,objectives:[{id:'first',label:'Parler',kind:'talk',targetId:actor,quantity:1},{id:'second',label:'Parler encore',kind:'talk',targetId:actor,quantity:1}]}]}};
+ const def=compileWorldQuestProgressionV1(world),stock={quantityOf:()=>0};
+ assert.deepEqual(questPortalGatesV1(world,def,'door').map(g=>g.id),['lock']);
+ assert.equal(questPortalGatesV1(world,def,'back').length,0);
+ const run=(state,command)=>applyQuestProgressionV1(def,state,command,stock).state;
+ let state=run(newQuestProgressionStateV1(),{id:'a',kind:'accept',questId:'q',actorId:actor});
+ assert.equal(worldQuestPortalAllowedV1(world,def,state,'door'),false);
+ assert.equal(worldQuestPortalAllowedV1(world,def,state,'back'),true);
+ state=run(state,{id:'b',kind:'talk',targetId:actor,quantity:1});
+ assert.equal(worldQuestPortalAllowedV1(world,def,state,'door'),true);
+ assert.throws(()=>removeQuestV1(world,'q'),/verrou/);
+ assert.throws(()=>removeGateV1(world,'missing'),/introuvable/);
+});

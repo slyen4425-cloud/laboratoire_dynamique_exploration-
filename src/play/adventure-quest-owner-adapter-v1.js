@@ -1,7 +1,7 @@
 // Integration contract for the Adventure owner. This module has NO storage key,
 // persistence API, global listener or inventory authority. The caller must
 // already hold Adventure's existing session lock and use its canonical store.
-import {compileWorldQuestProgressionV1,worldProgressionPlacementRefV1} from '../world/world-quest-progression-v1.js';
+import {compileWorldQuestProgressionV1,worldProgressionPlacementRefV1,worldQuestPortalAllowedV1} from '../world/world-quest-progression-v1.js';
 import {newQuestProgressionStateV1,readQuestProgressionStateV1,applyQuestProgressionV1} from '../world/quest-progression-v1.js';
 import {questOfferAvailabilityV1,normalizeQuestOfferAvailabilityV1} from '../world/quest-journal-v1.js';
 import {proposeWorldPickupV1,proposeWorldQuestCommandV1} from './world-quest-progression-runtime-v1.js';
@@ -103,7 +103,7 @@ export function createAdventureQuestOwnerAdapterV1({world,worldFingerprint,fragm
     receipt.worldFingerprint!==worldFingerprint||!portal||
     portal.sourceAreaId!==receipt.fromAreaId||portal.targetAreaId!==receipt.toAreaId||
     input.navigation?.currentAreaId!==receipt.toAreaId||
-    definition.gates.some(g=>g.targetKind==='portal'&&g.targetId===portal.id&&!prior.state.openedGateIds.includes(g.id)))
+    !worldQuestPortalAllowedV1(world,definition,prior.state,portal.id))
     return {session,accepted:false,reason:'unconfirmed-arrival'};
    proposal=applyQuestProgressionV1(definition,prior.state,{id:input.eventId,kind:'areaChanged',
     fromAreaId:receipt.fromAreaId,toAreaId:receipt.toAreaId},common.inventory);

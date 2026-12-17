@@ -4,7 +4,7 @@ export const QUEST_PROGRESSION_SCHEMA_V1='gensrpg.quest-progression.v1';
 const ID=/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,129}$/;
 const QUALIFIED=/^placed:(object|actor):[0-9]{1,3}:[A-Za-z0-9_.:-]{3,261}$/;
 const eventKinds=['talk','collect','deliver','victory','capture','visit','interact','destroy'];
-const targetKinds=['object','actor','portal'];
+const targetKinds=['object','actor','portal','area'];
 function ref(value){
   if(typeof value!=='string'||!(ID.test(value)||QUALIFIED.test(value)))throw new TypeError('Invalid reference');
   return value;
@@ -37,6 +37,8 @@ function condition(raw,depth=0){
   }
   if(raw.kind==='questCompleted'||raw.kind==='gateOpened')
     return {kind:raw.kind,targetId:ref(raw.targetId)};
+  if(raw.kind==='objectiveReached')
+    return {kind:raw.kind,targetId:ref(raw.targetId),objectiveId:ref(raw.objectiveId)};
   if(raw.kind==='eventOccurred'){
     if(!eventKinds.includes(raw.eventKind))throw new Error('Unknown condition event');
     return {kind:raw.kind,eventKind:raw.eventKind,targetId:ref(raw.targetId)};
@@ -111,6 +113,7 @@ function checkConditionRefs(c,quests,gates){
   if(c.conditions){c.conditions.forEach(x=>checkConditionRefs(x,quests,gates));return;}
   if(c.kind==='questCompleted'&&!quests.has(c.targetId))throw new Error('Unknown quest condition');
   if(c.kind==='gateOpened'&&!gates.has(c.targetId))throw new Error('Unknown gate condition');
+  if(c.kind==='objectiveReached'&&!quests.get(c.targetId)?.objectives.some(o=>o.id===c.objectiveId))throw new Error('Unknown objective condition');
 }
 export function normalizeQuestProgressionV1(raw={}){
   if(raw.schema!=null&&raw.schema!==QUEST_PROGRESSION_SCHEMA_V1)throw new Error('Unknown progression schema');
@@ -120,7 +123,7 @@ export function normalizeQuestProgressionV1(raw={}){
   if(quests.some(q=>q.turnInItems.length&&!q.turnInId))throw new Error('Item delivery needs a turn-in NPC');
   distinct([...quests,...gates].map(x=>x.id));
   distinct(gates.map(g=>g.targetKind+':'+g.targetId));
-  const q=new Set(quests.map(x=>x.id)),g=new Set(gates.map(x=>x.id));
+  const q=new Map(quests.map(x=>[x.id,x])),g=new Set(gates.map(x=>x.id));
   [...quests,...gates].forEach(x=>checkConditionRefs(x.requires,q,g));
   // Reject dependency cycles, including mixed quest/gate prerequisites.
   const nodes=new Map([...quests,...gates].map(x=>[x.id,x]));
@@ -132,7 +135,7 @@ export function normalizeQuestProgressionV1(raw={}){
     function walk(c){
       if(!c)return;
       if(c.conditions)c.conditions.forEach(walk);
-      else if(['questCompleted','gateOpened'].includes(c.kind))visit(c.targetId);
+      else if(['questCompleted','gateOpened','objectiveReached'].includes(c.kind))visit(c.targetId);
     }
     walk(nodes.get(id).requires);visiting.delete(id);done.add(id);
   }
@@ -198,12 +201,19 @@ function enough(inventory,id,quantity){
   const n=inventory?.quantityOf?.(id);
   return Number.isSafeInteger(n)&&n>=quantity;
 }
-export function progressionConditionMetV1(c,state,inventory){
+// An objective stays reached once the quest moves past it, turned in or not.
+function objectiveReached(def,state,c){
+  const entry=state.quests.find(x=>x.id===c.targetId);
+  const index=def?.quests.find(x=>x.id===c.targetId)?.objectives.findIndex(o=>o.id===c.objectiveId)??-1;
+  return Boolean(entry&&index>=0&&entry.progress[index]>=def.quests.find(x=>x.id===c.targetId).objectives[index].quantity);
+}
+export function progressionConditionMetV1(c,state,inventory,def){
   if(!c)return true;
   switch(c.kind){
-    case 'all':return c.conditions.every(x=>progressionConditionMetV1(x,state,inventory));
-    case 'any':return c.conditions.some(x=>progressionConditionMetV1(x,state,inventory));
+    case 'all':return c.conditions.every(x=>progressionConditionMetV1(x,state,inventory,def));
+    case 'any':return c.conditions.some(x=>progressionConditionMetV1(x,state,inventory,def));
     case 'questCompleted':return state.quests.some(x=>x.id===c.targetId&&x.status==='completed');
+    case 'objectiveReached':return objectiveReached(def,state,c);
     case 'gateOpened':return state.openedGateIds.includes(c.targetId);
     case 'eventOccurred':return state.facts.some(f=>f.kind===c.eventKind&&f.targetId===c.targetId);
     case 'hasItem':return enough(inventory,c.targetId,c.quantity);
@@ -214,7 +224,7 @@ export function questStatusV1(def,state,id,inventory){
   const q=def.quests.find(x=>x.id===id);
   if(!q)return 'unknown';
   return state.quests.find(x=>x.id===id)?.status??
-    (progressionConditionMetV1(q.requires,state,inventory)?'available':'locked');
+    (progressionConditionMetV1(q.requires,state,inventory,def)?'available':'locked');
 }
 export function progressionTargetBlockedV1(def,state,targetKind,targetId){
   const g=def.gates.find(x=>x.targetKind===targetKind&&x.targetId===targetId);
@@ -269,7 +279,7 @@ export function applyQuestProgressionV1(def,previous,command,inventory){
   }else if(command.kind==='openGate'){
     const g=def.gates.find(x=>x.id===command.gateId);
     if(!g||g.trigger!=='interaction'||g.targetId!==command.targetId||g.targetKind!==command.targetKind||state.openedGateIds.includes(g.id))return reject('unavailable');
-    if(!progressionConditionMetV1(g.requires,state,inventory)||!g.consume.every(i=>enough(inventory,i.itemId,i.quantity)))return reject('blocked');
+    if(!progressionConditionMetV1(g.requires,state,inventory,def)||!g.consume.every(i=>enough(inventory,i.itemId,i.quantity)))return reject('blocked');
     if(g.consume.length)effects.push({kind:'consume',gateId:g.id,items:g.consume});
     state.openedGateIds.push(g.id);
   }else if(command.kind==='areaChanged'){
@@ -305,7 +315,7 @@ export function applyQuestProgressionV1(def,previous,command,inventory){
   do{
     changed=false;
     for(const g of def.gates){
-      if(g.trigger==='automatic'&&!state.openedGateIds.includes(g.id)&&progressionConditionMetV1(g.requires,state,projected)){
+      if(g.trigger==='automatic'&&!state.openedGateIds.includes(g.id)&&progressionConditionMetV1(g.requires,state,projected,def)){
         state.openedGateIds.push(g.id);changed=true;
       }
     }

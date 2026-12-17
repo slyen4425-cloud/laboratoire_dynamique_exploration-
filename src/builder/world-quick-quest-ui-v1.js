@@ -2,9 +2,9 @@ import {createUserWorldObjectStore} from '../storage/user-world-object-store.js'
 import {resolveWorldObjectAsset} from '../assets/world-object-asset-adapter.js';
 import {createUserNpcStoreV1} from '../storage/user-npc-store-v1.js';
 import {loadCaptureShowcaseEncounterSourceV1} from '../capture/capture-showcase-encounter-source-v1.js';
-import {quickQuestChoicesV1,quickQuestAreaChoicesV1,quickQuestTargetsV1,appendQuickQuestV1,editQuestV1,appendQuestObjectiveV1,quickGateTargetsV1,quickGateConditionsV1,appendQuickGateV1,editQuestRewardV1,editQuestAssetLabelV1,quickQuestRewardChoicesV1} from './world-quick-quest-v1.js';
+import {quickQuestChoicesV1,quickQuestAreaChoicesV1,quickQuestTargetsV1,appendQuickQuestV1,editQuestV1,appendQuestObjectiveV1,quickGateTargetsV1,quickGateConditionsV1,appendQuickGateV1,editQuestRewardV1,editQuestAssetLabelV1,quickQuestRewardChoicesV1,removeGateV1,removeQuestV1} from './world-quick-quest-v1.js';
 
-export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog}){
+export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,confirmAction=message=>window.confirm(message)}){
  const el=id=>root.querySelector('[data-quest="'+id+'"]');
  const fill=(select,choices,placeholder,optional=false)=>{
   const prior=select.value;
@@ -111,36 +111,80 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog}
   }
   el('step-quantity-row').hidden=!collect;renderPickupGroup('step-target',kind);
   el('step-consume-row').hidden=!collect||!quest?.turnInId;
-  el('rename').disabled=busy||!quest;el('step-submit').disabled=busy||!quest||!targets.length;
+  el('rename').disabled=busy||!quest;el('quest-delete').disabled=busy||!quest;el('step-submit').disabled=busy||!quest||!targets.length;
+ }
+ let gateEditId=null;
+ // Every lock target the author can name, whatever map is open.
+ const gateName=g=>{
+  const rows=quickGateTargetsV1(g.targetKind==='area'?{lockableAreas:choices.areas}:choices,g.targetKind);
+  const label=rows.find(t=>t.id===g.targetId)?.label;
+  return ({area:'Carte ',portal:'Passage ',object:'Obstacle ',actor:'Gardien '})[g.targetKind]+(label??'disparu de la carte');
+ };
+ const conditionKindOf=c=>c.kind==='eventOccurred'&&c.eventKind==='victory'?'victory':['objectiveReached','questCompleted','hasItem'].includes(c.kind)?c.kind:null;
+ const conditionIdOf=c=>c.kind==='objectiveReached'?JSON.stringify([c.targetId,c.objectiveId]):c.targetId;
+ const conditionText=c=>{
+  const kind=conditionKindOf(c);
+  if(!kind)return 'condition avancée';
+  const label=quickGateConditionsV1(choices,kind).find(t=>t.id===conditionIdOf(c))?.label??'élément disparu';
+  return ({objectiveReached:'étape réussie : ',questCompleted:'quête terminée : ',hasItem:'objet possédé : ',victory:'gardien vaincu : '})[kind]+label;
+ };
+ function resetGateForm(){gateEditId=null;el('gate-form').reset();}
+ function editGate(g){
+  resetGateForm();gateEditId=g.id;
+  el('gate-kind').value=g.targetKind;el('gate-condition').value=conditionKindOf(g.requires);
+  refreshGate();
+  el('gate-target').value=g.targetId;el('gate-condition-target').value=conditionIdOf(g.requires);
+  el('gate-message').value=g.blockedMessage;el('gate-consume').checked=g.consume.length>0;
+  refreshGate();el('gate-title').scrollIntoView?.({block:'nearest'});
  }
  function refreshGate(){
   if(!choices)return;
   const kind=el('gate-kind').value,condition=el('gate-condition').value;
   const existing=readWorld().questProgression?.gates??[];
-  const targets=quickGateTargetsV1(localChoices,kind).filter(t=>!existing.some(g=>g.targetKind===kind&&g.targetId===t.id));
+  if(gateEditId&&!existing.some(g=>g.id===gateEditId))gateEditId=null;
+  const all=quickGateTargetsV1(localChoices,kind);
+  const targets=all.filter(t=>!existing.some(g=>g.id!==gateEditId&&g.targetKind===kind&&g.targetId===t.id));
   const conditions=quickGateConditionsV1(choices,condition);
-  fill(el('gate-target'),targets,'Choisir un élément');renderPreview('gate-target',targets);
-  fill(el('gate-condition-target'),conditions,'Choisir une condition');renderPreview('gate-condition-target',conditions);
+  fill(el('gate-target'),targets,'Choisir');renderPreview('gate-target',targets);
+  fill(el('gate-condition-target'),conditions,'Choisir');renderPreview('gate-condition-target',conditions);
   el('gate-consume-row').hidden=!(kind==='object'&&condition==='hasItem');
   el('gate-submit').disabled=busy||!targets.length||!conditions.length;
-  el('gate-list').replaceChildren();
-  for(const g of existing.filter(g=>quickGateTargetsV1(localChoices,g.targetKind).some(t=>t.id===g.targetId))){
-   const row=document.createElement('li');
-   const target=quickGateTargetsV1(localChoices,g.targetKind).find(t=>t.id===g.targetId);
-   row.textContent=(target?.label??'Élément indisponible')+' — '+g.blockedMessage;
-   el('gate-list').append(row);
-  }
+  el('gate-submit').textContent=gateEditId?'💾 Enregistrer la modification':'🔒 Verrouiller';
+  el('gate-title').textContent=gateEditId?'Modifier le verrou':'Nouveau verrou';
+  el('gate-cancel').hidden=!gateEditId;
+  // An empty list must say why, otherwise it just looks broken.
+  const noTarget={area:'Aucune carte n’a de passage d’entrée : crée d’abord une sortie vers elle.',portal:'Aucun passage au départ de cette carte.',object:'Aucun obstacle libre sur cette carte.',actor:'Aucune créature gardienne sur cette carte.'};
+  const noCondition={objectiveReached:'Crée d’abord une quête.',questCompleted:'Crée d’abord une quête.',hasItem:'Rends d’abord un objet « récupérable » sur une carte.',victory:'Place d’abord un dresseur ou une créature.'};
+  el('gate-hint').textContent=!targets.length?(all.length?'Tout est déjà verrouillé ici : utilise « Modifier » ci-dessus.':noTarget[kind]):!conditions.length?noCondition[condition]:'';
+  const known=g=>quickGateTargetsV1(g.targetKind==='area'?{lockableAreas:choices.areas}:choices,g.targetKind).some(t=>t.id===g.targetId);
+  // Map locks are listed everywhere; a lock whose target vanished stays removable.
+  const shown=existing.filter(g=>g.targetKind==='area'||quickGateTargetsV1(localChoices,g.targetKind).some(t=>t.id===g.targetId)||!known(g));
+  el('gate-empty').hidden=shown.length>0;
+  el('gate-list').replaceChildren(...shown.map(g=>{
+   const row=document.createElement('li'),text=document.createElement('span');
+   text.textContent='🔒 '+gateName(g)+' — s’ouvre si '+conditionText(g.requires);
+   const edit=document.createElement('button'),remove=document.createElement('button');
+   edit.type=remove.type='button';edit.textContent='✏️ Modifier';remove.textContent='🗑 Supprimer';
+   edit.disabled=busy||!conditionKindOf(g.requires)||!known(g);remove.disabled=busy;
+   edit.addEventListener('click',()=>editGate(g));
+   remove.addEventListener('click',()=>{
+    if(!confirmAction('Supprimer ce verrou ?\n'+gateName(g)))return;
+    return advancedAction(world=>removeGateV1(world,g.id),'Verrou supprimé.',()=>{if(gateEditId===g.id)resetGateForm();},'gate-status');
+   });
+   row.append(text,edit,remove);return row;
+  }));
  }
- async function advancedAction(command,success,after){
+ async function advancedAction(command,success,after,output='advanced-status'){
   if(busy)return;
   busy=true;
+  const say=message=>{el(output).textContent=message;};
   try{
    refreshTargets();refreshEdit();refreshGate();
    const next=command(readWorld());
    const ok=await apply(()=>next,success);
-   if(ok){after?.();advancedFeedback(success);}
-   else advancedFeedback('Enregistrement non confirmé. Vérifie le monde avant de réessayer.');
-  }catch(error){advancedFeedback(error.message);}
+   if(ok){after?.();say(success);}
+   else say('Enregistrement non confirmé. Vérifie le monde avant de réessayer.');
+  }catch(error){say(error.message);}
   finally{busy=false;refresh();}
  }
  function refresh(){
@@ -148,7 +192,7 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog}
   try{
   const world=readWorld(),selectedAreaId=readAreaId();
   const changed=worldId!==world.id||areaId!==selectedAreaId;
-  if(changed){worldId=world.id;areaId=selectedAreaId;editId=null;el('form').reset();el('step-form').reset();el('gate-form').reset();el('asset-label-form').reset();feedback('');advancedFeedback('');}
+  if(changed){worldId=world.id;areaId=selectedAreaId;editId=null;el('form').reset();el('step-form').reset();resetGateForm();el('gate-status').textContent='';el('asset-label-form').reset();feedback('');advancedFeedback('');}
   choices=quickQuestChoicesV1(world,displayCatalog,resolveNpcDefinition);
   localChoices=quickQuestAreaChoicesV1(world,displayCatalog,resolveNpcDefinition,areaId);
   el('area-name').textContent=world.areas.find(a=>a.id===areaId)?.label??'Carte';
@@ -171,7 +215,7 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog}
   }
   el('empty').hidden=localChoices.quests.length>0;
   if(!localChoices.npcs.length)feedback('Place d’abord un PNJ sur cette carte.');
-  }catch(error){choices=null;for(const id of ['submit','rename','step-submit','gate-submit'])el(id).disabled=true;feedback('Configuration indisponible : '+error.message);}
+  }catch(error){choices=null;for(const id of ['submit','quest-delete','rename','step-submit','gate-submit'])el(id).disabled=true;feedback('Configuration indisponible : '+error.message);}
  }
  root.addEventListener('toggle',()=>{refresh();if(root.open)void refreshNpcCatalog();else clearPreviews();});
  window.addEventListener('focus',()=>{if(root.open)void refreshNpcCatalog();});
@@ -243,10 +287,16 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog}
  el('gate-form').addEventListener('submit',event=>{
   event.preventDefault();
   const targetKind=el('gate-kind').value,conditionKind=el('gate-condition').value;
-  const input={targetKind,conditionKind,targetId:el('gate-target').value,conditionTargetId:el('gate-condition-target').value,
+  const input={gateId:gateEditId,targetKind,conditionKind,targetId:el('gate-target').value,conditionTargetId:el('gate-condition-target').value,
    consume:targetKind==='object'&&conditionKind==='hasItem'&&el('gate-consume').checked,
    blockedMessage:el('gate-message').value};
-  return advancedAction(world=>appendQuickGateV1(world,input,{catalog:displayCatalog,resolveNpcDefinition}),'Verrou enregistré.',()=>el('gate-form').reset());
+  return advancedAction(world=>appendQuickGateV1(world,input,{catalog:displayCatalog,resolveNpcDefinition}),'Verrou enregistré.',resetGateForm,'gate-status');
+ });
+ el('gate-cancel').addEventListener('click',()=>{resetGateForm();refreshGate();});
+ el('quest-delete').addEventListener('click',()=>{
+  const id=el('edit-select').value,name=el('edit-name').value;
+  if(!id||!confirmAction('Supprimer la quête « '+name+' » ?'))return;
+  return advancedAction(world=>removeQuestV1(world,id),'Quête supprimée.',()=>refreshEdit(true));
  });
  return Object.freeze({refresh});
 }
