@@ -27,6 +27,7 @@ const host = $('[data-capture-preview-host]');
 const status = $('[data-bridge-status]');
 let mountedVisuals = null, mountedCombat = null, watchId = null, completed = false;
 let personalArenaCatalog=null;
+let personalVisualSession=null;
 let soundtrack = null;
 let announcedResultSoundtrack = null;
 const fullButton = $('[data-encounter-fullscreen]');
@@ -135,6 +136,9 @@ function presentationAssetsForSource(source, assetCatalog) {
     return assetUrlForFile(url.slice(ownerBase.length));
   }
   function resolveAsset(id){
+    // Creator images saved on this device (Combat personal library): local Blob URL only.
+    const personal=personalVisualSession?.asset(id);
+    if(personal)return Object.freeze({assetId:id,url:personal.resource.runtimeUrl,frameCount:1,playbackMode:'once'});
     const file=resolveFile(id);
     if(file||!sequences.has(id))return file;
     const sequence=demoPresentationAssets.asset(id);
@@ -356,6 +360,22 @@ async function launch() {
   const placedEncounterPreview=!adventureParty&&['npc-trainer','npc-wild'].includes(handoff.snapshot.source);
   const creatureTransfers=authorBundle.creatureTransfers;
   const skillTransfers=authorBundle.skillTransfers;
+  // Personal creator images (Combat-owned device library) are read only when
+  // this universe actually references one. Same AssetDefinitions as the
+  // Combat editor; a missing library keeps the official catalog unchanged.
+  if(JSON.stringify(authorBundle).includes('"user-visual:')){
+    try{
+      const [{createCreatorVisualAssetSessionV1},{createPersonalVisualLibraryV1}]=await Promise.all([
+        import('../../src/assets/creator-visual-asset-session-v1.js'),
+        import('../../src/assets/personal-creature-visual-library-v1.js')]);
+      personalVisualSession=createCreatorVisualAssetSessionV1({library:createPersonalVisualLibraryV1()});
+      const restored=await personalVisualSession.restore();
+      if(restored.length)assetCatalog.assets=[...assetCatalog.assets,...restored];
+    }catch(error){
+      personalVisualSession?.dispose();personalVisualSession=null;
+      console.warn('Images personnelles indisponibles : catalogue officiel seul',error);
+    }
+  }
   const {terrainFamilyId, combatArenaIds} = handoff.snapshot.context;
   const publishedArenas = new Set(demoPresentationAssets.arenaOptions().map(arena => arena.id));
   // Load the imported media only when the frozen encounter actually references it.
@@ -486,6 +506,7 @@ function dispose() {
   mountedCombat?.dispose(); mountedCombat = null;
   mountedVisuals?.dispose(); mountedVisuals = null;
   personalArenaCatalog?.dispose(); personalArenaCatalog=null;
+  personalVisualSession?.dispose(); personalVisualSession=null;
 }
 // The parent Aventure result dialog is the only owner of its dismissal.
 function stopSoundtrackAfterResult(event) {
