@@ -163,5 +163,28 @@ export function createExplorationUniverseWorldProjectsV1({storage,makeId}={}){
   if(!p.worldIds.includes(candidate.id))register(id,candidate.id,{extend:true});
   return owned(id,candidate.id);
  }
- return Object.freeze({list,load:owned,createBlank,addBlank,copy,activate,save,importShared,importPortable});
+ // Universe pack import: a brand-new project receives every portable world
+ // of the pack under NEW identities (a pack may be imported twice, or on the
+ // device that exported it). Never aliases an existing WorldDocument.
+ function createFromPortable(id,documents,{confirmed=false}={}){
+  if(confirmed!==true)throw Error('Import du pack d’univers : confirmation requise');
+  if(entry(id))throw Error('Projet déjà initialisé');
+  if(!Array.isArray(documents)||!documents.length||documents.length>50)
+   throw Error('Le pack doit contenir entre 1 et 50 mondes');
+  const prepared=documents.map(document=>{
+   const identifier='world-'+String(makeId()).toLowerCase();
+   if(!worldId.test(identifier)||archive.list().some(w=>w.id===identifier))
+    throw Error('Nouvel identifiant de WorldDocument invalide ou en collision');
+   return createWorldBuilderDraft({...createWorldBuilderDraft(document),id:identifier});
+  });
+  if(new Set(prepared.map(d=>d.id)).size!==prepared.length)
+   throw Error('Identifiants de mondes générés en double');
+  prepared.forEach((document,i)=>{
+   archive.save(document,{replace:false});
+   register(id,document.id,{extend:i>0});
+  });
+  activate(id,prepared[0].id);
+  return Object.freeze(prepared.map(d=>owned(id,d.id)));
+ }
+ return Object.freeze({list,load:owned,createBlank,addBlank,copy,activate,save,importShared,importPortable,createFromPortable});
 }
