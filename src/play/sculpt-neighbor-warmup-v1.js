@@ -13,14 +13,30 @@ export function freezeSculptPlayWorldV1(world){
  }
  freeze(world);return world;
 }
-export function createSculptNeighborWarmupV1({schedule,isCurrent,prepare,load,prepareVisual=null,canPrepareVisual=()=>true,pruneVisual=null,maxAreas=2,maxAssets=24}){
+// rank(portal,context): optional priority, smaller first (e.g. distance from the
+// hero to the Portal), so the exit the player is most likely to take is ready first.
+// maxAssetsPerArea: optional asset budget per prepared neighbor; without it the
+// whole neighborhood shares maxAssets (historical behaviour).
+export function createSculptNeighborWarmupV1({schedule,isCurrent,prepare,load,prepareVisual=null,canPrepareVisual=()=>true,pruneVisual=null,maxAreas=2,maxAssets=24,maxAssetsPerArea=null,rank=null}){
+ let budget=maxAssets,rankExits=[],needsRank=false;
  let context=null,targets=[],tasks=[],visuals=[],pending=false,scenes=new Map(),attempted=new Set(),loadedKeys=new Set();
  let stats={prepared:0,loaded:0,failed:0,reused:0,transitions:0,sceneHits:0};
  const sameRevision=(a,b)=>a&&b&&a.world===b.world&&a.catalog===b.catalog&&a.materialRegistry===b.materialRegistry;
  const same=(a,b)=>sameRevision(a,b)&&a.sourceId===b.sourceId;
  function enqueue(assets){
-  for(const task of assets??[])if(!loadedKeys.has(task.key)&&!attempted.has(task.key)&&!tasks.some(t=>t.key===task.key)&&tasks.length<maxAssets)
-   tasks.push(task);
+  let added=0;
+  for(const task of assets??[]){
+   if(maxAssetsPerArea&&added>=maxAssetsPerArea)break;
+   if(!loadedKeys.has(task.key)&&!attempted.has(task.key)&&!tasks.some(t=>t.key===task.key)&&tasks.length<budget){
+    tasks.push(task);added++;
+   }
+  }
+ }
+ const order=(x,y)=>x===y?0:(x<y?-1:1);
+ function scoreOf(portal,next){
+  if(!rank)return 0;
+  let value=Infinity;try{value=Number(rank(portal,next));}catch{}
+  return Number.isFinite(value)?value:Infinity;
  }
  function reset(next){
   const retain=sameRevision(context,next);
@@ -30,12 +46,18 @@ export function createSculptNeighborWarmupV1({schedule,isCurrent,prepare,load,pr
   // cannot starve the next neighborhood after a Portal crossing.
   context=next;attempted=new Set();tasks=[];visuals=[];
   const ids=new Set();
-  for(const portal of next.world.portals??[]){
-   if(portal.enabled!==true||portal.sourceAreaId!==next.sourceId||portal.targetAreaId===next.sourceId)continue;
-   if(!next.world.areas.some(a=>a.id===portal.targetAreaId))continue;
+  const exits=(next.world.portals??[]).filter(portal=>portal.enabled===true&&portal.sourceAreaId===next.sourceId&&
+   portal.targetAreaId!==next.sourceId&&next.world.areas.some(a=>a.id===portal.targetAreaId));
+  if(rank){
+   const score=new Map(exits.map(portal=>[portal,scoreOf(portal,next)]));
+   exits.sort((a,b)=>order(score.get(a),score.get(b))); // stable: authored order breaks ties
+  }
+  rankExits=exits;needsRank=!!rank;
+  for(const portal of exits){
    ids.add(portal.targetAreaId);
    if(ids.size>=maxAreas)break;
   }
+  budget=maxAssetsPerArea?maxAssetsPerArea*Math.max(1,ids.size):maxAssets;
   // Keep only the active area's prepared scene plus directly linked neighbors.
   // Derived scene retention is bounded to maxAreas+1, not the entire world.
   const areas=[...ids].map(id=>next.world.areas.find(area=>area.id===id));
@@ -59,6 +81,15 @@ export function createSculptNeighborWarmupV1({schedule,isCurrent,prepare,load,pr
  function pump(next){
   if(!next?.world||!next.sourceId||!isCurrent(next))return;
   if(!same(context,next))reset(next);
+  // The arrival position is only final once play resumes: re-rank the
+  // still-unprepared neighbors from the hero's real position, once.
+  if(needsRank&&!pending){
+   needsRank=false;
+   const best=new Map();
+   for(const portal of rankExits){const v=scoreOf(portal,next);if(!(best.get(portal.targetAreaId)<=v))best.set(portal.targetAreaId,v);}
+   const at=area=>best.get(area.id)??Infinity;
+   targets.sort((a,b)=>order(at(a),at(b)));
+  }
   if(pending||(!targets.length&&!tasks.length&&(!visuals.length||!canPrepareVisual(next))))return;
   const captured=context;pending=true;
   try{schedule(async deadline=>{
@@ -75,7 +106,7 @@ export function createSculptNeighborWarmupV1({schedule,isCurrent,prepare,load,pr
      }catch{stats.failed++;}
      return;
     }
-    if(attempted.size>=maxAssets)tasks=[];
+    if(attempted.size>=budget)tasks=[];
     if(!tasks.length&&visuals.length&&canPrepareVisual(captured)){
      const area=visuals[0],record=scenes.get(area);
      try{if(!record||prepareVisual(area,record.scene,captured))visuals.shift();}

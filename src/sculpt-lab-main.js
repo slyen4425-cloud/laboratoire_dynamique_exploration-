@@ -8903,6 +8903,14 @@ function sculptNeighborContext(){
   catalog:activeSculptObjectCatalog(),materialRegistry:activeSculptMaterialRegistry()};
 }
 const sculptNeighborWarmup=createSculptNeighborWarmupV1({
+ // Every direct exit of the current zone (bounded), nearest Portal first,
+ // each with its own asset budget so one large neighbor cannot starve the others.
+ maxAreas:6,maxAssets:24,maxAssetsPerArea:48,
+ rank(portal,context){
+  const point=resolvePortalWaypoint(context.world,portal);
+  if(!point||!navActor)return Infinity;
+  return Math.hypot(point.x-navActor.x,point.y-navActor.y);
+ },
  // No forced timeout: never interrupt a busy rendering frame to speculate.
  schedule:callback=>typeof window.requestIdleCallback==='function'
   ?window.requestIdleCallback(callback):setTimeout(()=>callback({timeRemaining:()=>5}),200),
