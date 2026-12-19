@@ -46,7 +46,8 @@ export function createWorldAuthoringAccessV1({storage,sessionStorage,universeId=
   async copy(options){return run(({projects})=>projects.copy(options));},
   async save(id,document){return run(({projects})=>projects.save(id,document));},
   async activate(id,worldId){return run(({projects})=>projects.activate(id,worldId));},
-  async importShared(id,document,options){return run(({projects})=>projects.importShared(id,document,options));}
+  async importShared(id,document,options){return run(({projects})=>projects.importShared(id,document,options));},
+  async createFromPortable(id,documents,options){return run(({projects})=>projects.createFromPortable(id,documents,options));}
  });
  return Object.freeze({
   durable:Boolean(owner),

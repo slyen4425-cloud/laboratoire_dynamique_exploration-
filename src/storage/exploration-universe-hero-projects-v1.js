@@ -79,6 +79,10 @@ export function createExplorationUniverseHeroProjectsV1({storage,heroStore}={}){
   requireReady(toProjectId);
   const existing=await heroStore.get(sourceHeroId);
   if(!existing)throw new Error('Héros source introuvable dans IndexedDB natif');
+  return cloneInto(existing,toProjectId,makeId,now);
+ }
+ async function cloneInto(existing,toProjectId,makeId,now){
+  const sourceHeroId=existing.id;
   const id='hero.user.'+makeId();
   if(await heroStore.get(id))throw new Error('ID du nouveau héros déjà utilisé');
   const assets=new Map(existing.assets.map(item=>[item.id,item]));
@@ -108,5 +112,16 @@ export function createExplorationUniverseHeroProjectsV1({storage,heroStore}={}){
   await add(toProjectId,record.id);
   return record;
  }
- return Object.freeze({createEmpty,list,add,copy,requireReady});
+ // Universe pack import: a HeroDefinition read from a pack file (its images
+ // already decoded to Blobs) becomes a NEW native hero of the target project,
+ // through the exact same rebuild as an explicit copy. Never reuses its ID.
+ async function importRecord({record,toProjectId,confirmed=false,makeId,now}={}){
+  if(confirmed!==true||typeof makeId!=='function'||typeof now!=='string')
+   throw new Error('Import de héros : confirmation et ID natif généré requis');
+  requireReady(toProjectId);
+  if(!record||typeof record!=='object'||!Array.isArray(record.assets)||!record.mapVisual)
+   throw new Error('Fiche de héros du pack invalide');
+  return cloneInto(record,toProjectId,makeId,now);
+ }
+ return Object.freeze({createEmpty,list,add,copy,importRecord,requireReady});
 }
