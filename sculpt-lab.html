@@ -414,6 +414,13 @@ body.sculpt-immersive #surface-palette{top:calc(env(safe-area-inset-top,0px) + 5
    The mobile dialog stays beside the speaking actor, not in a HUD corner. */
 #object-interact:not([hidden]){display:block;position:fixed;z-index:24;min-height:42px;max-width:min(260px,calc(100vw - 16px));background:#66502a;color:white;border:1px solid #f0cf83;border-radius:9px;padding:6px 10px}
 #object-interact-notice:not([hidden]){position:fixed;z-index:25;top:calc(env(safe-area-inset-top,0px) + 105px);left:50%;transform:translateX(-50%);max-width:85vw;padding:8px 14px;border-radius:12px;background:#183949f0;color:white;pointer-events:none;text-align:center}
+#quest-lock-banner:not([hidden]){position:fixed;z-index:40;top:calc(env(safe-area-inset-top,0px) + 34%);left:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:14px;box-sizing:border-box;width:max-content;max-width:min(520px,92vw);padding:16px 22px;border-radius:16px;background:#3a1416f2;color:#fff3e8;border:3px solid #ffb347;box-shadow:0 0 0 4px #0006,0 10px 30px #000a;pointer-events:none;text-align:left}
+#quest-lock-banner .quest-lock-banner-icon{font-size:clamp(2rem,7vw,2.8rem);line-height:1;flex:none}
+#quest-lock-banner strong{display:block;font-size:clamp(1.05rem,4.2vw,1.35rem);line-height:1.25;overflow-wrap:anywhere}
+#quest-lock-banner span:not(.quest-lock-banner-icon){display:block;margin-top:6px;font-size:clamp(.85rem,3.4vw,1rem);color:#ffd59a;overflow-wrap:anywhere}
+#quest-lock-banner.quest-lock-banner-pulse{animation:quest-lock-shake .45s ease-out}
+@keyframes quest-lock-shake{0%{transform:translate(-50%,-50%) scale(.9)}35%{transform:translate(calc(-50% - 8px),-50%) scale(1.04)}55%{transform:translate(calc(-50% + 7px),-50%)}75%{transform:translate(calc(-50% - 4px),-50%)}100%{transform:translate(-50%,-50%)}}
+@media (prefers-reduced-motion:reduce){#quest-lock-banner.quest-lock-banner-pulse{animation:none}}
 #object-interaction-details textarea{width:100%;box-sizing:border-box}
 #object-interaction-items button{margin-left:6px}
 #npc-talk:not([hidden]){display:block;position:fixed;z-index:24;min-height:42px;max-width:min(260px,calc(100vw - 16px));background:#174a43;color:white;border:1px solid #87d9bf;border-radius:9px;padding:6px 10px}
@@ -2343,6 +2350,7 @@ body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:
 </section>
 <button type="button" id="object-interact" hidden aria-label="Interagir avec l'objet proche">✋ Interagir</button>
 <output id="object-interact-notice" hidden role="status" aria-live="polite"></output>
+<div id="quest-lock-banner" role="alert" hidden><span class="quest-lock-banner-icon" aria-hidden="true">🔒</span><div><strong id="quest-lock-banner-message">Passage bloqué.</strong><span id="quest-lock-banner-hint" hidden></span></div></div>
 <button type="button" id="npc-talk" hidden aria-label="Parler au PNJ proche">💬 Parler</button>
 <button type="button" id="peer-greet" hidden aria-label="Saluer un autre joueur proche">👋 Saluer</button>
 <output id="peer-greet-notice" hidden aria-live="polite"></output>
