@@ -213,7 +213,7 @@ interiorToolsToggle.addEventListener('click',()=>{
 interiorToolsDetails.addEventListener('toggle',()=>{
   interiorToolsToggle.setAttribute('aria-expanded',String(interiorToolsDetails.open));
 });
-for(const id of ['mode-ground','mode-water','mode-objects','mode-waypoints','mode-surface','mode-encounters','navigation-toggle','sculpt-settings-toggle','new-map-toggle']){
+for(const id of ['mode-ground','mode-water','mode-objects','mode-waypoints','mode-characters','mode-surface','mode-encounters','navigation-toggle','sculpt-settings-toggle','new-map-toggle']){
   $(id)?.addEventListener('click',()=>setInteriorInspectorOpen(false));
 }
 }
@@ -818,8 +818,8 @@ if(sculptEncounterEditor){
     ()=>setSculptEncounterEditorOpen(sculptEncounterEditor.hidden));
   $('sculpt-encounter-close').addEventListener('click',
     ()=>setSculptEncounterEditorOpen(false));
-  for(const id of ['mode-ground','mode-water','mode-objects','mode-surface']){
-    $(id).addEventListener('click',()=>setSculptEncounterEditorOpen(false));
+  for(const id of ['mode-ground','mode-water','mode-objects','mode-surface','mode-characters']){
+    $(id)?.addEventListener('click',()=>setSculptEncounterEditorOpen(false));
   }
   $('sculpt-encounter-family').addEventListener('change',()=>{
     selectedSculptEncounterFamilyId=$('sculpt-encounter-family').value;
@@ -6645,7 +6645,15 @@ function setActorSubmode(active){
   $('actor-controls').hidden=!actorSubmode;
   $('active-tool-label').textContent=actorSubmode?'Objets · Acteurs Capture':'Objets · toucher pour placer ou supprimer';
   status(actorSubmode?'Acteurs : choisis une définition Capture et touche la carte':'Palette des objets ouverte');
-  scheduleDraw();
+  syncCharacterTab();scheduleDraw();
+}
+// "Personnages" tab = the existing Objets palette in its actor submode (same
+// WorldArea.actors owner). Objets keeps the decor; only the highlight differs.
+function syncCharacterTab(){
+  const on=objectEditing&&!waypointsEditing&&actorSubmode;
+  $('mode-characters')?.classList.toggle('active',on);
+  $('mode-characters')?.setAttribute('aria-pressed',String(on));
+  if(on){$('mode-objects').classList.remove('active');$('mode-objects').setAttribute('aria-pressed','false');}
 }
 function applyActorAtCell(cell){
   const x=(cell.x+.5)*SCULPT_TILE.width,y=(cell.y+.5)*SCULPT_TILE.height;
@@ -6878,6 +6886,7 @@ function setObjectEditing(active,{waypoints=false}={}){
   $('mode-waypoints')?.setAttribute('aria-pressed',String(waypointsEditing));
   $('mode-objects').classList.toggle('active',objectEditing&&!waypointsEditing);
   $('mode-objects').setAttribute('aria-pressed',String(objectEditing&&!waypointsEditing));
+  syncCharacterTab();
   if(objectEditing){
     for(const domain of ['ground','water']){
       $('mode-'+domain).classList.remove('active');
@@ -7273,6 +7282,13 @@ $('scenery-fringe-toggle')?.addEventListener('change',()=>{
 $('mode-ground').addEventListener('click',()=>setEditorKind('ground'));
 $('mode-water').addEventListener('click',()=>setEditorKind('water'));
 $('mode-objects').addEventListener('click',()=>setObjectEditing(!objectEditing||waypointsEditing));
+$('mode-characters')?.addEventListener('click',()=>{
+  if(navigationTesting){status('Quitte Tester pour placer des personnages.');return;}
+  if(objectEditing&&!waypointsEditing&&actorSubmode){setObjectEditing(false);return;}
+  if(!objectEditing||waypointsEditing)setObjectEditing(true);
+  setActorSubmode(true);
+});
+$('actor-encounters-open')?.addEventListener('click',()=>$('mode-encounters')?.click());
 $('mode-waypoints')?.addEventListener('click',()=>{
   if(navigationTesting){status('Quitte Tester pour placer les départs et passages.');return;}
   // This selects a distinct palette. All controls are MOVED, and still own

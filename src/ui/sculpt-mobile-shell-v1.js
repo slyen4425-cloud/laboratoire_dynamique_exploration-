@@ -13,8 +13,7 @@ export const SCULPT_MOBILE_SHELL_QUERY='(max-width: 600px)';
 export const SCULPT_MOBILE_SHELL_DRAWER_RATIO=.32;
 // Rare actions moved into the "Plus" sheet on phones. Order = display order.
 export const SCULPT_MOBILE_SHELL_MORE_IDS=Object.freeze([
-  'base-ground-shortcut','mode-encounters','mode-quests','navigation-toggle',
-  'new-map-toggle','sculpt-settings-toggle','fullscreen-toggle'
+  'mode-quests','navigation-toggle','new-map-toggle','sculpt-settings-toggle','fullscreen-toggle'
 ]);
 const AUX_PANEL_IDS=['sculpt-settings','sculpt-map-preset-panel','interior-controls-details'];
 const DRAWER_IDS=['object-palette','surface-palette','waypoints-palette','sculpt-encounter-editor'];
@@ -143,8 +142,13 @@ export function attachSculptMobileShellV1(win=window){
       const original=$(id);
       if(!original||original.hidden)continue;
       const label=(original.textContent||'').trim()||original.getAttribute('aria-label')||id;
-      add(id==='sculpt-settings-toggle'?'⚙ Réglages avancés':label,()=>original.click());
+      add(id==='sculpt-settings-toggle'?'⚙ Réglages de la carte':label,()=>original.click());
     }
+    const settings=$('sculpt-settings'),files=$('sculpt-files-group');
+    if(settings&&files)add('💾 Fichiers',()=>{
+      settings.open=true;files.open=true;
+      win.requestAnimationFrame(()=>files.scrollIntoView({block:'start'}));
+    });
     const library=mapLibrary();
     if(library)add('🗺 Bibliothèque de cartes',()=>{library.open=true;});
   };
