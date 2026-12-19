@@ -80,3 +80,22 @@ test('initial mounted scene is retained and returned by canonical reverse portal
  assert.ok(pruned.at(-1).includes(bScene));assert.ok(pruned.at(-1).includes(active));
  assert.deepEqual(w.stats().sceneIds.sort(),['a','b']);
 });
+
+test('all direct exits are warmed, nearest Portal first, each with its own asset budget',async()=>{
+ const [a,b,c,d,e]=['a','b','c','d','e'].map(id=>Object.freeze({id}));
+ const portals=[['b',90],['c',10],['d',50],['e',null]].map(([targetAreaId,x])=>({enabled:true,sourceAreaId:'a',targetAreaId,x}));
+ const world=Object.freeze({areas:[a,b,c,d,e],portals});
+ const context={world,sourceId:'a',catalog:{},materialRegistry:{}};
+ let hero=0;const queue=[],prepared=[],loaded=[];
+ const w=createSculptNeighborWarmupV1({schedule:f=>queue.push(f),isCurrent:()=>true,maxAreas:6,maxAssets:24,maxAssetsPerArea:2,
+  rank(portal){if(portal.x===null)throw Error('no waypoint');return Math.abs(portal.x-hero);},
+  prepare(area){prepared.push(area.id);return {scene:Object.freeze({id:area.id}),assets:[{key:'shared'},{key:area.id+'1'},{key:area.id+'2'}]};},
+  async load(task){loaded.push(task.key);}});
+ // rememberActive happens before the hero is placed; ranking uses the position at first pump.
+ w.rememberActive(context);hero=100;
+ for(let i=0;i<30;i++){w.pump(context);if(!queue.length)break;await queue.shift()({timeRemaining:()=>10});}
+ assert.deepEqual(prepared,['b','d','c','e']);
+ assert.deepEqual(loaded,['shared','b1','d1','d2','c1','c2','e1','e2']);
+ assert.equal(w.stats().scenes,4);
+ for(const area of [b,c,d,e])assert.ok(w.get(area,context));
+});
