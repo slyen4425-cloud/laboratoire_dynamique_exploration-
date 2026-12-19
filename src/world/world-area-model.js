@@ -8,6 +8,7 @@ import {normalizeWorldEncounterStatProfileV1} from '../encounters/wild-stat-prof
 import {normalizeAreaMusicV1} from '../audio/exploration-soundtrack-v1.js';
 import {normalizeAreaEncounterLocalRules} from '../encounters/area-encounter-local-rules.js';
 import {normalizeAreaCombatArenaSelectionV1} from './world-combat-arena-v1.js';
+import {normalizeAreaLightingV1} from './world-lighting-v1.js';
 import {
   normalizeWorldAreaBoundary
 } from './world-area-geometry.js?rev=interior-geometry-authoring-v1-r2';
@@ -192,6 +193,8 @@ export function normalizeWorldArea(raw, index = 0) {
       kind
     ),
     ...(normalizeAreaMusicV1(raw.music)?{music:normalizeAreaMusicV1(raw.music)}:{}),
+    // Optional per-map ambiance (lights, clouds, fog). Absent = world settings.
+    ...(normalizeAreaLightingV1(raw.lighting)?{lighting:normalizeAreaLightingV1(raw.lighting)}:{}),
     surface: normalizeWorldSurface(raw.surface),
     objects: normalizeWorldObjectPlacements(raw.objects),
     actors: normalizeWorldActorPlacements(raw.actors),

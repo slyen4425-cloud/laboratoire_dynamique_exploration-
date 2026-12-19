@@ -185,6 +185,33 @@ export function readQuestProgressionStateV1(def,state){
   distinct(collectedPickups.map(pickupKey));
   return {schema:QUEST_PROGRESSION_SCHEMA_V1,quests,openedGateIds,eventIds,facts,collectedPickups};
 }
+// A saved game moving to a newer revision of the SAME world keeps everything
+// that still exists in it; anything removed by the author is dropped and
+// counted. extraFacts are trusted owner receipts (e.g. guardians already beaten).
+export function carryQuestProgressionStateV1(def,previous,extraFacts=[]){
+  const empty=newQuestProgressionStateV1();
+  const raw=previous?.schema===QUEST_PROGRESSION_SCHEMA_V1?previous:empty;
+  const arr=v=>Array.isArray(v)?v:[];
+  const dropped={quests:0,gates:0,facts:0,pickups:0};
+  const quests=[];
+  for(const entry of arr(raw.quests)){
+    try{quests.push(readQuestProgressionStateV1(def,{...empty,quests:[...quests,entry]}).quests.at(-1));}
+    catch{dropped.quests++;}
+  }
+  const openedGateIds=[...new Set(arr(raw.openedGateIds).filter(id=>{
+    const ok=def.gates.some(g=>g.id===id);if(!ok)dropped.gates++;return ok;}))];
+  const facts=[];
+  for(const f of [...arr(raw.facts),...arr(extraFacts)]){
+    if(!f||!eventKinds.includes(f.kind)||typeof f.targetId!=='string'||!tracksEvent(def,f.kind,f.targetId)){
+      if(arr(raw.facts).includes(f))dropped.facts++;continue;}
+    if(!facts.some(x=>x.kind===f.kind&&x.targetId===f.targetId))facts.push({kind:f.kind,targetId:f.targetId});
+  }
+  const collectedPickups=arr(raw.collectedPickups).filter(p=>{
+    const ok=def.pickups.some(x=>pickupKey(x)===pickupKey(p));if(!ok)dropped.pickups++;return ok;});
+  const eventIds=[...new Set(arr(raw.eventIds).filter(id=>typeof id==='string'&&id))];
+  const state=readQuestProgressionStateV1(def,{schema:QUEST_PROGRESSION_SCHEMA_V1,quests,openedGateIds,eventIds,facts,collectedPickups});
+  return {state,dropped};
+}
 // Pure read projection: no timer, and never mutate the world authoring data.
 export function worldPickupAvailableV1(def,state,areaId,placementId,now){
   const p=def.pickups.find(x=>x.areaId===areaId&&x.placementId===placementId);

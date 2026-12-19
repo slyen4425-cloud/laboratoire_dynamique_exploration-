@@ -76,3 +76,45 @@ export async function resolveScopedPlayWorldV1({
   ref?{expectedFingerprint:ref.worldFingerprint}:{});
  return verify(record);
 }
+
+// Is a newer revision of this game's world available, and can the saved
+// position move into it unchanged? Read-only: nothing is written here.
+export async function inspectScopedPlayWorldUpgradeV1({
+ storage,universeId=null,sessionId,candidate,archive=createPlayWorldRevisionArchiveV1()
+}={}){
+ const ref=readReference(storage,sessionId);
+ if(!ref)return Object.freeze({available:false,reason:'Partie pas encore lancée dans Exploration.'});
+ const bound=await archive.read({universeId,sessionId});
+ if(!bound)return Object.freeze({available:false,reason:'Reprends la partie une fois avant de la mettre à jour.'});
+ if(!candidate||candidate.id!==bound.worldId)return Object.freeze({available:false,reason:'Aucune autre version de ce monde.'});
+ const fingerprint=playWorldFingerprint(candidate);
+ if(fingerprint===bound.fingerprint)return Object.freeze({available:false,reason:'La partie utilise déjà la dernière version.'});
+ const saved=readExplorationPlay(storage,bound.document,{sessionId});
+ const next={...saved,worldFingerprint:fingerprint};
+ const probe=new Map([[explorationPlayNavigationKey(sessionId),JSON.stringify(next)]]);
+ try{
+  readExplorationPlay({getItem:k=>probe.get(k)??null,setItem(){}},candidate,{sessionId});
+ }catch(error){
+  return Object.freeze({available:false,reason:'Ta position ne existe plus dans la nouvelle version ('+error.message+').'});
+ }
+ return Object.freeze({available:true,fromFingerprint:bound.fingerprint,toFingerprint:fingerprint,checkpoint:Object.freeze(next)});
+}
+// Move this game to the candidate revision: binding first (compare-and-swap),
+// then the navigation checkpoint; on checkpoint failure the binding goes back.
+export async function upgradeScopedPlayWorldV1({
+ storage,universeId=null,sessionId,candidate,expectedFingerprint,archive=createPlayWorldRevisionArchiveV1()
+}={}){
+ const plan=await inspectScopedPlayWorldUpgradeV1({storage,universeId,sessionId,candidate,archive});
+ if(!plan.available)throw Error(plan.reason);
+ if(expectedFingerprint!==undefined&&expectedFingerprint!==plan.fromFingerprint)
+  throw Error('La partie a changé entre-temps : mise à jour annulée');
+ const scope={universeId,sessionId},before=await archive.read(scope);
+ await archive.rebind(scope,candidate,{expectedFingerprint:plan.fromFingerprint});
+ try{storage.setItem(explorationPlayNavigationKey(sessionId),JSON.stringify(plan.checkpoint));}
+ catch(error){
+  await archive.rebind(scope,before.document,{expectedFingerprint:plan.toFingerprint});
+  throw error;
+ }
+ if(!readExplorationPlay(storage,candidate,{sessionId}))throw Error('Checkpoint mis à jour illisible');
+ return Object.freeze({document:candidate,fromFingerprint:plan.fromFingerprint,toFingerprint:plan.toFingerprint});
+}

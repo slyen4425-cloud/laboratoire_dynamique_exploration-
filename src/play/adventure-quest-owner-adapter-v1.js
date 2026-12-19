@@ -2,7 +2,7 @@
 // persistence API, global listener or inventory authority. The caller must
 // already hold Adventure's existing session lock and use its canonical store.
 import {compileWorldQuestProgressionV1,worldProgressionPlacementRefV1,worldQuestPortalAllowedV1} from '../world/world-quest-progression-v1.js';
-import {newQuestProgressionStateV1,readQuestProgressionStateV1,applyQuestProgressionV1} from '../world/quest-progression-v1.js';
+import {newQuestProgressionStateV1,readQuestProgressionStateV1,applyQuestProgressionV1,carryQuestProgressionStateV1} from '../world/quest-progression-v1.js';
 import {questOfferAvailabilityV1,normalizeQuestOfferAvailabilityV1} from '../world/quest-journal-v1.js';
 import {proposeWorldPickupV1,proposeWorldQuestCommandV1} from './world-quest-progression-runtime-v1.js';
 import {QUEST_PROGRESSION_SNAPSHOT_SCHEMA_V1} from './quest-progression-client-v1.js';
@@ -141,6 +141,24 @@ export function createAdventureQuestOwnerAdapterV1({world,worldFingerprint,fragm
    const result=propose(prepared,input);
    const stored=commit(store,session,result.session);
    return {ok:result.accepted,reason:result.reason,effects:result.effects??[],progression:snapshot(stored,input.now)};
+  },
+  // The save moves to THIS (newer) revision of its world. Pure proposal: the
+  // caller holds the Adventure lock, saves it, and moves the Exploration
+  // checkpoint in the same step. Guardians already beaten count again.
+  adoptRevision({session,now}){
+   integer(now,'host timestamp');
+   if(!session||typeof session!=='object')throw Error('Incompatible AdventureSession');
+   const {questProgression:old,...base}=session;
+   assertSession(base);
+   if(!enabled)return {session:base,dropped:{quests:0,gates:0,facts:0,pickups:0}};
+   const victories=[...(session.trainerVictories??[]),...(session.wildVictories??[])]
+    .filter(e=>typeof e?.areaId==='string'&&typeof e?.actorId==='string'&&
+     world.areas.some(a=>a.id===e.areaId&&a.actors?.some(x=>x.id===e.actorId)))
+    .map(e=>({kind:'victory',targetId:worldProgressionPlacementRefV1('actor',e.areaId,e.actorId)}));
+   const {state,dropped}=carryQuestProgressionStateV1(definition,old?.state,victories);
+   const revision=Number.isSafeInteger(old?.revision)&&old.revision>=0?old.revision:0;
+   const moved=withProgression(base,{revision,state:null,availability:null},state,now);
+   return {session:refresh(moved,now,'adopt:'+now+':'+revision),dropped};
   },
   // Combat owner calls this on its validated *proposal* before the existing
   // store.save, so quest rewards and combat rewards cannot be split.
