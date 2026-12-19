@@ -3,10 +3,14 @@
 // - the existing mode buttons become a bottom tool bar;
 // - rare actions move into a "Plus" sheet whose entries click the ORIGINAL
 //   buttons (no duplicated logic, every existing handler stays the owner);
+// - one tool drawer under the map (terrain tools or the mode palette), never
+//   over it, so every tap on the map stays reachable and stable;
 // - only one side panel at a time (Atelier, Bibliothèque de cartes, Intérieur);
 // - two fingers zoom and pan the editor camera, one finger keeps painting.
 
 export const SCULPT_MOBILE_SHELL_QUERY='(max-width: 600px)';
+// Fixed drawer height (share of the viewport), kept in sync with the CSS 32dvh.
+export const SCULPT_MOBILE_SHELL_DRAWER_RATIO=.32;
 // Rare actions moved into the "Plus" sheet on phones. Order = display order.
 export const SCULPT_MOBILE_SHELL_MORE_IDS=Object.freeze([
   'base-ground-shortcut','mode-encounters','mode-quests','navigation-toggle',
@@ -116,11 +120,7 @@ export function attachSculptMobileShellV1(win=window){
   more.type='button';more.id='mobile-shell-more-toggle';
   more.className='mobile-shell-only';more.textContent='⋯ Plus';
   more.setAttribute('aria-expanded','false');more.setAttribute('aria-controls','mobile-shell-more');
-  // Visible only while a mode palette is shown (CSS :has), collapses it.
-  const drawerToggle=doc.createElement('button');
-  drawerToggle.type='button';drawerToggle.id='mobile-shell-drawer-toggle';
-  drawerToggle.className='mobile-shell-only';
-  bar.append(drawerToggle,more);
+  bar.append(more);
 
   const sheet=doc.createElement('section');
   sheet.id='mobile-shell-more';sheet.hidden=true;
@@ -171,20 +171,11 @@ export function attachSculptMobileShellV1(win=window){
       }
     });
   }
-  const setDrawerMin=min=>{
-    body.classList.toggle('mobile-shell-drawer-min',min);
-    drawerToggle.textContent=min?'▴':'▾';
-    drawerToggle.setAttribute('aria-pressed',String(min));
-    drawerToggle.setAttribute('aria-label',min?'Agrandir le panneau':'Réduire le panneau');
-  };
-  setDrawerMin(false);
-  drawerToggle.addEventListener('click',()=>setDrawerMin(!body.classList.contains('mobile-shell-drawer-min')));
   for(const button of bar.querySelectorAll('button[id^="mode-"]')){
     button.addEventListener('click',()=>{
       if(!active())return;
       const settings=$('sculpt-settings');if(settings?.open)settings.open=false;
       const library=mapLibrary();if(library?.open)library.open=false;
-      setDrawerMin(false);
     });
   }
 
@@ -193,7 +184,7 @@ export function attachSculptMobileShellV1(win=window){
     doc.documentElement.style.setProperty('--mobile-shell-bar-h',Math.ceil(bar.getBoundingClientRect().height)+'px');
   };
   if(win.ResizeObserver)new win.ResizeObserver(syncBarHeight).observe(bar);
-  // Canvas = remaining viewport between the top tools and the bottom bar.
+  // Canvas = viewport between the header and the drawer above the bar.
   // Measured on activation/resize only (not per mode) so switching modes never
   // resizes the canvas or resets the author's zoom.
   let canvasSized=false;
@@ -202,7 +193,9 @@ export function attachSculptMobileShellV1(win=window){
     if(!active()||!canvas||body.classList.contains('sculpt-immersive'))return;
     const barHeight=Math.ceil(bar.getBoundingClientRect().height);
     const top=canvas.getBoundingClientRect().top+win.scrollY;
-    const height=Math.max(300,Math.floor(win.innerHeight-barHeight-top-6));
+    // The drawer has a fixed height and sits BELOW the canvas, never over it.
+    const drawer=Math.round(win.innerHeight*SCULPT_MOBILE_SHELL_DRAWER_RATIO);
+    const height=Math.max(260,Math.floor(win.innerHeight-barHeight-drawer-top-6));
     doc.documentElement.style.setProperty('--mobile-shell-canvas-h',height+'px');
     if(!canvasSized){canvasSized=true;win.requestAnimationFrame(()=>win.dispatchEvent(new win.Event('resize')));}
   };
@@ -218,8 +211,7 @@ export function attachSculptMobileShellV1(win=window){
     active:active(),moreOpen:!sheet.hidden,
     moreEntries:[...sheet.querySelectorAll('button')].map(b=>b.textContent),
     auxOpen:AUX_PANEL_IDS.some(id=>$(id)?.open&&(id!=='sculpt-map-preset-panel'||mapLibrary())),
-    drawerToggleVisible:drawerToggle.getClientRects().length>0,
-    drawerMinimized:body.classList.contains('mobile-shell-drawer-min')
+    canvasHeight:$('sculpt-canvas')?.getBoundingClientRect().height??0
   });
   return {sync,renderSheet};
 }

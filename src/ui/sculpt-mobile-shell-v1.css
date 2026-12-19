@@ -36,10 +36,7 @@ body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) #sculpt-settings
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) #fullscreen-toggle,
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) #palette-toggle{display:none!important}
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) .editor-switch>.mobile-shell-only{display:block!important}
-body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) .editor-switch>#mobile-shell-drawer-toggle{display:none!important}
-body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode):has(#object-palette:not([hidden]),#surface-palette:not([hidden]),#waypoints-palette:not([hidden]),#sculpt-encounter-editor:not([hidden])) .editor-switch>#mobile-shell-drawer-toggle{display:block!important}
-body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) #mobile-shell-more-toggle{background:#1d3d48!important;border-color:#7fb9bd!important}
-body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) .editor-switch>#mobile-shell-drawer-toggle{flex:0 0 40px!important;min-width:40px!important;font-size:1.15rem!important;background:#16323b!important}
+body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) #mobile-shell-more-toggle{background:#1d3d48!important;border-color:#7fb9bd!important}
 
 /* "Plus" sheet: rare actions, one tap away. */
 #mobile-shell-more{position:fixed;left:8px;right:8px;z-index:70;
@@ -48,32 +45,32 @@ body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) .editor-switch>#
   background:#132c35f5;border:1px solid #6ba8a1;border-radius:14px;box-shadow:0 8px 26px #000c}
 #mobile-shell-more button{min-height:50px;font-size:.86rem;font-weight:750;text-align:left}
 
-/* 2. One panel at a time, as a drawer above the bar. */
+/* 2. One tool drawer of fixed height under the map, above the bar: terrain
+   tools (Terre/Eau) or the mode palette. It never covers the canvas, and the
+   canvas never moves between modes. Atelier/Bibliothèque are temporary
+   taller sheets, one at a time. */
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) :is(#object-palette,#surface-palette,#waypoints-palette,#sculpt-encounter-editor),
+body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode):not(.sculpt-immersive) .sculpt-quickbar,
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) #sculpt-settings[open],
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) .canvas-wrap>#sculpt-map-preset-panel[open]{
   position:fixed!important;left:0!important;right:0!important;top:auto!important;
   bottom:var(--shell-bar)!important;width:auto!important;max-width:none!important;
-  max-height:44dvh!important;overflow-y:auto!important;overscroll-behavior:contain;
+  height:32dvh!important;max-height:32dvh!important;overflow-y:auto!important;overscroll-behavior:contain;
   margin:0!important;border-radius:16px 16px 0 0!important;z-index:50!important;
   box-shadow:0 -8px 24px #000b!important;transform:none!important}
+body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode):not(.sculpt-immersive) .sculpt-quickbar{z-index:49!important;opacity:1!important}
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) #sculpt-settings[open],
-body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) .canvas-wrap>#sculpt-map-preset-panel[open]{z-index:52!important}
-body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode):has(#sculpt-settings[open],.canvas-wrap>#sculpt-map-preset-panel[open],#interior-controls-details[open]) :is(#object-palette,#surface-palette,#waypoints-palette,#sculpt-encounter-editor){display:none!important}
-body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode).mobile-shell-drawer-min :is(#object-palette,#surface-palette,#waypoints-palette,#sculpt-encounter-editor){
-  max-height:54px!important;overflow:hidden!important}
+body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) .canvas-wrap>#sculpt-map-preset-panel[open]{z-index:52!important;height:auto!important;max-height:62dvh!important}
+body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode):has(#sculpt-settings[open],.canvas-wrap>#sculpt-map-preset-panel[open],#interior-controls-details[open]) :is(#object-palette,#surface-palette,#waypoints-palette,#sculpt-encounter-editor),
+body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode):has(#sculpt-settings[open],.canvas-wrap>#sculpt-map-preset-panel[open],#interior-controls-details[open]):not(.sculpt-immersive) .sculpt-quickbar,
+body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode).object-editing:not(.sculpt-immersive) .sculpt-quickbar,
+body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode).surface-editing:not(.sculpt-immersive) .sculpt-quickbar,
+body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode).sculpt-encounter-editing:not(.sculpt-immersive) .sculpt-quickbar{display:none!important}
 /* The closed library chip overlapped the canvas text: it now lives in "Plus". */
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) .canvas-wrap>#sculpt-map-preset-panel:not([open]){display:none!important}
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) .canvas-tag{display:none!important}
-
-/* Terrain controls are inert in Objects/Textures: give their space to the map,
-   exactly like the existing fullscreen layout already does. */
-body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode).object-editing .sculpt-quickbar,
-body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode).surface-editing .sculpt-quickbar{display:none!important}
-
-/* Canvas fills the space left between the header/tools and the bar. */
+/* Canvas fills the space between the header and the drawer (size set by JS). */
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode):not(.sculpt-immersive) #sculpt-canvas{
-  height:var(--mobile-shell-canvas-h,clamp(300px,55dvh,660px))!important;min-height:300px!important}
+  height:var(--mobile-shell-canvas-h,clamp(260px,45dvh,560px))!important;min-height:260px!important}
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode).sculpt-immersive .canvas-wrap{bottom:var(--shell-bar)!important}
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode).sculpt-immersive .sculpt-quickbar{top:calc(env(safe-area-inset-top,0px) + 6px)!important}
-body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) .canvas-wrap .precision-actions{z-index:45}
