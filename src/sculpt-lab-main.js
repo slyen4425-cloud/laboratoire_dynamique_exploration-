@@ -176,6 +176,7 @@ import {worldInteriorHouseDoors,worldInteriorFloors,worldInteriorFloorPortals,wo
   from './builder/sculpt-world-interior-floors-v1.js?rev=restore-world-interior-tools-20261115';
 import {makePlayableZoneRoute,playableExteriorArea} from './builder/sculpt-playable-zone-route.js?rev=preset-travel-encounters-v2';
 import {encounterConfigNeedsExplicitInitialization} from './builder/preset-encounter-defaults.js';
+import {installSculptTouchCameraV1} from './ui/sculpt-mobile-shell-v1.js?rev=mobile-shell-v1';
 
 const $=id=>document.getElementById(id);
 
@@ -2737,6 +2738,8 @@ function redo(){
 }
 function begin(event){
   if(navigationTesting)return;
+  // A two-finger pinch owns these touches: camera only, never a brush.
+  if(sculptTouchCamera?.owns(event))return;
   if(event.button!==undefined&&event.button!==0)return;
   if(sculptEncounterEditor&&!sculptEncounterEditor.hidden){
     if(!localEncounterBrushActive()||localEncounterGesture)return;
@@ -2961,6 +2964,7 @@ function begin(event){
   stroke(event);
 }
 function stroke(event){
+  if(sculptTouchCamera?.owns(event))return;
   if(interiorArtGesture){
     const g=interiorArtGesture;if(g.pointerId!==event.pointerId)return;
     const p=screenToWorldPoint(event);
@@ -7203,6 +7207,41 @@ canvas.addEventListener('wheel',event=>{
   else clampSculptEditorCamera();
   $('zoom').value=String(Math.round(zoom*100));scheduleDraw();
 },{passive:false});
+// Phones: two fingers zoom/pan the editor camera (same model and limits as
+// the wheel above); one finger keeps using every existing brush unchanged.
+let sculptPinchMark=null;
+const sculptTouchCamera=installSculptTouchCameraV1({canvas,
+  isEnabled:()=>!navigationTesting,
+  getView:()=>({zoom,pan}),
+  clampZoom:value=>Math.max(.32,Math.min(2.4,value)),
+  applyView:(nextZoom,nextPan)=>{
+    zoom=nextZoom;pan.x=nextPan.x;pan.y=nextPan.y;
+    clampSculptEditorCamera();
+    $('zoom').value=String(Math.round(zoom*100));scheduleDraw();
+  },
+  // A pinch's first finger may already have painted or placed something:
+  // undo exactly that one step, through each editor's own undo path.
+  onFirstTouch:()=>{sculptPinchMark=fringeEditing?null:
+    {terrain,surface,placedObjects,placedActors};},
+  onPinchEnd:()=>{
+    const mark=sculptPinchMark;sculptPinchMark=null;
+    if(!mark||fringeEditing)return;
+    let reverted=false;
+    if(terrain!==mark.terrain&&history.at(-1)===mark.terrain){
+      history.pop();terrain=mark.terrain;updateHistoryButtons();reverted=true;
+    }
+    for(const [current,past,future,button] of [
+      [()=>surface,surfaceHistory,()=>surfaceRedo,'surface-undo'],
+      [()=>placedObjects,objectHistory,()=>objectRedo,'object-undo'],
+      [()=>placedActors,actorHistory,()=>actorRedo,'actor-undo']]){
+      const key=button==='surface-undo'?'surface':button==='object-undo'?'placedObjects':'placedActors';
+      const before=mark[key],added=current();
+      if(added===before||past.at(-1)!==before)continue;
+      $(button)?.click();
+      if(current()===before){if(future().at(-1)===added)future().pop();reverted=true;}
+    }
+    if(reverted){scheduleDraw();status('Zoom à deux doigts : la carte n’a pas été modifiée');}
+  }});
 document.querySelectorAll('[data-mode]').forEach(button=>button.addEventListener('click',()=>selectMode(button.dataset.mode)));
 // Convenient presets of the existing continuous native sphere tool.
 // They do not create an alternate brush, schema, or collision model.
