@@ -106,3 +106,13 @@ test('an existing game can move to the newer world revision only on request, kee
  assert.match(refused.reason,/position/);
  assert.equal(JSON.parse(s.getItem(explorationPlayNavigationKey('adventure-a'))).worldFingerprint,playWorldFingerprint(v2));
 });
+
+test('play client names the still-closed lock of a passage for the banner hint',async()=>{
+ const {createQuestProgressionClientV1}=await import('../src/play/quest-progression-client-v1.js');
+ const world=lockedWorld(),client=createQuestProgressionClientV1({world,sessionId:'s',worldFingerprint:'f'});
+ assert.equal(client.blockedGate('in'),null); // No confirmed save yet: nothing to name.
+ assert.equal(client.accept({schema:'gensrpg.capture.v2.quest-progression.snapshot.v1',sessionId:'s',worldId:'story',worldFingerprint:'f',
+  revision:1,now:1,state:newQuestProgressionStateV1()}),true);
+ assert.equal(client.blockedGate('in').id,'cavelock');
+ assert.match(testerGateHintV1(world,client.blockedGate('in')),/Bats Gardien/);
+});
