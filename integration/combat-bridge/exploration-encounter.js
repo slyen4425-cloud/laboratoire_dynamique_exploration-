@@ -445,9 +445,14 @@ async function launch() {
   await waitForNativeCombatArenaArtV1(nativeArenaPresentation);
   const root=await showOfficialCombatTemplate(nativeCombatSource,templateResponse,
     nativeVisualSource.arenaId,nativeArenaPresentation);
+  // Per-universe combat style. « atb-side » (FF-like, side view) shows the
+  // team with the same face-on art as the enemies, mirrored by Combat's CSS.
+  const combatStyle=authorBundle.combatStyle??'realtime';
+  if(combatStyle==='atb-side')for(const slot of root.querySelectorAll('.fighter--player[data-demo-slot],.fighter--ally[data-demo-slot]'))
+    slot.dataset.demoView='opponent';
   mountedVisuals=await mountCombatDemo({root,nativeVisualSource});
   mountedCombat=await mountCoop2v2Test({
-    root,visuals:mountedVisuals,nativeCombatSource,
+    root,visuals:mountedVisuals,nativeCombatSource,combatStyle,
     hudLayout:authorBundle.hudLayout,
     onBattleOutcome:playOfficialCombatResultSoundtrack,
     ...(adventureParty||placedEncounterPreview?{embeddedBattle:{initialHpByActor:Object.fromEntries(

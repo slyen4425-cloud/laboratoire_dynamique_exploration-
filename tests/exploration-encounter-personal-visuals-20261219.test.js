@@ -13,5 +13,5 @@ test('real encounter restores Combat personal images only when the universe refe
   assert.match(source,/personalVisualSession\?\.dispose\(\); personalVisualSession=null;/);
   // No second library or storage: Exploration never opens IndexedDB itself.
   assert.doesNotMatch(source,/indexedDB/);
-  assert.match(html,/exploration-encounter\.js\?rev=personal-visuals-v1/);
+  assert.match(html,/exploration-encounter\.js\?rev=(personal-visuals|atb-side)-v1/);
 });
