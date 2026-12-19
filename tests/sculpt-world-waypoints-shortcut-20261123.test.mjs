@@ -21,7 +21,7 @@ test('the unique passage inspector is physically MOVED out of Objets into its ow
    const position=html.indexOf('id="'+id+'"');
    assert.ok(position>palette&&position<objectPalette,id+' must be outside Objets');
  }
- assert.match(html,/<section id="object-palette"[^>]*>[\s\S]*?<strong>🌳 Objets et acteurs de carte<\/strong>/);
+ assert.match(html,/<section id="object-palette"[^>]*>[\s\S]*?<strong>🌳 Objets de décor<\/strong>/);
  assert.ok(!html.slice(objectPalette,objectControls+40).includes('object-waypoints-panel'));
 });
 

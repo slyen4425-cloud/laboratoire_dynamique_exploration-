@@ -1208,8 +1208,8 @@ body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:
  <div class="play-loading-inner"><span class="play-loading-brand">GenSRPG</span><span class="play-loading-spinner" aria-hidden="true"></span>
  <strong>Chargement de la carte…</strong><p>Ouverture du monde enregistré.</p></div>
 </div>
-<header><div><h1>Terrain sculptable · Prototype expérimental</h1>
-<p>Réglages rangés dans l’Atelier · panneaux simples et repliables.</p></div>
+<header><div><h1>🗺 Éditeur de carte</h1>
+<p>Outils par onglet · réglages fins dans ⚙ Réglages de la carte.</p></div>
 <nav class="world-workspace-tabs" id="world-workspace-tabs" aria-label="Panneaux du même éditeur de monde" hidden>
  <button id="world-workspace-world" type="button">🌍 Monde</button>
  <button id="world-workspace-map-active" type="button" class="selected" aria-current="page">🗺 Carte 2,5D</button>
@@ -1335,6 +1335,7 @@ body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:
 <button type="button" id="interior-tools-toggle" hidden aria-expanded="false" aria-controls="interior-controls-details">🏠 Intérieur</button>
  <button type="button" id="mode-objects" aria-pressed="false">🌳 Objets</button>
 <button type="button" id="mode-waypoints" aria-controls="waypoints-palette" aria-pressed="false" title="Placer les départs, entrées et sorties sur la carte">📍 Passages</button>
+<button type="button" id="mode-characters" aria-pressed="false" title="PNJ, dresseurs, monstres errants et zones de rencontres">🧑 Personnages</button>
 <button type="button" id="mode-surface" aria-pressed="false">🎨 Textures</button>
 <button type="button" id="base-ground-shortcut" aria-controls="surface-base-settings" title="Choisir le matériau de fond sans repeindre toute la carte">🌍 Sol de base</button>
 <button type="button" id="mode-quests" hidden aria-expanded="false" aria-controls="map-quick-quest">📜 Quêtes</button>
@@ -1882,7 +1883,7 @@ body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:
 </section>
 <section id="object-palette" aria-label="Placer les objets et acteurs sur le relief" hidden>
  <div id="object-controls">
- <strong>🌳 Objets et acteurs de carte</strong>
+ <strong>🌳 Objets de décor</strong>
  <button type="button" id="actor-open">👥 Acteurs de map</button>
  <details id="graphic-library-import"><summary>Importer une ressource graphique</summary><div id="graphic-library-import-form"></div></details>
  <details id="object-library-picker"><summary>Bibliothèque d’objets · <span id="object-library-selected">Choisir</span></summary>
@@ -1939,6 +1940,7 @@ body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:
   <button type="button" id="object-turn-right">↷ 45°</button>
  </div>
  <output id="object-selected">Aucun objet sélectionné</output>
+ <h4 class="object-inspector-title">🔎 Objet sélectionné</h4>
  <details id="object-stair-path" hidden>
   <summary>🪜 Appuis physiques de l’escalier (terrain · technique)</summary>
   <small>Trace le chemin physique sur la carte pour ajuster, si nécessaire, les deux appuis réels et la montée. Les collisions peintes restent actives séparément, même au sol. Les deux points doivent être sur sol sec à deux hauteurs différentes.</small>
@@ -2095,8 +2097,9 @@ body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:
  <small>« Sélectionner / modifier » : touche un objet et garde le doigt appuyé pour le glisser à sa nouvelle place. Longueur et largeur du pont, des escaliers et des pentes sont indépendantes ; rotation et vue restent conservées. ↶ Objet annule le déplacement ; Exporter scène le sauvegarde.</small>
  </div>
  <section id="actor-controls" hidden>
-  <strong>👥 Acteurs de map</strong>
+  <strong>🧑 Personnages · PNJ, dresseurs, monstres</strong>
   <button type="button" id="actor-back">← Revenir aux objets</button>
+  <button type="button" id="actor-encounters-open">🐾 Zones de rencontres sauvages</button>
   <label>Définition d’acteur (Capture / PNJ)
    <select id="actor-definition" aria-label="Définition d’acteur Capture ou PNJ" disabled></select>
   </label>
@@ -2390,8 +2393,9 @@ body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:
 
 
 
-<details id="sculpt-settings"><summary>⚙ Atelier · Réglages et outils avancés</summary>
+<details id="sculpt-settings"><summary>⚙ Réglages de la carte</summary>
 <div class="settings-interior">
+<h3 class="settings-section-title">⛰ Terrain</h3>
 <details class="sculpt-tool-group" open>
  <summary>⛰ Relief <small>Niveau exact et réinitialisation</small></summary>
  <div class="sculpt-tool-group-content">
@@ -2447,8 +2451,18 @@ body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:
 </section>
  </div>
 </details>
+<details class="sculpt-tool-group">
+ <summary>🖌 Précision du pinceau <small>Force et douceur</small></summary>
+ <div class="sculpt-tool-group-content">
+<section class="controls" aria-label="Paramètres communs des pinceaux">
+<span class="control"><label for="strength">Force <b id="strength-value">1</b></label><input id="strength" type="range" min="1" max="3" value="1"></span>
+<label class="control">Bord doux <b id="edge-value">0 %</b>
+<input id="edge" type="range" min="0" max="100" value="0" step="10"></label>
+</section>
+ </div>
+</details>
 <details class="sculpt-tool-group" id="navigation-zones-tools">
- <summary>🧭 Navigation · Zones de passage <small>Autoriser / Interdire / Normal</small></summary>
+ <summary>🧭 Zones praticables <small>Où le héros peut marcher · Autoriser / Interdire / Normal</small></summary>
  <div class="sculpt-tool-group-content">
   <small>Peins en rouge pour interdire, en vert pour autoriser le passage sur le sol, l’eau ou un dénivelé. La gomme restaure la navigation naturelle. Aucun changement du relief, des textures ou des objets.</small>
   <label class="control">Taille du pinceau <b id="nav-zone-radius-value">3</b><input id="nav-zone-radius" type="range" min="0.5" max="16" value="3" step="0.5"></label>
@@ -2472,16 +2486,7 @@ body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:
   <small>Le pinceau vert autorise le terrain peint, sans désactiver les collisions des objets, murs ou limites. Peins aussi les abords des changements de hauteur. Pour une montée physique progressive ou une passerelle, sélectionne le type de passage technique.</small>
  </div>
 </details>
-<details class="sculpt-tool-group">
- <summary>🖌 Précision du pinceau <small>Force et douceur</small></summary>
- <div class="sculpt-tool-group-content">
-<section class="controls" aria-label="Paramètres communs des pinceaux">
-<span class="control"><label for="strength">Force <b id="strength-value">1</b></label><input id="strength" type="range" min="1" max="3" value="1"></span>
-<label class="control">Bord doux <b id="edge-value">0 %</b>
-<input id="edge" type="range" min="0" max="100" value="0" step="10"></label>
-</section>
- </div>
-</details>
+<h3 class="settings-section-title">🖥 Affichage</h3>
 <details class="sculpt-tool-group">
  <summary>🖥 Caméra, roche et affichage <small>Flancs, zoom et aperçu</small></summary>
  <div class="sculpt-tool-group-content">
@@ -2568,7 +2573,8 @@ body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:
   <small>8 cases de décor visibles et sculptables en haut et en bas de la carte · Terre, Eau, Textures et Objets dans les outils habituels. <strong style="color:#ffe39c">trait jaune : limite jouable</strong> (uniquement pendant ce mode) ; le héros ne peut pas sortir de la carte.</small>
 </label></div>
 </details>
-<details class="sculpt-tool-group">
+<h3 class="settings-section-title">💾 Fichiers</h3>
+<details class="sculpt-tool-group" id="sculpt-files-group">
  <summary>💾 Sauvegarde et fichiers <small>Scène, hauteurs et JSON</small></summary>
  <div class="sculpt-tool-group-content">
   <section class="controls sculpt-export-tools" aria-label="Importer et exporter le terrain">

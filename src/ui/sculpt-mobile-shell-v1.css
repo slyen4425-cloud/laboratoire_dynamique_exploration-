@@ -18,7 +18,7 @@ body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) .editor-switch{
   transform:none!important}
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) .editor-switch::-webkit-scrollbar{display:none}
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) .editor-switch>button{
-  position:static!important;flex:1 0 54px!important;min-width:54px!important;max-width:none!important;
+  position:static!important;flex:1 0 51px!important;min-width:51px!important;max-width:none!important;
   min-height:52px!important;padding:4px 2px!important;overflow:visible!important;text-overflow:clip!important;
   font-size:.7rem!important;letter-spacing:-.01em;line-height:1.15!important;font-weight:750!important;
   white-space:normal!important;text-align:center!important;border-radius:12px!important}
@@ -27,8 +27,6 @@ body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) .editor-switch>b
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) .editor-switch>button[aria-pressed="true"]{background:#2b6d70!important;border-color:#a6efdf!important}
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) .editor-switch>button[hidden]{display:none!important}
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) #active-tool-label,
-body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) #base-ground-shortcut,
-body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) #mode-encounters,
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) #mode-quests,
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) #navigation-toggle,
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) #new-map-toggle,
@@ -74,3 +72,24 @@ body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode):not(.sculpt-imme
   height:var(--mobile-shell-canvas-h,clamp(260px,45dvh,560px))!important;min-height:260px!important}
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode).sculpt-immersive .canvas-wrap{bottom:var(--shell-bar)!important}
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode).sculpt-immersive .sculpt-quickbar{top:calc(env(safe-area-inset-top,0px) + 6px)!important}
+
+/* Short label on phones for the Personnages tab (same button, same handler). */
+body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) .editor-switch>#mode-characters{font-size:0!important}
+body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) .editor-switch>#mode-characters::after{content:"🧑\A Persos";white-space:pre;font-size:.7rem;line-height:1.15}
+
+/* ---- Organisation commune des menus (PC et téléphone) ---- */
+/* Sol de base = première section de Textures ; Rencontres et Acteurs = onglet
+   Personnages. Les boutons d'origine restent dans le DOM (mêmes gestionnaires). */
+.editor-switch #base-ground-shortcut,
+.editor-switch #mode-encounters,
+#object-controls>#actor-open{display:none!important}
+body.sculpt-encounter-editing .editor-switch #mode-characters{background:#28646b;border-color:#9be9db;color:#fff}
+#actor-encounters-open{width:100%;min-height:40px;margin:4px 0}
+.settings-section-title{margin:8px 2px 0;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:#9fd6cf}
+/* Réglages d'un objet : visibles seulement quand un objet est sélectionné. */
+.object-inspector-title{display:none;margin:8px 0 2px;font-size:.86rem;color:#bdf3e6;border-top:1px solid #3f6b70;padding-top:8px}
+#object-controls:has(>:is(#object-stair-path,#champion-arena,#object-interaction-details,#object-occlusion-atelier,#object-immersion-details,#object-shadow-details,#object-interior-link):not([hidden]))>.object-inspector-title{display:block}
+/* Un seul accès au Monde : le lien World Builder s'efface quand les onglets Monde/Carte sont là. */
+header:has(#world-workspace-tabs:not([hidden])) .world-entry-links{display:none}
+/* PC : le bouton Réglages collant recouvrait l'onglet Terre. */
+.editor-switch #sculpt-settings-toggle{position:static!important;left:auto!important}

@@ -87,7 +87,7 @@ test('Navigation → Zones de passage shows only one tool and uses existing brus
  for(const id of ['navigation-zones-tools','nav-zone-block','nav-zone-normal',
    'nav-zone-stop','nav-zone-allow-ramp','nav-zone-count'])
    assert.equal((html.match(new RegExp('id="'+id+'"','g'))??[]).length,1,id);
- assert.match(html,/Navigation · Zones de passage/);
+ assert.match(html,/🧭 Zones praticables/);
  assert.match(script,/applySculptNavigationBlockStroke/);
  assert.match(script,/if\(navMaskGesture\)\{/);
  assert.match(script,/commitUndo\(gesture.before\)/);
