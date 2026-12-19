@@ -1,5 +1,7 @@
 import {mountChampionArenaControls} from './ui/champion-arena-controls.js';
 import {championArenaIdentityV1} from './world/champion-arena.js';
+import {createSharedArenaChampionProjectionV1,SHARED_ARENA_SNAPSHOT_SCHEMA_V1,SHARED_ARENA_OPEN_SCHEMA_V1} from './world/shared-arena-champion-projection-v1.js';
+import {createSharedArenaChampionVisualsV1} from './actors/shared-arena-champion-visual-v1.js';
 import {createSculptObjectInteractionControlsV1} from './ui/sculpt-object-interaction-controls-v1.js';
 import {mountWorldQuickQuestV1} from './builder/world-quick-quest-ui-v1.js';
 import {createQuestProgressionClientV1} from './play/quest-progression-client-v1.js';
@@ -3951,6 +3953,7 @@ function startNearbyWildContact(){
   return !!actor&&startSculptWildBattle(actor);
 }
 function startSculptTrainerBattle(actor){
+  if(sharedArenaForActor(actor))return false;
   if(sculptPendingEncounter||sculptPortalLoading||!navActor||!canChallengeSculptTrainer(actor))return false;
   const area=navigationEncounterArea();
   const opponents=actor.npc.trainerRoster;
@@ -4079,7 +4082,7 @@ $('peer-greet')?.addEventListener('click',()=>{
 
 // The only saved identity is the native building declaration. Cache the
 // projection by immutable world/provider/area/portal to avoid scans each frame.
-let championIdentityCache=null;
+let championIdentityCache=null,sharedArenaProjection=null,sharedArenaVisuals=null;
 function currentChampionIdentity(portal=null){
  const areaId=activeInteriorId??sculptWorldAreaId;
  const key=[sculptWorldDraft,captureActorProvider,areaId];
@@ -4090,7 +4093,16 @@ function currentChampionIdentity(portal=null){
    areaId,portal,resolveDefinition:id=>captureActorProvider?.resolveDefinition(id),
    resolveAsset:id=>captureActorProvider?.resolveAsset(id)
   }));
- return championIdentityCache.views.get(portal);
+ const authored=championIdentityCache.views.get(portal);
+ const shared=sharedArenaProjection?.resolve(sculptWorldDraft,authored);
+ if(!shared?.title)return authored;
+ const model=sharedArenaVisuals?.get(shared.title.officialHeroId);
+ return {...authored,name:shared.title.champion,portraitUrl:model?.portraitUrl??null};
+}
+function sharedArenaForActor(actor){
+ if(!actor||!sculptPlayActive||!navigationTesting||!sharedArenaProjection?.active())return null;
+ const identity=currentChampionIdentity();
+ return identity?.guardianId===actor.id?sharedArenaProjection.resolve(sculptWorldDraft,identity):null;
 }
 function isCurrentChampion(actor){
  return !!actor&&currentChampionIdentity()?.guardianId===actor.id;
@@ -4118,9 +4130,10 @@ function updateNpcInteraction(){
   if(npc){
     const challenge=(canChallengeSculptTrainer(npc)&&!npc.npc.dialogue)||canManuallyChallengeSculptWild(npc);
     const champion=isCurrentChampion(npc);
-    $('npc-talk').textContent=champion?'⚔ Défier '+(npc.npc.name||'le champion'):(challenge?'⚔ ':npc.npc.kind==='merchant'?'🛒 ':'💬 ')+
+    const championName=champion?(currentChampionIdentity()?.name||npc.npc.name||'le champion'):null;
+    $('npc-talk').textContent=champion?'⚔ Défier '+championName:(challenge?'⚔ ':npc.npc.kind==='merchant'?'🛒 ':'💬 ')+
       (npc.npc.name||(challenge?'Défier':'Parler'));
-    $('npc-talk').setAttribute('aria-label',champion?'Défier le champion '+(npc.npc.name||'') : challenge?'Défier '+(npc.npc.name||'la créature'):'Parler au PNJ proche');
+    $('npc-talk').setAttribute('aria-label',champion?'Défier le champion '+championName : challenge?'Défier '+(npc.npc.name||'la créature'):'Parler au PNJ proche');
     placeNpcScreenUi(npc,$('npc-talk'));
   }
 }
@@ -4179,6 +4192,12 @@ function requestNpcMerchantShop(actor){
 }
 $('npc-talk')?.addEventListener('click',()=>{
   const npc=nearbyNpcForDialogue();if(!npc)return;
+  const shared=sharedArenaForActor(npc);
+  if(shared){
+   window.parent.postMessage({schema:SHARED_ARENA_OPEN_SCHEMA_V1,version:1,sessionId:playOptions.sessionId,
+    areaId:shared.areaId,buildingId:shared.buildingId,interiorId:shared.interiorId,guardianId:shared.guardianId},window.location.origin);
+   return;
+  }
   if(canManuallyChallengeSculptWild(npc)){startSculptWildBattle(npc);return;}
   const canShop=npc.npc.kind==='merchant'&&!!npc.npc.merchantId;
   const trainer=npc.npc.kind==='trainer';
@@ -4922,8 +4941,18 @@ function drawPlacedActors(source){
     // Undo only the local interior pitch; the projected foot stays fixed.
     clipInteriorSprite(source[0],view);
     if(uprightEditor)ctx.scale(1,1/view.pitch);
-    captureActorRenderer.draw(ctx,{camera:{x:0,y:0},
-      actors:renderActors,timeSeconds:navVisualTime});
+    for(const actor of renderActors){
+      const shared=sharedArenaForActor(actor);
+      const model=shared?.title&&sharedArenaVisuals?.get(shared.title.officialHeroId);
+      if(model){
+        const sourceActor=source.find(p=>p.id===actor.id);
+        const level=sculptHeightAt(terrain,Math.floor(sourceActor.x/SCULPT_TILE.width),Math.floor(sourceActor.y/SCULPT_TILE.height));
+        const projected={...actor,mapVisual:model.mapVisual,moving:false,facingX:1,
+          visualScale:sculptAltitudeVisualState(level).heroScale,displayName:shared.title.champion};
+        model.renderer.draw(ctx,{camera:{x:0,y:0},actors:[projected],timeSeconds:navVisualTime});
+        paintExplorationPeerName(projected);
+      }else captureActorRenderer.draw(ctx,{camera:{x:0,y:0},actors:[actor],timeSeconds:navVisualTime});
+    }
     ctx.restore();
   }
 }
@@ -9498,6 +9527,16 @@ async function installSculptPlayMode(access=sculptWorldAccess){
     // C4: only Exploration renders the guests. The Capture parent can
     // notify this same-origin window of RLS-verified visual positions.
     if(playOptions&&checkpoint.worldFingerprint){
+     sharedArenaProjection=createSharedArenaChampionProjectionV1({sessionId:playOptions.sessionId,worldId:world.id,worldFingerprint:checkpoint.worldFingerprint});
+     sharedArenaVisuals=createSharedArenaChampionVisualsV1({onReady:()=>{updateNpcInteraction();scheduleDraw();}});
+     const acceptSharedArena=event=>{
+      if(event.origin!==window.location.origin||event.source!==window.parent||event.data?.schema!==SHARED_ARENA_SNAPSHOT_SCHEMA_V1)return;
+      if(sharedArenaProjection?.apply(event.data)){
+       for(const title of event.data.titles)sharedArenaVisuals?.ensure(title.officialHeroId);
+       updateNpcInteraction();scheduleDraw();
+      }
+     };
+     window.addEventListener('message',acceptSharedArena);
      sculptPeerProjection=createExplorationPeerVisualProjectionV1({
       sessionId:playOptions.sessionId,
       worldId:world.id,worldFingerprint:checkpoint.worldFingerprint
@@ -9517,6 +9556,9 @@ async function installSculptPlayMode(access=sculptWorldAccess){
       window.removeEventListener(EXPLORATION_PEER_SNAPSHOT_EVENT_V1,
        acceptExplorationPeerSnapshot);
       sculptPeerProjection?.dispose();sculptPeerProjection=null;
+      window.removeEventListener('message',acceptSharedArena);
+      sharedArenaProjection?.dispose();sharedArenaProjection=null;
+      sharedArenaVisuals?.dispose();sharedArenaVisuals=null;
       window.__sculptPeerReceiverReadyV1=null;
      },{once:true});
     }
