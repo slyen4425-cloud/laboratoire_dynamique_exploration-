@@ -31,6 +31,10 @@ export function createCaptureEncounterSnapshot(raw = {}) {
     throw new RangeError('Placed wild encounter needs exactly one opponent');
   if(raw.fleeAllowed!==undefined&&(!trainerActorId||typeof raw.fleeAllowed!=='boolean'))
     throw new TypeError('Only a trainer may define boolean fleeAllowed');
+  // Solo arena: the player challenges the title this game already holds.
+  // Capture checks the title and the defense team before saving anything.
+  if(raw.arenaChampionChallenge!==undefined&&(!trainerActorId||raw.arenaChampionChallenge!==true))
+    throw new TypeError('Only a trainer challenge may set arenaChampionChallenge to true');
   const rulesetId = requiredText(
     raw.rulesetId,
     'rulesetId'
@@ -87,6 +91,7 @@ export function createCaptureEncounterSnapshot(raw = {}) {
       ...(trainerActorId ? {trainerActorId} : {}),
       ...(wildActorId ? {wildActorId} : {}),
       ...(trainerActorId&&raw.fleeAllowed!==undefined?{fleeAllowed:raw.fleeAllowed}:{}),
+      ...(raw.arenaChampionChallenge===true?{arenaChampionChallenge:true}:{}),
       ...(trainerActorId&&raw.trainerReward!==undefined?
         {trainerReward:normalizeNpcTrainerRewardV1(raw.trainerReward)}:{}),
       ...(combatArenaIds.length ? {combatArenaIds:Object.freeze(combatArenaIds)} : {})
