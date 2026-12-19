@@ -46,6 +46,8 @@ function normalizeSnapshot(raw) {
     wildActorId: raw.context?.wildActorId,
     ...(raw.context&&Object.hasOwn(raw.context,'fleeAllowed')?
       {fleeAllowed:raw.context.fleeAllowed}:{}),
+    ...(raw.context&&Object.hasOwn(raw.context,'arenaChampionChallenge')?
+      {arenaChampionChallenge:raw.context.arenaChampionChallenge}:{}),
     ...(raw.context&&Object.hasOwn(raw.context,'trainerReward')?
       {trainerReward:raw.context.trainerReward}:{}),
     wildStatProfile: raw.rules?.wildStatProfile,

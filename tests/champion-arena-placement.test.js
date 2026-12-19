@@ -61,7 +61,7 @@ test('arena identity uses the declared portal and resolved guardian, including p
  const world={areas:[exterior,interior],portals:[portal]};
  const input={resolveDefinition,resolveAsset:id=>id==='modele.portrait'?{path:'blob:portrait'}:null};
  const inside=championArenaIdentityV1(world,{...input,areaId:'hall'});
- assert.deepEqual(inside,{title:'Arène — Temple du feu',name:'Léa',guardianId:'gardien',interiorId:'hall',buildingId:'est',portraitUrl:'blob:portrait'});
+ assert.deepEqual(inside,{title:'Arène — Temple du feu',name:'Léa',guardianId:'gardien',interiorId:'hall',buildingId:'est',buildingAreaId:'ville',portraitUrl:'blob:portrait'});
  assert.deepEqual(championArenaIdentityV1(world,{...input,areaId:'ville',portal}),inside);
  assert.equal(championArenaIdentityV1(world,{...input,areaId:'ville'}),null);
  assert.equal(championArenaIdentityV1(world,{...input,areaId:'ville',portal:{...portal,enabled:false}}),null);

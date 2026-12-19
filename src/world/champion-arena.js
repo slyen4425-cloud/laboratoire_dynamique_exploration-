@@ -60,7 +60,7 @@ export function championArenaIdentityV1(world,{areaId,portal=null,resolveDefinit
    const portrait=resolveAsset(def?.id?def.id+'.portrait':'')??resolveAsset(def?.mapVisual?.assetId??'');
    const label=interior.label||interior.name||'';
    const title=label?(/^arène(?:\s|$)/i.test(label)?label:'Arène — '+label):'Arène de '+info.name;
-   candidates.push({title,name:info.name,guardianId:guardian.id,interiorId:interior.id,buildingId:building.id,portraitUrl:portrait?.path??null});
+   candidates.push({title,name:info.name,guardianId:guardian.id,interiorId:interior.id,buildingId:building.id,buildingAreaId:area.id,portraitUrl:portrait?.path??null});
   }
  }
  return candidates.length===1?Object.freeze(candidates[0]):null;

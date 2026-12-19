@@ -62,11 +62,13 @@ export function readScopedAdventurePlayingPartyV1({
  const hasEncourage=Object.hasOwn(value,'encourage');
  const hasTrainerVictories=Object.hasOwn(value,'trainerVictories');
  const hasWildVictories=Object.hasOwn(value,'wildVictories');
+ const hasArenaChampions=Object.hasOwn(value,'arenaChampions');
  exactFields(value,['schema','version','sessionId','worldId','combatSha','partyRef','active',
   ...(hasReserve?['reserve']:[]),...(hasHpPolicy?['combatHpMultiplier']:[]),
   ...(hasEncourage?['encourage']:[]),
   ...(hasTrainerVictories?['trainerVictories']:[]),
-  ...(hasWildVictories?['wildVictories']:[])],
+  ...(hasWildVictories?['wildVictories']:[]),
+  ...(hasArenaChampions?['arenaChampions']:[])],
   'Adventure playing party');
  // Legacy games without the field still use 100% HP; never infer game
  // rules from an author's species, level, or the standalone Tester.
@@ -143,12 +145,41 @@ export function readScopedAdventurePlayingPartyV1({
    return Object.freeze({areaId,actorId});
   }));
  }
+ // Solo only: Capture owns the arena title. This read-only list says which
+ // authored arenas this very game holds and which saved team defends them.
+ let arenaChampions;
+ if(hasArenaChampions){
+  if(!Array.isArray(value.arenaChampions)||value.arenaChampions.length>64)
+   throw new TypeError('Adventure arena champions must be an array of at most 64 titles');
+  const keys=new Set();
+  arenaChampions=Object.freeze(value.arenaChampions.map(raw=>{
+   const entry=exactFields(raw,['areaId','buildingId','opponents'],'Adventure arena champion');
+   if(typeof entry.areaId!=='string'||!entry.areaId.trim()||typeof entry.buildingId!=='string'||!entry.buildingId.trim())
+    throw new TypeError('Adventure arena champion requires an area and a building');
+   const key=JSON.stringify([entry.areaId,entry.buildingId]);
+   if(keys.has(key))throw new RangeError('Duplicate Adventure arena champion');
+   keys.add(key);
+   if(!Array.isArray(entry.opponents)||entry.opponents.length<1||entry.opponents.length>6)
+    throw new RangeError('Adventure arena defense must have 1 to 6 creatures');
+   const opponents=Object.freeze(entry.opponents.map(member=>{
+    const slot=exactFields(member,['creatureId','level'],'Adventure arena defender');
+    const creatureId=safeId(slot.creatureId,'arena defender creatureId');
+    if(!allowedCreatureIds.includes(creatureId))
+     throw new RangeError('Arena defender is not in the official published Bestiaire');
+    if(!Number.isSafeInteger(slot.level)||slot.level<1||slot.level>9999)
+     throw new RangeError('Arena defender level must be between 1 and 9999');
+    return Object.freeze({creatureId,level:slot.level});
+   }));
+   return Object.freeze({areaId:entry.areaId,buildingId:entry.buildingId,opponents});
+  }));
+ }
  return Object.freeze({
   schema:ADVENTURE_PLAYING_PARTY_SCHEMA_V1,version:1,
   sessionId,worldId,combatSha:value.combatSha,partyRef:value.partyRef,
   active,...(hasReserve?{reserve:Object.freeze(reserveMembers)}:{}),
   ...(hasTrainerVictories?{trainerVictories}:{}),
   ...(hasWildVictories?{wildVictories}:{}),
+  ...(hasArenaChampions?{arenaChampions}:{}),
   combatHpMultiplier,...(encourage?{encourage:Object.freeze({...encourage})}:{})
  });
 }

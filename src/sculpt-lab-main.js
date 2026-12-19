@@ -936,7 +936,7 @@ function presentSculptEncounter(snapshot,recovered=false){
   if($('sculpt-encounter-title'))$('sculpt-encounter-title').textContent=title;
   sculptEncounterDialog.setAttribute('aria-label',title);
   $('sculpt-encounter-summary').textContent=trainerId
-    ?(placedActors.find(actor=>actor.id===trainerId)?.npc?.name||'Dresseur')+
+    ?((champion?.ownTitle?champion.name:null)||placedActors.find(actor=>actor.id===trainerId)?.npc?.name||'Dresseur')+
       ' · '+snapshot.opponents.length+' créature(s)'
     :(snapshot.opponents[0]?.npcInstance?.displayName??creature?.name??creatureId)+' · '+snapshot.context.terrainFamilyId+
       ' · élément '+snapshot.context.elementId;
@@ -3900,11 +3900,14 @@ function sculptTrainerChallengeNotice(actor){
     return 'Ouvre le monde depuis Aventure pour utiliser l’équipe de cette partie.';
   if(scopedEncounter?.party.active.hp===0)return 'Ton combattant actif est K.O.';
   const areaId=activeInteriorId??sculptWorldAreaId;
-  if(scopedEncounter?.party.trainerVictories?.some(entry=>entry.areaId===areaId&&entry.actorId===actor.id))
+  // Solo title holder: the guardian is the player's own hero, always open to a rematch.
+  const own=ownArenaChampionForActor(actor);
+  if(!own&&scopedEncounter?.party.trainerVictories?.some(entry=>entry.areaId===areaId&&entry.actorId===actor.id))
     return 'Tu as déjà battu ce dresseur.';
   if(!sculptEncounterCatalog)return 'Le bestiaire officiel est indisponible.';
-  if(team.some(member=>!sculptEncounterCatalog.resolveCreature(member.creatureId)))
-    return 'Une créature du dresseur est absente du bestiaire de cette partie.';
+  if((own?own.opponents:team).some(member=>!sculptEncounterCatalog.resolveCreature(member.creatureId)))
+    return own?'Une créature de ta défense est absente du bestiaire de cette partie.':
+      'Une créature du dresseur est absente du bestiaire de cette partie.';
   return '';
 }
 function canChallengeSculptTrainer(actor){
@@ -3953,13 +3956,16 @@ function startNearbyWildContact(){
 function startSculptTrainerBattle(actor){
   if(sculptPendingEncounter||sculptPortalLoading||!navActor||!canChallengeSculptTrainer(actor))return false;
   const area=navigationEncounterArea();
-  const opponents=actor.npc.trainerRoster;
+  // Own solo title: fight the defense team saved in Capture, without the NPC reward.
+  const own=ownArenaChampionForActor(actor);
+  const opponents=own?own.opponents:actor.npc.trainerRoster;
   const creature=sculptEncounterCatalog.resolveCreature(opponents[0].creatureId);
   const terrain=resolveTerrainFamilyAtPoint(area.surface,navActor.x,navActor.y);
   const snapshot=createCaptureEncounterSnapshot({
     ...newSculptEncounterIds(),source:'npc-trainer',trainerActorId:actor.id,opponents,
-    ...(actor.npc.trainerReward?{trainerReward:actor.npc.trainerReward}:{}),
-    ...(actor.npc.allowFlee===false?{fleeAllowed:false}:{}),
+    ...(own?{arenaChampionChallenge:true}:{}),
+    ...(!own&&actor.npc.trainerReward?{trainerReward:actor.npc.trainerReward}:{}),
+    ...(!own&&actor.npc.allowFlee===false?{fleeAllowed:false}:{}),
     playerPartyRef:scopedEncounter?.party.partyRef??sculptPreviewPartyRef,areaId:area.id,
     terrainFamilyId:terrain.terrainFamilyId??area.surface.baseTerrainFamilyId,
     elementId:creature.elements[0]??'neutral',rulesetId:'capture.standard.1v1',
@@ -4090,7 +4096,36 @@ function currentChampionIdentity(portal=null){
    areaId,portal,resolveDefinition:id=>captureActorProvider?.resolveDefinition(id),
    resolveAsset:id=>captureActorProvider?.resolveAsset(id)
   }));
- return championIdentityCache.views.get(portal);
+ const authored=championIdentityCache.views.get(portal);
+ // Solo: Capture lists the arenas this game holds. The guardian then shows
+ // the player's own hero; the authored NPC and world stay unchanged.
+ const titles=sculptPlayActive?scopedEncounter?.party.arenaChampions:null;
+ const ownTitle=authored&&titles?.find(title=>title.areaId===authored.buildingAreaId&&
+   title.buildingId===authored.buildingId);
+ return ownTitle?{...authored,name:sculptPlayHeroDisplayName||'Toi',ownTitle}:authored;
+}
+function ownArenaChampionForActor(actor){
+ if(!actor)return null;
+ const identity=currentChampionIdentity();
+ return identity?.ownTitle&&identity.guardianId===actor.id?identity.ownTitle:null;
+}
+// Portrait of the player's own hero, drawn once by the native actor renderer.
+let ownChampionPortrait=null;
+function ownChampionPortraitUrl(){
+ const assetId=navigationActorVisual.assetId;
+ if(ownChampionPortrait?.assetId===assetId&&ownChampionPortrait.visual===navigationActorVisual)return ownChampionPortrait.url;
+ if(!navigationActorPreparer.get(assetId))return null;
+ let url=null;
+ try{
+  const canvas=document.createElement('canvas');canvas.width=96;canvas.height=96;
+  const height=navigationActorVisual.targetHeight||48;
+  navigationActorRenderer.draw(canvas.getContext('2d'),{camera:{x:0,y:0},
+   actors:[{x:48,y:90,facingX:1,directionX:0,directionY:1,moving:false,
+    mapVisual:navigationActorVisual,visualScale:Math.max(.25,Math.min(2,78/height))}],timeSeconds:0});
+  url=canvas.toDataURL('image/png');
+ }catch(error){console.warn('Portrait du champion indisponible',error);}
+ ownChampionPortrait={assetId,visual:navigationActorVisual,url};
+ return url;
 }
 function isCurrentChampion(actor){
  return !!actor&&currentChampionIdentity()?.guardianId===actor.id;
@@ -4104,9 +4139,10 @@ function updateChampionArenaIdentity(){
  if(!view)return;
  const title=$('champion-arena-identity-title'),name=$('champion-arena-identity-name'),portrait=$('champion-arena-identity-portrait');
  if(title.textContent!==view.title)title.textContent=view.title;
- const label='Champion : '+view.name;if(name.textContent!==label)name.textContent=label;
- if(view.portraitUrl){
-  if(portrait.getAttribute('src')!==view.portraitUrl){portrait.hidden=false;portrait.src=view.portraitUrl;}
+ const label=(view.ownTitle?'Champion (toi) : ':'Champion : ')+view.name;if(name.textContent!==label)name.textContent=label;
+ const portraitUrl=view.ownTitle?ownChampionPortraitUrl():view.portraitUrl;
+ if(portraitUrl){
+  if(portrait.getAttribute('src')!==portraitUrl){portrait.hidden=false;portrait.src=portraitUrl;}
  }else{portrait.hidden=true;portrait.removeAttribute('src');}
 }
 function updateNpcInteraction(){
@@ -4118,9 +4154,10 @@ function updateNpcInteraction(){
   if(npc){
     const challenge=(canChallengeSculptTrainer(npc)&&!npc.npc.dialogue)||canManuallyChallengeSculptWild(npc);
     const champion=isCurrentChampion(npc);
-    $('npc-talk').textContent=champion?'⚔ Défier '+(npc.npc.name||'le champion'):(challenge?'⚔ ':npc.npc.kind==='merchant'?'🛒 ':'💬 ')+
+    const championName=champion?(ownArenaChampionForActor(npc)?currentChampionIdentity().name:npc.npc.name):null;
+    $('npc-talk').textContent=champion?'⚔ Défier '+(championName||'le champion'):(challenge?'⚔ ':npc.npc.kind==='merchant'?'🛒 ':'💬 ')+
       (npc.npc.name||(challenge?'Défier':'Parler'));
-    $('npc-talk').setAttribute('aria-label',champion?'Défier le champion '+(npc.npc.name||'') : challenge?'Défier '+(npc.npc.name||'la créature'):'Parler au PNJ proche');
+    $('npc-talk').setAttribute('aria-label',champion?'Défier le champion '+(championName||'') : challenge?'Défier '+(npc.npc.name||'la créature'):'Parler au PNJ proche');
     placeNpcScreenUi(npc,$('npc-talk'));
   }
 }
@@ -4922,7 +4959,15 @@ function drawPlacedActors(source){
     // Undo only the local interior pitch; the projected foot stays fixed.
     clipInteriorSprite(source[0],view);
     if(uprightEditor)ctx.scale(1,1/view.pitch);
-    captureActorRenderer.draw(ctx,{camera:{x:0,y:0},
+    // Solo title holder: the guardian is drawn with the player's own hero sprite.
+    const ownGuardian=navigationTesting&&navigationActorPreparer.get(navigationActorVisual.assetId)
+      ?renderActors.find(actor=>ownArenaChampionForActor(actor)):null;
+    if(ownGuardian){
+      const others=renderActors.filter(actor=>actor!==ownGuardian);
+      if(others.length)captureActorRenderer.draw(ctx,{camera:{x:0,y:0},actors:others,timeSeconds:navVisualTime});
+      navigationActorRenderer.draw(ctx,{camera:{x:0,y:0},timeSeconds:navVisualTime,
+        actors:[{...ownGuardian,mapVisual:navigationActorVisual,moving:false,directionX:0,directionY:1}]});
+    }else captureActorRenderer.draw(ctx,{camera:{x:0,y:0},
       actors:renderActors,timeSeconds:navVisualTime});
     ctx.restore();
   }

@@ -169,7 +169,8 @@ export function createAdventureQuestOwnerAdapterV1({world,worldFingerprint,fragm
    const key=snap?.encounterId+':'+snap?.returnToken;
    if(previous.sessionId!==result.session.sessionId||previous.processedEncounterKeys?.includes(key)||
     !result.session.processedEncounterKeys?.includes(key))throw Error('Unconfirmed combat proposal');
-   if(combat?.outcome!=='victory')return result;
+   // A rematch against the player's own solo arena title is not a quest event.
+   if(combat?.outcome!=='victory'||snap?.context?.arenaChampionChallenge===true)return result;
    const actorId=snap.source==='npc-trainer'?snap.context?.trainerActorId:
     snap.source==='npc-wild'?snap.context?.wildActorId:null;
    const areaId=snap.context?.areaId;
