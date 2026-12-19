@@ -34,6 +34,17 @@ export function normalizeWorldLightingV1(raw){
   cloudSize:number(raw.cloudSize,d.cloudSize,150,1200),
   cloudDirectionDeg:angle(raw.cloudDirectionDeg,d.cloudDirectionDeg),...(fog?{fog}:{})});
 }
+// A map may own its ambiance. Present = this map ignores the world settings,
+// even when everything is off ({enabled:false}). Absent/null = inherit.
+const AREA_LIGHTING_OFF_V1=Object.freeze({enabled:false});
+export function normalizeAreaLightingV1(raw){
+ if(!raw||typeof raw!=='object')return null;
+ return normalizeWorldLightingV1(raw)??AREA_LIGHTING_OFF_V1;
+}
+// The ambiance actually used on a map: its own, otherwise the world's.
+export function resolveAreaLightingV1(world,area){
+ return area?.lighting??world?.lighting??null;
+}
 // World direction expressed in the object's local mirrored/rotated space.
 // Right = 0°, down = 90°. Explicit local exceptions are still authoritative.
 export function worldShadowLocalRotationV1(directionDeg,objectAngle,flipX,flatten,shear=-.48){

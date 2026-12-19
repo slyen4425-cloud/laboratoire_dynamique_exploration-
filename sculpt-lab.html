@@ -2237,6 +2237,8 @@ body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:
   <summary>⚙ Options du test</summary>
   <div class="navigation-options-content">
   <strong>🚶 Test de navigation</strong>
+  <label><input id="navigation-quest-locks" type="checkbox" checked> Verrous de quête actifs (comme en partie réelle)</label>
+  <small>Bats le gardien pendant le test pour ouvrir son verrou. Décoche pour traverser librement.</small>
   <label><input id="navigation-decor-portions" type="checkbox"> Cache optimisé des décors (essai)</label>
   <small>Comparaison immédiate, sans modifier la carte ni la sauvegarde.</small>
   <label>Locomotion simulée
@@ -2516,8 +2518,10 @@ body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:
  </div>
 </details>
 <details class="sculpt-tool-group" id="world-lighting-panel">
- <summary>☀ Éclairage et ambiance <small>Réglages du monde</small></summary>
+ <summary>☀ Éclairage et ambiance <small>Par carte ou pour tout le monde</small></summary>
  <div class="sculpt-tool-group-content">
+  <label hidden><input type="checkbox" id="world-light-area-own"> Ambiance propre à cette carte (éclairage, nuages, brume)</label>
+  <small id="world-light-scope">Réglages de la carte</small>
   <label><input type="checkbox" id="world-light-enabled"> Activer l’éclairage personnalisé</label>
   <div id="world-light-fields" class="sculpt-tool-group-content" hidden>
    <label><input type="checkbox" id="world-light-autoShadowAnchor"> Ancrage automatique des ombres du décor (pixels opaques)</label>

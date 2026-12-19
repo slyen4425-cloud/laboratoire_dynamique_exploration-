@@ -3,6 +3,7 @@ import {championArenaIdentityV1} from './world/champion-arena.js';
 import {createSculptObjectInteractionControlsV1} from './ui/sculpt-object-interaction-controls-v1.js';
 import {mountWorldQuickQuestV1} from './builder/world-quick-quest-ui-v1.js';
 import {createQuestProgressionClientV1} from './play/quest-progression-client-v1.js';
+import {createTesterQuestLocksV1,testerGateHintV1} from './play/tester-quest-locks-v1.js';
 import {mountSculptQuestJournalV1} from './ui/sculpt-quest-journal-v1.js';
 import {nearestSculptObjectInteractionV1,objectInteractionDescriptorV1,objectInteractionPreviewV1,objectInteractionKeyV1,createObjectInteractionStateQueryV1,EXPLORATION_OBJECT_INTERACTION_COMMITTED_V1} from './play/sculpt-object-interaction-runtime-v1.js';
 import {mountNpcWildBehaviorControlsV1} from './actors/npc-wild-behavior-controls-v1.js';
@@ -89,7 +90,7 @@ import {worldObjectDrawDepthV1} from './render/world-object-depth-v1.js';
 import {solidDecorBehindHeroV1} from './render/sculpt-solid-contact-depth-v1.js';
 import {worldObjectObstacleRect} from './world/world-object-model.js';
 import {createSculptDecorPortionCacheV1,sculptDecorPortionsActiveV1} from './render/sculpt-decor-portion-cache-v1.js?rev=object-depth-20261202';
-import {normalizeWorldLightingV1,WORLD_LIGHTING_DEFAULT_V1,WORLD_FOG_DEFAULT_V1} from './world/world-lighting-v1.js';
+import {normalizeWorldLightingV1,normalizeAreaLightingV1,resolveAreaLightingV1,WORLD_LIGHTING_DEFAULT_V1,WORLD_FOG_DEFAULT_V1} from './world/world-lighting-v1.js';
 import {drawSculptWarmLightV1,drawSculptWorldCloudShadowsV1,drawSculptAtmosphericFogV1} from './render/sculpt-world-lighting-v1.js';
 import {normalizeWorldObjectShadowSettingsV1,WORLD_OBJECT_SHADOW_DEFAULT_V1,normalizeWorldObjectShadowProfilesV1,worldObjectShadowProfileForAssetV1,setWorldObjectShadowProfileV1} from './world/world-object-shadow-settings-v1.js?rev=shadow-model-profiles-20261115';
 import {createSculptPlayObjectDrawCacheV1,createSculptPlayVisualRectCacheV1,createSculptFringeObjectDrawCacheV1} from './render/sculpt-play-object-draw-cache-v1.js?rev=object-depth-20261202';
@@ -976,6 +977,12 @@ function finishSculptEncounter(envelope){
     return;
   }
   if(!released)return;
+  if(!sculptPlayRequested&&sculptWorldDraft&&!activeInteriorId&&envelope?.result?.outcome==='victory'){
+    const snap=envelope.snapshot,actorId=snap?.source==='npc-trainer'?snap.context?.trainerActorId:
+      snap?.source==='npc-wild'?snap.context?.wildActorId:null;
+    if(actorId&&testerQuestLocks.victory(sculptWorldDraft,sculptWorldAreaId,actorId)&&
+       testerQuestLocks.openedGateIds().length)status('Gardien vaincu : les verrous liés sont ouverts pour ce test.');
+  }
   if(questProgressionClient?.enabled)requestObjectInteractionState();
   updateNpcInteraction();
   queueMicrotask(()=>{if(navigationTesting)explorationSoundtrack.resume();});
@@ -4252,6 +4259,7 @@ window.addEventListener('resize',()=>{
 // inactive scenery placements. Tester consumption never enters a save.
 let interactionSource=null,interactivePlacements=[],interactionNoticeTimer=null;
 const testerObjectInteractions=new Set(),savedObjectInteractions=new Set();
+const testerQuestLocks=createTesterQuestLocksV1();
 let pendingObjectInteraction=null,objectInteractionStateReady=false;
 let questProgressionClient=null,questWorldFingerprint=null,questRespawnTimer=null,pendingQuestCommand=null,questCommandTimer=null,pendingQuestArrival=null;
 const questJournalHud=mountSculptQuestJournalV1({get:$});
@@ -4805,7 +4813,7 @@ $('navigation-speed').addEventListener('input',()=>{
   updateNavigationInfo(true);
 });
 $('navigation-toggle').addEventListener('click',()=>{
-  if(!navigationTesting&&!sculptPlayRequested)testerObjectInteractions.clear();
+  if(!navigationTesting&&!sculptPlayRequested){testerObjectInteractions.clear();testerQuestLocks.reset();}
   // This click is the trusted user activation. Start playback BEFORE any
   // optional legacy-encounter confirm() can consume it on Android.
   if(!navigationTesting){explorationSoundtrack.setAreaMusic(sculptWorldArea()?.music);explorationSoundtrack.start();}
@@ -5086,8 +5094,8 @@ const sculptPlayObjectDrawCache=createSculptPlayObjectDrawCacheV1(
 // Shared native plan: gameplay and loading cover must use identical keys,
  // geometry, depth grouping and raster scale.
 function sculptDecorRasterScale(){return Math.min(2,window.devicePixelRatio||1)*zoom;}
-function sculptDecorPlanInputs(visualTerrain,projection,scale){
- const lighting=currentSculptLighting(),profiles=currentWorldShadowProfiles();
+function sculptDecorPlanInputs(visualTerrain,projection,scale,lighting=currentSculptLighting()){
+ const profiles=currentWorldShadowProfiles();
  const keys=[visualTerrain,activeSculptObjectCatalog(),lighting,profiles,projection.pitch,projection.shear,scale];
  const describe=object=>{
         if(object.navigationOnly||object.occlusionMask||!['tree','rock','decor','building'].includes(object.kind)||
@@ -5249,13 +5257,22 @@ function refreshObjectVariants(preferred=null){
 }
 function currentSculptAtmosphere(){
  return sculptLightingPreview!==undefined?sculptLightingPreview:
-  (sculptWorldDraft?sculptWorldDraft.lighting??null:sculptStandaloneLighting);
+  (sculptWorldDraft?resolveAreaLightingV1(sculptWorldDraft,sculptWorldArea()):sculptStandaloneLighting);
 }
+// True when the open map keeps its own ambiance instead of the world's.
+function sculptAreaOwnsLighting(){return !!sculptWorldArea()?.lighting;}
 function currentSculptLighting(){const l=currentSculptAtmosphere();return l?.enabled===true?l:null;}
 const lightingFieldNames=Object.keys(WORLD_LIGHTING_DEFAULT_V1);
 const fogFieldNames=Object.keys(WORLD_FOG_DEFAULT_V1);
 function syncSculptLightingControls(){
  if(!$('world-light-enabled'))return;
+ const own=$('world-light-area-own');
+ if(own){
+  const area=sculptWorldDraft?sculptWorldArea():null;
+  own.closest('label').hidden=!area;own.checked=sculptAreaOwnsLighting();
+  $('world-light-scope').textContent=!area?'Réglages de la carte':own.checked?
+   'Réglages de cette carte uniquement : '+(area.label??area.id):'Réglages communs à toutes les cartes sans ambiance propre';
+ }
  const l=currentSculptLighting(),values=l??WORLD_LIGHTING_DEFAULT_V1;
  $('world-light-enabled').checked=!!l;$('world-light-fields').hidden=!l;
  for(const name of lightingFieldNames){const input=$('world-light-'+name);
@@ -5296,10 +5313,19 @@ function readSculptLightingControls(){
  if(raw.autoShadowAnchor)raw.directionDeg=(raw.directionDeg+180)%360;
  return normalizeWorldLightingV1(raw);
 }
+function setSculptAreaLighting(lighting){
+ const areaId=sculptWorldAreaId;
+ sculptWorldDraft=createWorldBuilderDraft({...sculptWorldDraft,areas:sculptWorldDraft.areas.map(a=>{
+  if(a.id!==areaId)return a;
+  const {lighting:_previous,...rest}=a;
+  return lighting===null?rest:{...rest,lighting:normalizeAreaLightingV1(lighting)??{enabled:false}};
+ })});
+}
 function commitSculptLighting(next){
  if(sculptPlayActive)return;
  sculptLightingPreview=undefined;
- if(sculptWorldDraft)sculptWorldDraft=createWorldBuilderDraft({...sculptWorldDraft,lighting:next});
+ if(sculptWorldDraft&&sculptAreaOwnsLighting())setSculptAreaLighting(next??{enabled:false});
+ else if(sculptWorldDraft)sculptWorldDraft=createWorldBuilderDraft({...sculptWorldDraft,lighting:next});
  else sculptStandaloneLighting=next;
  syncSculptLightingControls();
  refreshSelectedObjectShadowControlsV1(placedObjects.find(o=>o.id===objectSelectedId));
@@ -5326,6 +5352,15 @@ if($('world-light-enabled')){
   input.addEventListener('input',()=>{if(sculptPlayActive)return;sculptLightingPreview=readSculptLightingControls();scheduleDraw();});
   input.addEventListener('change',()=>commitSculptLighting(readSculptLightingControls()));
  }
+ $('world-light-area-own')?.addEventListener('change',event=>{
+  if(sculptPlayActive||!sculptWorldDraft||!sculptWorldArea()){syncSculptLightingControls();return;}
+  sculptLightingPreview=undefined;
+  // Start from what the map shows now; unticking returns to the world settings.
+  setSculptAreaLighting(event.target.checked?(sculptWorldDraft.lighting??{enabled:false}):null);
+  syncSculptLightingControls();
+  refreshSelectedObjectShadowControlsV1(placedObjects.find(o=>o.id===objectSelectedId));
+  scheduleDraw();
+ });
  $('world-light-reset').addEventListener('click',()=>commitSculptLighting(normalizeWorldLightingV1({enabled:false,fog:currentSculptAtmosphere()?.fog})));
  syncSculptLightingControls();
 }
@@ -8822,7 +8857,9 @@ const sculptNeighborWarmup=createSculptNeighborWarmupV1({
   // a hidden scene. Actual draw/arrival validates the exact raster signature.
   const viewport={minX:point.x-width/zoom,maxX:point.x+width/zoom,minY:point.y-height/zoom,maxY:point.y+height/zoom};
   const objects=sculptPlayObjectDrawCache.get(scene.objects,{playing:true});
-  const {keys,describe}=sculptDecorPlanInputs(scene.terrain,projection,scale);
+  // The neighbour is prepared with ITS OWN ambiance (a map may differ from the world).
+  const neighborLighting=resolveAreaLightingV1(context.world,area);
+  const {keys,describe}=sculptDecorPlanInputs(scene.terrain,projection,scale,neighborLighting?.enabled===true?neighborLighting:null);
   return sculptDecorPortions.prepareNeighbor(objects,keys,describe,{scale,viewport,resolveImage:resolveSculptDecorArt});
  },
  pruneVisual(scenes){const terrains=scenes.map(scene=>scene.terrain);sculptDecorPortions.pruneNeighbors(terrains);sculptNeighborGround.prune(terrains);},
@@ -9023,6 +9060,7 @@ function mountWorldSculptArea(areaId,validatedScene=null){
     refreshSculptEncounterEditor();
     refreshSculptWorldPanel();
     sculptMapQuestEditor?.refresh();
+    sculptLightingPreview=undefined;syncSculptLightingControls();
     setTheme(); // Editor-only refresh; mountSculptArea already loaded the texture.
   }
   fit();
@@ -9118,6 +9156,15 @@ async function traverseSculptWorldPortal(sourcePoint=null){
   if(sculptPlayActive&&questProgressionClient?.portalAllowed(portal.id)===false){
     const feedback=$('world-portal-feedback');feedback.textContent=questProgressionClient.blockedMessage(portal.id);
     feedback.dataset.error='true';feedback.hidden=false;return;
+  }
+  // Tester meets the same quest locks as a real game (unless the author unticks them).
+  if(!sculptPlayActive&&navigationTesting&&sculptWorldDraft&&$('navigation-quest-locks')?.checked!==false){
+    const gate=testerQuestLocks.closedPortalGate(sculptWorldDraft,portal.id);
+    if(gate){
+      const feedback=$('world-portal-feedback');
+      feedback.textContent='🔒 '+gate.blockedMessage+' '+testerGateHintV1(sculptWorldDraft,gate);
+      feedback.dataset.error='true';feedback.hidden=false;return;
+    }
   }
   const overlay=sculptPlayActive?$('play-area-loading'):null;
   let crossfade=null;
@@ -9219,6 +9266,7 @@ async function traverseSculptWorldPortal(sourcePoint=null){
         throw Error('Arrivée non enregistrée');
       if(questArrival)pendingQuestArrival=questArrival.requestId;
     }
+    if(!sculptPlayActive&&source===null&&sculptWorldDraft)testerQuestLocks.areaChanged(sculptWorldDraft,portal.sourceAreaId,portal.targetAreaId);
     if(sculptPlayActive&&questProgressionClient?.enabled){
       // The state request reconciles the durable native receipt even after reload.
       // Do not send a second independent arrival command or event identity.

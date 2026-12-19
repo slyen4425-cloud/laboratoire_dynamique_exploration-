@@ -128,5 +128,33 @@ export function createPlayWorldRevisionArchiveV1({indexedDBFactory=globalThis.in
   if(!saved||saved.digest!==revision.digest)throw Error('Relecture de la révision incohérente');
   return saved;
  }
- return Object.freeze({bind,read});
+ // Explicit, author-confirmed move of ONE game to a newer revision of the same
+ // world. Compare-and-swap on the current binding; old revisions are kept.
+ async function rebind(scope,world,{expectedFingerprint}={}){
+  const key=scopeKey(scope);
+  if(typeof expectedFingerprint!=='string'||!expectedFingerprint)throw TypeError('Révision actuelle requise');
+  const revision=await preparePlayWorldRevisionV1(world,{subtle});
+  const binding={key,digest:revision.digest,worldId:revision.worldId,fingerprint:revision.fingerprint};
+  await transaction('readwrite',(revisions,bindings,done,guard)=>{
+   const existing=bindings.get(key);
+   existing.onsuccess=guard(()=>{
+    const old=verifyBinding(existing.result,key);
+    if(old.fingerprint!==expectedFingerprint)throw Error('La partie a changé entre-temps : mise à jour annulée');
+    if(old.worldId!==binding.worldId)throw Error('Monde différent : mise à jour refusée');
+    const get=revisions.get(revision.digest);
+    get.onsuccess=guard(()=>{
+     const put=()=>{const write=bindings.put(binding);write.onsuccess=guard(()=>done(true));};
+     if(get.result!==undefined){
+      if(verifyRecord(get.result,binding).serialized!==revision.serialized)throw Error('Collision ou révision corrompue : conservation');
+      put();return;
+     }
+     const add=revisions.add({...revision});add.onsuccess=guard(put);
+    });
+   });
+  });
+  const saved=await read(scope);
+  if(!saved||saved.digest!==revision.digest)throw Error('Relecture de la révision incohérente');
+  return saved;
+ }
+ return Object.freeze({bind,read,rebind});
 }
