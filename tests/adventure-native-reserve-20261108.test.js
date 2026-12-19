@@ -20,7 +20,7 @@ const base=()=>({schema:'gensrpg.capture.v2.active-party.v1',version:1,
  sessionId,worldId,combatSha:sha,partyRef:'adventure-party:'+sessionId,
  active:player('i1','a'),reserve:[player('i2','b',0),player('i3','a',8)],
  combatHpMultiplier:0.25});
-test('read-only Explorer preserves all 1–6 saved members, order, KO and independent stat wallets',()=>{
+test('read-only Explorer preserves all 1–7 saved members (hero + 6), order, KO and independent stat wallets',()=>{
  const x=read(base()),value=x.result();
  assert.deepEqual(value.reserve,base().reserve);
  assert.deepEqual(value.active,base().active);
@@ -33,7 +33,7 @@ test('unknown species, duplicate instances, too many members and bad HP fail clo
  const input=base();const invalid=[
  {...input,reserve:[...input.reserve,player('i1','a')]},
  {...input,reserve:[player('i2','ghost')]},
- {...input,reserve:Array.from({length:6},(_,i)=>player('fresh-'+i,'a'))},
+ {...input,reserve:Array.from({length:7},(_,i)=>player('fresh-'+i,'a'))},
  {...input,reserve:[player('i2','b',-1)]},
  {...input,reserve:[{...player('i2','b'),statAllocations:{health:-1}}]},
  {...input,reserve:'not an array'}

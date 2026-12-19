@@ -111,8 +111,9 @@ export function readScopedAdventurePlayingPartyV1({
  }
  const active=scopedMember(value.active,'Adventure playing party active creature');
  const reserve=hasReserve?value.reserve:null;
- if(reserve!==null&&(!Array.isArray(reserve)||reserve.length>5))
-  throw new RangeError('Adventure playing party reserve must have 0 to 5 members');
+ // Up to seven members: an own universe's playable hero leads six allies.
+ if(reserve!==null&&(!Array.isArray(reserve)||reserve.length>6))
+  throw new RangeError('Adventure playing party reserve must have 0 to 6 members');
  const reserveMembers=reserve?.map((member,index)=>scopedMember(member,'Adventure reserve '+index))??[];
  const all=[active,...reserveMembers];
  if(new Set(all.map(member=>member.instanceId)).size!==all.length)
