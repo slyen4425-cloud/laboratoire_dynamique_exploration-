@@ -4321,7 +4321,8 @@ window.addEventListener('message',event=>{
   if(data.ok!==false||!accepted)requestObjectInteractionState();
   const fallback=action.command.kind==='openGate'?
    questProgressionClient.objectGate(action.command.areaId,action.command.objectId)?.blockedMessage:null;
-  showSculptObjectInteractionNotice(String(data.ok===false?(data.message??fallback??'Action indisponible.'):'Action non confirmée.'));
+  if(action.command.kind==='openGate'&&data.ok===false)showQuestLockBanner(data.message??fallback??'Passage bloqué.');
+  else showSculptObjectInteractionNotice(String(data.ok===false?(data.message??fallback??'Action indisponible.'):'Action non confirmée.'));
  }else if(action.command.kind!=='talk'){
   const messages={accept:'Quête acceptée.',turnIn:'Quête terminée.',openGate:'Passage débloqué.'};
   showSculptObjectInteractionNotice(String(data.message??messages[action.command.kind]??'Action enregistrée.'));
@@ -4395,6 +4396,18 @@ function nearbySculptObjectInteraction(){
    canPickup:object=>sculptPlayRequested&&questProgressionClient?.pickupAllowed(sculptWorldAreaId,object.id)===true,
   sampleLevel:(x,y)=>sculptNavigationSample(terrain,x,y,{cellWidth:SCULPT_TILE.width,cellHeight:SCULPT_TILE.height})?.level
  });
+}
+// One large, unmistakable banner for every quest lock (passage, map, obstacle).
+let questLockBannerTimer=null;
+function showQuestLockBanner(message,hint=''){
+ const banner=$('quest-lock-banner');if(!banner)return;
+ $('quest-lock-banner-message').textContent=String(message||'Passage bloqué.');
+ const help=$('quest-lock-banner-hint');help.textContent=String(hint||'');help.hidden=!hint;
+ $('world-portal-feedback').hidden=true;$('object-interact-notice').hidden=true;
+ banner.hidden=false;
+ banner.classList.remove('quest-lock-banner-pulse');void banner.offsetWidth;banner.classList.add('quest-lock-banner-pulse');
+ clearTimeout(questLockBannerTimer);
+ questLockBannerTimer=setTimeout(()=>{banner.hidden=true;},5000);
 }
 function showSculptObjectInteractionNotice(text){
  const notice=$('object-interact-notice');if(!notice)return;
@@ -9154,16 +9167,14 @@ async function traverseSculptWorldPortal(sourcePoint=null){
     return;
   }
   if(sculptPlayActive&&questProgressionClient?.portalAllowed(portal.id)===false){
-    const feedback=$('world-portal-feedback');feedback.textContent=questProgressionClient.blockedMessage(portal.id);
-    feedback.dataset.error='true';feedback.hidden=false;return;
+    const gate=questProgressionClient.blockedGate(portal.id);
+    showQuestLockBanner(questProgressionClient.blockedMessage(portal.id),gate?testerGateHintV1(sculptWorldDraft,gate):'');return;
   }
   // Tester meets the same quest locks as a real game (unless the author unticks them).
   if(!sculptPlayActive&&navigationTesting&&sculptWorldDraft&&$('navigation-quest-locks')?.checked!==false){
     const gate=testerQuestLocks.closedPortalGate(sculptWorldDraft,portal.id);
     if(gate){
-      const feedback=$('world-portal-feedback');
-      feedback.textContent='🔒 '+gate.blockedMessage+' '+testerGateHintV1(sculptWorldDraft,gate);
-      feedback.dataset.error='true';feedback.hidden=false;return;
+      showQuestLockBanner(gate.blockedMessage,testerGateHintV1(sculptWorldDraft,gate));return;
     }
   }
   const overlay=sculptPlayActive?$('play-area-loading'):null;

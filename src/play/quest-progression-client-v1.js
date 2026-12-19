@@ -66,6 +66,11 @@ export function createQuestProgressionClientV1({world,sessionId,worldFingerprint
   portalAllowed(portalId){
    return questPortalGatesV1(world,definition,portalId).every(g=>!!snapshot&&snapshot.state.openedGateIds.includes(g.id));
   },
+  // First still-closed lock on this passage (for the author hint), or null.
+  blockedGate(portalId){
+   if(!snapshot)return null;
+   return questPortalGatesV1(world,definition,portalId).find(g=>!snapshot.state.openedGateIds.includes(g.id))??null;
+  },
   blockedMessage(portalId){
    const gate=questPortalGatesV1(world,definition,portalId).find(g=>!snapshot?.state.openedGateIds.includes(g.id));
    return snapshot?gate?.blockedMessage??'Passage bloqué.':'Progression de la partie non confirmée.';
