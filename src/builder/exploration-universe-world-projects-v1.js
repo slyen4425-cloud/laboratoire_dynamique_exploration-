@@ -186,5 +186,10 @@ export function createExplorationUniverseWorldProjectsV1({storage,makeId}={}){
   activate(id,prepared[0].id);
   return Object.freeze(prepared.map(d=>owned(id,d.id)));
  }
- return Object.freeze({list,load:owned,createBlank,addBlank,copy,activate,save,importShared,importPortable,createFromPortable});
+ // Every WorldDocument owned by a universe project: the unscoped library
+ // (Monster InvoC) must never offer another universe's worlds.
+ function ownedWorldIds(){
+  return new Set(read().projects.flatMap(p=>p.worldIds));
+ }
+ return Object.freeze({list,load:owned,createBlank,addBlank,copy,activate,save,importShared,importPortable,createFromPortable,ownedWorldIds});
 }
