@@ -458,6 +458,7 @@ async function launch() {
   mountedVisuals=await mountCombatDemo({root,nativeVisualSource});
   mountedCombat=await mountCoop2v2Test({
     root,visuals:mountedVisuals,nativeCombatSource,combatStyle,
+    initiativeConfig:authorBundle.initiativeConfig,
     hudLayout:authorBundle.hudLayout,
     // Per-universe name/icon of the skill resource (« Mana 🔮 »), absent = « Énergie ⚡ ».
     ...(authorBundle.combatResource===undefined?{}:{combatResource:authorBundle.combatResource}),
