@@ -454,6 +454,8 @@ async function launch() {
   mountedCombat=await mountCoop2v2Test({
     root,visuals:mountedVisuals,nativeCombatSource,combatStyle,
     hudLayout:authorBundle.hudLayout,
+    // Per-universe name/icon of the skill resource (« Mana 🔮 »), absent = « Énergie ⚡ ».
+    ...(authorBundle.combatResource===undefined?{}:{combatResource:authorBundle.combatResource}),
     onBattleOutcome:playOfficialCombatResultSoundtrack,
     ...(adventureParty||placedEncounterPreview?{embeddedBattle:{initialHpByActor:Object.fromEntries(
       nativeCombatSource.fighters.map(fighter=>[fighter.id,
