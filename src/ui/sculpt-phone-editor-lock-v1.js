@@ -18,8 +18,15 @@ export function sculptEditorRequestedFromSearch(search=''){
   return params.get('play')!=='1'&&params.get('encounterTest')!=='1';
 }
 
+// Developer/CI escape hatch only (never linked from the app): the historical
+// phone-layout browser proofs of the editor keep running with ?phoneEditorLock=off.
+export function sculptPhoneEditorLockDisabledFromSearch(search=''){
+  return new URLSearchParams(search).get('phoneEditorLock')==='off';
+}
+
 export function shouldLockSculptEditorOnPhone({search,phoneMatches}){
-  return Boolean(phoneMatches)&&sculptEditorRequestedFromSearch(search);
+  return Boolean(phoneMatches)&&sculptEditorRequestedFromSearch(search)&&
+    !sculptPhoneEditorLockDisabledFromSearch(search);
 }
 
 function backTarget(win){

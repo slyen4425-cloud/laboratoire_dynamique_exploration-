@@ -156,7 +156,9 @@ try{
    placement.legacyModal||!placement.linked||!placement.selection)
   throw Error('Placed PNJ duplicated definition in WorldArea '+JSON.stringify(placement.actor));
  let lastPatrolScene;
- for(const [width,height,touch] of [[1280,720,false],[932,430,true]]){
+ // Touch drawing is proven on a tablet: phones (smaller side < 600 px) get the
+ // map editor lock since 20 December 2026, proven right after this loop.
+ for(const [width,height,touch] of [[1280,720,false],[1024,768,true]]){
   await cmd('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
   await cmd('Emulation.setTouchEmulationEnabled',{enabled:touch,maxTouchPoints:1});
   await evalJs(`(async()=>{
@@ -206,6 +208,14 @@ try{
   console.log('Patrouille dessinée',touch?'tactile paysage':'souris PC',actor.movementOverride);
   await evalJs("document.querySelector('#actor-route-inherit').click()");
  }
+ await cmd('Emulation.setDeviceMetricsOverride',{width:932,height:430,deviceScaleFactor:1,mobile:true});
+ await cmd('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+ await until(`(()=>{const lock=document.querySelector('#sculpt-phone-editor-lock');
+  return lock&&!lock.hidden&&lock.textContent.includes('réservé au PC')?true:null;})()`,'map editor phone lock at 932×430');
+ console.log('Éditeur de carte bloqué sur téléphone 932×430');
+ await cmd('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});
+ await cmd('Emulation.setTouchEmulationEnabled',{enabled:false,maxTouchPoints:1});
+ await until(`document.querySelector('#sculpt-phone-editor-lock')===null?true:null`,'map editor unlocked on PC');
  const reopened=await evalJs(`(()=>{
   document.querySelector('#json').value=${JSON.stringify(lastPatrolScene)};
   document.querySelector('#import').click();document.querySelector('#scene-export').click();

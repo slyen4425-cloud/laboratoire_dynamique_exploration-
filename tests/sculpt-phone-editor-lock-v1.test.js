@@ -15,6 +15,7 @@ test('map editor is locked on phones only, never in play or encounter test',()=>
   assert.equal(shouldLockSculptEditorOnPhone({search:'?play=1&adventureSession=s',phoneMatches:true}),false);
   assert.equal(shouldLockSculptEditorOnPhone({search:'?encounterTest=1',phoneMatches:true}),false);
   assert.equal(sculptEditorRequestedFromSearch('?play=0'),true);
+  assert.equal(shouldLockSculptEditorOnPhone({search:'?phoneEditorLock=off',phoneMatches:true}),false);
 });
 
 test('phone query covers portrait and landscape touch phones, not mouse windows',()=>{
