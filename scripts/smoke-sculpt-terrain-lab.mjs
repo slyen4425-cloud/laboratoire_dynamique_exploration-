@@ -52,7 +52,7 @@ let fatalCdpError=null;
 const sleep=(ms)=>new Promise((ok,fail)=>setTimeout(()=>fatalCdpError?fail(fatalCdpError):ok(),ms));
 try{
   const url='http://127.0.0.1:'+server.address().port+
-    '/sculpt-lab.html?rev=sculpt-terrain-pilot-r1';
+    '/sculpt-lab.html?rev=sculpt-terrain-pilot-r1&phoneEditorLock=off';
   chrome=spawn(chromePath,['--headless=new','--no-sandbox','--disable-gpu',
     '--disable-dev-shm-usage','--no-first-run','--disable-extensions',
     '--remote-debugging-port=0','--user-data-dir='+profile,url],{stdio:['ignore','ignore','pipe']});
