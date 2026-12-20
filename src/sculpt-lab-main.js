@@ -8,6 +8,7 @@ import {mountSculptQuestJournalV1} from './ui/sculpt-quest-journal-v1.js';
 import {nearestSculptObjectInteractionV1,objectInteractionDescriptorV1,objectInteractionPreviewV1,objectInteractionKeyV1,createObjectInteractionStateQueryV1,EXPLORATION_OBJECT_INTERACTION_COMMITTED_V1} from './play/sculpt-object-interaction-runtime-v1.js';
 import {mountNpcWildBehaviorControlsV1} from './actors/npc-wild-behavior-controls-v1.js';
 import {projectDefeatedPlacedWildV1} from './actors/npc-wild-defeat-projection-v1.js';
+import {projectRecruitedNpcsV1} from './actors/npc-recruited-projection-v1.js';
 // Self-contained optional heightfield experiment. Never changes the live 2D Builder.
 import {createMaterialRegistry} from './materials/material-registry.js';
 import {materialPackV1} from './materials/material-pack-v1.js';
@@ -318,9 +319,13 @@ function npcActorsWithDefinitions(){
     captureActorProvider?.resolveDefinition??(()=>null));
   // Victory is a Capture-owned receipt; hide only defeated wild actors in
   // this authenticated game/area, never in the author's editable WorldArea.
-  return projectDefeatedPlacedWildV1(authored,
+  const remaining=projectDefeatedPlacedWildV1(authored,
     scopedEncounter?.party?.wildVictories??[],
     activeInteriorId??sculptWorldAreaId);
+  // A character NPC who joined the team (same name as a team member) leaves
+  // the map in this saved game only; the authored WorldArea is unchanged.
+  return projectRecruitedNpcsV1(remaining,scopedEncounter?.party??null,
+    id=>sculptEncounterCatalog?.resolveCreature?.(id)?.name??null);
 }
 function gameplayPlacedActors(){
   const actors=npcActorsWithDefinitions();
