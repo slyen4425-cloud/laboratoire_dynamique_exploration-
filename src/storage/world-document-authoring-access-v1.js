@@ -35,7 +35,13 @@ export function createWorldAuthoringAccessV1({storage,sessionStorage,universeId=
   }
   return command({library,projects,readDraft,saveDraft});
  }
- const list=()=>run(({library,projects})=>universeId===null?library.list():projects.list(universeId));
+ // The unscoped library is Monster InvoC's own: worlds owned by a universe
+ // project (created, copied or imported in a pack) stay in that universe.
+ const list=()=>run(({library,projects})=>{
+  if(universeId!==null)return projects.list(universeId);
+  const owned=projects.ownedWorldIds();
+  return Object.freeze(library.list().filter(world=>!owned.has(world.id)));
+ });
  // Capture's universe composition requires commands across explicit project
  // identities; route each through the same native transactional owner.
  const projects=Object.freeze({
