@@ -21,7 +21,7 @@ function required(value, field) {
 export function buildExplorationNativeCombatSourceV1({
   snapshot, party, adventureParty, showcaseCreatureTransfers, showcaseSkillTransfers,
   nativeSkillCatalog, statRegistry, progressionRules, baseFighterRules,
-  previewLevel = 20, arenaId = 'forest'
+  previewLevel = 20, arenaId = 'forest', activeSlots = 1
 }) {
   const trainer=snapshot?.source==='npc-trainer';
   const placedWild=snapshot?.source==='npc-wild';
@@ -132,13 +132,16 @@ export function buildExplorationNativeCombatSourceV1({
       // rechargeable native bench, individual stats and KO rules.
       localReserve:adventureParty.reserve??[],
       opponent:{...rivals[0],level:authoredEnemyLevel??configuredCreatures.get(enemyId).draft.level},
-      ...(trainer?{opponentReserve}:{})
+      ...(trainer?{opponentReserve}:{}),
+      // Fighters on screen per side, chosen by the universe (1 = historical).
+      ...(activeSlots>1?{activeSlots}:{})
     });
     const expected=1+(adventureParty.reserve?.length??0);
-    const bench=source.roster?.teams?.['local-1']?.members;
-    if(!Array.isArray(bench)||bench.length!==expected)
+    const sideSize=teamId=>(source.battleFormat?.teams?.[teamId]??[])
+      .reduce((sum,actorId)=>sum+(source.roster?.teams?.[actorId]?.members?.length??NaN),0);
+    if(sideSize('local-team')!==expected)
       throw new Error('Official Combat did not register all Adventure party members');
-    if(trainer&&source.roster?.teams?.['opponent-1']?.members?.length!==rivals.length)
+    if(trainer&&sideSize('enemy-team')!==rivals.length)
       throw new Error('Official Combat did not register all trainer party members');
     return Object.freeze({...source,sourceCreatureIds});
   }

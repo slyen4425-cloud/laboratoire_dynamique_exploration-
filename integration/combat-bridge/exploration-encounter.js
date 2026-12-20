@@ -2,6 +2,7 @@
 // resource, effect, AI decision and fighter state belongs to current Combat main.
 import { mountCombatDemo } from '../../src/ui/demo-app.js';
 import { mountCoop2v2Test } from '../../src/ui/combat-2v2-test-ui.js';
+import { ensureCombatCrowdSlotsV1 } from '../../src/ui/combat-crowd-slots-v1.js';
 import { createCapturePreviewDisplayModeV1 } from '../../src/ui/capture-preview-display-mode-v1.js';
 import { adaptCaptureExportToNativeVisualSourceV1 } from '../../src/adapters/input/capture/capture-export-to-native-visual-source-v1.js';
 import { createGlobalPresentationAssetResolverV1 } from '../../src/assets/global-presentation-asset-resolver-v1.js';
@@ -199,6 +200,9 @@ function showOfficialCombatTemplate(source, templateResponse, arenaId, preset) {
     host.replaceChildren(template.content.cloneNode(true));
     const root = host.querySelector('[data-combat-demo]');
     if (!root || !root.querySelector('[data-combat-arena]')) throw new Error('Arène Combat absente');
+    // Several fighters per side (universe setting): Combat adds the missing
+    // slots and life cards before they are labelled and mounted.
+    ensureCombatCrowdSlotsV1({root,teams:[source.battleFormat.teams['local-team'],source.battleFormat.teams['enemy-team']]});
     for (const element of root.querySelectorAll('[data-preview-actor-ui]')) {
       const actor = source.battleFormat.actors.find(x => x.actorId === element.dataset.previewActorUi);
       element.hidden = !actor;
@@ -397,7 +401,8 @@ async function launch() {
   const nativeCombatSource=buildExplorationNativeCombatSourceV1({
     snapshot:handoff.snapshot,party,adventureParty,showcaseCreatureTransfers:creatureTransfers,
     showcaseSkillTransfers:skillTransfers,nativeSkillCatalog,statRegistry,
-    progressionRules,baseFighterRules,arenaId,previewLevel:20
+    progressionRules,baseFighterRules,arenaId,previewLevel:20,
+    activeSlots:authorBundle.combatActiveSlots??1
   });
   // Combat has already applied the creator's HP percentage. An old saved
   // current HP must never exceed that REAL battle maximum on the first frame.
@@ -459,7 +464,9 @@ async function launch() {
     onBattleOutcome:playOfficialCombatResultSoundtrack,
     ...(adventureParty||placedEncounterPreview?{embeddedBattle:{initialHpByActor:Object.fromEntries(
       nativeCombatSource.fighters.map(fighter=>[fighter.id,
-        adventureParty&&fighter.id==='local-1'?initialAdventureHp:fighter.maxHp])),
+        adventureParty&&fighter.id==='local-1'?initialAdventureHp:
+        adventureParty&&nativeCombatSource.battleFormat.teams['local-team'].includes(fighter.id)
+          ?(fighter.initialHp??fighter.maxHp):fighter.maxHp])),
       ...(adventureParty?.encourage?{encourage:adventureParty.encourage}:{})}}:{}),
     presentationAssets:nativePresentationAssets
   });
@@ -474,7 +481,9 @@ async function launch() {
       // member HP after recalls and KO replacements, mapped to the immutable
       // instance IDs projected by the source builder.
       const nativeMembers=projectAdventureCombatMembersV1({
-        party:adventureParty,members:roster?.['local-1']?.members,
+        // Every local slot's members (several fighters on screen per side).
+        party:adventureParty,members:nativeCombatSource.battleFormat.teams['local-team']
+          .flatMap(actorId=>roster?.[actorId]?.members??[]),
         instanceIds:nativeCombatSource.localInstanceIdsByMemberId
       });
       // Persist the native result immediately. Closing during presentation
