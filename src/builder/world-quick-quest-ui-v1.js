@@ -13,6 +13,28 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
  };
  let worldId=null,areaId=null,choices=null,localChoices=null,targetChoices=null,busy=false,npcDefs=new Map(),userObjects=new Map(),catalogLoading=false,creatures=[],officialItems=[],rewardRequest=null;
  const rewardChoices=()=>quickQuestRewardChoicesV1(choices,creatures,officialItems);
+ const hint=document.createElement('small');
+ el('giver').closest('label').after(hint);
+ const updateHint=()=>{
+  const selected=el('giver').value;
+  hint.textContent=selected&&!localChoices.npcs.some(n=>n.id===selected)?
+   'La quête sera enregistrée sur la carte du PNJ donneur.':'';
+ };
+ el('giver').addEventListener('change',updateHint);
+ const fillObjective=(id,kind,rows)=>{
+  const select=el(id);
+  fill(select,rows,rows.length?'Choisir un objectif':({
+   collect:'Aucun objet récupérable',victory:'Aucun dresseur ou PNJ sauvage',talk:'Aucun PNJ disponible'
+  }[kind]??'Aucune cible'));
+  let help=el(id+'-help');
+  if(!help){
+   help=document.createElement('small');help.dataset.quest=id+'-help';
+   select.closest('label').after(help);
+  }
+  help.textContent=kind==='collect'?
+   'Pour ajouter un objet, sélectionne-le sur sa carte, coche « Objet activable » et choisis « Récupérer cet objet ». Un modèle compte dans tout le monde. Choisis un placement pour imposer un lieu.':
+   !rows.length?'Vérifie le filtre « Carte de la cible » ou choisis toutes les cartes.':'';
+ };
  const objectiveRows=kind=>quickQuestTargetsV1(targetChoices,kind).map(row=>kind==='collect'&&!row.placementId?{...row,label:row.label+' · tous les exemplaires'}:row);
  function requestOfficialRewards(){
   if(window.parent===window)return;
@@ -72,6 +94,7 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
   finally{
    try{const rows=await createUserWorldObjectStore().list();clearPreviews();userObjects=new Map(rows.filter(o=>o.definitionId).map(o=>[o.definitionId,o]));}
    catch(error){console.warn('Catalogue objets de quête indisponible',error);}
+   if(root.open)refresh();
    try{
     creatures=(await loadCaptureShowcaseEncounterSourceV1()).creatures;
     el('reward-catalog-status').textContent=creatures.length+' créatures du bestiaire officiel disponibles pour les fragments.';
@@ -83,11 +106,11 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
  function refreshTargets(){
   if(!choices)return;
   const kind=el('kind').value,collect=kind==='collect';
-  fill(el('target'),objectiveRows(kind),'Choisir un objectif');
+  fillObjective('target',kind,objectiveRows(kind));
   renderPreview('target',objectiveRows(kind));
   el('quantity-row').hidden=!collect;renderPickupGroup('target',kind);
   el('consume-row').hidden=!collect||!el('return').checked;
-  el('submit').disabled=busy||!localChoices.npcs.length||!objectiveRows(kind).length;
+  el('submit').disabled=busy||!choices.npcs.length||!objectiveRows(kind).length;
  }
  const advancedFeedback=message=>{el('advanced-status').textContent=message;};
  let editId=null;
@@ -100,7 +123,7 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
    el('xp-stone-xp').value=String(quest?.reward.xpStones?.xp??100);}
   const kind=el('step-kind').value,collect=kind==='collect';
   const targets=objectiveRows(kind);
-  fill(el('step-target'),targets,'Choisir un objectif');renderPreview('step-target',targets);
+  fillObjective('step-target',kind,targets);renderPreview('step-target',targets);
   if(el('reward-item')){
    const available=rewardChoices();
    const rewardRows=[...available,...(quest?.reward.items??[]).filter(i=>!available.some(x=>x.id===i.itemId)).map((i,index)=>({id:i.itemId,label:'Récompense indisponible nº '+(index+1)+' — référence conservée'}))];
@@ -190,19 +213,24 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
  function refresh(){
   if(!root.open)return;
   try{
-  const world=readWorld(),selectedAreaId=readAreaId();
+  const source=readWorld(),selectedAreaId=readAreaId();
+  // Qualify interior labels in the picker only. Commands always use the original world.
+  const world={...source,areas:source.areas.map((a,i)=>a.kind==='interior'?
+   {...a,label:'Intérieur · '+(a.label||'Salle')+' (carte '+(i+1)+')'}:a)};
   const changed=worldId!==world.id||areaId!==selectedAreaId;
   if(changed){worldId=world.id;areaId=selectedAreaId;editId=null;el('form').reset();el('step-form').reset();resetGateForm();el('gate-status').textContent='';el('asset-label-form').reset();feedback('');advancedFeedback('');}
   choices=quickQuestChoicesV1(world,displayCatalog,resolveNpcDefinition);
   localChoices=quickQuestAreaChoicesV1(world,displayCatalog,resolveNpcDefinition,areaId);
   el('area-name').textContent=world.areas.find(a=>a.id===areaId)?.label??'Carte';
-  fill(el('target-area'),[...choices.areas,{id:'*',label:'Toutes les cartes'}],'Choisir une carte');
-  if(changed||!el('target-area').value)el('target-area').value=areaId;
+  fill(el('target-area'),[...choices.areas,{id:'*',label:'Toutes les cartes et tous les intérieurs'}],'Choisir une carte');
+  if(changed||!el('target-area').value)el('target-area').value='*';
   targetChoices=el('target-area').value==='*'?choices:quickQuestAreaChoicesV1(world,displayCatalog,resolveNpcDefinition,el('target-area').value);
   fill(el('asset-label-target'),localChoices.assets,'Choisir un asset placé');
   el('asset-label-save').disabled=busy||!el('asset-label-target').value;
   renderPreview('asset-label-target',localChoices.assets);
-  fill(el('giver'),localChoices.npcs,'Choisir un PNJ');
+  const localIds=new Set(localChoices.npcs.map(n=>n.id));
+  fill(el('giver'),[...localChoices.npcs,...choices.npcs.filter(n=>!localIds.has(n.id))],'Choisir un PNJ');
+  updateHint();
   fill(el('previous'),choices.quests,'Aucune',true);
   refreshTargets();
   fill(el('edit-select'),localChoices.quests,'Choisir une quête');refreshEdit();refreshGate();
@@ -214,7 +242,7 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
    row.append(title,note);el('list').append(row);
   }
   el('empty').hidden=localChoices.quests.length>0;
-  if(!localChoices.npcs.length)feedback('Place d’abord un PNJ sur cette carte.');
+  if(!choices.npcs.length)feedback('Place d’abord un PNJ dans le monde.');
   }catch(error){choices=null;for(const id of ['submit','quest-delete','rename','step-submit','gate-submit'])el(id).disabled=true;feedback('Configuration indisponible : '+error.message);}
  }
  root.addEventListener('toggle',()=>{refresh();if(root.open)void refreshNpcCatalog();else clearPreviews();});
