@@ -2,7 +2,7 @@
 // World Builder; combat, species, XP, inventory and full game saves belong to
 // their existing Combat / GenSRPG Aventure owners, not to this module.
 import {createInitialExplorationState} from '../world/world-document-model.js';
-import {sculptWorldAreaScene} from '../builder/sculpt-world-area-link.js';
+import {assertSculptAreaStructure} from '../builder/sculpt-world-area-link.js';
 import {applyPortalTransition} from '../world/portal-model.js';
 
 export const EXPLORATION_PLAY_NAV_KEY='gensrpg.exploration.play.navigation.v1';
@@ -56,7 +56,7 @@ function requirePlayableState(world,state,validatedAreas=null){
   // The same adapter used by the genuine Sculpt engine checks 2.5D area
   // dimensions and authored objects. No demo terrain fallback.
   if(!validatedAreas?.has(area.id)){
-    sculptWorldAreaScene(area);
+    assertSculptAreaStructure(area);
     validatedAreas?.add(area.id);
   }
   if(!Number.isFinite(state.x)||!Number.isFinite(state.y)||

@@ -1,3 +1,4 @@
+import {isUserWorldObjectDefinitionId} from '../objects/user-object-library.js';
 import {normalizeWorldOrganicReliefV1} from '../world/world-organic-relief-v1.js';
 // One-way authoring adapter: WorldDocument v3 is the only saved authority.
 // Native SculptTerrain is WorldArea.sculptTerrain, while paint/objects/actors
@@ -55,6 +56,16 @@ export function sculptWorldAreaScene(area,{catalog,materialRegistry}={}){
     ...(area.decorativeFringe?{decorativeFringe:
       normalizeSculptDecorativeFringeV1(area.decorativeFringe,area)}:{})
   });
+}
+// Structural check (scene without personal resources) for callers that have no personal library at hand (world
+// editor navigation, play-session resume). Images and textures imported by the
+// player are resolved later by the 2.5D runtime, which still refuses a missing
+// one; here they must not make their own map look unplayable.
+export function assertSculptAreaStructure(area){
+  if(!area)throw Error('WorldArea requise');
+  return sculptWorldAreaScene({...area,
+    objects:(area.objects??[]).filter(o=>!isUserWorldObjectDefinitionId(o?.objectDefinitionId)),
+    surface:JSON.stringify(area.surface??null).includes('"user.material.')?undefined:area.surface});
 }
 // Read-only recovery snapshot of the SAME WorldDocument. If a Portal/Spawn
 // reference makes final validation fail, the author can download ALL current

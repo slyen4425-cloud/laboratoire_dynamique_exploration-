@@ -19,7 +19,7 @@ import {worldAssemblerRegionOverview} from './world-assembler-region-overview.js
 import {encounterConfigNeedsExplicitInitialization} from './preset-encounter-defaults.js';
 import {DEFAULT_WORLD_ENCOUNTER_STAT_PROFILE_V1} from '../encounters/wild-stat-profile-contract-v1.js';
 import {makePlayableZoneRoute,resolveSculptAreaForEditor} from './sculpt-playable-zone-route.js?rev=preset-travel-encounters-v2';
-import {sculptWorldAreaScene,SCULPT_WORLD_TILE} from './sculpt-world-area-link.js';
+import {assertSculptAreaStructure,SCULPT_WORLD_TILE} from './sculpt-world-area-link.js';
 import {exportWorldAreaAsMapPresetV1} from './world-assembler-map-preset-export-v1.js';
 import {SCULPT_INTERIOR_SIZE} from '../world/sculpt-interior-area-link.js';
 import {objectDefinitionCatalogV1} from '../objects/object-definition-catalog.js?rev=collision-boundary-worldobject-obstacles-v1';
@@ -897,7 +897,7 @@ export async function installWorldAssembler({owner=null,store=null}={}){
       let asNewStart=false;
       // Never silently connect a fresh playable map to a historical Area
       // which the current 2.5D runtime cannot load.
-      try{sculptWorldAreaScene(getSelected());}
+      try{assertSculptAreaStructure(getSelected());}
       catch{
         if(!window.confirm('La zone sélectionnée ne peut pas se charger en 2,5D. '+
           'Créer ce préset comme nouveau départ jouable, sans modifier ni supprimer l’ancienne zone ?'))return;
