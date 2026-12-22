@@ -2,13 +2,13 @@
 // WorldDocument; it never rescales or replaces unsupported 2400×1600 areas.
 import {createWorldBuilderDraft,connectWorldAreas,setWorldInitialArea,updatePortal,initializeWorldPresetEncounters}
   from './world-builder-draft.js?rev=preset-travel-encounters-v2';
-import {sculptWorldAreaScene,placeSculptWorldPortal} from './sculpt-world-area-link.js';
+import {assertSculptAreaStructure,placeSculptWorldPortal} from './sculpt-world-area-link.js';
 import {createWorldAreaFromSculptMapPreset,mapEdgePoint} from './sculpt-map-preset-library.js?rev=author-maps-three-v1';
 import {builtinSculptMapPresets} from './sculpt-builtin-map-presets.js?rev=author-maps-three-v1';
 
 export function playableSculptArea(area){
   if(!area)return false;
-  try{sculptWorldAreaScene(area);return true;}
+  try{assertSculptAreaStructure(area);return true;}
   catch{return false;}
 }
 export const playableExteriorArea=area=>area?.kind==='exterior'&&playableSculptArea(area);
@@ -71,7 +71,7 @@ export function makePlayableZoneRoute(draft,{selectedAreaId,preset=builtinSculpt
     // Only point-based legacy gates from this explicit repair are touched.
     const origin=next.areas.find(a=>a.id===old.sourceAreaId);
     next=placeSculptWorldPortal(next,old.id,
-      mapEdgePoint(sculptWorldAreaScene(origin),old.sourceAreaId===source.id?'exit':'entry'));
+      mapEdgePoint(assertSculptAreaStructure(origin),old.sourceAreaId===source.id?'exit':'entry'));
   }
   const knownPortals=new Set(next.portals.map(p=>p.id));
   next=connectWorldAreas(next,{
@@ -83,7 +83,7 @@ export function makePlayableZoneRoute(draft,{selectedAreaId,preset=builtinSculpt
     p.trigger?.kind==='point')){
     const from=next.areas.find(a=>a.id===portal.sourceAreaId);
     next=placeSculptWorldPortal(next,portal.id,
-      mapEdgePoint(sculptWorldAreaScene(from),portal.sourceAreaId===source.id?'exit':'entry'));
+      mapEdgePoint(assertSculptAreaStructure(from),portal.sourceAreaId===source.id?'exit':'entry'));
   }
   // The destination returns using its own canonical Portal, not a UI teleport.
   const reverse=next.portals.find(p=>p.sourceAreaId===target.id&&

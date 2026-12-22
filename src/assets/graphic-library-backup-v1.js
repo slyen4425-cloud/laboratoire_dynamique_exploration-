@@ -85,8 +85,10 @@ export function createGraphicLibraryBackup({objectStore=createUserWorldObjectSto
  }
  return Object.freeze({
   async counts(){const entries=await list();return Object.freeze({objects:entries.filter(e=>e.type==='object').length,materials:entries.filter(e=>e.type==='material').length});},
-  async export(){
-   requireCrypto();const entries=await list();
+  // `filter` builds the subset carried by a shared world: the images it uses,
+  // without the personal folder layout (which could conflict on the receiver).
+  async export({filter}={}){
+   requireCrypto();const entries=(await list()).filter(e=>!filter||filter(e.record,e.type));
    if(entries.length>MAX_RECORDS||entries.reduce((sum,e)=>sum+Number(e.record.bytes),0)>GRAPHIC_LIBRARY_BACKUP_MAX_BYTES)
      throw Error('Bibliothèque trop volumineuse pour cette sauvegarde (64 Mio d’images).');
    const assets=[];
@@ -94,7 +96,7 @@ export function createGraphicLibraryBackup({objectStore=createUserWorldObjectSto
     const record=canonicalRecord(raw,type,raw.blob);
     assets.push({type,meta:metadata(record),sha256:await digest(record.blob,subtle),data:encode(new Uint8Array(await record.blob.arrayBuffer()))});
    }
-   const layout=layoutStore?checkedLayout((await layoutStore.load()).layout):undefined;
+   const layout=layoutStore&&!filter?checkedLayout((await layoutStore.load()).layout):undefined;
    return {kind:GRAPHIC_LIBRARY_BACKUP_KIND,version:1,assets,...(layout?{layout}:{})};
   },
   async restore(raw){
