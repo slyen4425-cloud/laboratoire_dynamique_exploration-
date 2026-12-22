@@ -2,7 +2,7 @@ import {createUserWorldObjectStore} from '../storage/user-world-object-store.js'
 import {resolveWorldObjectAsset} from '../assets/world-object-asset-adapter.js';
 import {createUserNpcStoreV1} from '../storage/user-npc-store-v1.js';
 import {loadCaptureShowcaseEncounterSourceV1} from '../capture/capture-showcase-encounter-source-v1.js';
-import {quickQuestChoicesV1,quickQuestAreaChoicesV1,quickQuestTargetsV1,appendQuickQuestV1,editQuestV1,appendQuestObjectiveV1,quickGateTargetsV1,quickGateConditionsV1,appendQuickGateV1,editQuestRewardV1,editQuestAssetLabelV1,quickQuestRewardChoicesV1,removeGateV1,removeQuestV1} from './world-quick-quest-v1.js';
+import {quickQuestChoicesV1,quickQuestAreaChoicesV1,quickQuestTargetsV1,appendQuickQuestV1,editQuestV1,appendQuestObjectiveV1,quickGateTargetsV1,quickGateConditionsV1,appendQuickGateV1,editQuestRewardV1,editQuestAssetLabelV1,appendQuestOpensV1,quickQuestRewardChoicesV1,removeGateV1,removeQuestV1} from './world-quick-quest-v1.js';
 
 export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,confirmAction=message=>window.confirm(message)}){
  const el=id=>root.querySelector('[data-quest="'+id+'"]');
@@ -24,7 +24,7 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
  const fillObjective=(id,kind,rows)=>{
   const select=el(id);
   fill(select,rows,rows.length?'Choisir un objectif':({
-   collect:'Aucun objet récupérable',victory:'Aucun dresseur ou PNJ sauvage',talk:'Aucun PNJ disponible'
+   destroy:'Aucun obstacle libre',interact:'Aucun objet libre',collect:'Aucun objet récupérable',victory:'Aucun dresseur ou PNJ sauvage',talk:'Aucun PNJ disponible'
   }[kind]??'Aucune cible'));
   let help=el(id+'-help');
   if(!help){
@@ -103,6 +103,51 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
   }
  }
  const feedback=message=>{el('status').textContent=message;};
+ // Rewards picked before the quest exists; several objects are allowed.
+ let draftRewards=[];
+ function renderRewardRows(host,rows,remove){
+  host.replaceChildren(...rows.map(item=>{
+   const row=document.createElement('li'),text=document.createElement('span'),button=document.createElement('button');
+   text.textContent=item.quantity+' × '+item.label;
+   button.type='button';button.textContent='✕ Retirer';button.disabled=busy;
+   button.addEventListener('click',()=>remove(item));
+   row.append(text,button);return row;
+  }));
+ }
+ function refreshNewRewards(){
+  fill(el('new-reward-item'),rewardChoices(),'Choisir un objet');
+  renderPreview('new-reward-item',rewardChoices());
+  el('new-reward-add').disabled=!el('new-reward-item').value;
+  renderRewardRows(el('new-reward-list'),draftRewards,item=>{draftRewards=draftRewards.filter(x=>x!==item);refreshNewRewards();});
+ }
+ // Lock targets the quest can open, on the open map (or any whole map).
+ function openTargets(kind,quest=null){
+  const taken=readWorld().questProgression?.gates??[];
+  const destroyed=new Set((quest?[quest]:readWorld().questProgression?.quests??[]).flatMap(q=>q.objectives.filter(o=>o.kind==='destroy').map(o=>o.targetId)));
+  return quickGateTargetsV1(localChoices,kind).filter(t=>!taken.some(g=>g.targetKind===kind&&g.targetId===t.id)&&!(kind==='object'&&destroyed.has(t.id)));
+ }
+ function refreshNewOpens(){
+  const kind=el('new-open-kind').value;
+  el('new-open-row').hidden=!kind;
+  fill(el('new-open-target'),kind?openTargets(kind):[],'Choisir');
+ }
+ function refreshEditOpens(quest){
+  const kind=el('open-kind').value;
+  fill(el('open-target'),openTargets(kind),'Choisir');
+  fill(el('open-when'),(quest?.objectives??[]).map((o,i)=>({id:o.id,label:'Dès l’étape '+(i+1)+' : '+o.label})),'Quand la quête est validée',true);
+  el('open-submit').disabled=busy||!quest||!openTargets(kind).length;
+  const linked=(readWorld().questProgression?.gates??[]).filter(g=>quest&&['questCompleted','objectiveReached'].includes(g.requires.kind)&&g.requires.targetId===quest.id);
+  el('open-list').replaceChildren(...linked.map(g=>{
+   const row=document.createElement('li'),text=document.createElement('span'),button=document.createElement('button');
+   text.textContent='🔓 '+gateName(g)+' — '+conditionText(g.requires);
+   button.type='button';button.textContent='🗑 Retirer';button.disabled=busy;
+   button.addEventListener('click',()=>{
+    if(!confirmAction('Ne plus fermer : '+gateName(g)+' ?'))return;
+    return advancedAction(world=>removeGateV1(world,g.id),'Passage retiré de cette quête.');
+   });
+   row.append(text,button);return row;
+  }));
+ }
  function refreshTargets(){
   if(!choices)return;
   const kind=el('kind').value,collect=kind==='collect';
@@ -110,6 +155,7 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
   renderPreview('target',objectiveRows(kind));
   el('quantity-row').hidden=!collect;renderPickupGroup('target',kind);
   el('consume-row').hidden=!collect||!el('return').checked;
+  refreshNewRewards();refreshNewOpens();
   el('submit').disabled=busy||!choices.npcs.length||!objectiveRows(kind).length;
  }
  const advancedFeedback=message=>{el('advanced-status').textContent=message;};
@@ -118,7 +164,7 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
   if(!choices)return;
   const quest=readWorld().questProgression?.quests.find(q=>q.id===el('edit-select').value);
   if(force||editId!==quest?.id){editId=quest?.id??null;el('edit-name').value=quest?.name??'';if(el('reward-currency'))el('reward-currency').value=String(quest?.reward.currency??0);
-   el('reward-item').value='';el('reward-quantity').value='1';
+   el('reward-item').value='';el('reward-quantity').value='1';el('open-target').value='';el('open-when').value='';
    el('xp-stone-quantity').value=String(quest?.reward.xpStones?.quantity??0);
    el('xp-stone-xp').value=String(quest?.reward.xpStones?.xp??100);}
   const kind=el('step-kind').value,collect=kind==='collect';
@@ -126,13 +172,16 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
   fillObjective('step-target',kind,targets);renderPreview('step-target',targets);
   if(el('reward-item')){
    const available=rewardChoices();
-   const rewardRows=[...available,...(quest?.reward.items??[]).filter(i=>!available.some(x=>x.id===i.itemId)).map((i,index)=>({id:i.itemId,label:'Récompense indisponible nº '+(index+1)+' — référence conservée'}))];
-   fill(el('reward-item'),rewardRows,'Aucun changement d’objet',true);
+   const rewardRows=[...available,...(quest?.reward.items??[]).filter(i=>!available.some(x=>x.id===i.itemId)).map((i,index)=>({id:i.itemId,label:i.label??'Récompense indisponible nº '+(index+1)+' — référence conservée'}))];
+   fill(el('reward-item'),rewardRows,'Aucun objet à ajouter',true);
+   renderRewardRows(el('reward-list'),(quest?.reward.items??[]).map(i=>({itemId:i.itemId,quantity:i.quantity,label:rewardRows.find(x=>x.id===i.itemId)?.label??'Objet'})),item=>
+    advancedAction(world=>editQuestRewardV1(world,quest.id,{currency:world.questProgression.quests.find(q=>q.id===quest.id).reward.currency,itemId:item.itemId,quantity:0},{catalog:displayCatalog,resolveNpcDefinition,creatures,officialItems}),'Objet retiré.'));
    renderPreview('reward-item',rewardRows);
    el('reward-save').disabled=busy||!quest;
    el('reward-summary').textContent=quest?(quest.reward.currency+' pièces'+quest.reward.items.map(i=>' · '+(rewardRows.find(x=>x.id===i.itemId)?.label??'Objet')+' × '+i.quantity).join('')+(quest.reward.xpStones?' · '+quest.reward.xpStones.quantity+' pierre(s) d’XP de '+quest.reward.xpStones.xp+' XP':'')):'';
   }
   el('step-quantity-row').hidden=!collect;renderPickupGroup('step-target',kind);
+  refreshEditOpens(quest);
   el('step-consume-row').hidden=!collect||!quest?.turnInId;
   el('rename').disabled=busy||!quest;el('quest-delete').disabled=busy||!quest;el('step-submit').disabled=busy||!quest||!targets.length;
  }
@@ -218,7 +267,7 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
   const world={...source,areas:source.areas.map((a,i)=>a.kind==='interior'?
    {...a,label:'Intérieur · '+(a.label||'Salle')+' (carte '+(i+1)+')'}:a)};
   const changed=worldId!==world.id||areaId!==selectedAreaId;
-  if(changed){worldId=world.id;areaId=selectedAreaId;editId=null;el('form').reset();el('step-form').reset();resetGateForm();el('gate-status').textContent='';el('asset-label-form').reset();feedback('');advancedFeedback('');}
+  if(changed){worldId=world.id;areaId=selectedAreaId;editId=null;draftRewards=[];el('form').reset();el('step-form').reset();resetGateForm();el('gate-status').textContent='';el('asset-label-form').reset();feedback('');advancedFeedback('');}
   choices=quickQuestChoicesV1(world,displayCatalog,resolveNpcDefinition);
   localChoices=quickQuestAreaChoicesV1(world,displayCatalog,resolveNpcDefinition,areaId);
   el('area-name').textContent=world.areas.find(a=>a.id===areaId)?.label??'Carte';
@@ -248,9 +297,10 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
  root.addEventListener('toggle',()=>{refresh();if(root.open)void refreshNpcCatalog();else clearPreviews();});
  window.addEventListener('focus',()=>{if(root.open)void refreshNpcCatalog();});
  window.addEventListener('pagehide',clearPreviews,{once:true});
- for(const field of ['target','step-target','gate-target','gate-condition-target','reward-item'])el(field)?.addEventListener('change',()=>{
+ for(const field of ['target','step-target','gate-target','gate-condition-target','reward-item','new-reward-item'])el(field)?.addEventListener('change',()=>{
   if(!choices)return;
   const rows=field==='target'?objectiveRows(el('kind').value):field==='step-target'?objectiveRows(el('step-kind').value):field==='gate-target'?quickGateTargetsV1(localChoices,el('gate-kind').value):field==='gate-condition-target'?quickGateConditionsV1(choices,el('gate-condition').value):rewardChoices();
+  if(field==='new-reward-item')el('new-reward-add').disabled=!el(field).value;
   if(field==='reward-item'){
    const q=readWorld().questProgression?.quests.find(x=>x.id===el('edit-select').value);
    el('reward-quantity').value=String(q?.reward.items.find(i=>i.itemId===el(field).value)?.quantity??1);
@@ -274,6 +324,19 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
   const id=el('asset-label-target').value,name=el('asset-label-name').value;
   return advancedAction(world=>editQuestAssetLabelV1(world,id,name,{catalog:displayCatalog,resolveNpcDefinition}),'Nom de quête de l’asset enregistré.');
  });
+ el('new-reward-add').addEventListener('click',()=>{
+  const row=rewardChoices().find(x=>x.id===el('new-reward-item').value),quantity=Number(el('new-reward-quantity').value);
+  if(!row||!Number.isSafeInteger(quantity)||quantity<1||quantity>999){feedback('Choisis un objet et une quantité.');return;}
+  draftRewards=[...draftRewards.filter(x=>x.itemId!==row.id),{itemId:row.id,quantity,label:row.label}];
+  el('new-reward-item').value='';el('new-reward-quantity').value='1';refreshNewRewards();
+ });
+ el('new-open-kind').addEventListener('change',refreshNewOpens);
+ el('open-kind').addEventListener('change',()=>refreshEdit());
+ el('open-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  const id=el('edit-select').value,input={targetKind:el('open-kind').value,targetId:el('open-target').value,step:el('open-when').value||null};
+  return advancedAction(world=>appendQuestOpensV1(world,id,input,{catalog:displayCatalog,resolveNpcDefinition}),'Passage lié à la quête.',()=>{el('open-target').value='';});
+ });
  el('target-area').addEventListener('change',refresh);
  el('kind').addEventListener('change',refreshTargets);
  el('return').addEventListener('change',refreshTargets);
@@ -284,13 +347,21 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
   const input={name:el('name').value,giverId:el('giver').value,kind,targetId:el('target').value,
    quantity:el('quantity').value,additionalPickupIds:kind==='collect'?additionalPickupIds('target'):[],returnToGiver:el('return').checked,
    consume:kind==='collect'&&el('return').checked&&el('consume').checked,
-   currency:el('currency').value,previousQuestId:el('previous').value};
+   currency:el('currency').value,previousQuestId:el('previous').value,rewardItems:draftRewards,
+   xpStoneQuantity:el('new-xp-stone-quantity').value,xpStoneXp:el('new-xp-stone-xp').value};
+  const opens={targetKind:el('new-open-kind').value,targetId:el('new-open-target').value,when:el('new-open-when').value};
   try{
-   const next=appendQuickQuestV1(readWorld(),input,{catalog:displayCatalog,resolveNpcDefinition});
+   const options={catalog:displayCatalog,resolveNpcDefinition};
+   let next=appendQuickQuestV1(readWorld(),input,options);
+   if(opens.targetKind){
+    if(!opens.targetId)throw new Error('Choisis le passage que la quête doit ouvrir.');
+    const quest=next.questProgression.quests.at(-1);
+    next=appendQuestOpensV1(next,quest.id,{...opens,step:opens.when==='step'?quest.objectives[0].id:null},options);
+   }
    const ok=await apply(()=>next,'Quête créée et sauvegardée.');
-   if(ok){el('form').reset();feedback('Quête enregistrée.');}
+   if(ok){el('form').reset();draftRewards=[];feedback('Quête enregistrée.');}
    else{
-    if(readWorld()===next)el('form').reset();
+    if(readWorld()===next){el('form').reset();draftRewards=[];}
     feedback('Enregistrement non confirmé. Vérifie la liste et exporte ton monde si nécessaire.');
    }
   }catch(error){feedback(error.message);}

@@ -4,7 +4,7 @@ export function objectInteractionKeyV1(areaId,objectId){return JSON.stringify([a
 // A scenario lock is a transient interaction descriptor, never a new placement.
 export function objectInteractionDescriptorV1(object,gate){
  const authored=object?.overrides?.interaction;
- if(gate)return {enabled:true,action:'openGate',gateId:gate.id,label:gate.label,
+ if(gate)return {enabled:true,action:gate.action??'openGate',gateId:gate.id,label:gate.label,
   message:gate.blockedMessage,radius:authored?.enabled?authored.radius:120,once:false};
  return authored??null;
 }

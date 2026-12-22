@@ -1,16 +1,23 @@
 // Read-only client of the Adventure save owner. No persistence or local grant.
 import {compileWorldQuestProgressionV1,projectWorldQuestAreaV1,worldProgressionPlacementRefV1,questPortalGatesV1} from '../world/world-quest-progression-v1.js';
-import {readQuestProgressionStateV1,worldPickupAvailableV1} from '../world/quest-progression-v1.js';
-import {questJournalV1,questActorOffersV1,normalizeQuestOfferAvailabilityV1,questActorDialogueV1} from '../world/quest-journal-v1.js';
+import {readQuestProgressionStateV1,worldPickupAvailableV1,questObjectStepV1} from '../world/quest-progression-v1.js';
+import {questJournalV1,questActorOffersV1,normalizeQuestOfferAvailabilityV1,questActorDialogueV1,questRewardLinesV1} from '../world/quest-journal-v1.js';
 export const QUEST_PROGRESSION_SNAPSHOT_SCHEMA_V1='gensrpg.capture.v2.quest-progression.snapshot.v1';
 
-export function createQuestProgressionClientV1({world,sessionId,worldFingerprint}){
+export function createQuestProgressionClientV1({world,sessionId,worldFingerprint,resolveAssetName=()=>null}){
  const definition=compileWorldQuestProgressionV1(world);
  const enabled=definition.quests.length+definition.gates.length+definition.pickups.length>0;
- let snapshot=null,actorOffers=new Map(),talkTargets=new Set();
+ let snapshot=null,actorOffers=new Map(),talkTargets=new Set(),completions=[];
+ const aliases=new Map((definition.assetLabels??[]).map(a=>[a.definitionId,a.label]));
+ const assets=new Map(definition.pickups.map(p=>[p.itemId,p.objectDefinitionId]));
+ const itemName=itemId=>{
+  const definitionId=assets.get(itemId);
+  return definitionId?aliases.get(definitionId)??resolveAssetName(definitionId):null;
+ };
  const interactionGates=new Map(definition.gates.filter(g=>g.targetKind==='object'&&g.trigger==='interaction').map(g=>[g.targetId,g]));
  return Object.freeze({
   enabled,
+  takeCompletions(){const done=completions;completions=[];return done;},
   ready:()=>snapshot!==null,
   accept(raw){
    if(!enabled||!sessionId||raw?.schema!==QUEST_PROGRESSION_SNAPSHOT_SCHEMA_V1||
@@ -28,7 +35,7 @@ export function createQuestProgressionClientV1({world,sessionId,worldFingerprint
     const offers=new Map(),talks=new Set();
     if(availability){
      for(const actorId of new Set(definition.quests.flatMap(q=>[q.giverId,q.turnInId]).filter(Boolean))){
-      const rows=questActorOffersV1(definition,state,actorId,null,availability);
+      const rows=questActorOffersV1(definition,state,actorId,null,availability,itemName);
       if(rows.length)offers.set(actorId,rows);
      }
      for(const entry of state.quests){
@@ -37,6 +44,12 @@ export function createQuestProgressionClientV1({world,sessionId,worldFingerprint
       const i=q.objectives.findIndex((o,index)=>entry.progress[index]<o.quantity);
       if(q.objectives[i]?.kind==='talk')talks.add(q.objectives[i].targetId);
      }
+    }
+    // Announce only what completed while this screen was watching.
+    if(snapshot)for(const entry of state.quests){
+     if(entry.status!=='completed'||snapshot.state.quests.some(e=>e.id===entry.id&&e.status==='completed'))continue;
+     const q=definition.quests.find(q=>q.id===entry.id);
+     completions.push(Object.freeze({questId:q.id,title:q.name,rewards:questRewardLinesV1(q.reward,itemName)}));
     }
     snapshot={revision:raw.revision,now:raw.now,state,availability};
     actorOffers=offers;talkTargets=talks;
@@ -54,11 +67,13 @@ export function createQuestProgressionClientV1({world,sessionId,worldFingerprint
   needsTalk(areaId,actorId){return talkTargets.has(worldProgressionPlacementRefV1('actor',areaId,actorId));},
   objectGate(areaId,objectId){
    const targetId=worldProgressionPlacementRefV1('object',areaId,objectId),gate=interactionGates.get(targetId);
+   const step=snapshot?questObjectStepV1(definition,snapshot.state,targetId):null;
+   if(step)return {id:step.id,targetId,action:step.kind,label:step.kind==='destroy'?'Détruire':'Actionner',blockedMessage:''};
    if(!gate||snapshot?.state.openedGateIds.includes(gate.id))return null;
    return {id:gate.id,targetId,label:'Examiner l’obstacle',blockedMessage:gate.blockedMessage};
   },
   hasEvent(eventId){return !!snapshot&&snapshot.state.eventIds.includes(eventId);},
-  journal(){return snapshot?questJournalV1(definition,snapshot.state):null;},
+  journal(){return snapshot?questJournalV1(definition,snapshot.state,itemName):null;},
   projectArea(areaId){return snapshot?projectWorldQuestAreaV1(world,definition,snapshot.state,areaId,snapshot.now):null;},
   pickupAllowed(areaId,placementId){
    return !!snapshot&&worldPickupAvailableV1(definition,snapshot.state,areaId,placementId,snapshot.now);

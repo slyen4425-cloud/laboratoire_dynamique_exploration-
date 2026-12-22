@@ -415,6 +415,11 @@ body.sculpt-immersive #surface-palette{top:calc(env(safe-area-inset-top,0px) + 5
 #object-interact:not([hidden]){display:block;position:fixed;z-index:24;min-height:42px;max-width:min(260px,calc(100vw - 16px));background:#66502a;color:white;border:1px solid #f0cf83;border-radius:9px;padding:6px 10px}
 #object-interact-notice:not([hidden]){position:fixed;z-index:25;top:calc(env(safe-area-inset-top,0px) + 105px);left:50%;transform:translateX(-50%);max-width:85vw;padding:8px 14px;border-radius:12px;background:#183949f0;color:white;pointer-events:none;text-align:center}
 #quest-lock-banner:not([hidden]){position:fixed;z-index:40;top:calc(env(safe-area-inset-top,0px) + 34%);left:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:14px;box-sizing:border-box;width:max-content;max-width:min(520px,92vw);padding:16px 22px;border-radius:16px;background:#3a1416f2;color:#fff3e8;border:3px solid #ffb347;box-shadow:0 0 0 4px #0006,0 10px 30px #000a;pointer-events:none;text-align:left}
+#quest-reward-panel:not([hidden]){position:fixed;z-index:41;top:50%;left:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:min(380px,92vw);max-height:86dvh;overflow:auto;padding:16px 20px;border-radius:16px;background:#173a33f7;color:#fff8e6;border:3px solid #f3d27a;box-shadow:0 0 0 4px #0006,0 10px 30px #000a;text-align:center}
+#quest-reward-panel h2{margin:0 0 6px;font-size:1.25rem}
+#quest-reward-panel p{margin:4px 0;overflow-wrap:anywhere}
+#quest-reward-panel article{margin:8px 0;padding:8px;border-radius:10px;background:#ffffff14}
+#quest-reward-panel button{min-height:42px;min-width:120px;margin-top:8px}
 #quest-lock-banner .quest-lock-banner-icon{font-size:clamp(2rem,7vw,2.8rem);line-height:1;flex:none}
 #quest-lock-banner strong{display:block;font-size:clamp(1.05rem,4.2vw,1.35rem);line-height:1.25;overflow-wrap:anywhere}
 #quest-lock-banner span:not(.quest-lock-banner-icon){display:block;margin-top:6px;font-size:clamp(.85rem,3.4vw,1rem);color:#ffd59a;overflow-wrap:anywhere}
@@ -1168,6 +1173,10 @@ body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:
 #map-quick-quest [data-quest=gate-list]{list-style:none;padding:0;display:grid;gap:6px}
 #map-quick-quest [data-quest=gate-list] li{display:grid;grid-template-columns:1fr 1fr;gap:4px;border:1px solid #78b7ab;border-radius:8px;padding:6px}
 #map-quick-quest [data-quest=gate-list] li span{grid-column:1/-1}
+#map-quick-quest .quest-reward-list{list-style:none;padding:0;display:grid;gap:4px}
+#map-quick-quest .quest-reward-list:empty{display:none}
+#map-quick-quest .quest-reward-list li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px solid #78b7ab;border-radius:8px;padding:5px}
+#map-quick-quest .quest-reward-list li span{flex:1;min-width:120px;overflow-wrap:anywhere}
 
 </style>
 <script>
@@ -1252,15 +1261,31 @@ body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:
       <form data-quest="form">
        <label class="field">Nom de la quête <input data-quest="name" required maxlength="120" placeholder="Les fleurs du village"></label>
        <label class="field">PNJ donneur <select data-quest="giver" required><option value="">Choisir un PNJ</option></select></label>
-       <label class="field">Objectif <select data-quest="kind"><option value="collect">Ramasser un objet</option><option value="talk">Parler à un PNJ</option><option value="victory">Vaincre un gardien</option><option value="visit">Explorer une zone</option></select></label>
+       <label class="field">Objectif <select data-quest="kind"><option value="collect">Ramasser un objet</option><option value="talk">Parler à un PNJ</option><option value="victory">Vaincre un gardien</option><option value="visit">Explorer une zone</option><option value="destroy">Détruire un obstacle (barrage…)</option><option value="interact">Actionner un objet (levier…)</option></select></label>
        <label class="field">Cible <select data-quest="target" required><option value="">Choisir un objectif</option></select></label>
        <div data-quest="target-preview" hidden class="quest-asset-preview"></div>
        <fieldset data-quest="target-group" hidden><legend>Autres exemplaires précis (ordre libre)</legend><div class="quest-pickup-group" data-quest="target-group-list"></div></fieldset>
        <label class="field" data-quest="quantity-row">Quantité <input data-quest="quantity" type="number" min="1" max="999" step="1" value="1" required></label>
        <label><input data-quest="return" type="checkbox" checked> Revenir voir le PNJ</label>
        <label data-quest="consume-row"><input data-quest="consume" type="checkbox" checked> Remettre les objets collectés</label>
+       <details><summary>🎁 Récompenses</summary>
+        <label class="field">Monnaie <input data-quest="currency" type="number" min="0" max="999999" step="1" value="0"></label>
+        <label class="field">Objet ou fragment <select data-quest="new-reward-item"></select></label>
+        <div data-quest="new-reward-item-preview" hidden class="quest-asset-preview"></div>
+        <label class="field">Quantité <input data-quest="new-reward-quantity" type="number" min="1" max="999" step="1" value="1"></label>
+        <button type="button" data-quest="new-reward-add">＋ Ajouter cet objet</button>
+        <ul data-quest="new-reward-list" class="quest-reward-list" aria-label="Objets offerts"></ul>
+        <label class="field">Pierres d’XP (0 = aucune) <input data-quest="new-xp-stone-quantity" type="number" min="0" max="99" step="1" value="0"></label>
+        <label class="field">XP par pierre <input data-quest="new-xp-stone-xp" type="number" min="1" max="100000000" step="1" value="100"></label>
+       </details>
+       <details><summary>🔓 Passage ouvert par la quête</summary>
+        <label class="field">Fermé jusqu’à la quête <select data-quest="new-open-kind"><option value="">Rien</option><option value="area">Une carte entière</option><option value="portal">Un seul passage</option><option value="object">Un obstacle</option><option value="actor">Une créature gardienne</option></select></label>
+        <div data-quest="new-open-row" hidden>
+         <label class="field">Lequel ? <select data-quest="new-open-target"></select></label>
+         <label class="field">S’ouvre <select data-quest="new-open-when"><option value="completed">Quand la quête est validée</option><option value="step">Dès que l’objectif est réussi</option></select></label>
+        </div>
+       </details>
        <details><summary>Options avancées</summary>
-        <label class="field">Récompense (monnaie) <input data-quest="currency" type="number" min="0" max="999999" step="1" value="0"></label>
         <label class="field">Quête précédente <select data-quest="previous"><option value="">Aucune</option></select></label>
        </details>
        <button data-quest="submit" class="accent" type="submit">＋ Créer la quête</button>
@@ -1277,17 +1302,27 @@ body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:
         <p data-quest="reward-summary"></p>
         <form data-quest="reward-form">
          <label class="field">Monnaie <input data-quest="reward-currency" type="number" min="0" max="999999" step="1" value="0" required></label>
-         <label class="field">Objet ou fragment à offrir <select data-quest="reward-item"></select></label>
+         <ul data-quest="reward-list" class="quest-reward-list" aria-label="Objets offerts"></ul>
+         <label class="field">Ajouter un objet ou fragment <select data-quest="reward-item"></select></label>
          <div data-quest="reward-item-preview" hidden class="quest-asset-preview"></div>
-         <label class="field">Quantité de cet objet (0 pour retirer) <input data-quest="reward-quantity" type="number" min="0" max="999" step="1" value="1" required></label>
+         <label class="field">Quantité de cet objet <input data-quest="reward-quantity" type="number" min="0" max="999" step="1" value="1" required></label>
          <label class="field">Pierres d’XP (0 = aucune) <input data-quest="xp-stone-quantity" type="number" min="0" max="99" step="1" value="0" required></label>
          <label class="field">XP par pierre <input data-quest="xp-stone-xp" type="number" min="1" max="100000000" step="1" value="100" required></label>
-         <button type="submit" data-quest="reward-save">Enregistrer les récompenses</button>
+         <button type="submit" data-quest="reward-save">Enregistrer (ajoute l’objet choisi)</button>
         </form>
         <small>Les pierres d’XP sont des récompenses à utiliser sur la créature de son choix, jamais un gain direct. Les fragments proviennent du bestiaire officiel. Les objets de jeu sont proposés lorsque le catalogue Aventure est disponible.</small>
        </details>
+       <details><summary>🔓 Passages ouverts par la quête</summary>
+        <ul data-quest="open-list" class="quest-reward-list" aria-label="Passages ouverts par la quête"></ul>
+        <form data-quest="open-form">
+         <label class="field">Fermé jusqu’à la quête <select data-quest="open-kind"><option value="area">Une carte entière</option><option value="portal">Un seul passage</option><option value="object">Un obstacle</option><option value="actor">Une créature gardienne</option></select></label>
+         <label class="field">Lequel ? <select data-quest="open-target" required></select></label>
+         <label class="field">S’ouvre <select data-quest="open-when"></select></label>
+         <button type="submit" data-quest="open-submit">🔓 Lier à la quête</button>
+        </form>
+       </details>
        <form data-quest="step-form">
-        <label class="field">Étape suivante <select data-quest="step-kind"><option value="collect">Ramasser un objet</option><option value="talk">Parler à un PNJ</option><option value="victory">Vaincre un gardien</option><option value="visit">Explorer une zone</option></select></label>
+        <label class="field">Étape suivante <select data-quest="step-kind"><option value="collect">Ramasser un objet</option><option value="talk">Parler à un PNJ</option><option value="victory">Vaincre un gardien</option><option value="visit">Explorer une zone</option><option value="destroy">Détruire un obstacle (barrage…)</option><option value="interact">Actionner un objet (levier…)</option></select></label>
         <label class="field">Cible <select data-quest="step-target" required></select></label>
        <div data-quest="step-target-preview" hidden class="quest-asset-preview"></div>
        <fieldset data-quest="step-target-group" hidden><legend>Autres exemplaires précis (ordre libre)</legend><div class="quest-pickup-group" data-quest="step-target-group-list"></div></fieldset>
@@ -2358,6 +2393,12 @@ body.navigation-testing #mode-quests,body.sculpt-play-mode #mode-quests{display:
 </section>
 <button type="button" id="object-interact" hidden aria-label="Interagir avec l'objet proche">✋ Interagir</button>
 <output id="object-interact-notice" hidden role="status" aria-live="polite"></output>
+<section id="quest-reward-panel" role="dialog" aria-label="Quête terminée" hidden>
+ <h2>🎉 Quête terminée !</h2>
+ <p>Tu as reçu :</p>
+ <div id="quest-reward-list"></div>
+ <button id="quest-reward-close" type="button">OK</button>
+</section>
 <div id="quest-lock-banner" role="alert" hidden><span class="quest-lock-banner-icon" aria-hidden="true">🔒</span><div><strong id="quest-lock-banner-message">Passage bloqué.</strong><span id="quest-lock-banner-hint" hidden></span></div></div>
 <button type="button" id="npc-talk" hidden aria-label="Parler au PNJ proche">💬 Parler</button>
 <button type="button" id="peer-greet" hidden aria-label="Saluer un autre joueur proche">👋 Saluer</button>
@@ -2609,6 +2650,6 @@ attachSculptPhoneEditorLockV1(window);
 import {attachSculptMobileShellV1} from './src/ui/sculpt-mobile-shell-v1.js?rev=mobile-shell-v1';
 attachSculptMobileShellV1(window);
 </script>
-<script type="module" src="./src/sculpt-lab-main.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-grade-v69-deck-v70-rails-v71-directions-v72-vertical-v73-assets-v74-waterfalls-v3-cliff-lock-v75-north-r2-sphere-v76-volume-r2-plateau-textures-r3-smooth-r4-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-stairs-visible-r15-stairs-dynamic-v78-stairs-depth-perspective-r2-natural-ramp-v77-ground-sculpt-v77-r2-touch-ux-r3-interior-v79-r2-interior-r3e-polygon-camera-balance-no-stair-arrow-encounter-editor-v1-world-portal-v1-compact-ux-v1-markers-v2-map-presets-v3-house-interiors-v1-test-hud-edge-gates-v1-legacy-return-v1-playable-routes-v1-preset-travel-encounters-v2-exploration-mobile-real-play-r2-navigation-raf-pacing-v1-author-maps-three-v1-npc-visual-v2-npc-catalog-retry-v1-combat-arena-v1-trainer-encounters-v1-trainer-engagement-v1-trainer-test-paths-v1-relief-16-dense-forest-depth-20261115-shadow-model-profiles-world-interior-tools-20261115-hero-cliff-mixed-depth-c3-20261116-library-ux-20261118-world-lighting-20261125-interior-inspector-20261126-living-water-author-atlas-20261126-object-library-tree-v1-personal-layout-v1-graphic-import-storage-v1-local-object-runtime-v1-local-texture-runtime-v1-surface-fluidity-36-v1-seamless-20261128-organic-preview-r5-separated-water-c3c-foreground-water-c4-status-world-editor-boot-v1-north-c5-unavailable-return-v2-depth-c6-plane-c7-multi-c8-core-boundary-c9-decor-cache-real-world-r1-existing-maps-c10-native-play-c11-navigation-brush-20261130-organic-water-shore-object-interaction-v1-play-ground-readiness-20261201-painted-snow-base-ground-ux-editor-base-material-parity-object-depth-20261202-hero-occlusion-20261202-contact-library-20261202-map-occlusion-20261204-bridge-rails-20261204-local-encounters-20261204-trainer-fragments-20261204-occlusion-atelier-20261204-area-music-portal-v1-object-immersion-20261206-theme-early-ready-20261207-interior-envelope-depth-20261212-wall-placement-20261212-south-door-20261212-wall-transfer-npc-shadow-direct-placement-20261213-clean-wall-ui-hero15-20261213-vegetation-size-v1"></script>
+<script type="module" src="./src/sculpt-lab-main.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-grade-v69-deck-v70-rails-v71-directions-v72-vertical-v73-assets-v74-waterfalls-v3-cliff-lock-v75-north-r2-sphere-v76-volume-r2-plateau-textures-r3-smooth-r4-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-stairs-visible-r15-stairs-dynamic-v78-stairs-depth-perspective-r2-natural-ramp-v77-ground-sculpt-v77-r2-touch-ux-r3-interior-v79-r2-interior-r3e-polygon-camera-balance-no-stair-arrow-encounter-editor-v1-world-portal-v1-compact-ux-v1-markers-v2-map-presets-v3-house-interiors-v1-test-hud-edge-gates-v1-legacy-return-v1-playable-routes-v1-preset-travel-encounters-v2-exploration-mobile-real-play-r2-navigation-raf-pacing-v1-author-maps-three-v1-npc-visual-v2-npc-catalog-retry-v1-combat-arena-v1-trainer-encounters-v1-trainer-engagement-v1-trainer-test-paths-v1-relief-16-dense-forest-depth-20261115-shadow-model-profiles-world-interior-tools-20261115-hero-cliff-mixed-depth-c3-20261116-library-ux-20261118-world-lighting-20261125-interior-inspector-20261126-living-water-author-atlas-20261126-object-library-tree-v1-personal-layout-v1-graphic-import-storage-v1-local-object-runtime-v1-local-texture-runtime-v1-surface-fluidity-36-v1-seamless-20261128-organic-preview-r5-separated-water-c3c-foreground-water-c4-status-world-editor-boot-v1-north-c5-unavailable-return-v2-depth-c6-plane-c7-multi-c8-core-boundary-c9-decor-cache-real-world-r1-existing-maps-c10-native-play-c11-navigation-brush-20261130-organic-water-shore-object-interaction-v1-play-ground-readiness-20261201-painted-snow-base-ground-ux-editor-base-material-parity-object-depth-20261202-hero-occlusion-20261202-contact-library-20261202-map-occlusion-20261204-bridge-rails-20261204-local-encounters-20261204-trainer-fragments-20261204-occlusion-atelier-20261204-area-music-portal-v1-object-immersion-20261206-theme-early-ready-20261207-interior-envelope-depth-20261212-wall-placement-20261212-south-door-20261212-wall-transfer-npc-shadow-direct-placement-20261213-clean-wall-ui-hero15-20261213-vegetation-size-v1-quest-rewards-destroy-20261222"></script>
 </body>
 </html>

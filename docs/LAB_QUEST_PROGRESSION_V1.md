@@ -114,3 +114,10 @@ Le premier lot n'est pas jouable : aucun branchement au runtime ni publication. 
 - Mise à jour d'une partie (sur demande explicite du joueur, côté hôte Aventure) : `inspectScopedPlayWorldUpgradeV1` (lecture seule, refuse si la position sauvegardée n'existe plus), `upgradeScopedPlayWorldV1` (compare-and-swap de la liaison de révision, puis checkpoint ; retour arrière si le checkpoint échoue). Les anciennes révisions restent archivées.
 - `adoptRevision` de l'adaptateur propriétaire : proposition pure qui garde la progression encore valable, compte ce qui a disparu, et rejoue comme faits les victoires déjà enregistrées par Aventure (un gardien vaincu avant l'ajout du verrou l'ouvre). L'hôte doit l'écrire sous son verrou existant, dans la même étape que le checkpoint.
 - Transport : la publication Exploration matérialise aussi le pack Release `manteor-v1` (Combat main 5e44568e référence Manteor). Transport Hub repris au commit approuvé 16fb228e, empreintes de blobs vérifiées ; aucune copie de média dans Git.
+
+## Récompenses lisibles et passages liés aux quêtes (22/12)
+- Récompense : plusieurs objets, choisis dès la création ; liste avec retrait. Chaque objet (hors `asset:`, nommé depuis la carte) garde un `label` d'affichage optionnel ; l'identité reste `itemId`.
+- Le joueur lit la récompense dans le dialogue du PNJ et le journal avant d'accepter ; une fenêtre « Quête terminée » liste ce qui a été reçu.
+- Objectifs `destroy` (l'obstacle disparaît, état déduit de la progression) et `interact` (levier…). Commande joueur `{kind:'destroy'|'interact',areaId,objectId}` sur le canal de commandes existant : aucun changement côté hôte Aventure.
+- « Passage ouvert par la quête » : crée un verrou ordinaire (`questCompleted` ou `objectiveReached`) depuis la quête.
+- Limite : le Tester ne joue pas les quêtes ; ces parcours se vérifient dans une partie Aventure.

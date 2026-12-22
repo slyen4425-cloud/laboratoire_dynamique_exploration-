@@ -1,4 +1,4 @@
-import {normalizeQuestProgressionV1,worldPickupAvailableV1,readQuestProgressionStateV1} from './quest-progression-v1.js';
+import {normalizeQuestProgressionV1,worldPickupAvailableV1,readQuestProgressionStateV1,questDestroyedTargetsV1} from './quest-progression-v1.js';
 import {normalizeWorldObjectInteractionV1} from './world-object-interaction-v1.js';
 
 // WorldDocument owns placements. Scenario pickup entries are a pure projection,
@@ -96,6 +96,15 @@ export function validateWorldQuestReferencesV1(world,definition){
   if(index.anchoredObjects.has(worldProgressionPlacementRefV1('object',p.areaId,p.placementId)))
    throw new Error('An anchored building cannot be picked up: '+p.placementId);
  }
+ const destroyed=new Set();
+ for(const q of definition.quests)for(const o of q.objectives){
+  if(o.kind!=='destroy')continue;
+  if(destroyed.has(o.targetId))throw new Error('An obstacle can only be destroyed by one quest step');
+  if(index.anchoredObjects.has(o.targetId)||pickupRefs.has(o.targetId)||
+    definition.gates.some(g=>g.targetKind==='object'&&g.targetId===o.targetId))
+   throw new Error('This obstacle cannot be destroyed by a quest: '+o.targetId);
+  destroyed.add(o.targetId);
+ }
  for(const q of definition.quests){
   requireTarget('actor',q.giverId);
   if(q.turnInId)requireTarget('actor',q.turnInId);
@@ -128,7 +137,8 @@ export function projectWorldQuestAreaV1(world,definition,committedState,areaId,n
  const state=readQuestProgressionStateV1(definition,committedState);
  const collectedIds=new Set(state.collectedPickups.filter(p=>p.areaId===areaId).map(p=>p.placementId));
  const opened= new Set(state.openedGateIds);
- const removedObjects=new Set(definition.gates.filter(g=>g.targetKind==='object'&&opened.has(g.id)).map(g=>g.targetId));
+ const removedObjects=new Set([...definition.gates.filter(g=>g.targetKind==='object'&&opened.has(g.id)).map(g=>g.targetId),
+  ...questDestroyedTargetsV1(definition,state)]);
  const removedActors=new Set(definition.gates.filter(g=>g.targetKind==='actor'&&opened.has(g.id)).map(g=>g.targetId));
  const objects=(area.objects??[]).filter(p=>
   (!removedObjects.size||!removedObjects.has(worldProgressionPlacementRefV1('object',areaId,p.id)))&&
