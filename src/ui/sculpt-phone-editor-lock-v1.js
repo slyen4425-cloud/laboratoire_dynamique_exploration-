@@ -36,7 +36,37 @@ function backTarget(win){
   return './index.html';
 }
 
+// World editor (world-assembler.html) lock, same author decision: creating or
+// editing a world on a phone is as complicated as a map. The world editor has
+// no play mode (playing goes through Capture "Jouer" or ?play=1 maps), so only
+// the developer/CI escape hatch keeps it open on a phone.
+export const WORLD_PHONE_EDITOR_LOCK_MESSAGE=
+  "L'éditeur de monde n'est pas disponible sur téléphone : créer un monde y est trop compliqué. "+
+  "Ouvre-le sur un PC ou une tablette. Tes mondes restent jouables sur téléphone.";
+
+export function shouldLockWorldEditorOnPhone({search,phoneMatches}){
+  return Boolean(phoneMatches)&&!sculptPhoneEditorLockDisabledFromSearch(search);
+}
+
 export function attachSculptPhoneEditorLockV1(win=window){
+  return attachPhoneEditorLockV1(win,{
+    id:'sculpt-phone-editor-lock',
+    title:'🖥️ Éditeur de carte réservé au PC',
+    message:SCULPT_PHONE_EDITOR_LOCK_MESSAGE,
+    shouldLock:shouldLockSculptEditorOnPhone
+  });
+}
+
+export function attachWorldPhoneEditorLockV1(win=window){
+  return attachPhoneEditorLockV1(win,{
+    id:'world-phone-editor-lock',
+    title:'🖥️ Éditeur de monde réservé au PC',
+    message:WORLD_PHONE_EDITOR_LOCK_MESSAGE,
+    shouldLock:shouldLockWorldEditorOnPhone
+  });
+}
+
+function attachPhoneEditorLockV1(win,{id,title:titleText,message,shouldLock}){
   const doc=win.document;
   const media=win.matchMedia?.(SCULPT_PHONE_EDITOR_LOCK_QUERY);
   if(!media)return null;
@@ -44,21 +74,21 @@ export function attachSculptPhoneEditorLockV1(win=window){
   const show=()=>{
     if(overlay)return;
     overlay=doc.createElement('section');
-    overlay.id='sculpt-phone-editor-lock';
+    overlay.id=id;
     overlay.setAttribute('role','alertdialog');
     overlay.setAttribute('aria-modal','true');
-    overlay.setAttribute('aria-labelledby','sculpt-phone-editor-lock-title');
+    overlay.setAttribute('aria-labelledby',id+'-title');
     overlay.style.cssText='position:fixed;inset:0;z-index:2147483000;display:flex;'+
       'align-items:center;justify-content:center;padding:24px;background:#0b1220;'+
       'color:#e8f0ff;font:16px/1.45 system-ui,sans-serif;text-align:center';
     const box=doc.createElement('div');
     box.style.cssText='max-width:420px';
     const title=doc.createElement('h1');
-    title.id='sculpt-phone-editor-lock-title';
-    title.textContent='🖥️ Éditeur de carte réservé au PC';
+    title.id=id+'-title';
+    title.textContent=titleText;
     title.style.cssText='font-size:1.3rem;margin:0 0 12px';
     const text=doc.createElement('p');
-    text.textContent=SCULPT_PHONE_EDITOR_LOCK_MESSAGE;
+    text.textContent=message;
     text.style.cssText='margin:0 0 20px';
     box.append(title,text);
     const target=backTarget(win);
@@ -85,7 +115,7 @@ export function attachSculptPhoneEditorLockV1(win=window){
     doc.body.classList.remove('sculpt-phone-editor-locked');
   };
   const sync=()=>{
-    if(shouldLockSculptEditorOnPhone({search:win.location.search,phoneMatches:media.matches}))show();
+    if(shouldLock({search:win.location.search,phoneMatches:media.matches}))show();
     else hide();
   };
   sync();
