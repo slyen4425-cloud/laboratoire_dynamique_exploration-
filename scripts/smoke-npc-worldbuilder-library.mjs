@@ -356,6 +356,15 @@ try{
  const destination='http://127.0.0.1:'+transferServer.address().port+'/world-assembler.html';
  await cmd('Page.navigate',{url:destination});
  await until("location.pathname==='/world-assembler.html'&&typeof window.__worldAssemblerProbe==='function'",'fresh destination World Builder');
+ // The world editor is locked on phones too (author decision, 20 December 2026).
+ await cmd('Emulation.setDeviceMetricsOverride',{width:932,height:430,deviceScaleFactor:1,mobile:true});
+ await cmd('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+ await until(`(()=>{const lock=document.querySelector('#world-phone-editor-lock');
+  return lock&&lock.textContent.includes('Éditeur de monde réservé au PC')?true:null;})()`,'world editor phone lock at 932×430');
+ console.log('Éditeur de monde bloqué sur téléphone 932×430');
+ await cmd('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});
+ await cmd('Emulation.setTouchEmulationEnabled',{enabled:false,maxTouchPoints:1});
+ await until(`document.querySelector('#world-phone-editor-lock')===null?true:null`,'world editor unlocked on PC');
  const empty=await evalJs(`(async()=>{
   const {createUserNpcStoreV1}=await import('./src/storage/user-npc-store-v1.js');
   return (await createUserNpcStoreV1().list()).length===0;

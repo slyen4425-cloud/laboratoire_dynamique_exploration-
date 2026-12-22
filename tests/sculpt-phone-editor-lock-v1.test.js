@@ -4,7 +4,8 @@ import {readFile} from 'node:fs/promises';
 import {
   SCULPT_PHONE_EDITOR_LOCK_QUERY,
   sculptEditorRequestedFromSearch,
-  shouldLockSculptEditorOnPhone
+  shouldLockSculptEditorOnPhone,
+  shouldLockWorldEditorOnPhone
 } from '../src/ui/sculpt-phone-editor-lock-v1.js';
 
 test('map editor is locked on phones only, never in play or encounter test',()=>{
@@ -29,4 +30,20 @@ test('sculpt-lab installs the phone lock before the mobile shell and the editor 
   assert.ok(lock>0);
   assert.ok(lock<html.indexOf('attachSculptMobileShellV1(window)'));
   assert.ok(lock<html.indexOf('src="./src/sculpt-lab-main.js'));
+});
+
+test('world editor is locked on phones whatever its parameters, never on PC or tablet',()=>{
+  assert.equal(shouldLockWorldEditorOnPhone({search:'',phoneMatches:true}),true);
+  assert.equal(shouldLockWorldEditorOnPhone({search:'?universe=u1',phoneMatches:true}),true);
+  assert.equal(shouldLockWorldEditorOnPhone({search:'?createArea=1',phoneMatches:true}),true);
+  assert.equal(shouldLockWorldEditorOnPhone({search:'?play=1',phoneMatches:true}),true);
+  assert.equal(shouldLockWorldEditorOnPhone({search:'',phoneMatches:false}),false);
+  assert.equal(shouldLockWorldEditorOnPhone({search:'?phoneEditorLock=off',phoneMatches:true}),false);
+});
+
+test('world-assembler installs the phone lock before the world editor boot',async()=>{
+  const html=await readFile(new URL('../world-assembler.html',import.meta.url),'utf8');
+  const lock=html.indexOf('attachWorldPhoneEditorLockV1(window)');
+  assert.ok(lock>0);
+  assert.ok(lock<html.indexOf('src="./src/builder/world-assembler-main.js'));
 });
