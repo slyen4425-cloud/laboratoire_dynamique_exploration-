@@ -113,6 +113,7 @@ import {SCULPT_OBJECT_LIMIT,sculptObjectCanOccupyCell,listSculptPlaceableDefinit
   importSculptPreviewScene,createBlankSculptPreviewScene,
   appendSculptPreviewActor,removeSculptPreviewActorAt,
   findSculptPreviewActorNear,updateSculptPreviewActor} from './world/sculpt-scene-preview.js?rev=sculpt-bridge-tactile-v64-deck-v70-rails-v71-axes-v72-waterfalls-v3-stairs-visible-r15-ramp-v77-dense-forest-20261115-object-depth-20261202-sprite-atelier';
+import {isVegetationDefinition,variedObjectScale} from './objects/object-size-variation-v1.js?rev=vegetation-size-v1';
 import {createRoadEditControls} from './builder/road-edit-controls-v1.js';
 import {ROAD_BORDER_ASSETS} from './render/road-border-renderer-v1.js';
 import {routeKnotsFromPoints} from './world/road-edit-geometry-v1.js';
@@ -2344,7 +2345,7 @@ function handleDecorativeFringeObject(cell,event){
     const definitionId=$('object-definition').value;
     if(definitionId.startsWith('user.objectdef.')){status('Objets personnels : pose sur la carte principale uniquement pour le moment.');return;}
     const candidate=appendSculptPreviewObject(before.objects,{
-      definitionId,x,y,scale:Number($('object-scale').value)/100,
+      definitionId,x,y,scale:nextObjectScale(definitionId),
       rotationDeg:Number($('object-rotation').value),
       variantId:$('object-variant-wrap').hidden?null:$('object-variant').value
     },activeSculptObjectCatalog());
@@ -5307,6 +5308,7 @@ function refreshObjectOptions(){
   refreshObjectVariants();
 }
 function refreshObjectVariants(preferred=null){
+  syncObjectScaleVariation();
   const definitionId=$('object-definition').value;
   const definition=activeSculptObjectCatalog().get(definitionId);
   const variants=sculptPreviewVariants(definitionId,activeSculptObjectCatalog());
@@ -6910,6 +6912,20 @@ function setObjectEditing(active,{waypoints=false}={}){
   }
   updatePrecisionActions();scheduleDraw();
 }
+function nextObjectScale(definitionId){
+  const base=Number($('object-scale').value)/100;
+  // Older standalone DOMs have no variation control.
+  return isVegetationDefinition(activeSculptObjectCatalog().get(definitionId))
+    ?variedObjectScale(base,$('object-scale-variation')?.value):base;
+}
+function syncObjectScaleVariation(){
+  const wrap=$('object-scale-variation-wrap');
+  if(wrap)wrap.hidden=!isVegetationDefinition(activeSculptObjectCatalog().get($('object-definition').value));
+}
+$('object-scale-variation')?.addEventListener('input',()=>{
+  const value=Number($('object-scale-variation').value);
+  $('object-scale-variation-value').textContent=value?'± '+value+' %':'aucune';
+});
 function applyObjectAtCell(cell){
   if(!objectEditing||waypointsEditing)return;
   const x=(cell.x+.5)*SCULPT_TILE.width,y=(cell.y+.5)*SCULPT_TILE.height;
@@ -6941,7 +6957,7 @@ function applyObjectAtCell(cell){
   const kind=activeSculptObjectCatalog().get(definitionId)?.kind;
   const bridgeMode=kind==='bridge',stairMode=kind==='stairs'||kind==='ramp';
   const next=appendSculptPreviewObject(placedObjects,{definitionId,x,y,
-    scale:Number($('object-scale').value)/100,
+    scale:nextObjectScale(definitionId),
     scaleX:bridgeMode?Number($('object-bridge-length').value)/100:
       stairMode?Number($('object-bridge-width').value)/100:undefined,
     scaleY:bridgeMode?Number($('object-bridge-width').value)/100:
