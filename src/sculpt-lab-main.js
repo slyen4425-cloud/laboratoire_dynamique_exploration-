@@ -8941,7 +8941,8 @@ function sculptPortalMarkerTexture(materialId){
 }
 // Only the Portal HUD preview is cached. The actual traversal still validates
 // the destination independently, so no stale readiness can permit entry.
-const sculptPortalPreviewReadiness=createSculptPlaySceneReadinessCacheV1(sculptWorldAreaScene);
+// Same resources as the zone itself: an imported building must not close the passage.
+const sculptPortalPreviewReadiness=createSculptPlaySceneReadinessCacheV1(area=>sculptWorldAreaScene(area,sculptGraphicContext()));
 let sculptMountedWorldScene=null;
 function sculptNeighborContext(){
  return {world:sculptWorldDraft,sourceId:sculptWorldAreaId,activeScene:sculptMountedWorldScene,
