@@ -4022,6 +4022,10 @@ function renderNpcQuestOffers(){
    (offer.canTurnIn?'Objectif atteint.':'Il manque des objets à remettre.'):
    offer.objective.text+(offer.objective.total>1?' · '+offer.objective.current+'/'+offer.objective.total:'');
   card.append(note);
+  if(offer.rewards?.length){
+   const reward=document.createElement('small');
+   reward.textContent='🎁 Récompense : '+offer.rewards.join(', ');card.append(reward);
+  }
   if(offer.action!=='remind'){
    const button=document.createElement('button');button.type='button';
    button.textContent=offer.action==='accept'?'Accepter la quête':'Valider la quête';
@@ -4325,11 +4329,28 @@ function applyConfirmedQuestProjection(){
  if(pendingQuestArrival&&questProgressionClient.hasEvent(pendingQuestArrival))pendingQuestArrival=null;
  interactionSource=null;
  questJournalHud?.render(questProgressionClient.journal());
+ showQuestCompletions(questProgressionClient.takeCompletions());
  const questLine=npcDialogueOpen?questNpcDialogue(npcDialogueAnchor):null;
  if(questLine!==null&&(npcDialogueLines.length!==1||npcDialogueLines[0]!==questLine)){
   npcDialogueLines=[questLine];npcDialogueIndex=0;renderNpcDialogueStep();
  }else renderNpcQuestOffers();
 }
+// Stays on screen until the player closes it: a reward must not be missed.
+function showQuestCompletions(done){
+ const panel=$('quest-reward-panel');if(!panel||!done.length)return;
+ const list=$('quest-reward-list');
+ if(panel.hidden)list.replaceChildren();
+ for(const quest of done){
+  const card=document.createElement('article');
+  const title=document.createElement('strong');title.textContent=quest.title;card.append(title);
+  for(const text of quest.rewards.length?quest.rewards:['Aucune récompense.']){
+   const line=document.createElement('p');line.textContent=text;card.append(line);
+  }
+  list.append(card);
+ }
+ panel.hidden=false;
+}
+$('quest-reward-close')?.addEventListener('click',()=>{$('quest-reward-panel').hidden=true;});
 function scheduleQuestRespawnRefresh(){
  clearTimeout(questRespawnTimer);questRespawnTimer=null;
  const delay=questProgressionClient?.nextPickupRefreshMs(sculptWorldAreaId);
@@ -4370,7 +4391,7 @@ window.addEventListener('message',event=>{
   if(action.command.kind==='openGate'&&data.ok===false)showQuestLockBanner(data.message??fallback??'Passage bloqué.');
   else showSculptObjectInteractionNotice(String(data.ok===false?(data.message??fallback??'Action indisponible.'):'Action non confirmée.'));
  }else if(action.command.kind!=='talk'){
-  const messages={accept:'Quête acceptée.',turnIn:'Quête terminée.',openGate:'Passage débloqué.'};
+  const messages={accept:'Quête acceptée.',turnIn:'Quête terminée.',openGate:'Passage débloqué.',destroy:'Obstacle détruit.',interact:'C’est fait.'};
   showSculptObjectInteractionNotice(String(data.message??messages[action.command.kind]??'Action enregistrée.'));
  }
  renderNpcQuestOffers();updateNpcInteraction();updateSculptWorldPortalAction();updateSculptObjectInteraction();
@@ -4477,6 +4498,9 @@ $('object-interact')?.addEventListener('click',()=>{
  const i=objectInteractionDescriptorV1(object,currentQuestObjectGate(object));
  if(i.action==='openGate'){
   requestQuestCommand({kind:'openGate',targetKind:'object',gateId:i.gateId,areaId:sculptWorldAreaId,objectId:object.id});return;
+ }
+ if(currentQuestObjectGate(object)&&(i.action==='destroy'||i.action==='interact')){
+  requestQuestCommand({kind:i.action,areaId:sculptWorldAreaId,objectId:object.id});return;
  }
  if(sculptPlayRequested){
   if(!playOptions?.sessionId||window.parent===window){showSculptObjectInteractionNotice('Ouvre cette partie depuis Monster Capture.');return;}
@@ -9578,7 +9602,8 @@ async function installSculptPlayMode(access=sculptWorldAccess){
     questWorldFingerprint=checkpoint.worldFingerprint;
     pendingQuestArrival=checkpoint.questArrival?.requestId??null;
     if(world.questProgression||world.areas.some(a=>a.objects.some(o=>o.overrides?.interaction?.action==='pickup')))
-     questProgressionClient=createQuestProgressionClientV1({world,sessionId:playOptions?.sessionId,worldFingerprint:questWorldFingerprint});
+     questProgressionClient=createQuestProgressionClientV1({world,sessionId:playOptions?.sessionId,worldFingerprint:questWorldFingerprint,
+      resolveAssetName:id=>activeSculptObjectCatalog().get(id)?.label??null});
     sculptEncounterConfig=world.encounterConfig;
     document.body.classList.add('world-area-editing');
     mountWorldSculptArea(checkpoint.currentAreaId);

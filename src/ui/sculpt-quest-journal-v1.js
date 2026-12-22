@@ -19,6 +19,10 @@ export function mountSculptQuestJournalV1({get,documentRef=document}){
      (objective.total>1?' · '+objective.current+'/'+objective.total:'');
    element.append(line);
   }
+  if(q.rewards?.length){
+   const reward=documentRef.createElement('p');
+   reward.textContent='🎁 '+(q.status==='completed'?'Reçu : ':'Récompense : ')+q.rewards.join(', ');element.append(reward);
+  }
   return element;
  }
  function render(journal){

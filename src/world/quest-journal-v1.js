@@ -2,17 +2,30 @@
 // are exposed to the UI. The host supplies the confirmed progression snapshot.
 import {readQuestProgressionStateV1,questStatusV1} from './quest-progression-v1.js';
 
+// What the player wins, readable before accepting and after completion.
+export function questRewardLinesV1(reward,resolveName=()=>null){
+ const lines=[];
+ if(reward?.currency)lines.push(reward.currency+' pièce'+(reward.currency>1?'s':''));
+ for(const item of reward?.items??[]){
+  const name=item.label??resolveName(item.itemId)??
+   (item.itemId.startsWith('fragment:')?'Fragment de '+item.itemId.slice(9):'Objet');
+  lines.push(item.quantity+' × '+name);
+ }
+ const stones=reward?.xpStones;
+ if(stones)lines.push(stones.quantity+' pierre'+(stones.quantity>1?'s':'')+' d’XP ('+stones.xp+' XP)');
+ return Object.freeze(lines);
+}
 const objectiveView=(objective,amount)=>Object.freeze({
  text:objective.label,current:amount,total:objective.quantity,done:amount===objective.quantity
 });
-export function questJournalV1(definition,committedState){
+export function questJournalV1(definition,committedState,resolveName){
  const state=readQuestProgressionStateV1(definition,committedState);
  const current=[],completed=[];
  for(const entry of state.quests){
   const q=definition.quests.find(quest=>quest.id===entry.id);
   const objectives=Object.freeze(q.objectives.map((objective,i)=>objectiveView(objective,entry.progress[i])));
   const card=Object.freeze({
-   questId:q.id,title:q.name,status:entry.status,objectives,
+   questId:q.id,title:q.name,status:entry.status,objectives,rewards:questRewardLinesV1(q.reward,resolveName),
    currentObjective:objectives.find(o=>!o.done)??null,
    turnInActorId:entry.status==='ready'?q.turnInId:null
   });
@@ -46,26 +59,27 @@ export function normalizeQuestOfferAvailabilityV1(definition,state,raw){
   turnInReadyQuestIds:validate(raw.turnInReadyQuestIds,id=>state.quests.some(q=>q.id===id&&q.status==='ready'))
  });
 }
-export function questActorOffersV1(definition,committedState,actorId,inventory,confirmedAvailability=null){
+export function questActorOffersV1(definition,committedState,actorId,inventory,confirmedAvailability=null,resolveName){
  const state=readQuestProgressionStateV1(definition,committedState);
  const result=[];
  for(const quest of definition.quests){
   const status=confirmedAvailability?state.quests.find(q=>q.id===quest.id)?.status??
    (confirmedAvailability.availableQuestIds.includes(quest.id)?'available':'locked'):
    questStatusV1(definition,state,quest.id,inventory);
+  const rewards=questRewardLinesV1(quest.reward,resolveName);
   if(quest.giverId===actorId&&status==='available'){
-   result.push(Object.freeze({questId:quest.id,title:quest.name,action:'accept',
+   result.push(Object.freeze({questId:quest.id,title:quest.name,action:'accept',rewards,
     objective:quest.objectives[0].label}));
   }else if(quest.turnInId===actorId&&status==='ready'){
    const canTurnIn=confirmedAvailability?confirmedAvailability.turnInReadyQuestIds.includes(quest.id):quest.turnInItems.every(i=>{
     const amount=inventory?.quantityOf?.(i.itemId);
     return Number.isSafeInteger(amount)&&amount>=i.quantity;
    });
-   result.push(Object.freeze({questId:quest.id,title:quest.name,action:'turnIn',canTurnIn}));
+   result.push(Object.freeze({questId:quest.id,title:quest.name,action:'turnIn',canTurnIn,rewards}));
   }else if(quest.giverId===actorId&&status==='active'){
    const entry=state.quests.find(e=>e.id===quest.id);
    const i=quest.objectives.findIndex((o,index)=>entry.progress[index]<o.quantity);
-   result.push(Object.freeze({questId:quest.id,title:quest.name,action:'remind',
+   result.push(Object.freeze({questId:quest.id,title:quest.name,action:'remind',rewards,
     objective:objectiveView(quest.objectives[i],entry.progress[i])}));
   }
  }

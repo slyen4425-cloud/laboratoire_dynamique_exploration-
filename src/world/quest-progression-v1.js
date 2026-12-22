@@ -46,8 +46,10 @@ function condition(raw,depth=0){
   if(raw.kind==='hasItem')return {kind:raw.kind,targetId:ref(raw.targetId),quantity:count(raw.quantity)};
   throw new Error('Unknown condition');
 }
+// label is an optional display name chosen at authoring time; identity stays itemId.
 function items(raw){
-  const result=list(raw).map(i=>({itemId:ref(i.itemId),quantity:count(i.quantity)}));
+  const result=list(raw).map(i=>({itemId:ref(i.itemId),quantity:count(i.quantity),
+    ...(i.label==null?{}:{label:label(i.label)})}));
   distinct(result.map(i=>i.itemId));return result;
 }
 function currency(value=0){
@@ -211,6 +213,26 @@ export function carryQuestProgressionStateV1(def,previous,extraFacts=[]){
   const eventIds=[...new Set(arr(raw.eventIds).filter(id=>typeof id==='string'&&id))];
   const state=readQuestProgressionStateV1(def,{schema:QUEST_PROGRESSION_SCHEMA_V1,quests,openedGateIds,eventIds,facts,collectedPickups});
   return {state,dropped};
+}
+// Obstacles destroyed by a reached quest step. Derived from quest progress, so
+// no second list is saved.
+export function questDestroyedTargetsV1(def,state){
+  const targets=new Set();
+  for(const entry of state.quests){
+    def.quests.find(q=>q.id===entry.id)?.objectives.forEach((o,i)=>{
+      if(o.kind==='destroy'&&entry.progress[i]>=o.quantity)targets.add(o.targetId);
+    });
+  }
+  return targets;
+}
+// The unfinished step of an accepted quest that acts on this placed object.
+export function questObjectStepV1(def,state,targetId){
+  for(const entry of state.quests){
+    if(entry.status!=='active')continue;
+    const o=def.quests.find(q=>q.id===entry.id)?.objectives.find((x,i)=>entry.progress[i]<x.quantity);
+    if(o&&['destroy','interact'].includes(o.kind)&&o.targetId===targetId)return o;
+  }
+  return null;
 }
 // Pure read projection: no timer, and never mutate the world authoring data.
 export function worldPickupAvailableV1(def,state,areaId,placementId,now){

@@ -55,8 +55,10 @@ export function quickQuestAreaChoicesV1(world,catalog,resolveNpcDefinition=()=>n
   quests:full.quests.filter(q=>questIds.has(q.id))};
 }
 export function quickQuestTargetsV1(choices,kind){
- return ({collect:[...choices.items,...(choices.pickupPlacements??[])],talk:choices.npcs,victory:choices.guardians,visit:choices.areas})[kind]??[];
+ return ({collect:[...choices.items,...(choices.pickupPlacements??[])],talk:choices.npcs,victory:choices.guardians,visit:choices.areas,
+  destroy:choices.obstacles,interact:choices.obstacles})[kind]??[];
 }
+const QUEST_ACTIONS_V1=Object.freeze({talk:'Parler à ',victory:'Vaincre ',visit:'Explorer ',destroy:'Détruire ',interact:'Actionner '});
 function selectedPickupGroupV1(choices,target,input){
  const extra=input.additionalPickupIds??[];
  if(!Array.isArray(extra))throw Error('Sélection de placements invalide.');
@@ -84,19 +86,38 @@ export function appendQuickQuestV1(world,input,{catalog,resolveNpcDefinition,cry
  if(!name||name.length>120)throw new Error('Donne un nom à la quête.');
  const currency=Number(input.currency??0);
  if(!Number.isSafeInteger(currency)||currency<0||currency>999999)throw new Error('Récompense invalide.');
- const action={collect:'Ramasser '+quantity+' × ',talk:'Parler à ',victory:'Vaincre ',visit:'Explorer '};
+ const rewardItems=(input.rewardItems??[]).map(row=>{
+  const n=Number(row.quantity),label=rewardLabelV1(row.itemId,row.label);
+  if(!Number.isSafeInteger(n)||n<1||n>999)throw new Error('Quantité de récompense invalide.');
+  return {itemId:row.itemId,quantity:n,...(label?{label}:{})};
+ });
+ const xpStones=xpStonesV1(input.xpStoneQuantity??0,input.xpStoneXp??100);
+ const action={collect:'Ramasser '+quantity+' × ',...QUEST_ACTIONS_V1};
  const quest={
   id:mintProgressionIdV1(cryptoApi),name,giverId:giver.id,turnInId,
   objectives:[{id:mintProgressionIdV1(cryptoApi),kind:input.kind,targetId:target.itemId??target.id,...(pickupGroup?{pickupGroup}:target.placementId?{pickup:{areaId:target.areaId,placementId:target.placementId}}:{}),
     label:(pickupGroup?action.collect+(choices.items.find(i=>i.id===target.itemId)?.label??'objet')+' · placements désignés':action[input.kind]+target.label).slice(0,240),quantity}],
   turnInItems:input.consume?[{itemId:target.itemId??target.id,quantity}]:[],
-  reward:{currency,items:[]},
+  reward:{currency,items:rewardItems,...(xpStones?{xpStones}:{})},
   ...(input.previousQuestId?{requires:{kind:'questCompleted',targetId:input.previousQuestId}}:{})
  };
  const scenario=world.questProgression??{quests:[],gates:[]};
  const next=createWorldBuilderDraft({...world,questProgression:{...scenario,quests:[...scenario.quests,quest]}});
  compileWorldQuestProgressionV1(next);
  return next;
+}
+
+// Placed assets are named live from the world; other items keep the name the
+// author saw, because the player screen has no other catalog for them.
+function rewardLabelV1(itemId,label){
+ return String(itemId).startsWith('asset:')?'':String(label??'').trim().slice(0,80);
+}
+function xpStonesV1(quantity,xpValue){
+ const n=Number(quantity),xp=Number(xpValue);
+ if(!Number.isSafeInteger(n)||n<0||n>99)throw new Error('Nombre de pierres d’XP invalide.');
+ if(!n)return null;
+ if(!Number.isSafeInteger(xp)||xp<1||xp>100000000)throw new Error('Valeur d’une pierre d’XP invalide.');
+ return {quantity:n,xp};
 }
 
 function replaceScenario(world,scenario){
@@ -122,7 +143,7 @@ export function appendQuestObjectiveV1(world,questId,input,{catalog,resolveNpcDe
  if(!Number.isSafeInteger(quantity)||quantity<1||quantity>999)throw new Error('Quantité invalide.');
  if(!pickupGroup&&target.placementId&&quantity>target.quantity)throw Error('Quantité supérieure à celle du placement choisi.');
  if(input.consume&&(input.kind!=='collect'||!quest.turnInId))throw new Error('La remise nécessite une collecte et un PNJ de retour.');
- const action={collect:'Ramasser '+quantity+' × ',talk:'Parler à ',victory:'Vaincre ',visit:'Explorer '};
+ const action={collect:'Ramasser '+quantity+' × ',...QUEST_ACTIONS_V1};
  const objective={id:mintProgressionIdV1(cryptoApi),kind:input.kind,targetId:target.itemId??target.id,...(pickupGroup?{pickupGroup}:target.placementId?{pickup:{areaId:target.areaId,placementId:target.placementId}}:{}),
   label:(pickupGroup?action.collect+(choices.items.find(i=>i.id===target.itemId)?.label??'objet')+' · placements désignés':action[input.kind]+target.label).slice(0,240),quantity};
  const items=[...quest.turnInItems];
@@ -161,6 +182,17 @@ export function appendQuickGateV1(world,input,{catalog,resolveNpcDefinition,cryp
   blockedMessage:String(input.blockedMessage??'').trim()||'Le passage est bloqué.',
   consume:input.consume?[{itemId:condition.id,quantity:1}]:[]};
  return replaceScenario(world,{...scenario,gates:previous?scenario.gates.map(g=>g===previous?gate:g):[...scenario.gates,gate]});
+}
+// The same lock, authored from the quest: "this quest opens this passage".
+// step is an objective id, or null for the validated quest.
+export function appendQuestOpensV1(world,questId,{targetKind,targetId,step=null},options={}){
+ const quest=world.questProgression?.quests.find(q=>q.id===questId);
+ if(!quest)throw new Error('Quête introuvable.');
+ if(step!==null&&!quest.objectives.some(o=>o.id===step))throw new Error('Étape introuvable.');
+ return appendQuickGateV1(world,{targetKind,targetId,
+  conditionKind:step===null?'questCompleted':'objectiveReached',
+  conditionTargetId:step===null?questId:JSON.stringify([questId,step]),
+  blockedMessage:'Passage bloqué : termine « '+quest.name+' ».'},options);
 }
 // Refuse the obvious dead end: the way to open a map is inside that same map.
 function refuseUnreachableKey(scenario,areaId,requires){
@@ -233,18 +265,18 @@ export function editQuestRewardV1(world,questId,{currency,itemId=null,quantity=0
  if(itemId){
   const n=Number(quantity);
   if(!Number.isSafeInteger(n)||n<0||n>999)throw new Error('Quantité de récompense invalide.');
-  if(!items.some(i=>i.itemId===itemId)&&!quickQuestRewardChoicesV1(quickQuestChoicesV1(world,catalog,resolveNpcDefinition),creatures,officialItems).some(i=>i.id===itemId))throw new Error('Choisis un objet disponible.');
+  const known=quickQuestRewardChoicesV1(quickQuestChoicesV1(world,catalog,resolveNpcDefinition),creatures,officialItems).find(i=>i.id===itemId);
+  const previous=items.find(i=>i.itemId===itemId);
+  if(!previous&&!known)throw new Error('Choisis un objet disponible.');
+  // Keep the display name so the player can read the reward before accepting.
+  const label=rewardLabelV1(itemId,known?.label??previous?.label);
   items=items.filter(i=>i.itemId!==itemId);
-  if(n)items=[...items,{itemId,quantity:n}];
+  if(n)items=[...items,{itemId,quantity:n,...(label?{label}:{})}];
  }
  const reward={...quest.reward,currency:amount,items};
  if(xpStoneQuantity!==undefined){
-  const n=Number(xpStoneQuantity),xp=Number(xpStoneXp);
-  if(!Number.isSafeInteger(n)||n<0||n>99)throw new Error('Nombre de pierres d’XP invalide.');
-  if(n){
-   if(!Number.isSafeInteger(xp)||xp<1||xp>100000000)throw new Error('Valeur d’une pierre d’XP invalide.');
-   reward.xpStones={quantity:n,xp};
-  }else delete reward.xpStones;
+  const stones=xpStonesV1(xpStoneQuantity,xpStoneXp);
+  if(stones)reward.xpStones=stones;else delete reward.xpStones;
  }
  return replaceScenario(world,{...scenario,quests:scenario.quests.map(q=>q.id===questId?{...q,reward}:q)});
 }

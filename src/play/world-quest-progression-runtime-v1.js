@@ -1,6 +1,6 @@
 // Host-facing adapter, not an inventory or save owner. The supplied navigation
 // position, terrain sampler, timestamp and committed state are authoritative.
-import {applyQuestProgressionV1,readQuestProgressionStateV1,worldPickupAvailableV1,progressionTargetBlockedV1} from '../world/quest-progression-v1.js';
+import {applyQuestProgressionV1,readQuestProgressionStateV1,worldPickupAvailableV1,progressionTargetBlockedV1,questObjectStepV1} from '../world/quest-progression-v1.js';
 import {projectWorldQuestAreaV1,worldProgressionPlacementRefV1,worldQuestPortalAllowedV1} from '../world/world-quest-progression-v1.js';
 import {nearestSculptObjectInteractionV1} from './sculpt-object-interaction-runtime-v1.js';
 import {nearestDialogNpcV1} from '../actors/map-actor-npc-settings-v1.js';
@@ -50,6 +50,16 @@ export function proposeWorldQuestCommandV1({world,definition,committedState,navi
   if(!nearestSculptObjectInteractionV1([object],navigation,{areaId,sampleLevel,
    gateFor:()=>({id:gate.id,label:'Examiner l’obstacle',blockedMessage:gate.blockedMessage})}))return reject('too-far');
   return applyQuestProgressionV1(definition,state,{id:eventId,kind:'openGate',targetKind:'object',targetId,gateId:gate.id},inventory);
+ }
+ if(command?.kind==='destroy'||command?.kind==='interact'){
+  if(command.areaId!==areaId||typeof sampleLevel!=='function')return reject('invalid-target');
+  const object=area.objects.find(o=>o.id===command.objectId);
+  if(!object)return reject('unavailable');
+  const targetId=worldProgressionPlacementRefV1('object',areaId,object.id);
+  if(questObjectStepV1(definition,state,targetId)?.kind!==command.kind)return reject('unavailable');
+  if(!nearestSculptObjectInteractionV1([object],navigation,{areaId,sampleLevel,
+   gateFor:()=>({action:command.kind,id:targetId,label:command.kind,blockedMessage:''})}))return reject('too-far');
+  return applyQuestProgressionV1(definition,state,{id:eventId,kind:command.kind,targetId,quantity:1},inventory);
  }
  if(!['accept','turnIn','talk'].includes(command?.kind))return reject('invalid-command');
  const actor=area.actors.find(a=>a.id===command.actorId);
