@@ -9,7 +9,7 @@ test('an own universe speaks of characters, idempotently',()=>{
  assert.equal(npcOwnUniverseTextV1(out),out);
 });
 test('Monster InvoC keeps its words and the editor mounts the module',async()=>{
- assert.equal(mountNpcOwnUniverseWordsV1({document:null,search:''}),false);
+ assert.equal(mountNpcOwnUniverseWordsV1({document:null,search:''})('Créature errante'),'Créature errante');
  const editor=await readFile(new URL('../src/actors/npc-editor-v1.js',import.meta.url),'utf8');
- assert.match(editor,/mountNpcOwnUniverseWordsV1\(/);
+ assert.match(editor,/words=mountNpcOwnUniverseWordsV1\(/);
 });

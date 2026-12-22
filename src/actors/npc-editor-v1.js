@@ -23,7 +23,7 @@ let selected=null,preview=null,epoch=0,disposed=false;
 let previewMoving=false,previewDirection='S',busy=false,dirty=false;
 let chosenLibraryImage=null,chosenLibraryDirections=null,chosenLibraryPortrait=null;
 let portraitUrl=null,galleryUrls=[];
-mountNpcOwnUniverseWordsV1({document,search:window.location.search});
+const words=mountNpcOwnUniverseWordsV1({document,search:window.location.search});
 let officialCreatures=Object.freeze([]),rewardChoices=Object.freeze([]);
 let trainerRosterDraft=[],rewardItemsDraft=[],merchantIdDraft='',wildCreatureDraft=null;
 let rewardRequestId=null,npcCatalogLoading=false;
@@ -90,10 +90,10 @@ function roleSections(){
  if(role==='wild')renderWildChoices();
 }
 function creatureName(id){
- return officialCreatures.find(c=>c.id===id)?.name??'Créature non disponible dans le Bestiaire officiel';
+ return officialCreatures.find(c=>c.id===id)?.name??words('Créature non disponible dans le Bestiaire officiel');
 }
 function officialSelect(select,list,{empty='Choisir…',selectedId='',missingLabel='Référence antérieure (catalogue indisponible)'}={}){
- select.replaceChildren(new Option(empty,''),
+ select.replaceChildren(new Option(words(empty),''),
   ...list.map(entry=>new Option(entry.name,entry.id)));
  if(selectedId){
   if(!list.some(entry=>entry.id===selectedId))
@@ -239,7 +239,7 @@ function renderTrainerRows(){
   });
   row.append(del);panel.append(row,renderNpcCombatInstanceEditor(index,slot));
  }
- if(!trainerRosterDraft.length)panel.textContent='Aucune créature : ajoute une espèce officielle.';
+ if(!trainerRosterDraft.length)panel.textContent=words('Aucune créature : ajoute une espèce officielle.');
  $('npc-creature-add').disabled=!officialCreatures.length||
    trainerRosterDraft.length>=NPC_TRAINER_ROSTER_LIMIT_V1;
 }
@@ -304,7 +304,7 @@ async function loadCreatureCatalog(){
    throw new Error('aucune espèce publiée');
   officialCreatures=Object.freeze(source.creatures);
   $('npc-creature-status').textContent=officialCreatures.length+
-   ' créatures publiées, sans catalogue de secours.';
+   words(' créatures publiées, sans catalogue de secours.');
  }catch(error){
   officialCreatures=Object.freeze([]);
   $('npc-creature-status').textContent='Bestiaire officiel indisponible : '+error.message+
@@ -387,7 +387,7 @@ $('npc-creature-add').addEventListener('click',()=>{
  const creatureId=$('npc-creature-choice').value,level=number('npc-creature-level');
  if(!officialCreatures.some(c=>c.id===creatureId)||
     trainerRosterDraft.length>=NPC_TRAINER_ROSTER_LIMIT_V1)
-  return notify('Sélectionne une créature publiée ; 6 maximum.',true);
+  return notify(words('Sélectionne une créature publiée ; 6 maximum.'),true);
  trainerRosterDraft.push({creatureId,level});
  renderTrainerRows();markDirty();
 });
