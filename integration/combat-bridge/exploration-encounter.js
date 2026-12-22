@@ -454,8 +454,14 @@ async function launch() {
   // team with the same face-on art as the enemies, mirrored by Combat's CSS.
   const combatStyle=authorBundle.combatStyle??'realtime';
   if(combatStyle==='atb-side')for(const slot of root.querySelectorAll('.fighter--player[data-demo-slot],.fighter--ally[data-demo-slot]'))
+  {
     slot.dataset.demoView='opponent';
-  mountedVisuals=await mountCombatDemo({root,nativeVisualSource});
+    slot.dataset.demoSide='local';
+  }
+  // Creatures the universe gives their own left profile are not mirrored.
+  mountedVisuals=await mountCombatDemo({root,nativeVisualSource,
+    ...(combatStyle==='atb-side'?{sideSpriteMirror:true,
+      sideViewSeparateCreatureIds:authorBundle.sideViewSeparateCreatureIds??[]}:{})});
   mountedCombat=await mountCoop2v2Test({
     root,visuals:mountedVisuals,nativeCombatSource,combatStyle,
     initiativeConfig:authorBundle.initiativeConfig,
