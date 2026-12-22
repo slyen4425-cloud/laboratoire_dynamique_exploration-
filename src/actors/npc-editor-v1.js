@@ -2,6 +2,7 @@
 // its database, gameplay or world-placement state.
 import {createUserNpcDefinitionV1,createUserNpcAssetResolverV1,
  exportUserNpcBundleV1,importUserNpcBundleV1,mintUserNpcIdV1} from './user-npc-definition-v1.js';
+import {mountNpcOwnUniverseWordsV1} from './npc-own-universe-words-v1.js';
 import {createUserNpcStoreV1} from '../storage/user-npc-store-v1.js';
 import {mountNpcVisualLibraryV1} from './npc-visual-library-v1.js';
 import {MAP_ACTOR_COMPASS_DIRECTIONS_V1,NPC_DIRECTIONAL_FRAME_COUNTS_V1} from './map-actor-visual-model.js';
@@ -22,6 +23,7 @@ let selected=null,preview=null,epoch=0,disposed=false;
 let previewMoving=false,previewDirection='S',busy=false,dirty=false;
 let chosenLibraryImage=null,chosenLibraryDirections=null,chosenLibraryPortrait=null;
 let portraitUrl=null,galleryUrls=[];
+mountNpcOwnUniverseWordsV1({document,search:window.location.search});
 let officialCreatures=Object.freeze([]),rewardChoices=Object.freeze([]);
 let trainerRosterDraft=[],rewardItemsDraft=[],merchantIdDraft='',wildCreatureDraft=null;
 let rewardRequestId=null,npcCatalogLoading=false;
