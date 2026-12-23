@@ -7,21 +7,26 @@ const key=(x,y)=>x+','+y;
 const blockKey=(x,y)=>key(Math.floor(x/BLOCK),Math.floor(y/BLOCK));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const norm=(x,y)=>{const d=Math.hypot(x,y);return d>EPS?{x:x/d,y:y/d}:null;};
-function project(p,s,square=false){
+// Hot path of the road raster: no allocation and no Math.hypot (several times
+// slower than sqrt); only the winning segment builds a result object.
+let lastT=0;
+function measure(p,s,square){
   const ax=p.x-s.a.x,ay=p.y-s.a.y,dx=s.b.x-s.a.x,dy=s.b.y-s.a.y;
   if(!square){
-    const t=clamp((ax*dx+ay*dy)/(s.span*s.span),0,1);
-    return {t,d:Math.hypot(ax-t*dx,ay-t*dy)};
+    let t=(ax*dx+ay*dy)/(s.span*s.span);t=t<0?0:t>1?1:t;
+    const ex=ax-t*dx,ey=ay-t*dy;
+    lastT=t;return Math.sqrt(ex*ex+ey*ey);
   }
   // Exact L-infinity distance to a segment: the maximum of two absolute
   // affine functions is convex; its minimum lies at one of these breakpoints.
   // This is the metric of the existing swept axis-aligned square brush.
   let t=0,d=Math.max(Math.abs(ax),Math.abs(ay));
-  for(const q of [1,dx?ax/dx:0,dy?ay/dy:0,dx!==dy?(ax-ay)/(dx-dy):0,dx!==-dy?(ax+ay)/(dx+dy):0]){
-    const u=clamp(q,0,1),v=Math.max(Math.abs(ax-u*dx),Math.abs(ay-u*dy));
+  for(let i=0;i<5;i++){
+    const q=i===0?1:i===1?(dx?ax/dx:0):i===2?(dy?ay/dy:0):i===3?(dx!==dy?(ax-ay)/(dx-dy):0):(dx!==-dy?(ax+ay)/(dx+dy):0);
+    const u=q<0?0:q>1?1:q,v=Math.max(Math.abs(ax-u*dx),Math.abs(ay-u*dy));
     if(v<d){d=v;t=u;}
   }
-  return {t,d};
+  lastT=t;return d;
 }
 function segmentsOf(points){
   const out=[];
@@ -38,19 +43,36 @@ function indexSegments(segments,reach){
   for(const s of segments){
     for(let y=Math.floor((Math.min(s.a.y,s.b.y)-reach)/BLOCK);y<=Math.floor((Math.max(s.a.y,s.b.y)+reach)/BLOCK);y++)
       for(let x=Math.floor((Math.min(s.a.x,s.b.x)-reach)/BLOCK);x<=Math.floor((Math.max(s.a.x,s.b.x)+reach)/BLOCK);x++){
-        if(project({x:(x+.5)*BLOCK,y:(y+.5)*BLOCK},s).d>reach+Math.SQRT2*BLOCK/2)continue;
+        if(measure({x:(x+.5)*BLOCK,y:(y+.5)*BLOCK},s)>reach+Math.SQRT2*BLOCK/2)continue;
         const k=key(x,y);if(!blocks.has(k))blocks.set(k,[]);blocks.get(k).push(s);
       }
   }
   return blocks;
 }
 function nearest(p,segments,square=false){
-  let best=null;
-  for(const s of segments??[]){
-    const q=project(p,s,square);
-    if(!best||q.d<best.d-EPS)best={...q,s};
+  if(!segments?.length)return null;
+  let best=null,d=Infinity,t=0;
+  for(let i=0;i<segments.length;i++){
+    const v=measure(p,segments[i],square);
+    if(best===null||v<d-EPS){best=segments[i];d=v;t=lastT;}
   }
-  return best;
+  return {t,d,s:best};
+}
+// A painted road can put several hundred contour pieces in one 32-unit block,
+// and the renderer queries four pixels per world unit. Narrow each 4-unit cell
+// to the segments that can be nearest to one of its points: same result, far
+// fewer distance computations. Lists keep the block order (tie-breaks).
+const CELL=4,CELL_HALF=CELL*Math.SQRT2/2,NONE=[];
+function cellList(cells,x,y,block,square,useful){
+  if(!block)return NONE;
+  const cx=Math.floor(x/CELL),cy=Math.floor(y/CELL),id=cx*1048576+cy;
+  let cell=cells.get(id);
+  if(cell)return cell;
+  const c={x:(cx+.5)*CELL,y:(cy+.5)*CELL},ds=block.map(s=>measure(c,s,square));
+  let min=Infinity;for(const d of ds)if(d<min)min=d;
+  cell=min-CELL_HALF>useful?NONE:block.filter((s,i)=>ds[i]<=min+2*CELL_HALF+.01);
+  cells.set(id,cell);
+  return cell;
 }
 function classify(p,hit,segments){
   if(!hit)return {side:0,cap:true};
@@ -140,7 +162,9 @@ export function buildRoadBorderField(routes,assets){
     }
     const reach=Math.max(4,...Object.values(styles).map(v=>Math.abs(v.style.offset)+v.thick+6));
     const strokeIndex=indexSegments(segments,radius*(square?Math.SQRT2:1)+reach);
-    const entry={route,segments,radius,square,styles,strokeIndex,guides:[],guideIndex:null,reach};
+    // Farther than `useful` from the contour, the band texture cannot be reached.
+    const useful=Math.max(0,...Object.values(styles).map(v=>Math.abs(v.style.offset-roadBorderInwardShift(radius,v.thick))+v.thick))+.01;
+    const entry={route,segments,radius,square,styles,strokeIndex,guides:[],guideIndex:null,guideCells:new Map(),strokeCells:new Map(),reach,useful};
     if(Object.keys(styles).length){entry.guides=trace(entry);entry.guideIndex=indexSegments(entry.guides,reach);}
     entries.push(entry);
     // All route interiors, including unstyled routes, suppress crossings.
@@ -151,11 +175,11 @@ export function buildRoadBorderField(routes,assets){
 export function roadBorderMappingAt(field,x,y,sourceProfiles){
   const p={x,y},k=blockKey(x,y),entries=field.blocks.get(k)??[],result=[];
   if(!entries.some(e=>e.guideIndex?.has(k)))return result;
-  const nearby=entries.map(e=>({e,hit:nearest(p,e.strokeIndex.get(k),e.square)}));
+  const nearby=entries.map(e=>({e,hit:nearest(p,cellList(e.strokeCells,x,y,e.strokeIndex.get(k),e.square,Infinity),e.square)}));
   for(const {e,hit} of nearby){
     if(!hit||!e.guideIndex?.has(k)||Math.abs(hit.d-e.radius)>e.reach+2)continue;
     if(nearby.some(o=>o.e!==e&&o.hit&&o.hit.d<o.e.radius-.01))continue;
-    const guide=nearest(p,e.guideIndex.get(k));if(!guide||guide.s.cap)continue;
+    const guide=nearest(p,cellList(e.guideCells,x,y,e.guideIndex.get(k),false,e.useful));if(!guide||guide.s.cap)continue;
     const selected=e.styles[guide.s.side];if(!selected||selected.asset.kind!=='band')continue;
     const {style,asset,thick}=selected,profile=sourceProfiles(asset.id);
     const signed=(hit.d<e.radius?-1:1)*guide.d;

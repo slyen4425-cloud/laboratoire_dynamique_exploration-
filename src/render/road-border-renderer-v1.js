@@ -9,7 +9,14 @@ const profiles=Object.freeze({
   pierre_taillee:[57,0,0,66,79],beton:[57,0,0,65,79],
   bois:[56,32,40,73,85],neige:[65,0,0,74,87]
 });
+const sourceProfiles=new Map();
 export function roadBorderSourceProfile(id){
+  // Asked once per pixel by the raster: the catalog is static, so keep it.
+  let known=sourceProfiles.get(id);
+  if(!known)sourceProfiles.set(id,known=Object.freeze(readSourceProfile(id)));
+  return known;
+}
+function readSourceProfile(id){
   const asset=ROAD_BORDER_ASSETS.find(a=>a.id===id);
   const [anchor,topStart,topEnd,bottomStart,bottomEnd]=asset?.sourcePreparation?.profile??profiles[id?.replace('road-border.bordure_','')]??[64,0,0,128,128];
   return {anchor:anchor/128,topStart:topStart/128,topEnd:topEnd/128,bottomStart:bottomStart/128,bottomEnd:bottomEnd/128};
