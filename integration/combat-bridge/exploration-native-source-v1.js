@@ -21,7 +21,7 @@ function required(value, field) {
 export function buildExplorationNativeCombatSourceV1({
   snapshot, party, adventureParty, showcaseCreatureTransfers, showcaseSkillTransfers,
   nativeSkillCatalog, statRegistry, progressionRules, baseFighterRules,
-  previewLevel = 20, arenaId = 'forest', activeSlots = 1
+  previewLevel = 20, arenaId = 'forest', combatOverride, activeSlots = 1
 }) {
   const trainer=snapshot?.source==='npc-trainer';
   const placedWild=snapshot?.source==='npc-wild';
@@ -108,8 +108,12 @@ export function buildExplorationNativeCombatSourceV1({
     chargeTimeModifierPct:Number(baseFighterRules?.chargeTimeModifierPct)
   };
   const options={
-    configuredCreatures,configuredSkills,arenaId,combatRules,
-    statRegistry,progressionRules,skillSpeedMultiplier:0.5
+    configuredCreatures,configuredSkills,arenaId,
+    // Energy authored for this universe replaces the published defaults;
+    // Combat already converted its pace, recall and dodge options.
+    combatRules:{...combatRules,...combatOverride?.fighter},
+    statRegistry,progressionRules,skillSpeedMultiplier:0.5,
+    ...combatOverride?.options
   };
   const sourceCreatureIds=Object.freeze({player:playerId,opponent:enemyId});
   if((trainer||placedWild)&&!scoped){
