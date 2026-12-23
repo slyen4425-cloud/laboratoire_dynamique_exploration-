@@ -16,7 +16,7 @@ import {
   SOUNDTRACK_STARTER_CAPTURE_PROJECT_V1
 } from '../../src/assets/soundtrack-starter-catalog-v1.js';
 import { createCombatSoundtrackPreviewBridgeV1 } from '../../src/adapters/audio/combat-soundtrack-preview-bridge-v1.js';
-import { buildExplorationNativeCombatSourceV1,officialAdventureCombatRequestV1 } from './exploration-native-source-v1.js?rev=escort-guests-20261223';
+import { buildExplorationNativeCombatSourceV1,officialAdventureCombatRequestV1 } from './exploration-native-source-v1.js?rev=escort-guests-20261223-sounds-20261223';
 import { readCombatHandoff, saveCombatHandoff } from '../../../src/encounters/combat-handoff-store.js';
 import { createCaptureCombatResult,projectAdventureCombatMembersV1 } from '../../../src/encounters/capture-combat-result-contract.js';
 import {createCombatOutcomeHoldV1} from '../../../src/encounters/combat-outcome-hold-v1.js';
@@ -398,12 +398,20 @@ async function launch() {
   }
   const terrainArena = new Map([['snow','snow'], ['volcano','lava'], ['mountain','cave']]);
   const arenaId = combatArenaIds?.find(id => publishedArenas.has(id)) ?? terrainArena.get(terrainFamilyId) ?? 'forest';
+  // Default sounds of the official creatures and skills. A universe keeps its
+  // own authored sounds; an older Combat pin simply plays without the defaults.
+  const showcaseAudio=universeId===null
+    ?await import('../../src/catalogs/capture-showcase-audio-v1.js')
+      .then(module=>module.applyCaptureShowcaseAudioV1)
+      .catch(error=>{console.warn('Sons officiels indisponibles',error);return null;})
+    :null;
   const nativeCombatSource=buildExplorationNativeCombatSourceV1({
     snapshot:handoff.snapshot,party,adventureParty,showcaseCreatureTransfers:creatureTransfers,
     showcaseSkillTransfers:skillTransfers,nativeSkillCatalog,statRegistry,
     progressionRules,baseFighterRules,arenaId,previewLevel:20,
     activeSlots:authorBundle.combatActiveSlots??1,
-    combatOverride:authorBundle.combatOverride
+    combatOverride:authorBundle.combatOverride,
+    showcaseAudio
   });
   // Combat has already applied the creator's HP percentage. An old saved
   // current HP must never exceed that REAL battle maximum on the first frame.
