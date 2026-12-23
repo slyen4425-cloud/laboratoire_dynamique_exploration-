@@ -96,8 +96,10 @@ export function readScopedAdventurePlayingPartyV1({
  // reader validates the bounded transport only; it never edits party order.
  function scopedMember(entry,label){
   const hasStats=Object.hasOwn(entry??{},'statAllocations');
+  // Present only when the universe keeps the skill resource between combats.
+  const hasEnergy=Object.hasOwn(entry??{},'energy');
   const actor=exactFields(entry,['instanceId','speciesId','level','hp',
-   ...(hasStats?['statAllocations']:[])],label);
+   ...(hasStats?['statAllocations']:[]),...(hasEnergy?['energy']:[])],label);
   const instanceId=safeId(actor.instanceId,'instanceId');
   const speciesId=safeId(actor.speciesId,'speciesId');
   if(!allowedCreatureIds.includes(speciesId))
@@ -106,8 +108,11 @@ export function readScopedAdventurePlayingPartyV1({
    throw new RangeError('Playing creature level must be a positive safe integer');
   if(actor.hp!==null&&(!Number.isFinite(actor.hp)||actor.hp<0||actor.hp>Number.MAX_SAFE_INTEGER))
    throw new RangeError('Playing creature HP must be null or a finite nonnegative number');
+  if(hasEnergy&&(!Number.isFinite(actor.energy)||actor.energy<0||actor.energy>Number.MAX_SAFE_INTEGER))
+   throw new RangeError('Playing creature energy must be a finite nonnegative number');
   return Object.freeze({instanceId,speciesId,level:actor.level,hp:actor.hp,
-   ...(hasStats?{statAllocations:scopedStatAllocations(actor.statAllocations)}:{})});
+   ...(hasStats?{statAllocations:scopedStatAllocations(actor.statAllocations)}:{}),
+   ...(hasEnergy?{energy:actor.energy}:{})});
  }
  const active=scopedMember(value.active,'Adventure playing party active creature');
  const reserve=hasReserve?value.reserve:null;
