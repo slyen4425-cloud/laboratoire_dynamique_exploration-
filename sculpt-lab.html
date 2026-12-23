@@ -1242,6 +1242,34 @@ body.navigation-testing #mode-zone-events{display:none!important}
    document.documentElement.classList.add('sculpt-play-booting');
  if(new URLSearchParams(location.search).get('worldAssembler')==='1'&&new URLSearchParams(location.search).get('play')!=='1')
    document.documentElement.classList.add('sculpt-world-editor-booting');
+ // A blocked boot must never stay on a silent cover: say so and offer a retry.
+ // Nothing is cancelled, a slow load still finishes under the message.
+ (()=>{
+   const masks={'sculpt-play-booting':'sculpt-play-boot-mask',
+     'sculpt-world-editor-booting':'sculpt-world-editor-boot-mask'};
+   const offer=message=>{
+     const state=Object.keys(masks).find(name=>document.documentElement.classList.contains(name));
+     const host=state&&document.querySelector('#'+masks[state]+' .play-loading-inner');
+     if(!host||host.querySelector('.boot-retry'))return;
+     const text=document.createElement('p');text.textContent=message;
+     const button=document.createElement('button');button.type='button';
+     button.className='boot-retry';button.textContent='Réessayer';
+     button.style.cssText='min-height:44px;padding:8px 22px;font-size:16px';
+     button.addEventListener('click',()=>location.reload());
+     host.append(text,button);
+   };
+   // A module that cannot be fetched fires on its script tag and nothing runs.
+   window.addEventListener('error',event=>{
+     if(event.target?.tagName!=='SCRIPT')return;
+     const message='Un fichier du jeu n’a pas pu être chargé. Vérifie la connexion.';
+     offer(message);
+     // Embedded play: the Capture cover sits above this frame and must hear it.
+     const sessionId=new URLSearchParams(location.search).get('adventureSession');
+     if(sessionId&&window.parent!==window)window.parent.postMessage(
+       {schema:'gensrpg.exploration.play.failed.v1',sessionId,message},location.origin);
+   },true);
+   setTimeout(()=>offer('Le chargement est plus long que prévu. Tu peux attendre ou réessayer.'),45000);
+ })();
  // The owning Capture page supplies one versioned art URI on this origin.
  // No cross-site image load, duplicated assets or independent overlay state.
  const artPath=new URLSearchParams(location.search).get('loadingArt');
