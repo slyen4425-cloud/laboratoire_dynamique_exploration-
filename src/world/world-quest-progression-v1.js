@@ -1,4 +1,4 @@
-import {normalizeQuestProgressionV1,worldPickupAvailableV1,readQuestProgressionStateV1,questDestroyedTargetsV1} from './quest-progression-v1.js';
+import {normalizeQuestProgressionV1,worldPickupAvailableV1,readQuestProgressionStateV1,questDestroyedTargetsV1,questCaughtActorsV1} from './quest-progression-v1.js';
 import {normalizeWorldObjectInteractionV1} from './world-object-interaction-v1.js';
 
 // WorldDocument owns placements. Scenario pickup entries are a pure projection,
@@ -79,7 +79,7 @@ export function validateWorldQuestReferencesV1(world,definition){
   if(!valid)throw new Error('Unknown '+kind+' progression target: '+id);
  }
  function checkEvent(kind,id){
-  if(kind==='talk'||kind==='victory')requireTarget('actor',id);
+  if(kind==='talk'||kind==='victory'||kind==='catch')requireTarget('actor',id);
   else if(kind==='destroy')requireTarget('object',id);
   else if(kind==='visit'&&!index.areas.has(id))throw new Error('Unknown visit area: '+id);
   else if(kind==='interact'&&!index.objects.has(id)&&!index.actors.has(id))
@@ -110,6 +110,10 @@ export function validateWorldQuestReferencesV1(world,definition){
   if(q.turnInId)requireTarget('actor',q.turnInId);
   for(const o of q.objectives){
    checkEvent(o.kind,o.targetId);
+   for(const id of o.targets??[]){
+    requireTarget('actor',id);
+    if(id===q.giverId||id===q.turnInId)throw new Error('The quest giver cannot be caught');
+   }
    if(o.pickup){const p=definition.pickups.find(p=>p.areaId===o.pickup.areaId&&p.placementId===o.pickup.placementId);
     if(!p||p.itemId!==o.targetId||o.quantity>p.quantity)throw Error('Unknown or invalid quest pickup placement');}
    for(const selected of o.pickupGroup??[]){const p=definition.pickups.find(p=>p.areaId===selected.areaId&&p.placementId===selected.placementId);
@@ -143,6 +147,7 @@ export function projectWorldQuestAreaV1(world,definition,committedState,areaId,n
  const objects=(area.objects??[]).filter(p=>
   (!removedObjects.size||!removedObjects.has(worldProgressionPlacementRefV1('object',areaId,p.id)))&&
   (!collectedIds.has(p.id)||worldPickupAvailableV1(definition,state,areaId,p.id,now)));
+ for(const id of questCaughtActorsV1(definition,state))removedActors.add(id);
  const actors=(area.actors??[]).filter(p=>!removedActors.size||!removedActors.has(worldProgressionPlacementRefV1('actor',areaId,p.id)));
  return Object.freeze({...area,objects:Object.freeze(objects),actors:Object.freeze(actors)});
 }
