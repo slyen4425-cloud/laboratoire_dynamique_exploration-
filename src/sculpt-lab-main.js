@@ -88,7 +88,7 @@ import {createMapActorRenderer} from './render/map-actor-renderer.js';
 import {normalizeMapActorVisual} from './actors/map-actor-visual-model.js';
 import {createUserHeroStoreV1} from './storage/user-hero-store-v1.js';
 import {createUserNpcStoreV1} from './storage/user-npc-store-v1.js';
-import {createSculptGroundStoreV1,sculptGroundContentKeyV1} from './storage/sculpt-ground-raster-store-v1.js';
+import {createSculptGroundStoreV1,sculptGroundContentKeyV1,sculptGroundDrawingVersionV1} from './storage/sculpt-ground-raster-store-v1.js';
 import {createUserNpcAssetResolverV1,resolvePlacedNpcDefinitionsV1} from './actors/user-npc-definition-v1.js';
 import {createExplorationUniverseWorkspaceStorageV1} from './storage/exploration-universe-workspace-storage-v1.js';
 import {createUserHeroAssetResolverV1} from './actors/user-hero-definition-v1.js';
@@ -1410,6 +1410,7 @@ function navigationBackground(){
 // Remembered ground (Jouer only). Remove this block, its three call sites and
 // the store module to drop the feature.
 const sculptGroundStore=createSculptGroundStoreV1();
+let sculptGroundDrawingVersion=null;
 // True from the mount of a remembered area until the readiness gate, so that
 // nothing is painted under the loading cover before the stored ground is tried.
 let sculptGroundHeld=false;
@@ -1421,6 +1422,8 @@ async function restoreSculptGround(){
   const materialId=displayedBaseMaterialId(),texture=displayedGroundTexture(materialId);
   const inputs=sculptGroundInputs(terrain,surface,texture,materialId,currentOrganicReliefPreview(),Boolean(decorativeFringe));
   const paintIds=sculptGroundPaintIds(surface);
+  const version=await (sculptGroundDrawingVersion??=sculptGroundDrawingVersionV1());
+  if(!version)return null;
   const slot=sculptGroundSlot(sculptWorldAreaId);
   const key=await sculptGroundContentKeyV1({
     terrain:inputs.visualTerrain,surface:inputs.visualSurface,texture,
@@ -1431,7 +1434,7 @@ async function restoreSculptGround(){
     cliffs:[cliffAtlasReady&&cliffAtlasImage,cliffHDLoaded&&cliffHDImage],
     ribbons:ribbonTextures,spheres:sphereWallImages,
     paints:paintIds.map(id=>[id,surfacePaintImages.get(id)??null])
-  },{version:window.document.lastModified});
+  },{version});
   if(!key)return null;
   const stored=await sculptGroundStore.load(slot,key);
   if(!stored)return {slot,key,restored:false};
