@@ -24,9 +24,14 @@ function eligible(event, consumedIds) {
 }
 
 export function createWorldEventController(
-  worldDocument
+  worldDocument,
+  {
+    // A play session may own the memory of what already happened.
+    consumedIds = new Set(),
+    // A fight stays armed until the host confirms it was won.
+    consumesOnTrigger = () => true
+  } = {}
 ) {
-  const consumedIds = new Set();
   let insideOnEnter = new Set();
   let lastViaPortalId = null;
 
@@ -56,7 +61,10 @@ export function createWorldEventController(
   }
 
   function consumeIfNeeded(event) {
-    if (event.repeatPolicy === 'once') {
+    if (
+      event.repeatPolicy === 'once' &&
+      consumesOnTrigger(event)
+    ) {
       consumedIds.add(event.id);
     }
   }
@@ -222,6 +230,10 @@ export function createWorldEventController(
     step,
     peekInteractable,
     interact,
+    // After a fight the hero is still standing in the zone: not a new entry.
+    markInside(eventId) {
+      insideOnEnter.add(eventId);
+    },
     isConsumed(eventId) {
       return consumedIds.has(
         eventId

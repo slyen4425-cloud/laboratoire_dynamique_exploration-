@@ -2,6 +2,9 @@ import {mountChampionArenaControls} from './ui/champion-arena-controls.js';
 import {championArenaIdentityV1} from './world/champion-arena.js';
 import {createSculptObjectInteractionControlsV1} from './ui/sculpt-object-interaction-controls-v1.js';
 import {mountWorldQuickQuestV1} from './builder/world-quick-quest-ui-v1.js';
+import {mountSculptZoneEventsV1} from './ui/sculpt-zone-events-controls-v1.js';
+import {createSculptZoneEventDialogV1} from './ui/sculpt-zone-event-dialog-v1.js';
+import {createSculptZoneEventsV1} from './play/sculpt-zone-events-v1.js';
 import {QUEST_CATCH_RANGE_V1} from './play/world-quest-progression-runtime-v1.js';
 import {createQuestProgressionClientV1} from './play/quest-progression-client-v1.js';
 import {createTesterQuestLocksV1,testerGateHintV1} from './play/tester-quest-locks-v1.js';
@@ -899,6 +902,83 @@ function navigationEncounterArea(){
   };
   return projected;
 }
+// Zone events: one memory per play session; the editor Tester forgets on exit.
+let zoneEventRuntime=null,zoneEventDialog=null,sculptMapZoneEditor=null;
+function zoneEvents(){
+  return zoneEventRuntime??=createSculptZoneEventsV1(sculptPlayActive
+    ?{storage:worldStorage,sessionId:playOptions?.sessionId??null}:{});
+}
+function showZoneEventMessage(text){
+  zoneEventDialog??=createSculptZoneEventDialogV1({document,onClose:()=>{navPreviousTime=null;scheduleDraw();}});
+  navKeys.clear();navStick?.reset();if(navActor)navActor.moving=false;
+  zoneEventDialog.show(text);
+}
+function zoneEventStep(){
+  if(!navigationTesting||!navActor||!sculptWorldDraft||sculptPendingEncounter||sculptPortalLoading||
+     zoneEventDialog?.open)return false;
+  const event=zoneEvents().step({world:sculptWorldDraft,
+    areaId:activeInteriorId??sculptWorldAreaId,entity:navActor});
+  if(!event)return false;
+  const action=event.action;
+  if(action.kind==='message'){showZoneEventMessage(action.text);return true;}
+  try{return startZoneEventBattle(event);}
+  catch(error){
+    console.warn('Événement de zone ignoré',event.id,error);
+    status('Événement de zone indisponible : '+error.message);
+    return false;
+  }
+}
+function startZoneEventBattle(event){
+  // Same gate as any other fight: Jouer needs the armed Aventure host.
+  if(!sculptEncounterController||!sculptEncounterCatalog||
+     (sculptPlayRequested&&(!scopedEncounter?.armed||scopedEncounter.party.active.hp===0)))return false;
+  const action=event.action,area=navigationEncounterArea();
+  let trainer=null;
+  if(action.kind==='trainer-battle'){
+    trainer=gameplayPlacedActors().find(actor=>actor.id===action.actorId);
+    if(!trainer||!canChallengeSculptTrainer(trainer))return false;
+  }
+  const opponents=trainer?trainer.npc.trainerRoster:[{creatureId:action.creatureId,level:action.level}];
+  const creature=sculptEncounterCatalog.resolveCreature(opponents[0].creatureId);
+  if(!creature)throw Error('créature absente du Bestiaire autorisé');
+  const terrainHere=resolveTerrainFamilyAtPoint(area.surface,navActor.x,navActor.y);
+  const snapshot=createCaptureEncounterSnapshot({
+    ...newSculptEncounterIds(),
+    ...(trainer?{source:'npc-trainer',trainerActorId:trainer.id,opponents,
+        ...(trainer.npc.trainerReward?{trainerReward:trainer.npc.trainerReward}:{}),
+        fleeAllowed:action.optional===true&&trainer.npc.allowFlee!==false}
+      :{source:'terrain-random',opponentCreatureId:action.creatureId,opponentLevel:action.level}),
+    playerPartyRef:scopedEncounter?.party.partyRef??sculptPreviewPartyRef,areaId:area.id,
+    terrainFamilyId:terrainHere.terrainFamilyId??area.surface.baseTerrainFamilyId,
+    elementId:creature.elements[0]??'neutral',rulesetId:'capture.standard.1v1',
+    combatArenaIds:sculptBattleArenaIds(area)
+  });
+  if(!sculptEncounterController.restore(snapshot.encounterId))return false;
+  zoneEvents().battleStarted(event.id,snapshot.encounterId);
+  presentSculptEncounter(snapshot);
+  $('sculpt-encounter-continue').hidden=action.optional!==true;
+  $('sculpt-encounter-title').textContent='Événement !';
+  sculptEncounterDialog.setAttribute('aria-label','Événement !');
+  if(action.text)$('sculpt-encounter-summary').textContent=action.text;
+  return true;
+}
+function drawZoneEventAreas(){
+  if(navigationTesting)return;
+  const zones=sculptMapZoneEditor?.zones()??[];
+  if(!zones.length)return;
+  ctx.save();
+  for(const zone of zones){
+    ctx.beginPath();
+    for(let i=0;i<=40;i++){
+      const angle=i/40*Math.PI*2;
+      const p=projectSurfacePoint({x:zone.x+Math.cos(angle)*zone.radius,y:zone.y+Math.sin(angle)*zone.radius});
+      if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);
+    }
+    ctx.fillStyle=zone.selected?'rgba(255,196,60,.34)':'rgba(190,110,255,.24)';ctx.fill();
+    ctx.lineWidth=3/Math.max(.32,zoom);ctx.strokeStyle=zone.selected?'#ffe39c':'#d9b3ff';ctx.stroke();
+  }
+  ctx.restore();
+}
 function sculptEncounterStep(){
   // Jouer may only spawn from the scoped Bestiary with an active Core host.
   if(sculptPlayRequested&&(!scopedEncounter?.armed||scopedEncounter.party.active.hp===0))return null;
@@ -977,6 +1057,7 @@ function restoreSculptEncounterPosition(envelope){
   centerNavigationCamera();updateNavigationInfo(true);scheduleDraw();
 }
 function finishSculptEncounter(envelope){
+  zoneEventRuntime?.battleEnded(sculptWorldDraft,envelope);
   const released=releaseSculptEncounter();
   if(scopedEncounter?.terminal){
     setNavigationTesting(false);
@@ -1010,6 +1091,7 @@ async function commitScopedSculptEncounter(envelope){
   }
   const party=readScopedAdventurePlayingPartyV1(scopedEncounter.context);
   if(!party)throw Error('Équipe Aventure non actualisée');
+  zoneEvents().battleEnded(sculptWorldDraft,envelope);
   restoreSculptEncounterPosition(envelope);
   if(!persistPlayNavigationCheckpoint())throw Error('Position de retour non enregistrée');
   scopedEncounter.party=party;
@@ -2004,6 +2086,7 @@ function draw(){
   // No later cliff-mask replay may cut a tree, building or the hero.
   if(!navigationTesting&&objectEditing&&actorSubmode&&npcRouteDraft)drawNpcRoute();
   drawLocalEncounterZones();
+  drawZoneEventAreas();
   // A temporary stroke preview is visual only; WorldSurface is committed on
   // pointerup. No hidden draft geometry is persisted by the renderer.
   if(surfaceEditing){
@@ -2750,6 +2833,13 @@ function begin(event){
   // A two-finger pinch owns these touches: camera only, never a brush.
   if(sculptTouchCamera?.owns(event))return;
   if(event.button!==undefined&&event.button!==0)return;
+  if(sculptMapZoneEditor?.placing){
+    event.preventDefault();
+    const cell=screenToCell(event);
+    if(!cell){status('Touche un sol de la carte jouable.');return;}
+    sculptMapZoneEditor.place({x:(cell.x+.5)*SCULPT_TILE.width,y:(cell.y+.5)*SCULPT_TILE.height});
+    return;
+  }
   if(sculptEncounterEditor&&!sculptEncounterEditor.hidden){
     if(!localEncounterBrushActive()||localEncounterGesture)return;
     const point=localEncounterBrushPoint(event);if(!point)return;
@@ -4581,7 +4671,7 @@ function navigationTick(time){
     navFrame=requestAnimationFrame(navigationTick);
     return;
   }
-  if(npcDialogueOpen){
+  if(npcDialogueOpen||zoneEventDialog?.open){
     navPreviousTime=time;
     if(navActor)navActor.moving=false;
     navFrame=requestAnimationFrame(navigationTick);
@@ -4673,7 +4763,7 @@ function navigationTick(time){
            sculptWorldPortalAtHero()?.id===entered.id)
           void traverseSculptWorldPortal({x:previousX,y:previousY});
       });
-      else if(!(npcStepped&&startNearbyWildContact())&&(!navActor.moving||!startNearbyAggressiveTrainer({x:previousX,y:previousY})))
+      else if(!zoneEventStep()&&!(npcStepped&&startNearbyWildContact())&&(!navActor.moving||!startNearbyAggressiveTrainer({x:previousX,y:previousY})))
         sculptEncounterStep();
       // Camera tracks x/y and the smoothed altitude after the movement loop.
       updateNavigationInfo();
@@ -4823,6 +4913,8 @@ function setNavigationTesting(on,{keepMusic=false}={}){
     if(sculptEncounterHost?.active)return; // Combat owns the overlay until completion
     releaseSculptEncounter();
     sculptEncounterController?.resetAnchor();
+    zoneEventDialog?.close();
+    if(!sculptPlayRequested)zoneEventRuntime=null;
     navigationTesting=false;
     $('navigation-camera-zoom').min='100';
     $('navigation-camera-zoom').step='5';
@@ -10264,6 +10356,33 @@ export async function installSculptWorldAreaEditing(access=sculptWorldAccess){
       questRoot.hidden=!questRoot.open;
       questButton.setAttribute('aria-expanded',String(questRoot.open));
     });
+    const zoneRoot=$('map-zone-events'),zoneButton=$('mode-zone-events');
+    if(zoneRoot&&zoneButton){
+      sculptMapZoneEditor=mountSculptZoneEventsV1({
+        root:zoneRoot,readWorld:()=>sculptWorldDraft,
+        readAreaId:()=>activeInteriorId??sculptWorldAreaId,
+        listCreatures:()=>sculptEncounterCatalog?.listCreatures()??[],
+        listTrainers:()=>npcActorsWithDefinitions().filter(a=>a.npc?.kind==='trainer')
+          .map((a,i)=>({id:a.id,label:a.npc.name||'Dresseur '+(i+1)})),
+        redraw:scheduleDraw,notify:status,
+        apply:async command=>{
+          if(!sculptWorldAreaMounted||sculptPlayRequested||navigationTesting)throw Error('Édition de carte inactive.');
+          return sculptWorldPersistence.transition(async save=>{
+            const next=command(snapshotCurrentSculptWorldArea());
+            await save(next);sculptWorldDraft=next;return true;
+          });
+        }
+      });
+      zoneButton.hidden=false;
+      zoneButton.addEventListener('click',()=>{
+        if(zoneRoot.open){zoneRoot.open=false;return;}
+        questRoot.open=false;zoneRoot.hidden=false;zoneRoot.open=true;
+      });
+      zoneRoot.addEventListener('toggle',()=>{
+        zoneRoot.hidden=!zoneRoot.open;
+        zoneButton.setAttribute('aria-expanded',String(zoneRoot.open));
+      });
+    }
     const arrivalParams=new URL(window.location.href).searchParams;
     if(arrivalParams.get('tool')==='encounters')setSculptEncounterEditorOpen(true);
     const arrivalId=arrivalParams.get('arrivalSpawnId');
