@@ -192,14 +192,29 @@ export function updateSculptPreviewObject(objects,id,{scale,scaleX,scaleY,rotati
       i,catalog);
   }));
 }
+function editScopeTest(selected,scope,catalog){
+ const kind=catalog.get(selected.objectDefinitionId)?.kind;
+ return item=>scope==='object'?item.id===selected.id:scope==='model'?item.objectDefinitionId===selected.objectDefinitionId:
+  !!kind&&catalog.get(item.objectDefinitionId)?.kind===kind;
+}
+// Height in the 3D view (percent of a level), same scopes as the depth edit.
+export function updateSculptPreviewObjectLift3DV1(objects,id,{scope='object',lift3d=0}={},catalog=objectDefinitionCatalogV1){
+ const items=normalizeSculptPreviewObjects(objects,catalog),selected=items.find(o=>o.id===id);
+ if(!selected||!['object','model','category'].includes(scope))return items;
+ const concerned=editScopeTest(selected,scope,catalog);
+ return Object.freeze(items.map((item,i)=>{
+  if(!concerned(item))return item;
+  const next=normalizeWorldObjectPlacement({...item,overrides:{...item.overrides,lift3d}},i,catalog);
+  return (next.overrides.lift3d??0)===(item.overrides.lift3d??0)?item:next;
+ }));
+}
 // One normalized batch and one undoable commit for model/category depth edits.
 export function updateSculptPreviewObjectDepthGroupV1(objects,id,{scope='object',z,reset=false}={},catalog=objectDefinitionCatalogV1){
  const items=normalizeSculptPreviewObjects(objects,catalog),selected=items.find(o=>o.id===id);
  if(!selected||!['object','model','category'].includes(scope)||(!reset&&!Number.isFinite(z)))return items;
- const kind=catalog.get(selected.objectDefinitionId)?.kind;
+ const concerned=editScopeTest(selected,scope,catalog);
  return Object.freeze(items.map((item,i)=>{
-  const def=catalog.get(item.objectDefinitionId);
-  if(!(scope==='object'?item.id===id:scope==='model'?item.objectDefinitionId===selected.objectDefinitionId:!!kind&&def?.kind===kind))return item;
+  if(!concerned(item))return item;
   const transform={...item.transform};
   if(reset)delete transform.z;else transform.z=Math.max(-224,Math.min(224,z));
   const next=normalizeWorldObjectPlacement({...item,transform},i,catalog);

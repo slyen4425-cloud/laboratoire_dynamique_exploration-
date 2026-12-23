@@ -109,7 +109,7 @@ export function createExploration3DViewV1({THREE,canvas}){
  let scenery=null,sceneryKey=null,boards=[],forest=null,village=null,animated=[];
  function bridge(group,o){
   const length=o.deck.length/U,width=o.deck.width/U,deck=new THREE.Group();
-  deck.position.set(toX(o.x),explorationHeight3DV1(o.level)+.05,toZ(o.y));deck.rotation.y=-o.angle;
+  deck.position.set(toX(o.x),explorationHeight3DV1(o.level+o.lift)+.05,toZ(o.y));deck.rotation.y=-o.angle;
   const wood=new THREE.MeshBasicMaterial({color:'#b98449'}),gap=new THREE.MeshBasicMaterial({color:'#8d5f33'}),
    stone=new THREE.MeshBasicMaterial({color:'#d2cab7'}),shade=new THREE.MeshBasicMaterial({color:'#a89f8c'});
   const box=(w,h,d,material,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);deck.add(m);};
@@ -128,7 +128,7 @@ export function createExploration3DViewV1({THREE,canvas}){
   scenery=new THREE.Group();scene.add(scenery);
   const planted=[],built=[];
   for(const o of data.objects){
-   const x=toX(o.x),z=toZ(o.y),y=explorationHeight3DV1(o.level),w=o.width/U,h=o.height/U;
+   const x=toX(o.x),z=toZ(o.y),floor=explorationHeight3DV1(o.level),y=explorationHeight3DV1(o.level+o.lift),w=o.width/U,h=o.height/U;
    if(o.deck){
     const model=explorationObjectModel3DV1(o.assetId);
     if(model&&objects.ready(model))built.push({model,x,y:y+.03,z,angle:o.angle,length:o.deck.length/U,across:o.deck.width/U});
@@ -138,12 +138,12 @@ export function createExploration3DViewV1({THREE,canvas}){
    const style=vegetation==='3d'&&o.kind==='tree'?explorationTreeStyle3DV1(o.assetId):null;
    if(style&&trees.ready(style)){
     planted.push({style,x,y,z,height:h,turn:(Math.abs(Math.sin(o.x*12.9+o.y*78.2))*6.28)});
-    blob(scenery,x,y,z,w*.32,w*.24);continue;
+    blob(scenery,x,floor,z,w*.32,w*.24);continue;
    }
    const model=o.frame?null:explorationObjectModel3DV1(o.assetId,vegetation);
    if(model){
     built.push({model,image:o.image,x,y,z,width:w,height:h,angle:o.angle,flipX:o.flipX});
-    blob(scenery,x,y,z-(model.type==='house'?w*.3:0),w*(model.type==='house'?.56:.46),w*(model.type==='house'?.42:.2));continue;
+    blob(scenery,x,floor,z-(model.type==='house'?w*.3:0),w*(model.type==='house'?.56:.46),w*(model.type==='house'?.42:.2));continue;
    }
    // Without a model, the object keeps its authored picture, facing the camera.
    let image=o.image,map;
@@ -154,14 +154,14 @@ export function createExploration3DViewV1({THREE,canvas}){
    const mesh=new THREE.Mesh(plane,material);mesh.userData.own=true;
    mesh.position.set(x,y-o.footOffset/U,z);mesh.scale.set(o.flipX?-w:w,h,1);mesh.rotation.order='YXZ';mesh.rotation.z=-o.angle;
    scenery.add(mesh);boards.push({mesh,x,z,w,h});
-   if(o.kind==='tree'||o.kind==='rock'||o.kind==='building')blob(scenery,x,y,z-(o.kind==='building'?w*.06:0),w*(o.kind==='building'?.46:.36),w*.13);
+   if(o.kind==='tree'||o.kind==='rock'||o.kind==='building')blob(scenery,x,floor,z-(o.kind==='building'?w*.06:0),w*(o.kind==='building'?.46:.36),w*.13);
   }
   forest=trees.build(planted);scenery.add(forest.group);village=objects.build(built);scenery.add(village.group);
  }
 
  // ---- actors and portals ----
  const actors=new Map(),rings=new Map();
- function syncActors(list,yaw){
+ function syncActors(list,yaw,dt){
   const seen=new Set();
   for(const a of list){
    seen.add(a.id);
@@ -171,10 +171,13 @@ export function createExploration3DViewV1({THREE,canvas}){
     map.generateMipmaps=false;map.minFilter=THREE.LinearFilter;
     const mesh=new THREE.Mesh(plane,new THREE.MeshBasicMaterial({map,transparent:true,alphaTest:.05,side:THREE.DoubleSide}));
     const shadow=blob(scene,0,0,0,.4,.28);
-    scene.add(mesh);entry={mesh,shadow,map,revision:-1};actors.set(a.id,entry);
+    scene.add(mesh);entry={mesh,shadow,map,revision:-1,lift:a.lift};actors.set(a.id,entry);
    }
    if(entry.revision!==a.revision){entry.map.needsUpdate=true;entry.revision=a.revision;}
-   const x=toX(a.x),z=toZ(a.y),y=explorationHeight3DV1(a.level),size=a.size/U;
+   const x=toX(a.x),z=toZ(a.y),size=a.size/U;
+   // Stepping on a raised or lowered bridge is a short climb, not a jump.
+   entry.lift+=(a.lift-entry.lift)*Math.min(1,dt*12);
+   const y=explorationHeight3DV1(a.level+entry.lift);
    // The canvas keeps the actor's foot at its anchor line.
    entry.mesh.position.set(x,y-size*(1-a.footLine),z);entry.mesh.scale.set(size,size,1);entry.mesh.rotation.y=yaw;
    entry.shadow.position.set(x,y+.04,z);
@@ -205,9 +208,9 @@ export function createExploration3DViewV1({THREE,canvas}){
    const changed=groundKey!==groundData.key;
    setGround(groundData);setScenery(sceneryData,vegetation);
    for(const {o,map} of animated)if(o.frame.update(time))map.needsUpdate=true;
-   syncActors(actorList,yaw);syncPortals(portals);
    const dt=Math.min(.1,Math.max(0,time-last));last=time;
-   want.set(toX(hero.x),explorationHeight3DV1(hero.level)+1.1,toZ(hero.y));
+   syncActors(actorList,yaw,dt);syncPortals(portals);
+   want.set(toX(hero.x),explorationHeight3DV1(hero.level+(hero.lift??0))+1.1,toZ(hero.y));
    if(changed||!focused||focus.distanceTo(want)>6){focus.copy(want);focused=true;}else focus.lerp(want,Math.min(1,dt*9));
    const distance=25/Math.max(.9,zoom)*(camera.aspect<1?1.2:1),level=Math.cos(PITCH)*distance;
    camera.position.set(focus.x+Math.sin(yaw)*level,focus.y+Math.sin(PITCH)*distance,focus.z+Math.cos(yaw)*level);

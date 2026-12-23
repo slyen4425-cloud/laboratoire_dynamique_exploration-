@@ -10,6 +10,8 @@ import {EXPLORATION_TREE_MODELS_3D_V1} from '../src/render3d/exploration-3d-tree
 import {explorationBridgePictures3DV1} from '../src/render3d/exploration-3d-bridges-v1.js';
 import {explorationObjectModel3DV1} from '../src/render3d/exploration-3d-objects-v1.js';
 import {explorationTreeStyle3DV1} from '../src/render3d/exploration-3d-trees-v1.js';
+import {appendSculptPreviewObject,normalizeSculptPreviewObjects,updateSculptPreviewObject,updateSculptPreviewObjectLift3DV1} from '../src/world/sculpt-scene-preview.js';
+import {resolveWorldObjectPlacement} from '../src/world/world-object-placement-model.js';
 
 test('2.5D stays native: only a 3D choice is stored in the world',()=>{
  assert.equal(normalizeExplorationRenderV1(undefined),null);
@@ -94,4 +96,16 @@ test('the rounded cliff starts exactly on the plateau edge, without a gap',()=>{
  assert.ok(built.lips.position.length>0);
  // Lip quads are written as corners 0,1,2,0,2,3: corners 0 and 1 are the edge.
  for(let i=0;i<built.lips.position.length;i+=18)for(const n of [0,3])assert.ok(edge.has(key(built.lips.position,i+n)));
+});
+test('the 3D height of an object is saved with the map, 0 leaves no trace',()=>{
+ const start=appendSculptPreviewObject(appendSculptPreviewObject([],{definitionId:'objectdef.bridge.elegant_2p5d.01',x:300,y:300}),
+  {definitionId:'objectdef.bridge.elegant_2p5d.01',x:600,y:300});
+ const [a,b]=start,one=updateSculptPreviewObjectLift3DV1(start,a.id,{lift3d:-35});
+ assert.equal(one[0].overrides.lift3d,-35);assert.ok(!('lift3d' in one[1].overrides));
+ assert.equal(resolveWorldObjectPlacement(one[0]).lift3d,-35);
+ assert.deepEqual(one[0].transform,a.transform);
+ assert.equal(normalizeSculptPreviewObjects(JSON.parse(JSON.stringify(one)))[0].overrides.lift3d,-35);
+ assert.equal(updateSculptPreviewObject(one,a.id,{x:310})[0].overrides.lift3d,-35,'another edit keeps the height');
+ assert.deepEqual(updateSculptPreviewObjectLift3DV1(one,a.id,{lift3d:0}),start);
+ assert.deepEqual(updateSculptPreviewObjectLift3DV1(start,b.id,{scope:'model',lift3d:999}).map(o=>o.overrides.lift3d),[200,200]);
 });

@@ -1,3 +1,4 @@
+import {normalizeWorldObjectLift3DV1,worldObjectSupportsLift3DV1} from './world-object-lift3d-v1.js';
 import {normalizeChampionArena} from './champion-arena.js';
 import {normalizeObjectOcclusionMasksV1} from './world-object-occlusion-mask-v1.js';
 import {normalizeObjectPassageProfilesV1} from './world-object-passage-profile-v1.js';
@@ -156,6 +157,8 @@ function normalizeOverrides(raw,kind) {
     // Absent by default: older WorldDocuments keep their exact save shape.
     ...(normalizeWorldObjectShadowSettingsV1(source.shadow)
       ? {shadow:normalizeWorldObjectShadowSettingsV1(source.shadow)} : {}),
+    ...(worldObjectSupportsLift3DV1(kind)&&normalizeWorldObjectLift3DV1(source.lift3d)
+      ? {lift3d:normalizeWorldObjectLift3DV1(source.lift3d)} : {}),
     ...(kind==='stairs'&&normalizeStairTraversal(source.stairTraversal)
       ? {stairTraversal:normalizeStairTraversal(source.stairTraversal)} : {})
   });
@@ -318,6 +321,7 @@ export function resolveWorldObjectPlacement(
     ...(placement.overrides?.shadow ? {shadow:placement.overrides.shadow} : {}),
     ...(placement.overrides?.immersion ? {immersion:placement.overrides.immersion} : {}),
     ...(placement.overrides?.interaction ? {interaction:placement.overrides.interaction} : {}),
+    ...(placement.overrides?.lift3d ? {lift3d:placement.overrides.lift3d} : {}),
     // The physical stair corridor belongs to this SAME object placement.
     ...(definition.kind==='stairs'&&placement.overrides?.stairTraversal
       ?{stairTraversal:placement.overrides.stairTraversal}:{})
