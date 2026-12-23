@@ -3,7 +3,7 @@
 export const QUEST_PROGRESSION_SCHEMA_V1='gensrpg.quest-progression.v1';
 const ID=/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,129}$/;
 const QUALIFIED=/^placed:(object|actor):[0-9]{1,3}:[A-Za-z0-9_.:-]{3,261}$/;
-const eventKinds=['talk','collect','deliver','victory','capture','visit','interact','destroy','catch'];
+const eventKinds=['talk','collect','deliver','victory','capture','visit','interact','destroy','catch','escort'];
 const targetKinds=['object','actor','portal','area'];
 function ref(value){
   if(typeof value!=='string'||!(ID.test(value)||QUALIFIED.test(value)))throw new TypeError('Invalid reference');
@@ -78,8 +78,15 @@ function objective(raw){
     actors=list(raw.targets).map(ref);distinct(actors);
     if(!actors.length||actors.length>999||quantity>actors.length||actors[0]!==raw.targetId)throw Error('Invalid catch targets');
   }else if(raw.targets!=null)throw Error('Targets require a catch objective');
+  // Escort: one character (targetId) follows the player to a map or to a character.
+  let destination=null;
+  if(raw.kind==='escort'){
+    destination=ref(raw.destination);
+    if(quantity!==1||destination===raw.targetId)throw Error('Invalid escort objective');
+  }else if(raw.destination!=null)throw Error('A destination requires an escort objective');
   return {id:ref(raw.id),label:label(raw.label),kind:raw.kind,targetId:ref(raw.targetId),quantity,...(pickup?{pickup}:{}),...(pickupGroup?{pickupGroup}:{}),
-    ...(actors?{targets:actors,respawn:raw.respawn!==false}:{})};
+    ...(actors?{targets:actors,respawn:raw.respawn!==false}:{}),
+    ...(destination?{destination,respawn:raw.respawn!==false}:{})};
 }
 function quest(raw){
   const objectives=list(raw.objectives).map(objective);
@@ -186,7 +193,13 @@ export function readQuestProgressionStateV1(def,state){
     });
     distinct(catchProgress.map(row=>row.objectiveId));
     if(q.objectives.some((o,i)=>o.kind==='catch'&&progress[i]>0&&!catchProgress.some(row=>row.objectiveId===o.id)))throw Error('Missing catch progress');
-    return {id:q.id,status:entry.status,progress:[...progress],...(pickupProgress.length?{pickupProgress}:{}),...(catchProgress.length?{catchProgress}:{})};
+    let following=null;
+    if(entry.following!=null){
+      const o=q.objectives[firstIncomplete];
+      if(entry.status!=='active'||o?.kind!=='escort'||o.id!==entry.following)throw Error('Invalid escort state');
+      following=o.id;
+    }
+    return {id:q.id,status:entry.status,progress:[...progress],...(following?{following}:{}),...(pickupProgress.length?{pickupProgress}:{}),...(catchProgress.length?{catchProgress}:{})};
   });
   const openedGateIds=list(state.openedGateIds).map(ref),eventIds=list(state.eventIds).map(ref);
   distinct(quests.map(x=>x.id));distinct(openedGateIds);distinct(eventIds);
@@ -251,6 +264,11 @@ export function questCaughtActorsV1(def,state){
       if(entry.status==='completed'&&q?.objectives.find(o=>o.id===row.objectiveId)?.respawn!==false)continue;
       row.caught.forEach(id=>caught.add(id));
     }
+    // An escorted character has left its place: walking, or already delivered.
+    q?.objectives.forEach((o,i)=>{
+      if(o.kind!=='escort')return;
+      if(entry.following===o.id||entry.progress[i]>=1&&!(entry.status==='completed'&&o.respawn!==false))caught.add(o.targetId);
+    });
   }
   return caught;
 }
@@ -263,6 +281,24 @@ export function questCatchStepV1(def,state,actorRef){
     if(o?.kind==='catch'&&o.targets.includes(actorRef))return o;
   }
   return null;
+}
+// The escort step of an accepted quest still waiting for this character to set off.
+export function questEscortStepV1(def,state,actorRef){
+  if(questCaughtActorsV1(def,state).has(actorRef))return null;
+  for(const entry of state.quests){
+    if(entry.status!=='active')continue;
+    const o=def.quests.find(q=>q.id===entry.id)?.objectives.find((x,i)=>entry.progress[i]<x.quantity);
+    if(o?.kind==='escort'&&o.targetId===actorRef)return o;
+  }
+  return null;
+}
+// Characters currently walking behind the player.
+export function questFollowersV1(def,state){
+  return state.quests.flatMap(entry=>{
+    if(!entry.following)return [];
+    const o=def.quests.find(q=>q.id===entry.id)?.objectives.find(x=>x.id===entry.following);
+    return o?[{questId:entry.id,targetId:o.targetId,destination:o.destination}]:[];
+  });
 }
 // The unfinished step of an accepted quest that acts on this placed object.
 export function questObjectStepV1(def,state,targetId){
@@ -355,6 +391,10 @@ export function applyQuestProgressionV1(def,previous,command,inventory){
         if(row.caught.includes(targetId))continue;
         row.caught.push(targetId);
         entry.progress[index]=row.caught.length;
+      }else if(kind==='escort'){
+        if(entry.following!==o.id)continue;
+        delete entry.following;
+        entry.progress[index]=1;
       }else entry.progress[index]=Math.min(o.quantity,entry.progress[index]+quantity);
       if(entry.progress.every((n,i)=>n===q.objectives[i].quantity)){
         if(q.turnInId)entry.status='ready';else complete(q,entry);
@@ -371,6 +411,10 @@ export function applyQuestProgressionV1(def,previous,command,inventory){
     if(!q.turnInItems.every(i=>enough(inventory,i.itemId,i.quantity)))return reject('missing-items');
     if(q.turnInItems.length)effects.push({kind:'consume',questId:q.id,items:q.turnInItems});
     complete(q,entry);
+  }else if(command.kind==='follow'){
+    const targetId=ref(command.targetId),o=questEscortStepV1(def,state,targetId);
+    if(!o)return reject('unavailable');
+    state.quests.find(e=>e.status==='active'&&def.quests.find(q=>q.id===e.id)?.objectives.some(x=>x.id===o.id)).following=o.id;
   }else if(command.kind==='openGate'){
     const g=def.gates.find(x=>x.id===command.gateId);
     if(!g||g.trigger!=='interaction'||g.targetId!==command.targetId||g.targetKind!==command.targetKind||state.openedGateIds.includes(g.id))return reject('unavailable');

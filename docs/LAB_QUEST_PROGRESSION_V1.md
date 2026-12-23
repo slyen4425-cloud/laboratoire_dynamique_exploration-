@@ -126,3 +126,9 @@ Le premier lot n'est pas jouable : aucun branchement au runtime ni publication. 
 - Objectif `catch` : `targets` (placements d'un même personnage), `quantity` voulue, ordre libre ; ni marchand, ni dresseur, ni donneur.
 - En jeu, bouton « Attraper » ; le personnage disparaît. `respawn` (défaut vrai) : il revient à sa place quand la quête est terminée.
 - Commande `{kind:'catch',actorId}` sur le canal existant. La portée tient compte du déplacement autorisé du PNJ. Un PNJ recherché ne déclenche ni dialogue ni combat de contact.
+
+## Escorter un PNJ (23/12)
+- Objectif `escort` : `targetId` (le PNJ, ni marchand, ni dresseur, ni donneur), `destination` (une carte, ou un PNJ près duquel arriver), `respawn` comme pour `catch`.
+- En jeu, bouton « Suis-moi » ; le PNJ marche derrière le joueur sur toutes les cartes (suivi simple, sans contournement d'obstacle). `following` est enregistré dans la partie.
+- Arrivée détectée automatiquement, revérifiée par le propriétaire de la sauvegarde. Commandes `{kind:'follow',actorId}` et `{kind:'escort',targetId}` sur le canal existant.
+- Pas encore ciblable en combat : lot Combat à part.
