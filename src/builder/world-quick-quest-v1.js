@@ -7,14 +7,18 @@ import {resolvePlacedNpcDefinitionsV1} from '../actors/user-npc-definition-v1.js
 import {npcFragmentRewardChoicesV1} from '../actors/map-actor-npc-settings-v1.js';
 
 export function quickQuestChoicesV1(world,catalog,resolveNpcDefinition=()=>null){
- const prey=new Map(),npcs=[],guardians=[],areas=[],obstacles=[],pickupPlacements=[],items=new Map(),assets=new Map();
+ const escortees=[],people=[],prey=new Map(),npcs=[],guardians=[],areas=[],obstacles=[],pickupPlacements=[],items=new Map(),assets=new Map();
  const aliases=new Map((world.questProgression?.assetLabels??[]).map(x=>[x.definitionId,x.label]));
  for(const area of world.areas){
   const areaName=area.label||area.id;
   areas.push({id:area.id,label:areaName});
   for(const actor of resolvePlacedNpcDefinitionsV1(area.actors??[],resolveNpcDefinition)){
    if(!actor.npc)continue;
-   if(!['trainer','merchant'].includes(actor.npc.kind)){
+   const person={id:worldProgressionPlacementRefV1('actor',area.id,actor.id),areaId:area.id,
+     name:actor.npc.name||actor.actorDefinitionId,label:(actor.npc.name||actor.actorDefinitionId)+' · '+areaName};
+    people.push(person);
+    if(!['trainer','merchant'].includes(actor.npc.kind))escortees.push(person);
+    if(!['trainer','merchant'].includes(actor.npc.kind)){
     const name=actor.npc.name||actor.actorDefinitionId,key=JSON.stringify([actor.actorDefinitionId,name]);
     if(!prey.has(key))prey.set(key,{name,targets:[]});
     prey.get(key).targets.push(worldProgressionPlacementRefV1('actor',area.id,actor.id));
@@ -44,7 +48,9 @@ export function quickQuestChoicesV1(world,catalog,resolveNpcDefinition=()=>null)
  }
  const catchables=[...prey.values()].map(row=>({id:row.targets[0],name:row.name,targets:row.targets,
   label:row.name+' ('+row.targets.length+' placé'+(row.targets.length>1?'s':'')+')'}));
- return {catchables,npcs,guardians,areas,obstacles,pickupPlacements,assets:[...assets.values()].sort((a,b)=>a.label.localeCompare(b.label,'fr')),portals:(world.portals??[]).map(p=>({id:p.id,label:(areas.find(a=>a.id===p.sourceAreaId)?.label??p.sourceAreaId)+' → '+(areas.find(a=>a.id===p.targetAreaId)?.label??p.targetAreaId)})),items:[...items.values()].map(({areas,...row})=>({...row,location:areas.join(', ')})).sort((a,b)=>a.label.localeCompare(b.label,'fr')),quests:(world.questProgression?.quests??[]).map(q=>({id:q.id,label:q.name})),
+ const destinations=[...areas.map(a=>({id:a.id,name:a.label,areaId:a.id,label:'Carte : '+a.label})),
+  ...people.map(p=>({...p,label:'Près de : '+p.label}))];
+ return {escortees,destinations,catchables,npcs,guardians,areas,obstacles,pickupPlacements,assets:[...assets.values()].sort((a,b)=>a.label.localeCompare(b.label,'fr')),portals:(world.portals??[]).map(p=>({id:p.id,label:(areas.find(a=>a.id===p.sourceAreaId)?.label??p.sourceAreaId)+' → '+(areas.find(a=>a.id===p.targetAreaId)?.label??p.targetAreaId)})),items:[...items.values()].map(({areas,...row})=>({...row,location:areas.join(', ')})).sort((a,b)=>a.label.localeCompare(b.label,'fr')),quests:(world.questProgression?.quests??[]).map(q=>({id:q.id,label:q.name})),
   steps:(world.questProgression?.quests??[]).flatMap(q=>q.objectives.map((o,i)=>({id:JSON.stringify([q.id,o.id]),questId:q.id,objectiveId:o.id,label:q.name+' — étape '+(i+1)+' : '+o.label}))),
   // Only a map with an entrance can be closed.
   lockableAreas:areas.filter(a=>(world.portals??[]).some(p=>p.targetAreaId===a.id))};
@@ -63,9 +69,17 @@ export function quickQuestAreaChoicesV1(world,catalog,resolveNpcDefinition=()=>n
 }
 export function quickQuestTargetsV1(choices,kind){
  return ({collect:[...choices.items,...(choices.pickupPlacements??[])],talk:choices.npcs,victory:choices.guardians,visit:choices.areas,
-  destroy:choices.obstacles,interact:choices.obstacles,catch:choices.catchables??[]})[kind]??[];
+  destroy:choices.obstacles,interact:choices.obstacles,catch:choices.catchables??[],escort:choices.escortees??[]})[kind]??[];
 }
 const QUEST_ACTIONS_V1=Object.freeze({talk:'Parler à ',victory:'Vaincre ',visit:'Explorer ',destroy:'Détruire ',interact:'Actionner '});
+function escortObjectiveV1(choices,target,input,excluded){
+ if(excluded.includes(target.id))throw new Error('Le PNJ de la quête ne peut pas être escorté.');
+ const place=choices.destinations.find(d=>d.id===input.destinationId);
+ if(!place)throw new Error('Choisis le lieu d’arrivée de l’escorte.');
+ if(place.id===target.id||place.id===target.areaId)throw new Error('Choisis un lieu d’arrivée différent de l’endroit où se trouve ce PNJ.');
+ return {kind:'escort',targetId:target.id,destination:place.id,quantity:1,respawn:input.respawn!==false,
+  label:('Escorter '+target.name+' jusqu’à '+place.name).slice(0,240)};
+}
 // Placements of the same character form one target: "3 × Poule".
 function catchObjectiveV1(target,input,excluded){
  const targets=target.targets.filter(id=>!excluded.includes(id)),quantity=Number(input.quantity);
@@ -108,7 +122,8 @@ export function appendQuickQuestV1(world,input,{catalog,resolveNpcDefinition,cry
  });
  const xpStones=xpStonesV1(input.xpStoneQuantity??0,input.xpStoneXp??100);
  const action={collect:'Ramasser '+quantity+' × ',...QUEST_ACTIONS_V1};
- const caught=input.kind==='catch'?catchObjectiveV1(target,input,[giver.id]):null;
+ const caught=input.kind==='catch'?catchObjectiveV1(target,input,[giver.id]):
+  input.kind==='escort'?escortObjectiveV1(choices,target,input,[giver.id,turnInId]):null;
  const quest={
   id:mintProgressionIdV1(cryptoApi),name,giverId:giver.id,turnInId,
   objectives:[{id:mintProgressionIdV1(cryptoApi),kind:input.kind,targetId:target.itemId??target.id,...(pickupGroup?{pickupGroup}:target.placementId?{pickup:{areaId:target.areaId,placementId:target.placementId}}:{}),
@@ -160,7 +175,8 @@ export function appendQuestObjectiveV1(world,questId,input,{catalog,resolveNpcDe
  if(!pickupGroup&&target.placementId&&quantity>target.quantity)throw Error('Quantité supérieure à celle du placement choisi.');
  if(input.consume&&(input.kind!=='collect'||!quest.turnInId))throw new Error('La remise nécessite une collecte et un PNJ de retour.');
  const action={collect:'Ramasser '+quantity+' × ',...QUEST_ACTIONS_V1};
- const caught=input.kind==='catch'?catchObjectiveV1(target,input,[quest.giverId,quest.turnInId]):null;
+ const caught=input.kind==='catch'?catchObjectiveV1(target,input,[quest.giverId,quest.turnInId]):
+  input.kind==='escort'?escortObjectiveV1(choices,target,input,[quest.giverId,quest.turnInId]):null;
  const objective={id:mintProgressionIdV1(cryptoApi),kind:input.kind,targetId:target.itemId??target.id,...(pickupGroup?{pickupGroup}:target.placementId?{pickup:{areaId:target.areaId,placementId:target.placementId}}:{}),
   label:(pickupGroup?action.collect+(choices.items.find(i=>i.id===target.itemId)?.label??'objet')+' · placements désignés':action[input.kind]+target.label).slice(0,240),quantity,...caught};
  const items=[...quest.turnInItems];
@@ -222,6 +238,7 @@ function refuseUnreachableKey(scenario,areaId,requires){
   const last=requires.kind==='objectiveReached'?quest.objectives.findIndex(o=>o.id===requires.objectiveId):quest.objectives.length-1;
   needed=[quest.giverId,...(requires.kind==='questCompleted'&&quest.turnInId?[quest.turnInId]:[]),
    ...quest.objectives.slice(0,last+1).flatMap(o=>o.kind==='visit'?[o.targetId===areaId?inside('actor'):'']:
+    o.kind==='escort'?[o.targetId,o.destination===areaId?inside('actor'):o.destination]:
     o.targets?[o.targets.filter(id=>!inMap(id)).length>=o.quantity?'':o.targetId]:
     o.pickup||o.pickupGroup?(o.pickupGroup??[o.pickup]).map(p=>p.areaId===areaId?inside('object'):''):[o.targetId])];
  }

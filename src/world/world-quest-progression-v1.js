@@ -79,7 +79,7 @@ export function validateWorldQuestReferencesV1(world,definition){
   if(!valid)throw new Error('Unknown '+kind+' progression target: '+id);
  }
  function checkEvent(kind,id){
-  if(kind==='talk'||kind==='victory'||kind==='catch')requireTarget('actor',id);
+  if(kind==='talk'||kind==='victory'||kind==='catch'||kind==='escort')requireTarget('actor',id);
   else if(kind==='destroy')requireTarget('object',id);
   else if(kind==='visit'&&!index.areas.has(id))throw new Error('Unknown visit area: '+id);
   else if(kind==='interact'&&!index.objects.has(id)&&!index.actors.has(id))
@@ -114,6 +114,10 @@ export function validateWorldQuestReferencesV1(world,definition){
     requireTarget('actor',id);
     if(id===q.giverId||id===q.turnInId)throw new Error('The quest giver cannot be caught');
    }
+   if(o.kind==='escort'){
+    if(o.targetId===q.giverId||o.targetId===q.turnInId)throw new Error('The quest giver cannot be escorted');
+    if(!index.areas.has(o.destination)&&!index.actors.has(o.destination))throw new Error('Unknown escort destination: '+o.destination);
+   }
    if(o.pickup){const p=definition.pickups.find(p=>p.areaId===o.pickup.areaId&&p.placementId===o.pickup.placementId);
     if(!p||p.itemId!==o.targetId||o.quantity>p.quantity)throw Error('Unknown or invalid quest pickup placement');}
    for(const selected of o.pickupGroup??[]){const p=definition.pickups.find(p=>p.areaId===selected.areaId&&p.placementId===selected.placementId);
@@ -131,6 +135,19 @@ export function validateWorldQuestReferencesV1(world,definition){
    throw new Error('Use a portal gate for an anchored building: '+g.targetId);
   checkCondition(g.requires);
  }
+}
+export const QUEST_ARRIVAL_RANGE_V1=120;
+// True when the player stands at an escort destination: the map itself, or near
+// the named character (with the slack of its own authored movement).
+export function questEscortArrivedV1(world,destination,areaId,x,y){
+ if(destination===areaId)return true;
+ const area=world.areas.find(a=>a.id===areaId);
+ const actor=area?.actors?.find(a=>worldProgressionPlacementRefV1('actor',areaId,a.id)===destination);
+ if(!actor)return false;
+ const movement=actor.npc?.movement;
+ const slack=movement?.mode==='wander'?movement.radius??90:
+  Math.max(0,...(movement?.points??[]).map(p=>Math.hypot(p.x-actor.x,p.y-actor.y)));
+ return Math.hypot(actor.x-x,actor.y-y)<=QUEST_ARRIVAL_RANGE_V1+slack;
 }
 // Projection of committed state only. The caller passes the SAME projected
 // lists to the existing renderer and collision builder; never save this view.

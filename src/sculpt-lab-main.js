@@ -334,7 +334,35 @@ function npcActorsWithDefinitions(){
 }
 function gameplayPlacedActors(){
   const actors=npcActorsWithDefinitions();
-  return navigationTesting?npcWanderRuntime.project(actors):actors;
+  return navigationTesting?npcWanderRuntime.project(actors).concat(escortFollowerActors()):actors;
+}
+// Escorted characters walk a short step behind the player, on every map.
+const ESCORT_GAP=46,escortTrail=new Map();
+function escortFollowerActors(){
+  if(!sculptPlayActive||!navActor||!sculptWorldAreaId||!questProgressionClient?.ready())return [];
+  const now=performance.now();
+  return questProgressionClient.followers().flatMap((row,index)=>{
+    const [placed]=resolvePlacedNpcDefinitionsV1([row.placement],captureActorProvider?.resolveDefinition??(()=>null));
+    if(!placed?.npc)return [];
+    const key=row.questId,gap=ESCORT_GAP*(index+1);
+    let at=escortTrail.get(key);
+    if(!at||at.areaId!==sculptWorldAreaId||Math.hypot(at.x-navActor.x,at.y-navActor.y)>gap*6)
+      escortTrail.set(key,at={areaId:sculptWorldAreaId,x:navActor.x,y:navActor.y+gap,directionX:0,directionY:1,movedAt:-Infinity});
+    const dx=navActor.x-at.x,dy=navActor.y-at.y,distance=Math.hypot(dx,dy);
+    if(distance>gap+.5){
+      at.x+=dx/distance*(distance-gap);at.y+=dy/distance*(distance-gap);
+      at.directionX=dx/distance;at.directionY=dy/distance;at.movedAt=now;
+    }
+    return [{...placed,id:'escort:'+row.homeAreaId+':'+placed.id,escort:true,x:at.x,y:at.y,
+      directionX:at.directionX,directionY:at.directionY,moving:now-at.movedAt<150}];
+  });
+}
+// Reaching the destination is reported once; the save owner checks it again.
+let escortArrivalRetryAt=0;
+function reportEscortArrival(){
+  if(!sculptPlayActive||!navActor||!questProgressionClient?.ready()||performance.now()<escortArrivalRetryAt)return;
+  const row=questProgressionClient.arrivedFollower(sculptWorldAreaId,navActor.x,navActor.y);
+  if(row&&requestQuestCommand({kind:'escort',targetId:row.targetId}))escortArrivalRetryAt=performance.now()+3000;
 }
 let actorSelectedId=null,npcRouteDraft=null,npcRouteGesture=null,actorDrag=null;
 let captureActorProvider=null,captureActorRenderer=null,captureActorImageLoader=null;
@@ -4083,7 +4111,7 @@ function startNearbyAggressiveTrainer(previous){
   const origin=navTrainerArrivalPending||navTrainerReadinessPending?null:previous;
   navTrainerArrivalPending=false;
   navTrainerReadinessPending=false;
-  const trainer=nearestAggressiveTrainerV1(gameplayPlacedActors(),origin,navActor,canChallengeSculptTrainer);
+  const trainer=nearestAggressiveTrainerV1(gameplayPlacedActors().filter(a=>!a.escort),origin,navActor,canChallengeSculptTrainer);
   return trainer!==null&&startSculptTrainerBattle(trainer);
 }
 function questNpcOffers(actor){
@@ -4099,8 +4127,12 @@ function questNpcNeedsTalk(actor){
   questProgressionClient.needsTalk(sculptWorldAreaId,actor.id));
 }
 function questNpcCatchable(actor){
- return !!(sculptPlayActive&&questProgressionClient?.ready()&&sculptWorldAreaId&&actor&&
-  questProgressionClient.canCatch(sculptWorldAreaId,actor.id));
+ return !!(sculptPlayActive&&questProgressionClient?.ready()&&sculptWorldAreaId&&actor&&!actor.escort&&
+  (questProgressionClient.canCatch(sculptWorldAreaId,actor.id)||questNpcEscortable(actor)));
+}
+function questNpcEscortable(actor){
+ return !!(sculptPlayActive&&questProgressionClient?.ready()&&sculptWorldAreaId&&actor&&!actor.escort&&
+  questProgressionClient.canFollow(sculptWorldAreaId,actor.id));
 }
 function nearbyCatchableNpc(){
  if(!sculptPlayActive||!navigationTesting||!navActor||npcDialogueOpen||sculptPendingEncounter||sculptPortalLoading||!objectInteractionStateReady)return null;
@@ -4113,7 +4145,7 @@ function nearbyCatchableNpc(){
 }
 function nearbyNpcForDialogue(){
   return navigationTesting&&!sculptPendingEncounter&&navActor
-    ?nearestDialogNpcV1(gameplayPlacedActors().filter(a=>!questNpcCatchable(a)),navActor,undefined,canChallengeSculptTrainer,canManuallyChallengeSculptWild,
+    ?nearestDialogNpcV1(gameplayPlacedActors().filter(a=>!a.escort&&!questNpcCatchable(a)),navActor,undefined,canChallengeSculptTrainer,canManuallyChallengeSculptWild,
       actor=>questNpcOffers(actor).length>0||questNpcNeedsTalk(actor)||questNpcDialogue(actor)!==null):null;
 }
 function renderNpcQuestOffers(){
@@ -4498,7 +4530,7 @@ window.addEventListener('message',event=>{
   if(action.command.kind==='openGate'&&data.ok===false)showQuestLockBanner(data.message??fallback??'Passage bloqué.');
   else showSculptObjectInteractionNotice(String(data.ok===false?(data.message??fallback??'Action indisponible.'):'Action non confirmée.'));
  }else if(action.command.kind!=='talk'){
-  const messages={accept:'Quête acceptée.',turnIn:'Quête terminée.',openGate:'Passage débloqué.',destroy:'Obstacle détruit.',interact:'C’est fait.',catch:'Attrapé !'};
+  const messages={accept:'Quête acceptée.',turnIn:'Quête terminée.',openGate:'Passage débloqué.',destroy:'Obstacle détruit.',interact:'C’est fait.',catch:'Attrapé !',follow:'Ton compagnon te suit.',escort:'Vous êtes arrivés !'};
   showSculptObjectInteractionNotice(String(data.message??messages[action.command.kind]??'Action enregistrée.'));
  }
  renderNpcQuestOffers();updateNpcInteraction();updateSculptWorldPortalAction();updateSculptObjectInteraction();
@@ -4590,10 +4622,12 @@ function showSculptObjectInteractionNotice(text){
 }
 function updateSculptObjectInteraction(){
  const button=$('object-interact');if(!button)return;
+ reportEscortArrival();
  const prey=nearbyCatchableNpc();
  if(prey){
   button.hidden=!!pendingObjectInteraction||!!pendingQuestCommand;
-  button.textContent='🫳 Attraper';button.setAttribute('aria-label','Attraper');
+  const label=questNpcEscortable(prey)?'Suis-moi':'Attraper';
+  button.textContent=(label==='Attraper'?'🫳 ':'🤝 ')+label;button.setAttribute('aria-label',label);
   if(!button.hidden)placeNpcScreenUi(prey,button);
   return;
  }
@@ -4609,7 +4643,7 @@ function updateSculptObjectInteraction(){
 }
 $('object-interact')?.addEventListener('click',()=>{
  const prey=nearbyCatchableNpc();
- if(prey){requestQuestCommand({kind:'catch',actorId:prey.id});return;}
+ if(prey){requestQuestCommand({kind:questNpcEscortable(prey)?'follow':'catch',actorId:prey.id});return;}
  const object=nearbySculptObjectInteraction();if(!object)return;
  const i=objectInteractionDescriptorV1(object,currentQuestObjectGate(object));
  if(i.action==='openGate'){
