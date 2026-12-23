@@ -48,11 +48,11 @@ export function createExploration3DSnapshotV1({tile,drawTerrain,rockPalettes,cre
    const t=object.transform;
    if(object.kind==='bridge'){
     const deck=bridgeDeck(object);
-    if(deck){list.push({id:object.id,kind:'bridge',assetId:object.visual?.assetId,x:deck.x,y:deck.y,level:deck.level,angle:deck.rotation,deck});continue;}
+    if(deck){list.push({id:object.id,kind:'bridge',assetId:object.visual?.assetId,x:deck.x,y:deck.y,level:deck.level,lift:(object.lift3d??0)/100,angle:deck.rotation,deck});continue;}
    }
    const image=imageFor(object.visual?.assetId);if(!loaded(image))continue;
    const {rect,artShift}=visualRect(object),asset=assetFor(object.visual?.assetId);
-   list.push({id:object.id,kind:object.kind,assetId:object.visual?.assetId,x:t.x,y:t.y,level:(t.y-rect.y)/tile.rise,
+   list.push({id:object.id,kind:object.kind,assetId:object.visual?.assetId,x:t.x,y:t.y,level:(t.y-rect.y)/tile.rise,lift:(object.lift3d??0)/100,
     width:rect.width,height:rect.height,footOffset:artShift,angle:rect.angle,flipX:t.flipX===true,image,
     frame:asset?.animation?animationFrame(image,asset,drawSprite):null});
   }
@@ -86,7 +86,7 @@ export function createExploration3DSnapshotV1({tile,drawTerrain,rockPalettes,cre
      picture.signature=signature;picture.revision++;
     }catch{/* visual still loading: keep the previous picture */}
    }
-   out.push({id:e.id,x:e.x,y:e.y,level:e.level,size,footLine:FOOT,canvas:picture.canvas,revision:picture.revision});
+   out.push({id:e.id,x:e.x,y:e.y,level:e.level,lift:e.lift??0,size,footLine:FOOT,canvas:picture.canvas,revision:picture.revision});
   }
   for(const key of actorPictures.keys())if(!seen.has(key))actorPictures.delete(key);
   return out;

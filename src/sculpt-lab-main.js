@@ -95,6 +95,7 @@ import {createUserHeroAssetResolverV1} from './actors/user-hero-definition-v1.js
 import {createDefaultAdventureHeroLoaderV1} from './actors/default-adventure-hero-v1.js';
 import {readScopedAdventureHeroSelectionV1,readScopedAdventureHeroDisplayNameV1} from './actors/scoped-adventure-hero-v1.js';
 import {resolveWorldObjectAsset} from './assets/world-object-asset-adapter.js?rev=waterfalls-v3';
+import {worldObjectSupportsLift3DV1} from './world/world-object-lift3d-v1.js';
 import {WORLD_OBJECT_IMMERSION_DEFAULT_V1,worldObjectSupportsImmersionV1,sculptObjectWaterImmersionV1} from './world/world-object-immersion-v1.js';
 import {drawImmersedWorldObjectV1,worldObjectImmersionOffsetV1} from './render/world-object-immersion-renderer-v1.js';
 import {drawWorldObjectSprite} from './render/world-object-frame-selector.js?rev=waterfalls-v3';
@@ -125,7 +126,7 @@ import {sculptBridgeForegroundRegions,sculptBridgeDiagonalForegroundPolygon,scul
 import {isBlocked,createWorldObjectCollisionCacheV1} from './core/collision.js?rev=sculpt-bridge-crossing-v60-deck-v70-rails-v71-north-r2-sphere-v76-stairs-v78-hero-occlusion-20261202-contact-library-20261202';
 import {SCULPT_OBJECT_LIMIT,sculptObjectCanOccupyCell,listSculptPlaceableDefinitions,appendSculptPreviewObject,
   updateSculptPreviewObject,sculptPreviewVariants,
-  removeSculptPreviewObject,findSculptPreviewObjectNear,serializeSculptPreviewScene,updateSculptPreviewObjectDepthGroupV1,
+  removeSculptPreviewObject,findSculptPreviewObjectNear,serializeSculptPreviewScene,updateSculptPreviewObjectDepthGroupV1,updateSculptPreviewObjectLift3DV1,
   importSculptPreviewScene,createBlankSculptPreviewScene,
   appendSculptPreviewActor,removeSculptPreviewActorAt,
   findSculptPreviewActorNear,updateSculptPreviewActor} from './world/sculpt-scene-preview.js?rev=sculpt-bridge-tactile-v64-deck-v70-rails-v71-axes-v72-waterfalls-v3-stairs-visible-r15-ramp-v77-dense-forest-20261115-object-depth-20261202-sprite-atelier';
@@ -2013,6 +2014,13 @@ const sculpt3D=createExploration3DControllerV1({host:canvas.parentElement,storag
 function sculpt3DActorLevel(x,y){
   return sculptHeightAt(terrain,Math.floor(x/SCULPT_TILE.width),Math.floor(y/SCULPT_TILE.height))+sculptSphereDisplacementAt(terrain,x,y);
 }
+// A bridge raised or lowered for the 3D view carries the hero with its deck,
+// but never below the bank its ends rest on.
+function sculpt3DHeroLift(){
+  const id=navActor?.sculptBridgeId;
+  const lift=id?(resolvedSculptBridges().find(b=>b.id===id)?.lift3d??0)/100:0;
+  return lift<0?Math.max(lift,Math.min(0,sculpt3DActorLevel(navActor.x,navActor.y)-navHeight())):lift;
+}
 function sculpt3DActors(yaw){
   const cos=Math.cos(yaw),sin=Math.sin(yaw);
   // Sprites have authored compass views: choose the one seen by the camera.
@@ -2035,7 +2043,7 @@ function sculpt3DActors(yaw){
     entries.push({id:'peer:'+peer.actorId,x:peer.x,y:peer.y,level:sculpt3DActorLevel(peer.x,peer.y),
       renderer:defaultHeroVisual.renderer,actor:seen({...peer,mapVisual:defaultHeroVisual.visual}),name:peer.displayName??null});
   if(!defaultHeroPending&&navigationActorPreparer.get(navigationActorVisual.assetId))
-    entries.push({id:'hero',x:navActor.x,y:navActor.y,level:navVisualLevel??navHeight(),renderer:navigationActorRenderer,
+    entries.push({id:'hero',x:navActor.x,y:navActor.y,level:navVisualLevel??navHeight(),lift:sculpt3DHeroLift(),renderer:navigationActorRenderer,
       actor:seen({...navActor,mapVisual:navigationActorVisual}),name:sculptPlayHeroDisplayName});
   return sculpt3DSnapshot.actors(entries,navVisualTime);
 }
@@ -2057,7 +2065,7 @@ function sculpt3DFrame(){
         const deck=sculptBridgeDeckAt([o],o.transform.x,o.transform.y,0);
         return deck?{...deck,level:sculptBridgeDeckHeight(terrain,[o],o.transform.x,o.transform.y,cell)??sculpt3DActorLevel(o.transform.x,o.transform.y)}:null;
       }}),
-    actors:sculpt3DActors(sculpt3D.yaw),hero:{x:navActor.x,y:navActor.y,level:navVisualLevel??navHeight()},
+    actors:sculpt3DActors(sculpt3D.yaw),hero:{x:navActor.x,y:navActor.y,level:navVisualLevel??navHeight(),lift:sculpt3DHeroLift()},
     portals:worldOutboundPortals().filter(p=>p.enabled!==false).map(p=>{
       const at=resolvePortalTriggerPoint(sculptWorldDraft.areas,p);
       return at&&{id:p.id,x:at.x,y:at.y,level:sculpt3DActorLevel(at.x,at.y)};
@@ -6123,6 +6131,7 @@ function syncObjectSelectedControls(){
   const wallSize=$('object-wall-size-wrap');
   if(wallSize){wallSize.hidden=!wallItem;if(wallItem){$('object-wall-size').value=String(wallItem.size);$('object-wall-size-value').textContent=String(wallItem.size);}}
   syncObjectImmersionControlsV1(selected);
+  syncObjectLift3DControlsV1(selected);
   objectInteractionControls?.sync(selected);
   objectOcclusionControls?.sync();
   championArenaControls?.refresh();
@@ -6189,6 +6198,13 @@ function syncObjectSelectedControls(){
   $('object-rotation-value').textContent=$('object-rotation').value+'°';
   if($('object-flip-x'))$('object-flip-x').checked=selected.transform.flipX===true;
   $('object-selected').textContent='Sélection : '+def.label+' ('+selected.id+')';
+}
+function syncObjectLift3DControlsV1(selected){
+ const panel=$('object-lift3d-details');
+ if(!panel)return;
+ panel.hidden=!selected||!worldObjectSupportsLift3DV1(activeSculptObjectCatalog().get(selected.objectDefinitionId)?.kind);
+ $('object-lift3d').value=String(selected?.overrides.lift3d??0);
+ $('object-lift3d-value').textContent=$('object-lift3d').value+' %';
 }
 function syncObjectImmersionControlsV1(selected){
  const panel=$('object-immersion-details');
@@ -7725,6 +7741,17 @@ if($('object-depth-z')){
   }
   $('object-depth-z').addEventListener('change',()=>applyDepthGroup());
   $('object-depth-reset').addEventListener('click',()=>applyDepthGroup(true));
+}
+if($('object-lift3d-details')){
+ const input=$('object-lift3d');
+ const applyLift=lift3d=>{
+  if(!objectSelectedId)return;
+  const next=updateSculptPreviewObjectLift3DV1(placedObjects,objectSelectedId,{scope:$('object-lift3d-scope').value,lift3d},activeSculptObjectCatalog());
+  if(objectCommit(next)){syncObjectSelectedControls();status('Hauteur en vue 3D modifiée · Annuler disponible · Enregistre ta carte pour la conserver');}
+ };
+ input.addEventListener('input',()=>{$('object-lift3d-value').textContent=input.value+' %';});
+ input.addEventListener('change',()=>applyLift(Number(input.value)));
+ $('object-lift3d-reset').addEventListener('click',()=>applyLift(0));
 }
 if($('object-immersion-details')){
  const keys=Object.keys(WORLD_OBJECT_IMMERSION_DEFAULT_V1);

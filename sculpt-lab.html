@@ -2184,6 +2184,13 @@ body.navigation-testing #mode-zone-events{display:none!important}
 <button id="object-immersion-reset" type="button">Désactiver l’immersion</button></details>
 <button id="object-mount-wall" type="button" hidden>Accrocher cet objet au mur</button>
 <label id="object-wall-size-wrap" hidden>Largeur de la décoration <output id="object-wall-size-value">62</output><input id="object-wall-size" type="range" min="12" max="144" step="1" value="62"></label>
+ <details id="object-lift3d-details" hidden><summary>🧊 Hauteur en vue 3D</summary>
+  <label>Appliquer à <select id="object-lift3d-scope"><option value="object">Cet objet</option><option value="model">Tous les objets du même modèle</option><option value="category">Toute cette catégorie (arbres, bâtiments…)</option></select></label>
+  <label for="object-lift3d">Hauteur <output id="object-lift3d-value">0 %</output></label>
+  <input id="object-lift3d" type="range" min="-200" max="200" step="5" value="0">
+  <small>− descend · + monte · 100 % = un étage de relief. Visible en vue 3D seulement : la vue 2.5D, les collisions et les passages ne changent pas. Sur un pont, le héros suit la hauteur.</small>
+  <button id="object-lift3d-reset" type="button">Remettre à 0</button>
+ </details>
  <div id="object-depth-wrap" hidden>
   <label>Appliquer la profondeur à <select id="object-depth-scope"><option value="object">Cet objet</option><option value="model">Tous les objets du même modèle</option><option value="category">Toute cette catégorie (arbres, bâtiments…)</option></select></label>
   <label for="object-depth-z">Profondeur Z (ordre visuel) <output id="object-depth-value">0</output></label>
