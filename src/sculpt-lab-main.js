@@ -1502,9 +1502,15 @@ function buildSculptGroundRaster(inputs){
 }
 // Reuse one CSS-pixel viewport canvas; never rebuild terrain to animate water.
 let waterLayerCanvas=null,waterLayerKey='',waterLayerSnapshot=null;
+// The 2.5D view repaints every sprite on each frame. On phones in Jouer it does
+// so at 1.5 pixels per point at most: the ground raster has no finer detail.
+function sculptViewDpr(){
+  const phone=sculptPlayRequested&&window.matchMedia?.('(pointer:coarse)').matches;
+  return Math.min(phone?1.5:2,window.devicePixelRatio||1);
+}
 function compositeLivingWater(snapshot){
   if(!snapshot.waterMask){waterLayerSnapshot=null;waterLayerKey='';return;}
-  const dpr=Math.min(2,window.devicePixelRatio||1);
+  const dpr=sculptViewDpr();
   const width=Math.ceil(canvas.width/dpr),height=Math.ceil(canvas.height/dpr);
   if(!waterLayerCanvas)waterLayerCanvas=document.createElement('canvas');
   if(waterLayerCanvas.width!==width||waterLayerCanvas.height!==height){waterLayerCanvas.width=width;waterLayerCanvas.height=height;waterLayerKey='';}
@@ -2097,7 +2103,7 @@ function draw(){
     navTerrainCache=null;fringeRasterCache.clear();
   }
   if(sculptBorderUiAreaKey!==sculptBorderAreaKey())syncSculptBorderControls();
-  const {width,height}=dimensions(),dpr=Math.min(2,window.devicePixelRatio||1);
+  const {width,height}=dimensions(),dpr=sculptViewDpr();
   const desiredW=Math.max(1,Math.floor(width*dpr)),desiredH=Math.max(1,Math.floor(height*dpr));
   if(canvas.width!==desiredW)canvas.width=desiredW;
   if(canvas.height!==desiredH)canvas.height=desiredH;
@@ -5756,7 +5762,7 @@ const sculptPlayObjectDrawCache=createSculptPlayObjectDrawCacheV1(
   placements=>resolveWorldObjectPlacements(placements,activeSculptObjectCatalog()));
 // Shared native plan: gameplay and loading cover must use identical keys,
  // geometry, depth grouping and raster scale.
-function sculptDecorRasterScale(){return Math.min(2,window.devicePixelRatio||1)*zoom;}
+function sculptDecorRasterScale(){return sculptViewDpr()*zoom;}
 function sculptDecorPlanInputs(visualTerrain,projection,scale,lighting=currentSculptLighting()){
  const profiles=currentWorldShadowProfiles();
  const keys=[visualTerrain,activeSculptObjectCatalog(),lighting,profiles,projection.pitch,projection.shear,scale];
