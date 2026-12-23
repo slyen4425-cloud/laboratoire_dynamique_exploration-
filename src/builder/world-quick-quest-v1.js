@@ -7,13 +7,18 @@ import {resolvePlacedNpcDefinitionsV1} from '../actors/user-npc-definition-v1.js
 import {npcFragmentRewardChoicesV1} from '../actors/map-actor-npc-settings-v1.js';
 
 export function quickQuestChoicesV1(world,catalog,resolveNpcDefinition=()=>null){
- const npcs=[],guardians=[],areas=[],obstacles=[],pickupPlacements=[],items=new Map(),assets=new Map();
+ const prey=new Map(),npcs=[],guardians=[],areas=[],obstacles=[],pickupPlacements=[],items=new Map(),assets=new Map();
  const aliases=new Map((world.questProgression?.assetLabels??[]).map(x=>[x.definitionId,x.label]));
  for(const area of world.areas){
   const areaName=area.label||area.id;
   areas.push({id:area.id,label:areaName});
   for(const actor of resolvePlacedNpcDefinitionsV1(area.actors??[],resolveNpcDefinition)){
    if(!actor.npc)continue;
+   if(!['trainer','merchant'].includes(actor.npc.kind)){
+    const name=actor.npc.name||actor.actorDefinitionId,key=JSON.stringify([actor.actorDefinitionId,name]);
+    if(!prey.has(key))prey.set(key,{name,targets:[]});
+    prey.get(key).targets.push(worldProgressionPlacementRefV1('actor',area.id,actor.id));
+   }
    const choice={id:worldProgressionPlacementRefV1('actor',area.id,actor.id),
     label:(actor.npc.name||actor.actorDefinitionId)+' · '+areaName};
    if(actor.npc.kind!=='wild')npcs.push(choice);
@@ -37,7 +42,9 @@ export function quickQuestChoicesV1(world,catalog,resolveNpcDefinition=()=>null)
    const row=items.get(id);row.count++;if(!row.areas.includes(areaName))row.areas.push(areaName);
   }
  }
- return {npcs,guardians,areas,obstacles,pickupPlacements,assets:[...assets.values()].sort((a,b)=>a.label.localeCompare(b.label,'fr')),portals:(world.portals??[]).map(p=>({id:p.id,label:(areas.find(a=>a.id===p.sourceAreaId)?.label??p.sourceAreaId)+' → '+(areas.find(a=>a.id===p.targetAreaId)?.label??p.targetAreaId)})),items:[...items.values()].map(({areas,...row})=>({...row,location:areas.join(', ')})).sort((a,b)=>a.label.localeCompare(b.label,'fr')),quests:(world.questProgression?.quests??[]).map(q=>({id:q.id,label:q.name})),
+ const catchables=[...prey.values()].map(row=>({id:row.targets[0],name:row.name,targets:row.targets,
+  label:row.name+' ('+row.targets.length+' placé'+(row.targets.length>1?'s':'')+')'}));
+ return {catchables,npcs,guardians,areas,obstacles,pickupPlacements,assets:[...assets.values()].sort((a,b)=>a.label.localeCompare(b.label,'fr')),portals:(world.portals??[]).map(p=>({id:p.id,label:(areas.find(a=>a.id===p.sourceAreaId)?.label??p.sourceAreaId)+' → '+(areas.find(a=>a.id===p.targetAreaId)?.label??p.targetAreaId)})),items:[...items.values()].map(({areas,...row})=>({...row,location:areas.join(', ')})).sort((a,b)=>a.label.localeCompare(b.label,'fr')),quests:(world.questProgression?.quests??[]).map(q=>({id:q.id,label:q.name})),
   steps:(world.questProgression?.quests??[]).flatMap(q=>q.objectives.map((o,i)=>({id:JSON.stringify([q.id,o.id]),questId:q.id,objectiveId:o.id,label:q.name+' — étape '+(i+1)+' : '+o.label}))),
   // Only a map with an entrance can be closed.
   lockableAreas:areas.filter(a=>(world.portals??[]).some(p=>p.targetAreaId===a.id))};
@@ -56,9 +63,17 @@ export function quickQuestAreaChoicesV1(world,catalog,resolveNpcDefinition=()=>n
 }
 export function quickQuestTargetsV1(choices,kind){
  return ({collect:[...choices.items,...(choices.pickupPlacements??[])],talk:choices.npcs,victory:choices.guardians,visit:choices.areas,
-  destroy:choices.obstacles,interact:choices.obstacles})[kind]??[];
+  destroy:choices.obstacles,interact:choices.obstacles,catch:choices.catchables??[]})[kind]??[];
 }
 const QUEST_ACTIONS_V1=Object.freeze({talk:'Parler à ',victory:'Vaincre ',visit:'Explorer ',destroy:'Détruire ',interact:'Actionner '});
+// Placements of the same character form one target: "3 × Poule".
+function catchObjectiveV1(target,input,excluded){
+ const targets=target.targets.filter(id=>!excluded.includes(id)),quantity=Number(input.quantity);
+ if(!Number.isSafeInteger(quantity)||quantity<1||quantity>targets.length)
+  throw new Error('Choisis entre 1 et '+targets.length+' à attraper (nombre placé sur la carte).');
+ return {kind:'catch',targetId:targets[0],targets,quantity,respawn:input.respawn!==false,
+  label:('Attraper '+quantity+' × '+target.name).slice(0,240)};
+}
 function selectedPickupGroupV1(choices,target,input){
  const extra=input.additionalPickupIds??[];
  if(!Array.isArray(extra))throw Error('Sélection de placements invalide.');
@@ -93,10 +108,11 @@ export function appendQuickQuestV1(world,input,{catalog,resolveNpcDefinition,cry
  });
  const xpStones=xpStonesV1(input.xpStoneQuantity??0,input.xpStoneXp??100);
  const action={collect:'Ramasser '+quantity+' × ',...QUEST_ACTIONS_V1};
+ const caught=input.kind==='catch'?catchObjectiveV1(target,input,[giver.id]):null;
  const quest={
   id:mintProgressionIdV1(cryptoApi),name,giverId:giver.id,turnInId,
   objectives:[{id:mintProgressionIdV1(cryptoApi),kind:input.kind,targetId:target.itemId??target.id,...(pickupGroup?{pickupGroup}:target.placementId?{pickup:{areaId:target.areaId,placementId:target.placementId}}:{}),
-    label:(pickupGroup?action.collect+(choices.items.find(i=>i.id===target.itemId)?.label??'objet')+' · placements désignés':action[input.kind]+target.label).slice(0,240),quantity}],
+    label:(pickupGroup?action.collect+(choices.items.find(i=>i.id===target.itemId)?.label??'objet')+' · placements désignés':action[input.kind]+target.label).slice(0,240),quantity,...caught}],
   turnInItems:input.consume?[{itemId:target.itemId??target.id,quantity}]:[],
   reward:{currency,items:rewardItems,...(xpStones?{xpStones}:{})},
   ...(input.previousQuestId?{requires:{kind:'questCompleted',targetId:input.previousQuestId}}:{})
@@ -144,8 +160,9 @@ export function appendQuestObjectiveV1(world,questId,input,{catalog,resolveNpcDe
  if(!pickupGroup&&target.placementId&&quantity>target.quantity)throw Error('Quantité supérieure à celle du placement choisi.');
  if(input.consume&&(input.kind!=='collect'||!quest.turnInId))throw new Error('La remise nécessite une collecte et un PNJ de retour.');
  const action={collect:'Ramasser '+quantity+' × ',...QUEST_ACTIONS_V1};
+ const caught=input.kind==='catch'?catchObjectiveV1(target,input,[quest.giverId,quest.turnInId]):null;
  const objective={id:mintProgressionIdV1(cryptoApi),kind:input.kind,targetId:target.itemId??target.id,...(pickupGroup?{pickupGroup}:target.placementId?{pickup:{areaId:target.areaId,placementId:target.placementId}}:{}),
-  label:(pickupGroup?action.collect+(choices.items.find(i=>i.id===target.itemId)?.label??'objet')+' · placements désignés':action[input.kind]+target.label).slice(0,240),quantity};
+  label:(pickupGroup?action.collect+(choices.items.find(i=>i.id===target.itemId)?.label??'objet')+' · placements désignés':action[input.kind]+target.label).slice(0,240),quantity,...caught};
  const items=[...quest.turnInItems];
  if(input.consume){
   const existing=items.findIndex(i=>i.itemId===(target.itemId??target.id));
@@ -205,6 +222,7 @@ function refuseUnreachableKey(scenario,areaId,requires){
   const last=requires.kind==='objectiveReached'?quest.objectives.findIndex(o=>o.id===requires.objectiveId):quest.objectives.length-1;
   needed=[quest.giverId,...(requires.kind==='questCompleted'&&quest.turnInId?[quest.turnInId]:[]),
    ...quest.objectives.slice(0,last+1).flatMap(o=>o.kind==='visit'?[o.targetId===areaId?inside('actor'):'']:
+    o.targets?[o.targets.filter(id=>!inMap(id)).length>=o.quantity?'':o.targetId]:
     o.pickup||o.pickupGroup?(o.pickupGroup??[o.pickup]).map(p=>p.areaId===areaId?inside('object'):''):[o.targetId])];
  }
  if(needed.some(inMap))throw new Error('Blocage impossible à lever : ce qui ouvre cette carte se trouve à l’intérieur.');

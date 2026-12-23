@@ -3,7 +3,7 @@
 export const QUEST_PROGRESSION_SCHEMA_V1='gensrpg.quest-progression.v1';
 const ID=/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,129}$/;
 const QUALIFIED=/^placed:(object|actor):[0-9]{1,3}:[A-Za-z0-9_.:-]{3,261}$/;
-const eventKinds=['talk','collect','deliver','victory','capture','visit','interact','destroy'];
+const eventKinds=['talk','collect','deliver','victory','capture','visit','interact','destroy','catch'];
 const targetKinds=['object','actor','portal','area'];
 function ref(value){
   if(typeof value!=='string'||!(ID.test(value)||QUALIFIED.test(value)))throw new TypeError('Invalid reference');
@@ -73,7 +73,14 @@ function objective(raw){
     if(raw.kind!=='collect'||pickup||pickupGroup.length<2||pickupGroup.length!==quantity)throw Error('Invalid pickup group');
     distinct(pickupGroup.map(pickupKey));
   }
-  return {id:ref(raw.id),label:label(raw.label),kind:raw.kind,targetId:ref(raw.targetId),quantity,...(pickup?{pickup}:{}),...(pickupGroup?{pickupGroup}:{})};
+  // Catch: any `quantity` of these placed characters, in any order.
+  let actors=null;
+  if(raw.kind==='catch'){
+    actors=list(raw.targets).map(ref);distinct(actors);
+    if(!actors.length||actors.length>999||quantity>actors.length||actors[0]!==raw.targetId)throw Error('Invalid catch targets');
+  }else if(raw.targets!=null)throw Error('Targets require a catch objective');
+  return {id:ref(raw.id),label:label(raw.label),kind:raw.kind,targetId:ref(raw.targetId),quantity,...(pickup?{pickup}:{}),...(pickupGroup?{pickupGroup}:{}),
+    ...(actors?{targets:actors,respawn:raw.respawn!==false}:{})};
 }
 function quest(raw){
   const objectives=list(raw.objectives).map(objective);
@@ -170,7 +177,17 @@ export function readQuestProgressionStateV1(def,state){
     });
     distinct(pickupProgress.map(row=>row.objectiveId));
     if(q.objectives.some((o,i)=>o.pickupGroup&&progress[i]>0&&!pickupProgress.some(row=>row.objectiveId===o.id)))throw Error('Missing pickup group progress');
-    return {id:q.id,status:entry.status,progress:[...progress],...(pickupProgress.length?{pickupProgress}:{})};
+    const catchProgress=list(entry.catchProgress).map(row=>{
+      const index=q.objectives.findIndex(o=>o.id===row.objectiveId&&o.kind==='catch');
+      if(index<0)throw Error('Unknown catch progress');
+      const caught=list(row.caught).map(ref);
+      distinct(caught);
+      if(caught.length!==progress[index]||caught.some(id=>!q.objectives[index].targets.includes(id)))throw Error('Invalid catch progress');
+      return {objectiveId:row.objectiveId,caught};
+    });
+    distinct(catchProgress.map(row=>row.objectiveId));
+    if(q.objectives.some((o,i)=>o.kind==='catch'&&progress[i]>0&&!catchProgress.some(row=>row.objectiveId===o.id)))throw Error('Missing catch progress');
+    return {id:q.id,status:entry.status,progress:[...progress],...(pickupProgress.length?{pickupProgress}:{}),...(catchProgress.length?{catchProgress}:{})};
   });
   const openedGateIds=list(state.openedGateIds).map(ref),eventIds=list(state.eventIds).map(ref);
   distinct(quests.map(x=>x.id));distinct(openedGateIds);distinct(eventIds);
@@ -225,6 +242,28 @@ export function questDestroyedTargetsV1(def,state){
     });
   }
   return targets;
+}
+// Characters the player is currently carrying, or who stay gone once delivered.
+export function questCaughtActorsV1(def,state){
+  const caught=new Set();
+  for(const entry of state.quests){
+    const q=def.quests.find(q=>q.id===entry.id);
+    for(const row of entry.catchProgress??[]){
+      if(entry.status==='completed'&&q?.objectives.find(o=>o.id===row.objectiveId)?.respawn!==false)continue;
+      row.caught.forEach(id=>caught.add(id));
+    }
+  }
+  return caught;
+}
+// The unfinished catch step of an accepted quest that wants this character.
+export function questCatchStepV1(def,state,actorRef){
+  if(questCaughtActorsV1(def,state).has(actorRef))return null;
+  for(const entry of state.quests){
+    if(entry.status!=='active')continue;
+    const o=def.quests.find(q=>q.id===entry.id)?.objectives.find((x,i)=>entry.progress[i]<x.quantity);
+    if(o?.kind==='catch'&&o.targets.includes(actorRef))return o;
+  }
+  return null;
 }
 // The unfinished step of an accepted quest that acts on this placed object.
 export function questObjectStepV1(def,state,targetId){
@@ -303,7 +342,7 @@ export function applyQuestProgressionV1(def,previous,command,inventory){
       const q=def.quests.find(x=>x.id===entry.id);
       const index=q.objectives.findIndex((o,i)=>entry.progress[i]<o.quantity);
       const o=q.objectives[index];
-      if(o.kind!==kind||o.targetId!==targetId)continue;
+      if(o.kind!==kind||!(kind==='catch'?o.targets.includes(targetId):o.targetId===targetId))continue;
       if(o.pickup&&(!pickup||o.pickup.areaId!==pickup.areaId||o.pickup.placementId!==pickup.placementId))continue;
       if(o.pickupGroup){
         if(!pickup||!o.pickupGroup.some(p=>pickupKey(p)===pickupKey(pickup)))continue;
@@ -313,6 +352,13 @@ export function applyQuestProgressionV1(def,previous,command,inventory){
         if(row.picked.some(p=>pickupKey(p)===pickupKey(pickup)))continue;
         row.picked.push({areaId:pickup.areaId,placementId:pickup.placementId});
         entry.progress[index]=row.picked.length;
+      }else if(kind==='catch'){
+        entry.catchProgress??=[];
+        let row=entry.catchProgress.find(x=>x.objectiveId===o.id);
+        if(!row){row={objectiveId:o.id,caught:[]};entry.catchProgress.push(row);}
+        if(row.caught.includes(targetId))continue;
+        row.caught.push(targetId);
+        entry.progress[index]=row.caught.length;
       }else entry.progress[index]=Math.min(o.quantity,entry.progress[index]+quantity);
       if(entry.progress.every((n,i)=>n===q.objectives[i].quantity)){
         if(q.turnInId)entry.status='ready';else complete(q,entry);
