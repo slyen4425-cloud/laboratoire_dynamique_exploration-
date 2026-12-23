@@ -168,6 +168,21 @@ async function downloadOfficialHeroMediaV1(hero,{fetchAsset,baseUrl}){
   return files;
 }
 
+// Read-only, in-memory HeroDefinition of one published model: the walking
+// avatar shown when the player owns no chosen hero. Never stored, so it adds
+// nothing to the creator's hero library.
+export async function loadOfficialHeroDefinitionV1({
+  hero,fetchAsset=fetch,baseUrl=document.baseURI,now=()=>new Date().toISOString()
+}={}){
+  const files=await downloadOfficialHeroMediaV1(hero,{fetchAsset,baseUrl});
+  return createUserHeroDefinitionV1({
+    // Reserved in-memory identity: never minted for a saved hero.
+    id:'hero.user.00000000-0000-4000-8000-0000000000'+hero.id.match(/\d\d/)[0],name:hero.name,base:files.S[0],mode:'directions',
+    directions:files,framesPerSecond:hero.fps,
+    targetHeight:hero.targetHeight??DEFAULT_HERO_VISUAL_SETTINGS_V1.targetHeight,now:now()
+  });
+}
+
 // Keep the complete record and existing visual contract; only replace the
 // bytes associated with its base and directional references.
 function replaceOfficialHeroMediaV1(record,files){

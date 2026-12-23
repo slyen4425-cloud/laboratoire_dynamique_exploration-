@@ -1,3 +1,6 @@
+# 2026-12-23 — Un vrai héros à la place du bonhomme (NON GREEN)
+- Demande auteur : remplacer le bonhomme en formes simples (Tester de l’éditeur de carte, et partie sans héros choisi) par un vrai modèle. Ordre : apparence réglée sur une fiche « Héros jouable » de l’univers, puis première apparence créée dans l’univers, puis Héros vert officiel. Affichage seul : rien n’est écrit dans la bibliothèque de héros ni dans les sauvegardes ; un héros choisi reste prioritaire et son échec reste visible. La figure de démonstration ne sert plus que si aucun modèle ne se charge.
+
 # 2026-12-19 — Ambiance par carte, verrous en Tester, mise à jour d'une partie (NON GREEN)
 - Base main d7ea388 ; branche claude/project-thread-cqhh4v. Éclairage, nuages et brume peuvent être propres à une carte (champ optionnel WorldArea.lighting ; absent = réglages du monde, anciens mondes inchangés). Le voisin préchargé utilise l'ambiance de sa propre carte.
 - Verrous de quête appliqués dans le Tester ; bibliothèque de mise à jour d'une partie vers une révision plus récente du même monde (voir docs/LAB_QUEST_PROGRESSION_V1.md). Raccord Hub nécessaire pour la PWA. CI et recette auteur requises.

@@ -83,6 +83,7 @@ import {createUserNpcStoreV1} from './storage/user-npc-store-v1.js';
 import {createUserNpcAssetResolverV1,resolvePlacedNpcDefinitionsV1} from './actors/user-npc-definition-v1.js';
 import {createExplorationUniverseWorkspaceStorageV1} from './storage/exploration-universe-workspace-storage-v1.js';
 import {createUserHeroAssetResolverV1} from './actors/user-hero-definition-v1.js';
+import {createDefaultAdventureHeroLoaderV1} from './actors/default-adventure-hero-v1.js';
 import {readScopedAdventureHeroSelectionV1,readScopedAdventureHeroDisplayNameV1} from './actors/scoped-adventure-hero-v1.js';
 import {resolveWorldObjectAsset} from './assets/world-object-asset-adapter.js?rev=waterfalls-v3';
 import {WORLD_OBJECT_IMMERSION_DEFAULT_V1,worldObjectSupportsImmersionV1,sculptObjectWaterImmersionV1} from './world/world-object-immersion-v1.js';
@@ -1478,6 +1479,7 @@ let sculptPeerProjection=null,explorationPeerPaints=0;
 function acceptExplorationPeerSnapshot(event){
  if(!sculptPlayActive||!playOptions||!sculptPeerProjection)return;
  if(sculptPeerProjection.apply(event?.detail)){
+  if(!defaultHeroVisual)ensureDefaultHeroMapActor({forPeers:true});
   updatePeerInteraction();scheduleDraw();
  }
 }
@@ -1486,11 +1488,7 @@ function acceptExplorationPeerSnapshot(event){
 // The canonical UserHeroStore owns all image bytes. This adapter only
 // switches the existing Map Actor Visual/Preparer/Renderer once every asset
 // has been decoded. It never writes actor coordinates, locomotion or camera.
-async function installAuthoredHeroMapActor(heroDefinitionId){
- const store=createUserHeroStoreV1();
- const definition=await store.get(heroDefinitionId);
- if(!definition)
-  throw new Error('Héros sélectionné introuvable dans la bibliothèque locale : '+heroDefinitionId);
+async function prepareHeroMapVisual(definition){
  const resolver=createUserHeroAssetResolverV1(definition);
  const loader=createImageAssetLoader({resolveAsset:resolver.resolve});
  let preparer=null;
@@ -1505,20 +1503,54 @@ async function installAuthoredHeroMapActor(heroDefinitionId){
   });
   if(prepared.ready!==ids.length)
    throw new Error('Sprites du héros non préparés : '+prepared.ready+'/'+ids.length);
-  const renderer=createMapActorRenderer({preparedVisuals:preparer});
-  // The switch is atomic. No fallback to a demo actor after selection.
-  navigationActorVisual=definition.mapVisual;
-  navigationActorPreparer=preparer;
-  navigationActorRenderer=renderer;
-  sculptPlayHeroDefinitionId=definition.id;
-  authoredHeroMedia={resolver,loader,preparer};
-  scheduleDraw();
+  return {visual:definition.mapVisual,preparer,loader,resolver,
+   renderer:createMapActorRenderer({preparedVisuals:preparer})};
  }catch(error){
   preparer?.dispose();
   loader.dispose();
   resolver.dispose();
   throw error;
  }
+}
+// The switch is atomic.
+function useHeroMapVisual(prepared){
+ navigationActorVisual=prepared.visual;
+ navigationActorPreparer=prepared.preparer;
+ navigationActorRenderer=prepared.renderer;
+ scheduleDraw();
+}
+async function installAuthoredHeroMapActor(heroDefinitionId){
+ const store=createUserHeroStoreV1();
+ const definition=await store.get(heroDefinitionId);
+ if(!definition)
+  throw new Error('Héros sélectionné introuvable dans la bibliothèque locale : '+heroDefinitionId);
+ // No fallback to a default actor after selection.
+ const prepared=await prepareHeroMapVisual(definition);
+ useHeroMapVisual(prepared);
+ sculptPlayHeroDefinitionId=definition.id;
+ authoredHeroMedia=prepared;
+}
+// No chosen hero (editor Tester, or a game started without one): show a real
+// model, the universe author's one first. The demo figure only remains when no
+// model at all can be loaded.
+const defaultAdventureHero=createDefaultAdventureHeroLoaderV1({
+ universeId:sculptUniverseId,prepare:prepareHeroMapVisual
+});
+let defaultHeroVisual=null,defaultHeroPending=false,defaultHeroRequest=null,defaultHeroFailed=false;
+function ensureDefaultHeroMapActor({forPeers=false}={}){
+ if(sculptPlayHeroDefinitionId&&!forPeers)return Promise.resolve();
+ if(defaultHeroRequest)return defaultHeroRequest;
+ defaultHeroPending=!defaultHeroVisual;
+ defaultHeroRequest=defaultAdventureHero.load().then(prepared=>{
+  defaultHeroVisual=prepared;
+  if(!sculptPlayHeroDefinitionId)useHeroMapVisual(prepared);
+ }).catch(error=>{
+  defaultHeroFailed=true;
+  console.warn('Modèle de héros par défaut indisponible',error);
+ }).finally(()=>{
+  defaultHeroPending=false;defaultHeroRequest=null;scheduleDraw();
+ });
+ return defaultHeroRequest;
 }
 window.addEventListener('pagehide',()=>{
  const owned=authoredHeroMedia;
@@ -1528,6 +1560,8 @@ window.addEventListener('pagehide',()=>{
   owned.loader.dispose();
   owned.resolver.dispose();
  }
+ defaultHeroVisual=null;
+ defaultAdventureHero.dispose();
 }, {once:true});
 let navVisualTime=0,navLastVisualPaint=-Infinity;
 if(demoActorAsset){
@@ -3865,7 +3899,7 @@ function drawNavigationActor(){
   });
   // The native Exploration actor renderer owns idle/walk motion, shadow,
   // visual anchor and direction; gameplay state is read-only.
-  if(navigationActorPreparer.get(navigationActorVisual.assetId))
+  if(!defaultHeroPending&&navigationActorPreparer.get(navigationActorVisual.assetId))
     navigationActorRenderer.draw(ctx,{
       camera:{x:0,y:0},
       actors:[{x:projected.x,y:projected.y,facingX:navActor.facingX,
@@ -3913,8 +3947,10 @@ function paintExplorationPeerName(actor){
 }
 // Strictly a visual projection: never update navActor or the authored world.
 function drawExplorationPeerActors(maxY=Infinity,minY=-Infinity){
- if(!sculptPlayActive||!sculptPeerProjection||!demoActorAsset||
-    !demoNavigationActorPreparer.get(demoActorAsset.id))return;
+ if(!sculptPlayActive||!sculptPeerProjection)return;
+ // Other players: the same real model, the demo figure only if none loads.
+ if(!defaultHeroVisual&&(!defaultHeroFailed||!demoActorAsset||
+    !demoNavigationActorPreparer.get(demoActorAsset.id)))return;
  const actors=sculptPeerProjection.sampleForArea(sculptWorldAreaId)
   .filter(peer=>peer.y<maxY&&peer.y>=minY)
   .map(peer=>{
@@ -3930,12 +3966,12 @@ function drawExplorationPeerActors(maxY=Infinity,minY=-Infinity){
    return {x:projected.x+drawOffset.x,y:projected.y+drawOffset.y,
     facingX:peer.facingX,moving:peer.moving,
     directionX:peer.directionX,directionY:peer.directionY,
-    mapVisual:explorationPeerVisual,
+    mapVisual:defaultHeroVisual?.visual??explorationPeerVisual,
     visualScale:sculptAltitudeVisualState(level).heroScale,
     displayName:peer.displayName??null};
   });
  if(actors.length){
-  explorationPeerRenderer.draw(ctx,{
+  (defaultHeroVisual?.renderer??explorationPeerRenderer).draw(ctx,{
    camera:{x:0,y:0},actors,timeSeconds:navVisualTime
   });
   // The SAME native canvas and camera draw the network player's name.
@@ -4911,6 +4947,7 @@ function setNavigationTesting(on,{keepMusic=false}={}){
     if(surfaceEditing)setSurfaceEditing(false);
     navActor=navigationSpawn();
     if(!navActor){status('Aucune case sèche disponible pour le test');return;}
+    ensureDefaultHeroMapActor();
     navigationTesting=true;
     $('navigation-camera-angle').value=String(sculptCreatorCameraAngle);
     $('navigation-camera-zoom').min=String(Math.floor(10000/sculptMaxDezoom));
@@ -9946,6 +9983,7 @@ async function installSculptPlayMode(access=sculptWorldAccess){
         sessionId:playOptions.sessionId,worldId:world.id
       });
     }
+    await ensureDefaultHeroMapActor();
     playPositionWriter=createExplorationPlayProgressWriter(worldStorage,world,playOptions);
     sculptPlayActive=true;
     sculptNeighborWarmup.rememberActive(sculptNeighborContext());
