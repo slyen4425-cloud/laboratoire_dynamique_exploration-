@@ -1,0 +1,129 @@
+// Procedural 3D vegetation, drawn grouped: at most two draw calls per species
+// whatever the tree count. No image file: foliage is painted at run time.
+// A tree without a model here keeps its authored 2D picture.
+const STYLES=Object.freeze({
+ broadleaf:Object.freeze({crown:['#14485a','#1d5f5c','#2f7d4c','#5aa23c','#9ac935','#d6dc3c']}),
+ blossom:Object.freeze({crown:['#7a3566','#a2497d','#c9689a','#e58fb4','#f4b6cf','#ffdbe8']}),
+ pine:Object.freeze({crown:['#0f3b3c','#165046','#1f664a','#2f7f4c','#47964e','#7fb95a'],conifer:true})
+});
+export function explorationTreeStyle3DV1(assetId){
+ const id=String(assetId??'').toLowerCase();
+ if(!/tree/.test(id)||/snow|bare|dead|palm|user\.|bonsai|willow|birch/.test(id))return null;
+ if(/blossom/.test(id))return 'blossom';
+ if(/pine|spruce|fir|cedar/.test(id))return 'pine';
+ if(/broadleaf|oak|ancient|forest/.test(id))return 'broadleaf';
+ return null;
+}
+// [x, y, z, radius] of the foliage clumps, in a 5 unit tall broadleaf.
+const CLUMPS=[[0,4.5,0,.62],[-.6,4,.35,.68],[.6,4.1,-.45,.66],[0,3.7,.75,.6],[1.2,3.7,0,.68],[-1.2,3.3,.15,.72],[1.75,3.15,-.2,.66],
+ [-.6,3.1,.95,.62],[.7,2.9,-1,.72],[-1.65,2.75,-.4,.58],[.9,2.6,.8,.72],[-1.9,2.1,.1,.56],[-1.05,2.1,.45,.62],[2,2.9,.1,.5],
+ [1.65,1.95,.25,.66],[0,4.2,-.85,.62],[-.85,3.35,-.95,.7],[.3,2.85,-1.15,.75],[-1.45,2.2,-.75,.62],[1.45,2.2,-.85,.66],[-.4,2.4,-1.05,.62],[1.5,2.9,.6,.5],[0,3.4,.1,.8]];
+// Conifer: tiers of drooping boughs, wide at the foot and pointed at the top.
+const BOUGHS=[];
+for(let tier=0;tier<8;tier++){
+ const t=tier/7,count=Math.max(1,Math.round(8*(1-t))),radius=1.25*(1-t);
+ for(let i=0;i<count;i++){const a=i/count*6.283+tier*.8;BOUGHS.push([Math.cos(a)*radius,1.05+tier*.52,Math.sin(a)*radius,.62-t*.3]);}
+ if(tier<6)BOUGHS.push([0,1.2+tier*.55,0,.7-t*.35]);
+}
+const HEIGHT=5.2;
+function seeded(seed){let n=seed;return()=>(n=(n*16807)%2147483647)/2147483647;}
+// Four painted leaf clusters side by side, light from the upper left.
+function foliageSheet(THREE,palette,needles){
+ const size=256,canvas=document.createElement('canvas');canvas.width=size*4;canvas.height=size;
+ const g=canvas.getContext('2d'),rnd=seeded(31);
+ for(let v=0;v<4;v++){
+  const cx=size*v+size/2,cy=size/2;
+  for(let i=0;i<260;i++){
+   const a=rnd()*6.283,d=Math.sqrt(rnd())*size*.40,x=cx+Math.cos(a)*d,y=cy+Math.sin(a)*d*.9,
+     light=(cy-y)/size+(cx-x)/(size*2.4)+.5+(i/260-.5)*.5+(rnd()-.5)*.25;
+   const s=needles?20+rnd()*12:13+rnd()*10,turn=needles?1.57+(x-cx)/size*-2.2+(rnd()-.5)*.5:Math.atan2(y-cy,x-cx)+(rnd()-.5),thick=needles?.3:.75;
+   g.save();g.translate(x,y);g.rotate(turn);
+   g.beginPath();g.moveTo(-s,0);g.quadraticCurveTo(0,-s*thick,s,0);g.quadraticCurveTo(0,s*thick,-s,0);
+   g.fillStyle=palette[Math.max(0,Math.min(palette.length-1,Math.floor(light*palette.length)))];g.fill();
+   g.lineWidth=1.4;g.strokeStyle='rgba(20,30,40,.35)';g.stroke();g.restore();
+  }
+ }
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
+}
+function merged(THREE,parts){
+ const position=[],color=[],v=new THREE.Vector3(),sun=new THREE.Vector3(-.6,.55,.6).normalize();
+ for(const {geometry,matrix,tint} of parts){
+  const flat=geometry.index?geometry.toNonIndexed():geometry.clone();
+  flat.applyMatrix4(matrix);flat.computeVertexNormals();
+  const p=flat.attributes.position,n=flat.attributes.normal;
+  for(let i=0;i<p.count;i++){
+   const lit=.55+.6*Math.max(0,v.fromBufferAttribute(n,i).dot(sun));
+   position.push(p.getX(i),p.getY(i),p.getZ(i));color.push(tint.r*lit,tint.g*lit,tint.b*lit);
+  }
+  flat.dispose();geometry.dispose();
+ }
+ const out=new THREE.BufferGeometry();
+ out.setAttribute('position',new THREE.Float32BufferAttribute(position,3));
+ out.setAttribute('color',new THREE.Float32BufferAttribute(color,3));
+ return out;
+}
+function limb(THREE,from,to,r0,r1,tint){
+ const a=new THREE.Vector3(...from),b=new THREE.Vector3(...to),dir=b.clone().sub(a),len=dir.length();
+ const geometry=new THREE.CylinderGeometry(r1,r0,len,8,1,true);
+ const matrix=new THREE.Matrix4().compose(a.add(b).multiplyScalar(.5),
+  new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize()),new THREE.Vector3(1,1,1));
+ return {geometry,matrix,tint};
+}
+function trunkGeometry(THREE){
+ const bark=new THREE.Color('#8a5a3c'),dark=new THREE.Color('#6b432f');
+ const parts=[limb(THREE,[0,-.1,0],[0,1.2,0],.55,.32,bark),limb(THREE,[0,1.2,0],[0,2.6,0],.32,.22,bark)];
+ for(const [x,z] of [[-1,.3],[-.4,.8],[.3,.95],[.9,.4],[.85,-.5],[-.1,-.9],[-.8,-.5]])
+  parts.push(limb(THREE,[x*.12,.55,z*.12],[x*.95,.02,z*.95],.22,.05,dark));
+ for(const [x,y,z] of [[-1.5,2.4,.3],[-1.2,2.9,.2],[.4,3.6,.2],[1.6,2.6,.3],[-1,3.2,-.7],[1.2,3.1,-.6],[-.5,3.9,-.2]])
+  parts.push(limb(THREE,[0,1.5,0],[x,y,z],.2,.07,bark));
+ return merged(THREE,parts);
+}
+const coniferTrunk=THREE=>merged(THREE,[limb(THREE,[0,-.1,0],[0,4.4,0],.3,.05,new THREE.Color('#7a5036'))]);
+const VERTEX=`attribute vec3 iPos,iCol;attribute float iSize,iOff;varying vec2 vUv;varying vec3 vCol;varying float vFade;uniform vec3 uHero;
+void main(){vec4 mv=viewMatrix*vec4(iPos,1.);vec4 hero=viewMatrix*vec4(uHero,1.);
+ vFade=(mv.z>hero.z+.6&&distance(mv.xy*(hero.z/mv.z),hero.xy)<1.6+iSize*.35)?1.:0.;
+ mv.xy+=position.xy*iSize;vUv=vec2(iOff+uv.x*.25,uv.y);vCol=iCol;gl_Position=projectionMatrix*mv;}`;
+const FRAGMENT=`uniform sampler2D map;varying vec2 vUv;varying vec3 vCol;varying float vFade;
+void main(){vec4 t=texture2D(map,vUv);if(t.a<.5)discard;
+ if(vFade>.5&&mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.)<1.)discard;
+ gl_FragColor=vec4(t.rgb*vCol,1.);
+ #include <colorspace_fragment>
+}`;
+export function createExplorationTrees3DV1(THREE){
+ const sheets=new Map(),trunk=trunkGeometry(THREE),mast=coniferTrunk(THREE);
+ const solid=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
+ const hero={value:new THREE.Vector3(0,-100,0)};
+ return Object.freeze({
+  hero,
+  // trees: [{style,x,y,z,height,turn}] in scene units.
+  build(trees){
+   const group=new THREE.Group(),dummy=new THREE.Object3D(),disposables=[];
+   for(const style of Object.keys(STYLES)){
+    const list=trees.filter(t=>t.style===style);if(!list.length)continue;
+    const spec=STYLES[style];
+    const matrices=list.map(t=>{dummy.position.set(t.x,t.y,t.z);dummy.rotation.set(0,t.turn,0);
+     dummy.scale.setScalar(t.height/HEIGHT);dummy.updateMatrix();return dummy.matrix.clone();});
+    const geometry=spec.conifer?mast:trunk,clumps=spec.conifer?BOUGHS:CLUMPS;
+    const wood=new THREE.InstancedMesh(geometry,solid,list.length);
+    matrices.forEach((m,i)=>wood.setMatrixAt(i,m));wood.frustumCulled=false;group.add(wood);disposables.push(wood);
+    if(!sheets.has(style))sheets.set(style,foliageSheet(THREE,spec.crown,spec.conifer));
+    const rnd=seeded(7),pos=[],size=[],off=[],col=[],v=new THREE.Vector3(),low=new THREE.Color('#7d9aa6'),high=new THREE.Color('#ffffff'),tone=new THREE.Color();
+    list.forEach((t,index)=>{
+     for(const [x,y,z,r] of clumps){
+      v.set(x,y,z).applyMatrix4(matrices[index]);pos.push(v.x,v.y,v.z);
+      size.push(r*2.25*t.height/HEIGHT);off.push(Math.floor(rnd()*4)*.25);
+      tone.copy(low).lerp(high,Math.max(0,Math.min(1,(y-1.8)/2.4+(rnd()-.5)*.2)));col.push(tone.r,tone.g,tone.b);
+     }
+    });
+    const quad=new THREE.PlaneGeometry(1,1),leaves=new THREE.InstancedBufferGeometry();
+    leaves.index=quad.index;leaves.setAttribute('position',quad.attributes.position);leaves.setAttribute('uv',quad.attributes.uv);
+    for(const [name,data,width] of [['iPos',pos,3],['iSize',size,1],['iOff',off,1],['iCol',col,3]])
+     leaves.setAttribute(name,new THREE.InstancedBufferAttribute(new Float32Array(data),width));
+    leaves.instanceCount=size.length;
+    const material=new THREE.ShaderMaterial({uniforms:{map:{value:sheets.get(style)},uHero:hero},vertexShader:VERTEX,fragmentShader:FRAGMENT});
+    const crown=new THREE.Mesh(leaves,material);crown.frustumCulled=false;group.add(crown);disposables.push(leaves,material);
+   }
+   return Object.freeze({group,dispose(){for(const d of disposables)d.dispose();}});
+  }
+ });
+}

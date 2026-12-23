@@ -27,6 +27,7 @@ import {normalizeWorldQuestDefinitionsV1} from './world-quest-progression-v1.js'
 import {normalizeWorldLightingV1} from './world-lighting-v1.js';
 import {normalizeExplorationHudV1} from './exploration-hud-settings-v1.js';
 import {normalizeWorldTutorialV1} from './tutorial-settings-v1.js';
+import {normalizeExplorationRenderV1} from './exploration-render-settings-v1.js';
 export const WORLD_DOCUMENT_SCHEMA_VERSION = 3;
 
 function normalizedString(value) {
@@ -129,6 +130,7 @@ export function normalizeWorldDocument(raw = {}) {
   const lighting=normalizeWorldLightingV1(source.lighting);
   const explorationHud=normalizeExplorationHudV1(source.explorationHud);
   const tutorial=normalizeWorldTutorialV1(source.tutorial);
+  const explorationRender=normalizeExplorationRenderV1(source.explorationRender);
   const defaultCombatArenaId = normalizeCombatArenaIdV1(source.defaultCombatArenaId);
   const terrainCombatArenaPools = normalizeTerrainCombatArenaPoolsV1(source.terrainCombatArenaPools);
   return Object.freeze({
@@ -141,6 +143,7 @@ export function normalizeWorldDocument(raw = {}) {
     ...(lighting?{lighting}:{}),
     ...(explorationHud?{explorationHud}:{}),
     ...(tutorial?{tutorial}:{}),
+    ...(explorationRender?{explorationRender}:{}),
     ...(questProgression?{questProgression}:{}),
     ...(normalizeWorldObjectShadowProfilesV1(source.objectShadowProfiles).length?
       {objectShadowProfiles:normalizeWorldObjectShadowProfilesV1(source.objectShadowProfiles)}:{}),
