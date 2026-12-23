@@ -1,4 +1,5 @@
 import {createExplorationTreeModels3DV1,explorationTreeModel3DV1} from './exploration-3d-tree-models-v1.js';
+import {groupedMesh3DV1} from './exploration-3d-solid-v1.js';
 // 3D vegetation, drawn grouped: a few draw calls per species whatever the tree
 // count. The round broadleaf is procedural; the others use the author's drawings.
 // A tree without a model here keeps its authored 2D picture.
@@ -94,8 +95,7 @@ export function createExplorationTrees3DV1(THREE,{onReady}={}){
   const mesh=new THREE.Mesh(leaves,material);mesh.frustumCulled=false;group.add(mesh);disposables.push(leaves,material);
  }
  function grouped(group,disposables,geometry,material,matrices){
-  const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);
-  matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.frustumCulled=false;group.add(mesh);disposables.push(mesh);
+  const mesh=groupedMesh3DV1(THREE,geometry,material,matrices);group.add(mesh);disposables.push(mesh);
  }
  return Object.freeze({
   hero,

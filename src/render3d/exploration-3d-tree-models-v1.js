@@ -2,6 +2,7 @@
 // Conifers: the drawing on crossed planes around a turned trunk. Blossoms: the
 // painted trunk given volume, with foliage clusters facing the camera.
 // Coordinates are those of the drawing brought to 512 px; 94 px = 1 model unit.
+import {solidGeometry3DV1,solidMaterial3DV1} from './exploration-3d-solid-v1.js';
 const S=94;
 const CONIFERS={
  pine_dense:Object.freeze({file:'pin_dense',origin:[250,488],drawn:476,lathe:330}),
@@ -116,16 +117,6 @@ function foliage(model,cells){
  }
  return cards;
 }
-const SOLID_VERTEX=`attribute float tone;varying vec2 vUv;varying float vTone;varying vec3 vPos;
-void main(){vec4 mv=viewMatrix*instanceMatrix*vec4(position,1.);vPos=mv.xyz;vUv=uv;vTone=tone;gl_Position=projectionMatrix*mv;}`;
-// A dotted hole opens in whatever stands between the camera and the hero.
-const SOLID_FRAGMENT=`uniform sampler2D map;uniform vec3 uHero;varying vec2 vUv;varying float vTone;varying vec3 vPos;
-void main(){vec4 t=texture2D(map,vUv);if(t.a<.5)discard;
- vec3 hero=(viewMatrix*vec4(uHero,1.)).xyz;
- if(vPos.z>hero.z+.6&&distance(vPos.xy*(hero.z/vPos.z),hero.xy)<1.7&&mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.)<1.)discard;
- gl_FragColor=vec4(t.rgb*vTone,1.);
- #include <colorspace_fragment>
-}`;
 export function createExplorationTreeModels3DV1(THREE,{hero,onReady=()=>{},
  url=name=>new URL(`../../assets/exploration/objects/trees/models-3d/${name}.webp`,import.meta.url).href}){
  const pictures=new Map(),loading=new Map(),shapes=new Map(),loader=new THREE.TextureLoader();
@@ -133,12 +124,7 @@ export function createExplorationTreeModels3DV1(THREE,{hero,onReady=()=>{},
   if(shapes.has(key))return shapes.get(key);
   const model=EXPLORATION_TREE_MODELS_3D_V1[key],[first,second]=picturesOf(key).map(name=>pictures.get(name)),solids=[];
   const solid=(data,map)=>{
-   if(!data.position.length)return;
-   const geometry=new THREE.BufferGeometry();
-   geometry.setAttribute('position',new THREE.Float32BufferAttribute(data.position,3));
-   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(data.uv,2));
-   geometry.setAttribute('tone',new THREE.Float32BufferAttribute(data.tone,1));
-   solids.push({geometry,material:new THREE.ShaderMaterial({uniforms:{map:{value:map},uHero:hero},vertexShader:SOLID_VERTEX,fragmentShader:SOLID_FRAGMENT,side:THREE.DoubleSide})});
+   if(data.position.length)solids.push({geometry:solidGeometry3DV1(THREE,data),material:solidMaterial3DV1(THREE,{map,hero})});
   };
   let crown=null;
   if(key in CONIFERS){
