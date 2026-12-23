@@ -2,6 +2,18 @@
 
 # LAB_CHARTE — GenSrpG Exploration
 
+## Site médias `gensrpg-media` (23 décembre 2026)
+
+Les médias Capture publiés (créatures, effets, décors de combat) sont servis par un second site, `https://slyen4425-cloud.github.io/gensrpg-media/`, et non plus par le site du Hub. La source ne change pas : Releases et branche `global-assets`, aucun binaire ajouté dans Git.
+
+Pour ce labo :
+- un média nouveau ou modifié n'est en jeu qu'après la republication de `gensrpg-media`, **avant** la PR du Hub ;
+- un site Pages est limité à 1 Go (la construction du site médias s'arrête à 900 Mio) ;
+- les chargeurs gardent leurs chemins relatifs `capture-assets/assets/library/` : la publication du Hub les redirige. Ne pas écrire l'adresse du site médias en dur, et ne pas construire ce chemin sous une forme nouvelle (la CI du Hub la refuserait) ;
+
+La procédure complète, et quoi faire quand le site est plein, sont dans la [charte du Hub, règle 0 quater](https://github.com/slyen4425-cloud/Zombicide-40k/blob/main/docs/GENSRPG_CHARTE.md), qui fait foi.
+
+
 ## RÈGLE 0 — CRITIQUE : pas de doublons d'assets ni d'archive de publication ingérable (5 novembre 2026)
 
 **Priorité bloquante pour tous les chantiers Exploration, Combat et GenSRPG.** Chaque dépôt doit appliquer cette règle à ses propres publications ; ce texte n'autorise pas Exploration à modifier les sources des autres dépôts.
