@@ -128,6 +128,13 @@ export function createExploration3DViewV1({THREE,canvas}){
   scenery=new THREE.Group();scene.add(scenery);
   const planted=[],built=[];
   for(const o of data.objects){
+   if(o.climb){
+    // Just above the ground slope, which must not show between two steps.
+    const c=o.climb,model=explorationObjectModel3DV1(o.assetId),low=explorationHeight3DV1(c.bottomLevel);
+    if(model&&objects.ready(model))built.push({model,x:toX(c.foot.x+c.ux*c.length/2),y:low+.06,z:toZ(c.foot.y+c.uy*c.length/2),
+     facing:Math.atan2(-c.ux,-c.uy),length:c.length/U,across:c.width/U,rise:explorationHeight3DV1(c.topLevel)-low});
+    continue;
+   }
    const x=toX(o.x),z=toZ(o.y),floor=explorationHeight3DV1(o.level),y=explorationHeight3DV1(o.level+o.lift),w=o.width/U,h=o.height/U;
    if(o.deck){
     const model=explorationObjectModel3DV1(o.assetId);
