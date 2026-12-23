@@ -1,7 +1,7 @@
 // Host-facing adapter, not an inventory or save owner. The supplied navigation
 // position, terrain sampler, timestamp and committed state are authoritative.
-import {applyQuestProgressionV1,readQuestProgressionStateV1,worldPickupAvailableV1,progressionTargetBlockedV1,questObjectStepV1,questCatchStepV1} from '../world/quest-progression-v1.js';
-import {projectWorldQuestAreaV1,worldProgressionPlacementRefV1,worldQuestPortalAllowedV1} from '../world/world-quest-progression-v1.js';
+import {applyQuestProgressionV1,readQuestProgressionStateV1,worldPickupAvailableV1,progressionTargetBlockedV1,questObjectStepV1,questCatchStepV1,questFollowersV1} from '../world/quest-progression-v1.js';
+import {projectWorldQuestAreaV1,worldProgressionPlacementRefV1,worldQuestPortalAllowedV1,questEscortArrivedV1} from '../world/world-quest-progression-v1.js';
 import {nearestSculptObjectInteractionV1} from './sculpt-object-interaction-runtime-v1.js';
 import {nearestDialogNpcV1} from '../actors/map-actor-npc-settings-v1.js';
 import {applyPortalTransition} from '../world/portal-model.js';
@@ -78,6 +78,18 @@ export function proposeWorldQuestCommandV1({world,definition,committedState,navi
   // The character may be wandering: allow as far as its authored movement goes.
   if(!(Math.hypot(actor.x-navigation.x,actor.y-navigation.y)<=questCatchReachV1(actor)))return reject('too-far');
   return applyQuestProgressionV1(definition,state,{id:eventId,kind:'catch',targetId,quantity:1},inventory);
+ }
+ if(command?.kind==='follow'){
+  const actor=area.actors.find(a=>a.id===command.actorId);
+  if(!actor)return reject('unavailable');
+  if(!(Math.hypot(actor.x-navigation.x,actor.y-navigation.y)<=questCatchReachV1(actor)))return reject('too-far');
+  return applyQuestProgressionV1(definition,state,{id:eventId,kind:'follow',targetId:worldProgressionPlacementRefV1('actor',areaId,actor.id)},inventory);
+ }
+ if(command?.kind==='escort'){
+  const row=questFollowersV1(definition,state).find(f=>f.targetId===command.targetId);
+  if(!row)return reject('unavailable');
+  if(!questEscortArrivedV1(world,row.destination,areaId,navigation.x,navigation.y))return reject('too-far');
+  return applyQuestProgressionV1(definition,state,{id:eventId,kind:'escort',targetId:row.targetId,quantity:1},inventory);
  }
  if(!['accept','turnIn','talk'].includes(command?.kind))return reject('invalid-command');
  const actor=area.actors.find(a=>a.id===command.actorId);

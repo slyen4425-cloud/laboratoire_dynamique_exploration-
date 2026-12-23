@@ -1,6 +1,6 @@
 // Read-only client of the Adventure save owner. No persistence or local grant.
-import {compileWorldQuestProgressionV1,projectWorldQuestAreaV1,worldProgressionPlacementRefV1,questPortalGatesV1} from '../world/world-quest-progression-v1.js';
-import {readQuestProgressionStateV1,worldPickupAvailableV1,questObjectStepV1,destructibleGateV1,questCatchStepV1} from '../world/quest-progression-v1.js';
+import {compileWorldQuestProgressionV1,projectWorldQuestAreaV1,worldProgressionPlacementRefV1,questPortalGatesV1,questEscortArrivedV1} from '../world/world-quest-progression-v1.js';
+import {readQuestProgressionStateV1,worldPickupAvailableV1,questObjectStepV1,questCatchStepV1,destructibleGateV1,questEscortStepV1,questFollowersV1} from '../world/quest-progression-v1.js';
 import {questJournalV1,questActorOffersV1,normalizeQuestOfferAvailabilityV1,questActorDialogueV1,questRewardLinesV1} from '../world/quest-journal-v1.js';
 export const QUEST_PROGRESSION_SNAPSHOT_SCHEMA_V1='gensrpg.capture.v2.quest-progression.snapshot.v1';
 
@@ -72,6 +72,21 @@ export function createQuestProgressionClientV1({world,sessionId,worldFingerprint
    return questActorDialogueV1(definition,snapshot.state,id,actorOffers.get(id)??[]);
   },
   canCatch(areaId,actorId){return !!snapshot&&!!questCatchStepV1(definition,snapshot.state,worldProgressionPlacementRefV1('actor',areaId,actorId));},
+  canFollow(areaId,actorId){return !!snapshot&&!!questEscortStepV1(definition,snapshot.state,worldProgressionPlacementRefV1('actor',areaId,actorId));},
+  // Escorted characters with their authored placement, wherever their home map is.
+  followers(){
+   if(!snapshot)return [];
+   return questFollowersV1(definition,snapshot.state).flatMap(row=>{
+    for(const area of world.areas){
+     const placement=(area.actors??[]).find(a=>worldProgressionPlacementRefV1('actor',area.id,a.id)===row.targetId);
+     if(placement)return [{...row,homeAreaId:area.id,placement}];
+    }
+    return [];
+   });
+  },
+  arrivedFollower(areaId,x,y){
+   return this.followers().find(row=>questEscortArrivedV1(world,row.destination,areaId,x,y))??null;
+  },
   needsTalk(areaId,actorId){return talkTargets.has(worldProgressionPlacementRefV1('actor',areaId,actorId));},
   objectGate(areaId,objectId){
    const targetId=worldProgressionPlacementRefV1('object',areaId,objectId),gate=interactionGates.get(targetId);

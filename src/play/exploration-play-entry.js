@@ -3,6 +3,7 @@ import {createExplorationUniverseWorkspaceStorageV1} from '../storage/exploratio
 import {
   createNewExplorationPlay,readExplorationPlay,explorationPlayNavigationKey
 } from './exploration-play-session.js';
+import {sculptZoneEventsKeyV1} from './sculpt-zone-events-v1.js';
 
 const $=id=>document.getElementById(id);
 const message=(value,error=false)=>{$('play-status').textContent=value;$('play-status').dataset.error=String(error);};
@@ -61,6 +62,7 @@ $('play-new').addEventListener('click',async()=>{
       explorationPlayNavigationKey(playOptions.sessionId):explorationPlayNavigationKey())&&
        !window.confirm('Nouvelle partie : remplacer uniquement le checkpoint de navigation précédent ?'))return;
     createNewExplorationPlay(playStorage,world,playOptions);
+    playStorage.removeItem?.(sculptZoneEventsKeyV1(playOptions?.sessionId));
     window.location.assign(playUrl());
   }catch(error){message(error.message,true);}
 });
