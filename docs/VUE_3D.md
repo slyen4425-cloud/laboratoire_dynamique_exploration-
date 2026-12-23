@@ -1,0 +1,16 @@
+# Vue 3D de la carte
+
+Option d'affichage. Le 2,5D reste natif et par défaut : la 3D n'est téléchargée que si la carte ou le joueur la demande.
+
+## Principe
+- `src/play/exploration-3d-controller-v1.js` : boutons, choix du joueur, chargement à la demande.
+- `src/play/exploration-3d-snapshot-v1.js` : lit la partie en cours. Déplacements, collisions, passages et dialogues restent ceux d'Exploration.
+- `src/render3d/` : le dessin. `solid` (aspect commun), `ground`, `trees` et `tree-models`, `houses`, `props`, `bridges`, `objects` (quel objet a un modèle, et sa pose), `view`.
+- Les modèles sont construits par code et peints avec les images du jeu. Un objet sans modèle garde son image. Les créatures restent plates (choix de l'auteur).
+- Poids : rester petit. Outils communs réutilisés entre objets, aucune image en double, aucun gros binaire dans Git.
+
+## Idées notées, à voir plus tard (sylvain, 23/12/2026)
+Rien de ceci n'est construit.
+- Formes 3D toutes faites (maison, pont, caisse…) que le créateur habille avec ses propres images : un gabarit par forme, taille réglable, dans l'éditeur.
+- Import de modèles `.glb` par le créateur, avec une limite de poids.
+- Pas de code écrit par les joueurs.

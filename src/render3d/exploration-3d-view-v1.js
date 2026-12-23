@@ -36,7 +36,7 @@ export function createExploration3DViewV1({THREE,canvas}){
   }
   return out;
  }
- const objects=createExplorationObjects3DV1(THREE,{hero:trees.hero,texture});
+ const objects=createExplorationObjects3DV1(THREE,{hero:trees.hero,texture,onReady:()=>{sceneryKey=null;}});
  const canvasTexture=(image,options)=>texture(image,options);
  const shadowPicture=paintedCanvas(128,(g,s)=>{
   const fill=g.createRadialGradient(s/2,s/2,4,s/2,s/2,s/2-2);fill.addColorStop(0,'rgba(0,0,0,.5)');fill.addColorStop(1,'rgba(0,0,0,0)');
@@ -96,7 +96,7 @@ export function createExploration3DViewV1({THREE,canvas}){
   water=waterMap;
   mesh(wet,new THREE.MeshBasicMaterial({map:waterMap,transparent:true,opacity:.86,side:THREE.DoubleSide}));
   // The base material continues around the map, so the horizon is never empty.
-  const far=140,w=built.width/U/2,h=built.height/U/2,y=explorationHeight3DV1(outside)-.02,meadow={position:[],uv:[]};
+  const far=140,w=built.width/U/2-.05,h=built.height/U/2-.05,y=explorationHeight3DV1(outside)-.02,meadow={position:[],uv:[]};
   for(const [x0,z0,x1,z1] of [[-far,-far,far,-h],[-far,h,far,far],[-far,-h,-w,h],[w,-h,far,h]])
    for(const [x,z] of [[x0,z0],[x1,z1],[x1,z0],[x0,z0],[x0,z1],[x1,z1]]){meadow.position.push(x,y,z);meadow.uv.push(x/1.76,-z/1.76);}
   let around=null;
@@ -129,7 +129,12 @@ export function createExploration3DViewV1({THREE,canvas}){
   const planted=[],built=[];
   for(const o of data.objects){
    const x=toX(o.x),z=toZ(o.y),y=explorationHeight3DV1(o.level),w=o.width/U,h=o.height/U;
-   if(o.deck){bridge(scenery,o);continue;}
+   if(o.deck){
+    const model=explorationObjectModel3DV1(o.assetId);
+    if(model&&objects.ready(model))built.push({model,x,y:y+.03,z,angle:o.angle,length:o.deck.length/U,across:o.deck.width/U});
+    else bridge(scenery,o);
+    continue;
+   }
    const style=vegetation==='3d'&&o.kind==='tree'?explorationTreeStyle3DV1(o.assetId):null;
    if(style&&trees.ready(style)){
     planted.push({style,x,y,z,height:h,turn:(Math.abs(Math.sin(o.x*12.9+o.y*78.2))*6.28)});

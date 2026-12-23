@@ -1,3 +1,7 @@
+# 2026-12-23 — Ponts en 3D, note sur les formes à habiller (NON GREEN)
+- Les sept ponts 2,5D ont leur modèle dans la vue 3D (`exploration-3d-bridges-v1.js`), peints avec leurs dessins horizontal et vertical déjà livrés ; tablier plat, au niveau où marche le héros. Bord de carte sans ligne claire. Côtés validés par l'auteur (« 10000 fois mieux »). Escaliers : encore dessinés comme des pentes, modèles en reprise.
+- Description de la vue 3D et idées de l'auteur pour plus tard : `docs/VUE_3D.md`.
+
 # 2026-12-23 — Maisons et objets de village en 3D (NON GREEN)
 - Vue 3D : cinq maisons et l'auberge 2,5D (`exploration-3d-houses-v1.js`), seize objets de décor (`exploration-3d-props-v1.js`), et buissons, fleurs et herbes en plans croisés avec « Arbres 3D ». Tout est construit par code, avec les images déjà chargées par la carte : aucun fichier image ni .glb ajouté. Aspect commun dans `exploration-3d-solid-v1.js`, choix et pose dans `exploration-3d-objects-v1.js`, un dessin groupé par pièce.
 - Gardent leur image : anciennes maisons sans version 2,5D, maisons de neige, ville, clôtures obliques et verticales, mobilier, rochers. Collisions inchangées.

@@ -2,15 +2,15 @@
 // shared toolbox (extruded pieces, lathe, ropes) and a few lines per object.
 // Shapes by the author's 3D workshop, 2026-12-23. No picture of its own.
 const SUN=[-.49,.74,.46];
-const mix=(a,b,t)=>a+(b-a)*t;
+export const mix=(a,b,t)=>a+(b-a)*t;
 /* point (u,v) d'un quadrilatère du dessin [hg,hd,bd,bg], avec la perspective */
-const quad=([[x0,y0],[x1,y1],[x2,y2],[x3,y3]])=>{
+export const quad=([[x0,y0],[x1,y1],[x2,y2],[x3,y3]])=>{
   const dx1=x1-x2,dx2=x3-x2,sx=x0-x1+x2-x3,dy1=y1-y2,dy2=y3-y2,sy=y0-y1+y2-y3,den=dx1*dy2-dx2*dy1;
   const g=(sx*dy2-dx2*sy)/den,h=(dx1*sy-sx*dy1)/den,a=x1-x0+g*x1,b=x3-x0+h*x3,d=y1-y0+g*y1,e=y3-y0+h*y3;
   return(u,v)=>{const w=g*u+h*v+1;return[(a*u+b*v+x0)/w,(d*u+e*v+y0)/w]}};
-const rect=(x0,y0,x1,y1)=>quad([[x0,y0],[x1,y0],[x1,y1],[x0,y1]]);
+export const rect=(x0,y0,x1,y1)=>quad([[x0,y0],[x1,y0],[x1,y1],[x0,y1]]);
 
-class Forme{
+export class Forme{
   constructor(img){this.W=img.width;this.H=img.height;this.p=[];this.u=[];this.c=[]}
   tri(P,U,teinte=1,interieur=null){
     const a=[0,1,2].map(i=>P[1][i]-P[0][i]),b=[0,1,2].map(i=>P[2][i]-P[0][i]);
@@ -72,7 +72,7 @@ function tour(F,img,{haut,bas,k,n=28,rangs=22,z=1,cx=null,froisse=0,col=0,marge=
 function disque(F,y,r,e,n=28,bombe=0,t=1.04,demi=false){const [cx,cy,rx,ry]=e,anneaux=4;
   F.nappe(n,anneaux,(u,v)=>{const a=(u-.5)*Math.PI*2,q=v;return[Math.sin(a)*r*q,y+bombe*(1-q*q),Math.cos(a)*r*q]},(u,v)=>{const a=(u-.5)*Math.PI*2;return[cx+Math.sin(a)*rx*v*.96,cy+(demi?Math.abs(Math.cos(a)):Math.cos(a))*ry*v*.96]},t,[0,y-1,0])}
 /* un boudin le long d'un arc (cordes, anses, ferrures) */
-function boudin(F,pt,ep,m,n=32,s=7,t=1){
+export function boudin(F,pt,ep,m,n=32,s=7,t=1){
   F.nappe(n,s,(u,v)=>{const p=pt(u),q=pt(Math.min(1,u+.01)),o=pt(Math.max(0,u-.01)),d=[q[0]-o[0],q[1]-o[1],q[2]-o[2]],l=Math.hypot(...d)||1,T=d.map(x=>x/l);
     let N=Math.abs(T[1])<.9?[0,1,0]:[1,0,0];const k=N[0]*T[0]+N[1]*T[1]+N[2]*T[2];N=N.map((x,i)=>x-k*T[i]);const ln=Math.hypot(...N);N=N.map(x=>x/ln);
     const B=[T[1]*N[2]-T[2]*N[1],T[2]*N[0]-T[0]*N[2],T[0]*N[1]-T[1]*N[0]],a=v*Math.PI*2;return p.map((x,i)=>x+(N[i]*Math.cos(a)+B[i]*Math.sin(a))*ep)},(u,v)=>m(u*4%1,v),t)
@@ -188,7 +188,7 @@ export function explorationProp3DV1(assetId){
  return names.has(name)?name:null;
 }
 // Pieces that overhang the drawing take its nearest colour.
-function filled(image){
+export function filled(image){
  const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
  const g=canvas.getContext('2d');g.drawImage(image,0,0);g.globalCompositeOperation='destination-over';
  for(const r of [2,5,10,18,30,48])for(let a=0;a<8;a++)g.drawImage(image,Math.round(Math.cos(a*Math.PI/4)*r),Math.round(Math.sin(a*Math.PI/4)*r));
