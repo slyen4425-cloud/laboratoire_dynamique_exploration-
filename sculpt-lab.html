@@ -439,6 +439,14 @@ body.sculpt-immersive #surface-palette{top:calc(env(safe-area-inset-top,0px) + 5
 #npc-quest-offers:not([hidden]){display:grid;gap:6px;max-height:min(160px,35dvh);overflow:auto;margin-top:8px}
 #npc-quest-offers article{display:grid;gap:4px;padding:7px;border-radius:8px;background:#ffffff0b}
 #npc-quest-offers button{min-height:36px}
+#npc-dialogue-choices:not([hidden]){display:grid;gap:6px;max-height:min(220px,40dvh);overflow:auto}
+#npc-dialogue-choices button{min-height:42px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.npc-choices-editor,.npc-choices-editor .npc-choice-list,.npc-choice{display:grid;gap:6px;min-width:0}
+.npc-choice{border:1px solid #497b71;border-radius:8px;padding:8px;margin:0}
+.npc-choice label{display:grid;gap:2px}
+.npc-choice :is(input,select,textarea){width:100%;box-sizing:border-box;min-width:0}
+.npc-choice-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.npc-choice-row input{width:6em}
 #npc-quest-offers small{overflow-wrap:anywhere;white-space:normal}
 
 /* Optional native game-window skin, provided by the owning Capture universe. */
@@ -2247,6 +2255,7 @@ body.navigation-testing #mode-zone-events{display:none!important}
    </select></label>
    <label>Nom affiché <input id="actor-npc-name" type="text" maxlength="80" placeholder="Ex. Gardien de la forêt"></label>
    <label>Dialogue (une ligne par écran) <textarea id="actor-npc-dialogue" rows="3" maxlength="2000" placeholder="Bonjour, voyageur !"></textarea></label>
+   <section id="actor-npc-choices" class="npc-choices-editor" aria-label="Réponses du joueur"></section>
    <section id="npc-trainer-editor" hidden aria-label="Composition du dresseur">
     <strong>⚔ Équipe du dresseur</strong>
     <label>Déclenchement du duel <select id="npc-trainer-engagement">
@@ -2440,6 +2449,7 @@ body.navigation-testing #mode-zone-events{display:none!important}
     <p id="npc-dialogue-text"></p>
     <p id="npc-dialogue-duel-offer" hidden>Ce dresseur te propose un duel.</p>
     <div id="npc-quest-offers" aria-label="Quêtes proposées" hidden></div>
+    <div id="npc-dialogue-choices" aria-label="Tes réponses" hidden></div>
     <div class="object-actions">
       <button type="button" id="npc-dialogue-next">Suivant</button>
       <button type="button" id="npc-dialogue-trade" hidden>🛒 Commercer</button>

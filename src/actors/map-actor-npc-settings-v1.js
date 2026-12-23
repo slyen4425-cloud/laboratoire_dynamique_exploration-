@@ -56,6 +56,53 @@ function line(value,max,label){
     throw new RangeError(label+' must contain at most '+max+' characters');
   return value.trim();
 }
+// Player answers offered at the end of a NPC dialogue. Each answer may show a
+// reply, run ONE action and open further answers.
+export const NPC_CHOICE_LIMIT_V1=4;
+export const NPC_CHOICE_DEPTH_V1=3;
+export const NPC_CHOICE_GIFT_ITEM_LIMIT_V1=6;
+const CHOICE_REF=/^[A-Za-z0-9][A-Za-z0-9_:.-]{0,129}$/;
+function choiceRef(value,label){
+  if(typeof value!=='string'||!CHOICE_REF.test(value))throw new TypeError(label+' : référence manquante');
+  return value;
+}
+function choiceAmount(value,min,max,label){
+  if(!Number.isSafeInteger(value)||value<min||value>max)throw new RangeError(label+' : nombre invalide');
+  return value;
+}
+function normalizeChoiceAction(raw){
+  if(raw?.kind==='quest')return Object.freeze({kind:'quest',questId:choiceRef(raw.questId,'Quête')});
+  if(raw?.kind==='duel')return Object.freeze({kind:'duel'});
+  if(raw?.kind==='battle')return Object.freeze({kind:'battle',creatureId:choiceRef(raw.creatureId,'Créature'),
+    level:choiceAmount(raw.level,1,9999,'Niveau')});
+  if(raw?.kind==='gift'){
+    if(!Array.isArray(raw.items)||raw.items.length>NPC_CHOICE_GIFT_ITEM_LIMIT_V1)
+      throw new RangeError('Cadeau : '+NPC_CHOICE_GIFT_ITEM_LIMIT_V1+' objets au maximum');
+    const items=raw.items.map(entry=>{
+      const label=line(entry?.label,80,'Nom de l’objet');
+      return Object.freeze({itemId:choiceRef(entry?.itemId,'Objet'),
+        quantity:choiceAmount(entry.quantity,1,9999,'Quantité'),...(label?{label}:{})});
+    });
+    if(new Set(items.map(i=>i.itemId)).size!==items.length)throw new RangeError('Cadeau : objet en double');
+    const currency=choiceAmount(raw.currency??0,0,100000000,'Pièces');
+    if(!items.length&&!currency)throw new RangeError('Cadeau vide');
+    return Object.freeze({kind:'gift',giftId:choiceRef(raw.giftId,'Cadeau'),items:Object.freeze(items),currency});
+  }
+  throw new RangeError('Action de réponse inconnue');
+}
+export function normalizeNpcChoicesV1(raw,depth=1){
+  if(!Array.isArray(raw)||raw.length>NPC_CHOICE_LIMIT_V1||depth>NPC_CHOICE_DEPTH_V1)
+    throw new RangeError('Au plus '+NPC_CHOICE_LIMIT_V1+' réponses, sur '+NPC_CHOICE_DEPTH_V1+' niveaux');
+  return Object.freeze(raw.map(entry=>{
+    const label=line(entry?.label,80,'Réponse du joueur');
+    if(!label)throw new RangeError('Une réponse ne peut pas être vide');
+    const reply=line(entry.reply,600,'Suite du dialogue');
+    const choices=entry.choices?.length?normalizeNpcChoicesV1(entry.choices,depth+1):null;
+    return Object.freeze({label,...(reply?{reply}:{}),
+      ...(entry.action?{action:normalizeChoiceAction(entry.action)}:{}),
+      ...(choices?{choices}:{})});
+  }));
+}
 export const NPC_PATROL_MODES_V1=Object.freeze(['once','loop','pingpong']);
 export function normalizeNpcMovementV1(raw={}){
   const mode=raw?.mode??'static';
@@ -122,6 +169,7 @@ export function normalizeMapActorNpcSettingsV1(raw){
     // team library. The canonical Combat bestiary owns all creature data.
     ...(Object.hasOwn(raw,'trainerRoster')?
       {trainerRoster:normalizeNpcTrainerRosterV1(raw.trainerRoster)}:{}),
+    ...(raw.choices?.length?{choices:normalizeNpcChoicesV1(raw.choices)}:{}),
     ...(hasTrainerEngagement?{trainerEngagement:raw.trainerEngagement}:{}),
     ...(hasAllowFlee?{allowFlee:raw.allowFlee}:{}),
     ...(Object.hasOwn(raw,'trainerReward')?
@@ -151,7 +199,7 @@ export function nearestDialogNpcV1(actors,position,range=NPC_DIALOGUE_RANGE_V1,c
     // A disabled or misconfigured trainer must remain interactable so the
     // existing dialogue can explain WHY a duel cannot start (missing roster,
     // defeated trainer, KO party, or inactive Adventure session).
-    if(!npc.dialogue&&npc.kind!=='merchant'&&npc.kind!=='trainer'&&!canChallenge&&!canWild&&canOfferQuest?.(actor)!==true)continue;
+    if(!npc.dialogue&&!npc.choices?.length&&npc.kind!=='merchant'&&npc.kind!=='trainer'&&!canChallenge&&!canWild&&canOfferQuest?.(actor)!==true)continue;
     closest=actor;distance=d;
   }
   return closest;

@@ -1,6 +1,9 @@
+// Read-only player view. Dialogue gifts are internal one-step quests and are
+// never listed, offered or mentioned as missions.
 // Read-only player view; no quest mutation, inventory ownership or authored IDs
 // are exposed to the UI. The host supplies the confirmed progression snapshot.
 import {readQuestProgressionStateV1,questStatusV1} from './quest-progression-v1.js';
+const isGift=id=>id.startsWith('gift.');
 
 // What the player wins, readable before accepting and after completion.
 export function questRewardLinesV1(reward,resolveName=()=>null){
@@ -22,6 +25,7 @@ export function questJournalV1(definition,committedState,resolveName){
  const state=readQuestProgressionStateV1(definition,committedState);
  const current=[],completed=[];
  for(const entry of state.quests){
+  if(isGift(entry.id))continue;
   const q=definition.quests.find(quest=>quest.id===entry.id);
   const objectives=Object.freeze(q.objectives.map((objective,i)=>objectiveView(objective.id===entry.escortLost
    ?{...objective,label:objective.label+' — combat perdu : retourne chercher ton compagnon'}:objective,entry.progress[i])));
@@ -64,6 +68,7 @@ export function questActorOffersV1(definition,committedState,actorId,inventory,c
  const state=readQuestProgressionStateV1(definition,committedState);
  const result=[];
  for(const quest of definition.quests){
+  if(isGift(quest.id))continue;
   const status=confirmedAvailability?state.quests.find(q=>q.id===quest.id)?.status??
    (confirmedAvailability.availableQuestIds.includes(quest.id)?'available':'locked'):
    questStatusV1(definition,state,quest.id,inventory);
@@ -90,7 +95,7 @@ export function questActorOffersV1(definition,committedState,actorId,inventory,c
 // The original NPC introduction is appropriate only before acceptance. A
 // completed quest never reappears as an offer or repeats its opening request.
 export function questActorDialogueV1(definition,state,actorId,offers){
- const related=definition.quests.filter(q=>q.giverId===actorId||q.turnInId===actorId);
+ const related=definition.quests.filter(q=>!isGift(q.id)&&(q.giverId===actorId||q.turnInId===actorId));
  if(!related.length)return null;
  const completed=related.some(q=>state.quests.some(e=>e.id===q.id&&e.status==='completed'));
  const ready=offers.find(o=>o.action==='turnIn');

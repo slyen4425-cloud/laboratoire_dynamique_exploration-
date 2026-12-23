@@ -19,9 +19,37 @@ export function compileWorldQuestProgressionV1(world){
   }
  }
  const assetLabels=normalizeQuestAssetLabelsV1(scenario.assetLabels);
- const definition={...normalizeQuestProgressionV1({...scenario,gates:[...(scenario.gates??[]),...destructibles],pickups}),...(assetLabels.length?{assetLabels}:{})};
+ const quests=[...(scenario.quests??[]),...dialogueGiftQuests(world)];
+ const definition={...normalizeQuestProgressionV1({...scenario,quests,gates:[...(scenario.gates??[]),...destructibles],pickups}),...(assetLabels.length?{assetLabels}:{})};
  validateWorldQuestReferencesV1(world,definition);
  return definition;
+}
+
+// A dialogue gift is a one-step quest of its NPC: the Adventure owner that
+// already grants quest rewards grants it, once per game. Never authored twice.
+export const DIALOGUE_GIFT_PREFIX_V1='gift.';
+export function dialogueGiftQuestIdV1(areaId,actorId,giftId){
+ let hash=0x811c9dc5;
+ for(const c of worldProgressionPlacementRefV1('actor',areaId,actorId))hash=Math.imul(hash^c.charCodeAt(0),0x01000193)>>>0;
+ return DIALOGUE_GIFT_PREFIX_V1+hash.toString(16)+'.'+String(giftId).slice(0,100);
+}
+function dialogueGiftQuests(world){
+ const quests=new Map();
+ for(const area of world.areas)for(const actor of area.actors??[]){
+  const walk=choices=>{for(const choice of choices??[]){
+   const action=choice.action;
+   if(action?.kind==='gift'){
+    const id=dialogueGiftQuestIdV1(area.id,actor.id,action.giftId);
+    const ref=worldProgressionPlacementRefV1('actor',area.id,actor.id);
+    quests.set(id,{id,name:'Cadeau',giverId:ref,
+     objectives:[{id:'talk',label:'Recevoir le cadeau',kind:'talk',targetId:ref}],
+     reward:{items:action.items,currency:action.currency}});
+   }
+   walk(choice.choices);
+  }};
+  walk(actor.npc?.choices);
+ }
+ return [...quests.values()];
 }
 
 // A destructible placement is its own lock: never a second authored list.
