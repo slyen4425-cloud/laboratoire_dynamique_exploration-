@@ -1978,6 +1978,7 @@ function draw(){
     drawExplorationPeerActors(Infinity,navActor?.y??Infinity);
   }else{
     drawObjectsAndActorsByDepth();
+    drawPlacementPreview();
   }
   // The southern NON-COLLIDING decoration is the foreground of the SAME
   // WorldArea. Composite it after hero/objects so trees do not sink behind
@@ -2350,6 +2351,7 @@ function handleDecorativeFringeObject(cell,event){
       variantId:$('object-variant-wrap').hidden?null:$('object-variant').value
     },activeSculptObjectCatalog());
     if(candidate.length>before.objects.length){
+      pendingObjectScale=null;
       decorativeFringe=normalizeSculptDecorativeFringeV1({
         ...before,objects:candidate
       },decorativeFringeArea());
@@ -6726,9 +6728,7 @@ function applyActorAtCell(cell){
   syncActorViewAvailability();
   const linkedNpc=definitionId.startsWith('npc.user.');
   const nextActors=appendSculptPreviewActor(placedActors,{
-    definitionId,x,y,facingX:Number($('actor-facing').value),
-    visualScale:Number($('actor-scale').value)/100,
-    visualView:$('actor-view').value,
+    ...pendingActorPlacement(definitionId,x,y),
     npc:linkedNpc?null:npcSettingsFromControls()
   });
   if(actorCommit(nextActors)){
@@ -6746,6 +6746,11 @@ function applyActorAtCell(cell){
   }
 }
 $('actor-definition').addEventListener('change',syncActorViewAvailability);
+function pendingActorPlacement(definitionId,x,y){
+  return {definitionId,x,y,facingX:Number($('actor-facing').value),
+    visualScale:Number($('actor-scale').value)/100,
+    visualView:$('actor-view').value};
+}
 $('npc-merchant-configure')?.addEventListener('click',openMapMerchantEditor);
 $('npc-merchant-close')?.addEventListener('click',closeMapMerchantEditor);
 $('npc-authoring-dialog')?.addEventListener('close',closeMapMerchantEditor);
@@ -6936,11 +6941,33 @@ function setObjectEditing(active,{waypoints=false}={}){
   }
   updatePrecisionActions();scheduleDraw();
 }
+// The varied size is drawn once, shown by the placement preview, then consumed
+// by the placement: what the author sees is what gets posed.
+let pendingObjectScale=null;
 function nextObjectScale(definitionId){
   const base=Number($('object-scale').value)/100;
   // Older standalone DOMs have no variation control.
-  return isVegetationDefinition(activeSculptObjectCatalog().get(definitionId))
-    ?variedObjectScale(base,$('object-scale-variation')?.value):base;
+  if(!isVegetationDefinition(activeSculptObjectCatalog().get(definitionId)))return base;
+  const variation=$('object-scale-variation')?.value;
+  const key=definitionId+'|'+base+'|'+variation;
+  if(pendingObjectScale?.key!==key)
+    pendingObjectScale={key,scale:variedObjectScale(base,variation)};
+  return pendingObjectScale.scale;
+}
+// One owner of the palette settings, used by the click and by its preview.
+function pendingObjectPlacement(definitionId,x,y){
+  const kind=activeSculptObjectCatalog().get(definitionId)?.kind;
+  const bridgeMode=kind==='bridge',stairMode=kind==='stairs'||kind==='ramp';
+  return {definitionId,x,y,
+    scale:nextObjectScale(definitionId),
+    scaleX:bridgeMode?Number($('object-bridge-length').value)/100:
+      stairMode?Number($('object-bridge-width').value)/100:undefined,
+    scaleY:bridgeMode?Number($('object-bridge-width').value)/100:
+      stairMode?Number($('object-bridge-length').value)/100:undefined,
+    rotationDeg:Number($('object-rotation').value),
+    flipX:$('object-flip-x')?.checked===true,
+    variantId:$('object-variant-wrap').hidden?null:$('object-variant').value,
+    occlusionMasks:objectOcclusionControls?.modelsFor(definitionId)};
 }
 function syncObjectScaleVariation(){
   const wrap=$('object-scale-variation-wrap');
@@ -6950,6 +6977,72 @@ $('object-scale-variation')?.addEventListener('input',()=>{
   const value=Number($('object-scale-variation').value);
   $('object-scale-variation-value').textContent=value?'± '+value+' %':'aucune';
 });
+// Editor-only placement preview under a mouse or pen. It is derived on every
+// paint from the pointer and the palette: nothing is stored, saved or exported.
+let placementPointer=null;
+function placementPreview(){
+  if(!placementPointer||navigationTesting||!objectEditing||waypointsEditing||fringeEditing||
+     objectDrag||actorDrag||sculptWorldPortalPlacement||npcRouteDraft?.drawing||
+     interiorConnectorMode||interiorDoorMoving||interiorWallMode||
+     (sculptEncounterEditor&&!sculptEncounterEditor.hidden))return null;
+  if($(actorSubmode?'actor-action':'object-action').value!=='place')return null;
+  const definitionId=$(actorSubmode?'actor-definition':'object-definition').value;
+  const kind=actorSubmode?null:activeSculptObjectCatalog().get(definitionId)?.kind;
+  if(!actorSubmode&&(!kind||definitionId.startsWith('user.objectdef.')&&!localGraphicPlacementEnabled()))return null;
+  // Same picking as the click that places (see begin()).
+  const cell=screenToCell(placementPointer,{objectSurface:!!kind&&!['bridge','stairs','ramp'].includes(kind)});
+  if(!cell)return null;
+  const x=(cell.x+.5)*SCULPT_TILE.width,y=(cell.y+.5)*SCULPT_TILE.height;
+  if(actorSubmode){
+    // Over an existing actor the click selects it instead of placing one.
+    if(actorAtProjectedPoint(screenToWorldPoint(placementPointer))||
+       findSculptPreviewActorNear(placedActors,x,y))return null;
+    if(captureActorProvider?.resolveDefinition(definitionId)?.archived===true||
+       !captureActorProvider?.resolveDefinition(definitionId))return null;
+    const next=appendSculptPreviewActor(placedActors,pendingActorPlacement(definitionId,x,y));
+    return next.length>placedActors.length?{cell,allowed:true,actor:next.at(-1)}:null;
+  }
+  if(!sculptObjectCanOccupyCell(terrain,definitionId,cell.x,cell.y,activeSculptObjectCatalog()))
+    return {cell,allowed:false};
+  const next=appendSculptPreviewObject(placedObjects,
+    pendingObjectPlacement(definitionId,x,y),activeSculptObjectCatalog());
+  return next.length>placedObjects.length?{cell,allowed:true,
+    object:resolveWorldObjectPlacements([next.at(-1)],activeSculptObjectCatalog())[0]}:null;
+}
+function drawPlacementPreview(){
+  const preview=placementPreview();
+  if(!preview)return;
+  const {cell,allowed,object,actor}=preview;
+  ctx.save();
+  // Ground mark of the aimed cell, red when the click would be refused.
+  ctx.strokeStyle=allowed?'#bdffe4':'#ff8f86';ctx.lineWidth=2/Math.max(.5,zoom);
+  const top=navigationCellTop(cell.x,cell.y); // water surface when flooded
+  const uprightEditor=!!(activeInteriorId||sculptWorldCurrentInterior());
+  if(uprightEditor){
+    // Actors and decor are projected by the interior camera itself.
+    ctx.save();const view=cameraView();ctx.transform(1,view.shear,0,view.pitch,0,0);
+    ctx.strokeRect(cell.x*SCULPT_TILE.width+1,top+1,SCULPT_TILE.width-2,SCULPT_TILE.height-2);
+    ctx.restore();
+  }else ctx.strokeRect(cell.x*SCULPT_TILE.width+1,top+1,SCULPT_TILE.width-2,SCULPT_TILE.height-2);
+  ctx.globalAlpha=.6;
+  if(object)drawPreviewObject(object);
+  else if(actor)drawPlacedActors([actor]);
+  ctx.restore();
+}
+canvas.addEventListener('pointermove',event=>{
+  // A finger has no hover: the preview follows a mouse or a pen only.
+  const next=event.pointerType==='touch'?null:{clientX:event.clientX,clientY:event.clientY};
+  if(!next&&!placementPointer)return;
+  placementPointer=next;
+  if(objectEditing&&!navigationTesting)scheduleDraw();
+});
+canvas.addEventListener('pointerleave',()=>{
+  if(!placementPointer)return;
+  placementPointer=null;scheduleDraw();
+});
+// Any palette setting repaints the preview with the new size, view or variant.
+for(const id of ['object-controls','actor-controls'])
+  for(const type of ['input','change'])$(id)?.addEventListener(type,()=>scheduleDraw());
 function applyObjectAtCell(cell){
   if(!objectEditing||waypointsEditing)return;
   const x=(cell.x+.5)*SCULPT_TILE.width,y=(cell.y+.5)*SCULPT_TILE.height;
@@ -6978,19 +7071,9 @@ function applyObjectAtCell(cell){
     const kind=activeSculptObjectCatalog().get(definitionId)?.kind;
     status(['stairs','ramp'].includes(kind)?'Pose refusée : choisir un appui sec pour cet élément de passage':'Pose refusée : objet indisponible ou emplacement hors carte');return;
   }
-  const kind=activeSculptObjectCatalog().get(definitionId)?.kind;
-  const bridgeMode=kind==='bridge',stairMode=kind==='stairs'||kind==='ramp';
-  const next=appendSculptPreviewObject(placedObjects,{definitionId,x,y,
-    scale:nextObjectScale(definitionId),
-    scaleX:bridgeMode?Number($('object-bridge-length').value)/100:
-      stairMode?Number($('object-bridge-width').value)/100:undefined,
-    scaleY:bridgeMode?Number($('object-bridge-width').value)/100:
-      stairMode?Number($('object-bridge-length').value)/100:undefined,
-    rotationDeg:Number($('object-rotation').value),
-    flipX:$('object-flip-x')?.checked===true,
-    variantId:$('object-variant-wrap').hidden?null:$('object-variant').value,
-    occlusionMasks:objectOcclusionControls?.modelsFor(definitionId)},activeSculptObjectCatalog());
-  if(objectCommit(next))status('Objet placé : '+activeSculptObjectCatalog().get(definitionId)?.label+
+  const next=appendSculptPreviewObject(placedObjects,
+    pendingObjectPlacement(definitionId,x,y),activeSculptObjectCatalog());
+  if(objectCommit(next))pendingObjectScale=null,status('Objet placé : '+activeSculptObjectCatalog().get(definitionId)?.label+
     ' · Exporter scène pour conserver le décor');
   else status('Limite de '+SCULPT_OBJECT_LIMIT+' objets atteinte');
 }

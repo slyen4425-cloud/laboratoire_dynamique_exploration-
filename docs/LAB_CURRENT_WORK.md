@@ -1,3 +1,6 @@
+# 2026-12-23 — Aperçu avant de poser (objets et acteurs)
+- Éditeur 2,5D, souris ou stylet : en mode Poser, l'objet ou l'acteur apparaît en transparence sur la case visée, avec taille, rotation, miroir, variante et relief réels ; case rouge si la pose est refusée. La taille variée de la végétation est tirée avant le clic puis consommée par la pose. Aucun état enregistré. Pas d'aperçu au doigt ni pour le décor hors carte. Intérieurs non vérifiés à l'écran.
+
 # 2026-12-22 — Éditeur de carte : variation de taille de la végétation (NON GREEN)
 - Demande auteur. Curseur « Variation de taille » (0 à ± 50 %, 0 par défaut) dans la palette Objets, visible pour la seule végétation (arbres, buissons, fleurs, imports personnels de Végétation). Appliqué à la pose, carte et frange décorative ; la taille tirée est la taille du placement existant, sans nouveau champ. Cartes existantes inchangées. Test tests/sculpt-vegetation-size-variation-v1.test.js. Repin Hub ensuite.
 
