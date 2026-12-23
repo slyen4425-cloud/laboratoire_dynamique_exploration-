@@ -1,5 +1,5 @@
 // Optional authored data only. No inventory, RNG, save, or executable action.
-export const WORLD_OBJECT_INTERACTION_ACTIONS_V1=Object.freeze(['message','reward','rest','pickup']);
+export const WORLD_OBJECT_INTERACTION_ACTIONS_V1=Object.freeze(['message','reward','rest','pickup','destroy']);
 const bounded=(value,max)=>typeof value==='string'?value.trim().slice(0,max):'';
 const whole=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 export function normalizeWorldObjectInteractionV1(raw){
@@ -12,6 +12,14 @@ export function normalizeWorldObjectInteractionV1(raw){
  if(raw.action==='message')return Object.freeze(base);
  // Repos is repeatable and has no loot, no author-supplied HP and no inventory side effect.
  if(raw.action==='rest')return Object.freeze({...base,once:false});
+ // Destructible obstacle: one item or one team skill removes it for this game.
+ if(raw.action==='destroy'){
+  const need=raw.requirement,id=bounded(need?.id,130),name=bounded(need?.name,80);
+  if(!['item','skill'].includes(need?.kind)||!id||id!==need.id||!name)throw Error('Choisis l’objet ou la compétence qui détruit cet obstacle.');
+  const blockedMessage=bounded(raw.blockedMessage,240);
+  return Object.freeze({...base,once:true,requirement:Object.freeze({kind:need.kind,id,name}),
+   consume:need.kind==='item'&&raw.consume===true,...(blockedMessage?{blockedMessage}:{})});
+ }
  // Pickup uses the placed definition as its canonical resource identity.
  // No item picker, asset copy or separately authored inventory ID.
  if(raw.action==='pickup'){

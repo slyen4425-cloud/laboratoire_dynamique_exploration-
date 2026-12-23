@@ -20,6 +20,7 @@ export function testerGateHintV1(world,gate){
  if(c.kind==='eventOccurred'&&c.eventKind==='victory')return 'Bats '+actorName(c.targetId)+' pour l’ouvrir.';
  if(c.kind==='questCompleted')return 'S’ouvre quand la quête « '+quest(c.targetId)+' » est terminée.';
  if(c.kind==='objectiveReached')return 'S’ouvre à une étape de la quête « '+quest(c.targetId)+' ».';
+ if(c.kind==='hasSkill')return 'S’ouvre avec une compétence de l’équipe.';
  if(c.kind==='hasItem')return 'S’ouvre avec un objet dans l’inventaire.';
  return '';
 }

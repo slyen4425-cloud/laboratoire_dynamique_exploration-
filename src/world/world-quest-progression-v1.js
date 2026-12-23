@@ -1,4 +1,4 @@
-import {normalizeQuestProgressionV1,worldPickupAvailableV1,readQuestProgressionStateV1,questDestroyedTargetsV1,questCaughtActorsV1} from './quest-progression-v1.js';
+import {normalizeQuestProgressionV1,worldPickupAvailableV1,readQuestProgressionStateV1,questDestroyedTargetsV1,destructibleGateV1,questCaughtActorsV1} from './quest-progression-v1.js';
 import {normalizeWorldObjectInteractionV1} from './world-object-interaction-v1.js';
 
 // WorldDocument owns placements. Scenario pickup entries are a pure projection,
@@ -7,10 +7,11 @@ export function compileWorldQuestProgressionV1(world){
  if(!world||!Array.isArray(world.areas))throw new Error('WorldDocument required');
  const scenario=world.questProgression??{};
  if(Object.hasOwn(scenario,'pickups'))throw new Error('Pickup settings belong to object placements');
- const pickups=[];
+ const pickups=[],destructibles=[];
  for(const area of world.areas){
   for(const placement of area.objects??[]){
    const interaction=normalizeWorldObjectInteractionV1(placement.overrides?.interaction);
+   if(interaction?.action==='destroy')destructibles.push(destructibleGate(area.id,placement.id,interaction));
    if(interaction?.action!=='pickup')continue;
    pickups.push({areaId:area.id,placementId:placement.id,
     objectDefinitionId:placement.objectDefinitionId,quantity:interaction.quantity,
@@ -18,9 +19,18 @@ export function compileWorldQuestProgressionV1(world){
   }
  }
  const assetLabels=normalizeQuestAssetLabelsV1(scenario.assetLabels);
- const definition={...normalizeQuestProgressionV1({...scenario,pickups}),...(assetLabels.length?{assetLabels}:{})};
+ const definition={...normalizeQuestProgressionV1({...scenario,gates:[...(scenario.gates??[]),...destructibles],pickups}),...(assetLabels.length?{assetLabels}:{})};
  validateWorldQuestReferencesV1(world,definition);
  return definition;
+}
+
+// A destructible placement is its own lock: never a second authored list.
+function destructibleGate(areaId,placementId,i){
+ const id=worldProgressionPlacementRefV1('object',areaId,placementId),need=i.requirement;
+ return {id,targetKind:'object',targetId:id,trigger:'interaction',
+  requires:need.kind==='skill'?{kind:'hasSkill',targetId:need.id}:{kind:'hasItem',targetId:need.id,quantity:1},
+  consume:i.consume?[{itemId:need.id,quantity:1}]:[],
+  blockedMessage:i.blockedMessage??('Il te faut « '+need.name+' » pour détruire cet obstacle.')};
 }
 
 // The authored world stores only scenario rules; pickups remain on placements.
@@ -101,7 +111,7 @@ export function validateWorldQuestReferencesV1(world,definition){
   if(o.kind!=='destroy')continue;
   if(destroyed.has(o.targetId))throw new Error('An obstacle can only be destroyed by one quest step');
   if(index.anchoredObjects.has(o.targetId)||pickupRefs.has(o.targetId)||
-    definition.gates.some(g=>g.targetKind==='object'&&g.targetId===o.targetId))
+    definition.gates.some(g=>g.targetKind==='object'&&g.targetId===o.targetId&&!destructibleGateV1(g)))
    throw new Error('This obstacle cannot be destroyed by a quest: '+o.targetId);
   destroyed.add(o.targetId);
  }

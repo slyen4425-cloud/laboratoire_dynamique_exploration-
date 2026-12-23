@@ -1,6 +1,6 @@
 // Read-only client of the Adventure save owner. No persistence or local grant.
 import {compileWorldQuestProgressionV1,projectWorldQuestAreaV1,worldProgressionPlacementRefV1,questPortalGatesV1,questEscortArrivedV1} from '../world/world-quest-progression-v1.js';
-import {readQuestProgressionStateV1,worldPickupAvailableV1,questObjectStepV1,questCatchStepV1,questEscortStepV1,questFollowersV1} from '../world/quest-progression-v1.js';
+import {readQuestProgressionStateV1,worldPickupAvailableV1,questObjectStepV1,questCatchStepV1,destructibleGateV1,questEscortStepV1,questFollowersV1} from '../world/quest-progression-v1.js';
 import {questJournalV1,questActorOffersV1,normalizeQuestOfferAvailabilityV1,questActorDialogueV1,questRewardLinesV1} from '../world/quest-journal-v1.js';
 export const QUEST_PROGRESSION_SNAPSHOT_SCHEMA_V1='gensrpg.capture.v2.quest-progression.snapshot.v1';
 
@@ -15,6 +15,12 @@ export function createQuestProgressionClientV1({world,sessionId,worldFingerprint
   return definitionId?aliases.get(definitionId)??resolveAssetName(definitionId):null;
  };
  const interactionGates=new Map(definition.gates.filter(g=>g.targetKind==='object'&&g.trigger==='interaction').map(g=>[g.targetId,g]));
+ // Authored settings of each destructible obstacle, by placement reference.
+ const destructibles=new Map();
+ for(const area of world.areas??[])for(const p of area.objects??[]){
+  const i=p.overrides?.interaction;
+  if(i?.action==='destroy')destructibles.set(worldProgressionPlacementRefV1('object',area.id,p.id),i);
+ }
  return Object.freeze({
   enabled,
   takeCompletions(){const done=completions;completions=[];return done;},
@@ -51,7 +57,8 @@ export function createQuestProgressionClientV1({world,sessionId,worldFingerprint
      const q=definition.quests.find(q=>q.id===entry.id);
      completions.push(Object.freeze({questId:q.id,title:q.name,rewards:questRewardLinesV1(q.reward,itemName)}));
     }
-    snapshot={revision:raw.revision,now:raw.now,state,availability};
+    const met=Array.isArray(raw.metGateIds)?new Set(raw.metGateIds):null;
+    snapshot={revision:raw.revision,now:raw.now,state,availability,met};
     actorOffers=offers;talkTargets=talks;
     return true;
    }catch{return false;}
@@ -84,6 +91,13 @@ export function createQuestProgressionClientV1({world,sessionId,worldFingerprint
   objectGate(areaId,objectId){
    const targetId=worldProgressionPlacementRefV1('object',areaId,objectId),gate=interactionGates.get(targetId);
    const step=snapshot?questObjectStepV1(definition,snapshot.state,targetId):null;
+   if(gate&&destructibleGateV1(gate)){
+    if(snapshot?.state.openedGateIds.includes(gate.id))return null;
+    const i=destructibles.get(targetId);
+    // met stays null when the host does not report it: the host then decides.
+    return {id:gate.id,targetId,label:i.label,blockedMessage:gate.blockedMessage,
+     destructible:{name:i.requirement.name,kind:i.requirement.kind,success:i.message,met:snapshot?.met?snapshot.met.has(gate.id):null}};
+   }
    if(step)return {id:step.id,targetId,action:step.kind,label:step.kind==='destroy'?'Détruire':'Actionner',blockedMessage:''};
    if(!gate||snapshot?.state.openedGateIds.includes(gate.id))return null;
    return {id:gate.id,targetId,label:'Examiner l’obstacle',blockedMessage:gate.blockedMessage};

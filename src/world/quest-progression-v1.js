@@ -44,6 +44,7 @@ function condition(raw,depth=0){
     return {kind:raw.kind,eventKind:raw.eventKind,targetId:ref(raw.targetId)};
   }
   if(raw.kind==='hasItem')return {kind:raw.kind,targetId:ref(raw.targetId),quantity:count(raw.quantity)};
+  if(raw.kind==='hasSkill')return {kind:raw.kind,targetId:ref(raw.targetId)};
   throw new Error('Unknown condition');
 }
 // label is an optional display name chosen at authoring time; identity stays itemId.
@@ -341,6 +342,7 @@ export function progressionConditionMetV1(c,state,inventory,def){
     case 'gateOpened':return state.openedGateIds.includes(c.targetId);
     case 'eventOccurred':return state.facts.some(f=>f.kind===c.eventKind&&f.targetId===c.targetId);
     case 'hasItem':return enough(inventory,c.targetId,c.quantity);
+    case 'hasSkill':return inventory?.knowsSkill?.(c.targetId)===true;
     default:throw new Error('Unknown condition');
   }
 }
@@ -350,6 +352,8 @@ export function questStatusV1(def,state,id,inventory){
   return state.quests.find(x=>x.id===id)?.status??
     (progressionConditionMetV1(q.requires,state,inventory,def)?'available':'locked');
 }
+// The lock projected from a destructible placement is named after its target.
+export function destructibleGateV1(g){return g.targetKind==='object'&&g.id===g.targetId;}
 export function progressionTargetBlockedV1(def,state,targetKind,targetId){
   const g=def.gates.find(x=>x.targetKind===targetKind&&x.targetId===targetId);
   return Boolean(g&&!state.openedGateIds.includes(g.id));
@@ -421,6 +425,8 @@ export function applyQuestProgressionV1(def,previous,command,inventory){
     if(!progressionConditionMetV1(g.requires,state,inventory,def)||!g.consume.every(i=>enough(inventory,i.itemId,i.quantity)))return reject('blocked');
     if(g.consume.length)effects.push({kind:'consume',gateId:g.id,items:g.consume});
     state.openedGateIds.push(g.id);
+    // Breaking a destructible obstacle is also the quest event « destroy ».
+    if(destructibleGateV1(g))advanceEvent('destroy',g.targetId,1);
   }else if(command.kind==='areaChanged'){
     const from=ref(command.fromAreaId),to=ref(command.toAreaId);
     if(from===to)return reject('same-area');
@@ -429,6 +435,7 @@ export function applyQuestProgressionV1(def,previous,command,inventory){
     // One confirmed arrival also advances visit objectives, without a second event ID.
     advanceEvent('visit',to,1);
   }else if(eventKinds.includes(command.kind)||command.kind==='pickup'){
+    if(command.kind==='destroy'&&def.gates.some(g=>destructibleGateV1(g)&&g.targetId===command.targetId&&!state.openedGateIds.includes(g.id)))return reject('blocked');
     let kind=command.kind,targetId,quantity,pickup=null;
     if(kind==='pickup'){
       const p=def.pickups.find(x=>x.areaId===command.areaId&&x.placementId===command.placementId);
@@ -443,9 +450,21 @@ export function applyQuestProgressionV1(def,previous,command,inventory){
     }
     advanceEvent(kind,targetId,quantity,pickup);
   }else if(command.kind!=='refresh')return reject('unknown-command');
+  // A quest may ask for an obstacle the player has already broken.
+  const broken=new Set(def.gates.filter(g=>destructibleGateV1(g)&&state.openedGateIds.includes(g.id)).map(g=>g.targetId));
+  if(broken.size)for(const entry of state.quests){
+    if(entry.status!=='active')continue;
+    const q=def.quests.find(x=>x.id===entry.id);
+    for(;;){
+      const i=q.objectives.findIndex((o,n)=>entry.progress[n]<o.quantity),o=q.objectives[i];
+      if(o?.kind!=='destroy'||!broken.has(o.targetId))break;
+      entry.progress[i]=o.quantity;
+      if(entry.progress.every((n,k)=>n===q.objectives[k].quantity)){if(q.turnInId)entry.status='ready';else complete(q,entry);}
+    }
+  }
   // Evaluate automatic unlocks against the projected transaction balance.
   // The host must commit all returned effects and state together or discard both.
-  const projected={quantityOf(itemId){
+  const projected={knowsSkill:skillId=>inventory?.knowsSkill?.(skillId)===true,quantityOf(itemId){
     const base=inventory?.quantityOf?.(itemId);
     if(!Number.isSafeInteger(base)||base<0)return undefined;
     return effects.reduce((n,e)=>n+(e.items.find(i=>i.itemId===itemId)?.quantity??0)*(e.kind==='consume'?-1:1),base);

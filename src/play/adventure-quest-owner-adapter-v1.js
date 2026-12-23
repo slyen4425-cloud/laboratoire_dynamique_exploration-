@@ -2,16 +2,18 @@
 // persistence API, global listener or inventory authority. The caller must
 // already hold Adventure's existing session lock and use its canonical store.
 import {compileWorldQuestProgressionV1,worldProgressionPlacementRefV1,worldQuestPortalAllowedV1} from '../world/world-quest-progression-v1.js';
-import {newQuestProgressionStateV1,readQuestProgressionStateV1,applyQuestProgressionV1,carryQuestProgressionStateV1} from '../world/quest-progression-v1.js';
+import {newQuestProgressionStateV1,readQuestProgressionStateV1,applyQuestProgressionV1,carryQuestProgressionStateV1,progressionConditionMetV1} from '../world/quest-progression-v1.js';
 import {questOfferAvailabilityV1,normalizeQuestOfferAvailabilityV1} from '../world/quest-journal-v1.js';
 import {proposeWorldPickupV1,proposeWorldQuestCommandV1} from './world-quest-progression-runtime-v1.js';
 import {QUEST_PROGRESSION_SNAPSHOT_SCHEMA_V1} from './quest-progression-client-v1.js';
 
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const integer=(n,label)=>{if(!Number.isSafeInteger(n)||n<0)throw Error('Invalid '+label);return n;};
-const inventoryOf=session=>({quantityOf:id=>Object.hasOwn(session.inventory.items,id)?session.inventory.items[id]:0});
-export function createAdventureQuestOwnerAdapterV1({world,worldFingerprint,fragmentSpeciesIds=[]}){
+export function createAdventureQuestOwnerAdapterV1({world,worldFingerprint,fragmentSpeciesIds=[],memberSkillIds=()=>[]}){
  const speciesIds=new Set(fragmentSpeciesIds);
+ // Items come from the save; skills from the current team, never the storage.
+ const inventoryOf=session=>({quantityOf:id=>Object.hasOwn(session.inventory.items,id)?session.inventory.items[id]:0,
+  knowsSkill:id=>[session.party?.active,...(session.party?.reserve??[])].some(m=>m&&memberSkillIds(m)?.includes(id)===true)});
  if(typeof worldFingerprint!=='string'||!worldFingerprint)throw Error('Immutable world fingerprint required');
  const definition=compileWorldQuestProgressionV1(world);
  const enabled=definition.quests.length+definition.gates.length+definition.pickups.length>0;
@@ -116,7 +118,10 @@ export function createAdventureQuestOwnerAdapterV1({world,worldFingerprint,fragm
   const record=readRecord(session);
   if(!session.questProgression)throw Error('Progression has not been committed');
   return {schema:QUEST_PROGRESSION_SNAPSHOT_SCHEMA_V1,sessionId:session.sessionId,worldId:world.id,
-   worldFingerprint,revision:record.revision,now,state:record.state,availability:record.availability};
+   worldFingerprint,revision:record.revision,now,state:record.state,availability:record.availability,
+   // What the player can open right now, so the game can say what is missing.
+   metGateIds:definition.gates.filter(g=>g.trigger==='interaction'&&!record.state.openedGateIds.includes(g.id)&&
+    progressionConditionMetV1(g.requires,record.state,inventoryOf(session),definition)).map(g=>g.id)};
  }
  function commit(store,session,next){
   if(next!==session)store.save(next);

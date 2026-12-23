@@ -2021,7 +2021,14 @@ body.navigation-testing #mode-zone-events{display:none!important}
   <small>Réglage de cet objet placé uniquement.</small>
   <label><input id="object-interaction-enabled" type="checkbox"> Objet activable</label>
   <div id="object-interaction-fields" hidden>
-   <label>Action <select id="object-interaction-action"><option value="message">Examiner / message</option><option value="reward">Fouiller / récompense</option><option value="rest">Repos / soin complet de l’équipe + réanimation</option><option value="pickup">Récupérer cet objet</option></select></label>
+   <label>Action <select id="object-interaction-action"><option value="message">Examiner / message</option><option value="reward">Fouiller / récompense</option><option value="rest">Repos / soin complet de l’équipe + réanimation</option><option value="pickup">Récupérer cet objet</option><option value="destroy">Objet destructible (objet ou compétence)</option></select></label>
+   <div id="object-interaction-destroy" hidden>
+    <label>Se détruit avec <select id="object-interaction-need-kind"><option value="item">Un objet</option><option value="skill">Une compétence</option></select></label>
+    <label>Lequel <select id="object-interaction-need"><option value="">Choisir…</option></select></label>
+    <small id="object-interaction-need-help"></small>
+    <label id="object-interaction-consume-row"><input id="object-interaction-consume" type="checkbox"> L’objet est consommé</label>
+    <label>Message si le joueur ne l’a pas <textarea id="object-interaction-blocked" maxlength="240" rows="2" placeholder="Automatique : Il te faut « … »"></textarea></label>
+   </div>
    <label>Texte du bouton <input id="object-interaction-label" maxlength="60" value="Fouiller"></label>
    <label>Notification <textarea id="object-interaction-message" maxlength="500" rows="2">Tu as fouillé cet objet.</textarea></label>
    <label>Distance (px) <input id="object-interaction-radius" type="number" min="16" max="240" step="1" value="70"></label>

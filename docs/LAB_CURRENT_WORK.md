@@ -1,3 +1,6 @@
+# 2026-12-23 — Objets destructibles par objet ou compétence (NON GREEN)
+- Demande auteur. Action « Objet destructible » dans le réglage Interaction d'un objet placé : un objet récupérable du monde (consommable ou non) ou une compétence de l'équipe ; message automatique ou personnalisé, affiché en passant devant sans l'avoir. Le verrou est projeté depuis le placement (même propriétaire que les verrous de quête, aucune seconde liste). Fonctionne avec l'objectif de quête « Détruire un obstacle », avant ou après acceptation. Raccord Hub : reconnaître l'action et fournir les compétences de l'équipe (memberSkillIds). Test test/destructible-obstacle-v1.test.js.
+
 # 2026-12-23 — Aperçu avant de poser (objets et acteurs)
 - Éditeur 2,5D, souris ou stylet : en mode Poser, l'objet ou l'acteur apparaît en transparence sur la case visée, avec taille, rotation, miroir, variante et relief réels ; case rouge si la pose est refusée. La taille variée de la végétation est tirée avant le clic puis consommée par la pose. Aucun état enregistré. Pas d'aperçu au doigt ni pour le décor hors carte. Intérieurs non vérifiés à l'écran.
 
