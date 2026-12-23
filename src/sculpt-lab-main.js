@@ -13,6 +13,8 @@ import {mountNpcDialogueChoicesEditorV1} from './ui/npc-dialogue-choices-editor-
 import {createTesterQuestLocksV1,testerGateHintV1} from './play/tester-quest-locks-v1.js';
 import {mountSculptQuestJournalV1} from './ui/sculpt-quest-journal-v1.js';
 import {mountSculptPlayCompassV1} from './ui/sculpt-play-compass-v1.js';
+import {mountPlayerTutorialV1} from './play/player-tutorial-v1.js';
+import {normalizeWorldTutorialV1,TUTORIAL_STEPS_V1,TUTORIAL_DEFAULT_TEXTS_V1} from './world/tutorial-settings-v1.js';
 import {normalizeExplorationHudV1,explorationHudShowsV1} from './world/exploration-hud-settings-v1.js';
 import {nearestSculptObjectInteractionV1,objectInteractionDescriptorV1,objectInteractionPreviewV1,objectInteractionKeyV1,createObjectInteractionStateQueryV1,EXPLORATION_OBJECT_INTERACTION_COMMITTED_V1} from './play/sculpt-object-interaction-runtime-v1.js';
 import {mountNpcWildBehaviorControlsV1} from './actors/npc-wild-behavior-controls-v1.js';
@@ -4632,6 +4634,34 @@ function updatePlayCompass(){
   journal:questProgressionClient?.ready()?questProgressionClient.journal():null,
   stepPlaces:id=>questProgressionClient.stepPlaces(id)});
 }
+const playerTutorial=mountPlayerTutorialV1({get:$,storage:window.localStorage});
+function updatePlayerTutorial(){
+ playerTutorial?.update(()=>({world:sculptWorldDraft,x:navActor.x,y:navActor.y,
+  talkAvailable:$('npc-talk')?.hidden===false,dialogueOpen:npcDialogueOpen,
+  encounterPending:!!sculptPendingEncounter,combatActive:sculptEncounterHost?.active===true,
+  hasBag:Boolean(playOptions)&&window.parent!==window}));
+}
+// Author side: the hints belong to the world, the on/off switch to this device.
+function syncTutorialControls(){
+ const group=$('world-tutorial-settings');if(!group)return;
+ group.hidden=!sculptWorldDraft||sculptPlayRequested;
+ $('world-tutorial-device').checked=playerTutorial?.prefs.enabled()===true;
+ $('world-tutorial-offered').checked=sculptWorldDraft?.tutorial?.disabled!==true;
+ for(const step of TUTORIAL_STEPS_V1){
+  const field=$('world-tutorial-'+step);
+  field.placeholder=TUTORIAL_DEFAULT_TEXTS_V1[step];
+  field.value=sculptWorldDraft?.tutorial?.texts?.[step]??'';
+ }
+}
+$('world-tutorial-device')?.addEventListener('change',()=>{
+ playerTutorial?.prefs.setEnabled($('world-tutorial-device').checked);
+});
+for(const id of ['offered',...TUTORIAL_STEPS_V1])$('world-tutorial-'+id)?.addEventListener('change',()=>{
+ if(sculptPlayRequested||!sculptWorldDraft)return;
+ sculptWorldDraft=createWorldBuilderDraft({...sculptWorldDraft,tutorial:normalizeWorldTutorialV1({
+  disabled:!$('world-tutorial-offered').checked,
+  texts:Object.fromEntries(TUTORIAL_STEPS_V1.map(step=>[step,$('world-tutorial-'+step).value]))})});
+});
 // Author side: the two landmarks belong to the world document.
 function syncExplorationHudControls(){
  const group=$('world-hud-settings');if(!group)return;
@@ -4918,6 +4948,7 @@ function navigationInput(){
   return {x,y};
 }
 function navigationTick(time){
+  if(navigationTesting&&navActor)updatePlayerTutorial();
   if(!navigationTesting)return;
   // One native Portal transition owns the area while its assets load.
   if(sculptPortalLoading){
@@ -5172,6 +5203,7 @@ function setNavigationTesting(on,{keepMusic=false}={}){
     zoneEventDialog?.close();
     if(!sculptPlayRequested)zoneEventRuntime=null;
     navigationTesting=false;
+    playerTutorial?.hide();
     $('navigation-camera-zoom').min='100';
     $('navigation-camera-zoom').step='5';
     npcWanderRuntime.reset();npcWanderElapsed=0;
@@ -9720,6 +9752,7 @@ function mountWorldSculptArea(areaId,validatedScene=null){
   sculptExteriorEncounters=area.encounters;
   sculptEncounterConfig=sculptWorldDraft.encounterConfig;
   syncExplorationHudControls();
+  syncTutorialControls();
   sculptPaintFamilyManuallyChosen=false;
   refreshSculptTerrainFamilySelectors();
   sculptEncounterAreaCache=null;
