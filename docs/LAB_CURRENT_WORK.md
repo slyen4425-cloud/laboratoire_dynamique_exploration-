@@ -1,3 +1,7 @@
+# 2026-12-23 — Escaliers en 3D, hauteur par objet (NON GREEN)
+- Dix escaliers 2,5D en 3D (`exploration-3d-stairs-v1.js`), côtés refaits et validés par l'auteur (« parfait »), avec les dessins de face et de côté déjà livrés. Le héros monte marche par marche ; pente et collisions d'Exploration inchangées.
+- Éditeur : « 🧊 Hauteur en vue 3D » par objet, modèle ou catégorie (`overrides.lift3d`). Détails : `docs/VUE_3D.md`.
+
 # 2026-12-23 — Ponts en 3D, note sur les formes à habiller (NON GREEN)
 - Les sept ponts 2,5D ont leur modèle dans la vue 3D (`exploration-3d-bridges-v1.js`), peints avec leurs dessins horizontal et vertical déjà livrés ; tablier plat, au niveau où marche le héros. Bord de carte sans ligne claire. Côtés validés par l'auteur (« 10000 fois mieux »). Escaliers : encore dessinés comme des pentes, modèles en reprise.
 - Description de la vue 3D et idées de l'auteur pour plus tard : `docs/VUE_3D.md`.

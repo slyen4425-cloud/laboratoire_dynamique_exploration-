@@ -3,6 +3,7 @@
 import {buildExplorationHouse3DV1,explorationHouse3DV1} from './exploration-3d-houses-v1.js';
 import {buildExplorationProp3DV1,explorationProp3DV1,filled} from './exploration-3d-props-v1.js';
 import {buildExplorationBridge3DV1,explorationBridge3DV1,explorationBridgePictures3DV1,EXPLORATION_BRIDGE_SIZE_3D_V1 as BRIDGE} from './exploration-3d-bridges-v1.js';
+import {buildExplorationStairs3DV1,explorationStairs3DV1,explorationStairsPictures3DV1,EXPLORATION_STAIRS_SIZE_3D_V1 as STAIRS} from './exploration-3d-stairs-v1.js';
 import {solidGeometry3DV1,solidMaterial3DV1,groupedMesh3DV1} from './exploration-3d-solid-v1.js';
 
 const PLANT=/(?:^|\.)decor\.genesis\.(?:bush_|daisy_bush|flower_(?!vase)|grass_|meadow_|purple_spikes)/;
@@ -10,10 +11,11 @@ export function explorationObjectModel3DV1(assetId,vegetation='images'){
  const house=explorationHouse3DV1(assetId);if(house)return {type:'house',key:'house:'+house.name,...house};
  const prop=explorationProp3DV1(assetId);if(prop)return {type:'prop',key:'prop:'+prop,name:prop,turn:0};
  const bridge=explorationBridge3DV1(assetId);if(bridge)return {type:'bridge',key:'bridge:'+bridge,name:bridge,turn:0};
+ const stairs=explorationStairs3DV1(assetId);if(stairs)return {type:'stairs',key:'stairs:'+stairs,name:stairs,turn:0};
  return vegetation==='3d'&&PLANT.test(String(assetId??''))?{type:'plant',key:'plant:'+assetId,turn:0}:null;
 }
-const picturesOf={bridge:explorationBridgePictures3DV1};
-const builderOf={bridge:buildExplorationBridge3DV1};
+const picturesOf={bridge:explorationBridgePictures3DV1,stairs:explorationStairsPictures3DV1};
+const builderOf={bridge:buildExplorationBridge3DV1,stairs:buildExplorationStairs3DV1};
 // The drawing itself on three crossed planes, one unit wide and tall.
 function crossedPicture(){
  const out={position:[],uv:[],tone:[]};
@@ -26,7 +28,7 @@ function crossedPicture(){
 export function createExplorationObjects3DV1(THREE,{hero,texture,onReady=()=>{},
  url=name=>new URL(`../../assets/exploration/objects/${name}.webp`,import.meta.url).href}){
  const shapes=new Map(),drawings=new Map();let white=null;
- // A bridge may need another drawing than the one the map shows.
+ // Bridges and stairs may need another drawing than the one the map shows.
  function ready(model){
   if(!picturesOf[model.type])return true;
   const names=picturesOf[model.type](model.name);
@@ -63,6 +65,11 @@ export function createExplorationObjects3DV1(THREE,{hero,texture,onReady=()=>{},
     const shape=shapeOf(o.model,o.image),turn=(o.flipX?-o.model.turn:o.model.turn)-o.angle;
     const across=Math.abs(Math.cos(turn)),along=Math.abs(Math.sin(turn));
     let sx,sy,sz;
+    if(o.model.type==='stairs'){
+     matrix.compose(new THREE.Vector3(o.x,o.y,o.z),spin.setFromAxisAngle(up,o.facing),
+      new THREE.Vector3(o.across/STAIRS.width,o.rise/STAIRS.rise,o.length/STAIRS.length));
+     lots.set(shape,[...(lots.get(shape)??[]),matrix.clone()]);continue;
+    }
     if(o.model.type==='bridge'){
      // The deck of the model meets the deck the hero walks on.
      sz=o.length/BRIDGE.length;sx=o.across/BRIDGE.width;sy=(sx+sz)/2;

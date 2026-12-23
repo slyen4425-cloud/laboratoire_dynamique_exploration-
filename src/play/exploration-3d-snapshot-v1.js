@@ -40,11 +40,17 @@ export function createExploration3DSnapshotV1({tile,drawTerrain,rockPalettes,cre
   }
   return entry;
  }
- function scenery({terrain,objects,visualRect,imageFor,assetFor,drawSprite,bridgeDeck}){
+ function scenery({terrain,objects,visualRect,imageFor,assetFor,drawSprite,bridgeDeck,corridorOf=()=>null}){
   const list=[];
   for(const object of objects){
    if(object.navigationOnly&&object.kind!=='bridge')continue;
-   if(object.kind==='ramp'||object.kind==='stairs')continue; // drawn as ground slopes
+   // Slopes belong to the ground; stairs keep their own model above the slope.
+   if(object.kind==='ramp')continue;
+   if(object.kind==='stairs'){
+    const climb=corridorOf(object);
+    if(climb)list.push({id:object.id,kind:'stairs',assetId:object.visual?.assetId,climb});
+    continue;
+   }
    const t=object.transform;
    if(object.kind==='bridge'){
     const deck=bridgeDeck(object);

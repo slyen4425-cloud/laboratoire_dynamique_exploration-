@@ -2017,6 +2017,15 @@ function sculpt3DActorLevel(x,y){
 // A bridge raised or lowered for the 3D view carries the hero with its deck,
 // but never below the bank its ends rest on.
 function sculpt3DHeroLift(){
+  // The slope of a 2.5D stair runs under its eight 3D steps: stand on the step.
+  const stair=navActor?.sculptStairId?resolvedSculptStairs().find(s=>s.id===navActor.sculptStairId):null;
+  if(stair&&/_2p5d\./.test(stair.visual?.assetId??'')){
+    const slope=sculptStairCorridor(terrain,stair,{cellWidth:SCULPT_TILE.width,cellHeight:SCULPT_TILE.height});
+    if(slope){
+      const at=((navActor.x-slope.foot.x)*slope.ux+(navActor.y-slope.foot.y)*slope.uy)/slope.length*8;
+      if(at>0&&at<8)return (Math.floor(at)+1-at)/8*(slope.topLevel-slope.bottomLevel)+.05;
+    }
+  }
   const id=navActor?.sculptBridgeId;
   const lift=id?(resolvedSculptBridges().find(b=>b.id===id)?.lift3d??0)/100:0;
   return lift<0?Math.max(lift,Math.min(0,sculpt3DActorLevel(navActor.x,navActor.y)-navHeight())):lift;
@@ -2061,7 +2070,7 @@ function sculpt3DFrame(){
       corridors:slopes,organicReliefPreview:currentOrganicReliefPreview()}),
     scenery:sculpt3DSnapshot.scenery({terrain,objects:waterBridges.length?[...objects,...waterBridges]:objects,
       visualRect:o=>sculptPlayVisualRectCache.get(o,terrain,{playing:true}),imageFor:objectImage,assetFor:sculptObjectAsset,
-      drawSprite:drawWorldObjectSprite,bridgeDeck:o=>{
+      drawSprite:drawWorldObjectSprite,corridorOf:o=>slopes.find(c=>c.id===o.id)??null,bridgeDeck:o=>{
         const deck=sculptBridgeDeckAt([o],o.transform.x,o.transform.y,0);
         return deck?{...deck,level:sculptBridgeDeckHeight(terrain,[o],o.transform.x,o.transform.y,cell)??sculpt3DActorLevel(o.transform.x,o.transform.y)}:null;
       }}),
