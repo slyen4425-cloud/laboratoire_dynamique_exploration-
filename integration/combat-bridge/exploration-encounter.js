@@ -466,6 +466,8 @@ async function launch() {
   mountedCombat=await mountCoop2v2Test({
     root,visuals:mountedVisuals,nativeCombatSource,combatStyle,
     initiativeConfig:authorBundle.initiativeConfig,
+    // Characters that play on their own even when the player commands the team.
+    aiAllyCreatureIds:authorBundle.aiAllyCreatureIds??[],
     hudLayout:authorBundle.hudLayout,
     // Per-universe name/icon of the skill resource (« Mana 🔮 »), absent = « Énergie ⚡ ».
     ...(authorBundle.combatResource===undefined?{}:{combatResource:authorBundle.combatResource}),
