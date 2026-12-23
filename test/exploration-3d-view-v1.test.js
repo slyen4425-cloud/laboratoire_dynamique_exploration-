@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {normalizeExplorationRenderV1,resolveExplorationRenderV1} from '../src/world/exploration-render-settings-v1.js';
+import {normalizeWorldDocument} from '../src/world/world-document-model.js';
+import {createSculptTerrain,sculptDemo} from '../src/world/sculpt-height-model.js';
+import {buildExplorationGround3DV1,buildExplorationSlopes3DV1,explorationWater3DV1,explorationHeight3DV1,
+ explorationOutsideLevel3DV1} from '../src/render3d/exploration-3d-ground-v1.js';
+import {explorationTreeStyle3DV1} from '../src/render3d/exploration-3d-trees-v1.js';
+
+test('2.5D stays native: only a 3D choice is stored in the world',()=>{
+ assert.equal(normalizeExplorationRenderV1(undefined),null);
+ assert.equal(normalizeExplorationRenderV1({engine:'2.5d',vegetation:'images'}),null);
+ assert.equal(normalizeExplorationRenderV1({engine:'webgpu'}),null);
+ const area={id:'a',width:280,height:210,spawns:[{id:'s',x:50,y:50}]};
+ assert.equal('explorationRender' in normalizeWorldDocument({areas:[area]}),false);
+ const world=normalizeWorldDocument({areas:[area],explorationRender:{engine:'3d',vegetation:'3d'}});
+ assert.deepEqual(normalizeWorldDocument(JSON.parse(JSON.stringify(world))).explorationRender,{engine:'3d',vegetation:'3d'});
+});
+test('a device choice wins over the world, setting by setting',()=>{
+ assert.deepEqual(resolveExplorationRenderV1(null,{}),{engine:'2.5d',vegetation:'images'});
+ const world={explorationRender:{engine:'3d',vegetation:'3d'}};
+ assert.deepEqual(resolveExplorationRenderV1(world,{engine:'2.5d'}),{engine:'2.5d',vegetation:'3d'});
+ assert.deepEqual(resolveExplorationRenderV1(world,{engine:'other'}),{engine:'3d',vegetation:'3d'});
+});
+test('three.js is only loaded on demand',()=>{
+ const main=readFileSync('src/sculpt-lab-main.js','utf8'),controller=readFileSync('src/play/exploration-3d-controller-v1.js','utf8');
+ assert.doesNotMatch(main,/render3d/);
+ assert.doesNotMatch(controller,/^import .*render3d/m);
+ assert.match(controller,/import\('\.\.\/render3d\/vendor\/three\.module\.min\.js'\)/);
+});
+test('ground mesh is finite and stays within the authored levels',()=>{
+ const terrain=sculptDemo(),pools=explorationWater3DV1(terrain);
+ const built=buildExplorationGround3DV1({terrain:{width:terrain.width,height:terrain.height,levels:pools.levels}});
+ assert.ok(built.tops.position.length>0&&built.walls.position.length>0);
+ const heights=built.tops.position.filter((_,i)=>i%3===1),levels=pools.levels;
+ assert.ok(built.tops.position.every(Number.isFinite)&&built.walls.position.every(Number.isFinite));
+ const low=explorationHeight3DV1(Math.min(...levels)),high=explorationHeight3DV1(Math.max(...levels));
+ assert.ok(heights.every(h=>h>=low-1e-6&&h<=high+1e-6));
+});
+test('a pond is dug below its banks and each water cell is listed once',()=>{
+ const waterLevels=new Array(100).fill(-1);for(const i of [44,45,54,55])waterLevels[i]=3;
+ const {levels,cells}=explorationWater3DV1(createSculptTerrain({width:10,height:10,waterLevels}));
+ assert.equal(levels[44],1);assert.equal(levels[0],2);
+ assert.ok(cells.every(c=>c.level===2));
+ assert.equal(new Set(cells.map(c=>c.row*10+c.col)).size,cells.length);
+});
+test('a slope joins both levels, and the surroundings follow the map border',()=>{
+ const corridor={foot:{x:100,y:150},ux:0,uy:-1,length:60,width:50,bottomLevel:2,topLevel:4};
+ const {top}=buildExplorationSlopes3DV1({corridors:[corridor],width:280,height:210,levelAt:()=>2});
+ const heights=top.position.filter((_,i)=>i%3===1);
+ assert.ok(Math.abs(Math.min(...heights)-explorationHeight3DV1(2))<.05);
+ assert.ok(Math.abs(Math.max(...heights)-explorationHeight3DV1(4))<.05);
+ assert.equal(explorationOutsideLevel3DV1(createSculptTerrain({width:10,height:10})),2);
+});
+test('a tree without a 3D model keeps its picture',()=>{
+ assert.equal(explorationTreeStyle3DV1('exploration.tree.forest.broadleaf.01'),'broadleaf');
+ assert.equal(explorationTreeStyle3DV1('exploration.tree.forest.pine.01'),'pine');
+ assert.equal(explorationTreeStyle3DV1('exploration.tree.fantasy.blossom.01'),'blossom');
+ for(const id of ['exploration.tree.snow.broadleaf_oak_01','user.object.tree.1','',null])assert.equal(explorationTreeStyle3DV1(id),null);
+});
+test('the rounded cliff starts exactly on the plateau edge, without a gap',()=>{
+ const built=buildExplorationGround3DV1({terrain:sculptDemo()}),key=(p,i)=>p.slice(i,i+3).map(v=>v.toFixed(4)).join();
+ const edge=new Set();for(let i=0;i<built.tops.position.length;i+=3)edge.add(key(built.tops.position,i));
+ assert.ok(built.lips.position.length>0);
+ // Lip quads are written as corners 0,1,2,0,2,3: corners 0 and 1 are the edge.
+ for(let i=0;i<built.lips.position.length;i+=18)for(const n of [0,3])assert.ok(edge.has(key(built.lips.position,i+n)));
+});

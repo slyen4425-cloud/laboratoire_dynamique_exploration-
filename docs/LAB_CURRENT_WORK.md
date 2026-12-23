@@ -1,3 +1,8 @@
+# 2026-12-23 — Choix de vue 2,5D ou 3D (NON GREEN)
+- Demande auteur. Le 2,5D reste natif et par défaut ; la carte peut proposer la 3D (Réglages de la carte > Vue 2.5D ou 3D, champ `explorationRender` du monde, écrit seulement s'il diffère du défaut) avec végétation en images ou en 3D groupée. En jeu, le joueur change de vue et d'arbres pour son appareil ; caméra tournante. Même carte, mêmes collisions, passages et dialogues : seul l'affichage change (`src/render3d/`, `src/play/exploration-3d-*`).
+- three.js 0.160.0 (licence MIT, `src/render3d/vendor/`) est téléchargé uniquement quand la 3D est demandée ; échec de chargement ou WebGL absent : retour au 2,5D.
+- Hors première version : édition en 3D, import de modèles .glb, bâtiments en volume (images), intérieurs et combat en 3D, éclairage jour/nuit. Contrôlé en navigateur sans carte graphique ; fluidité sur téléphone réel non mesurée.
+
 # 2026-12-23 — Objets destructibles par objet ou compétence (NON GREEN)
 - Demande auteur. Action « Objet destructible » dans le réglage Interaction d'un objet placé : un objet récupérable du monde (consommable ou non) ou une compétence de l'équipe ; message automatique ou personnalisé, affiché en passant devant sans l'avoir. Le verrou est projeté depuis le placement (même propriétaire que les verrous de quête, aucune seconde liste). Fonctionne avec l'objectif de quête « Détruire un obstacle », avant ou après acceptation. Raccord Hub : reconnaître l'action et fournir les compétences de l'équipe (memberSkillIds). Test test/destructible-obstacle-v1.test.js.
 

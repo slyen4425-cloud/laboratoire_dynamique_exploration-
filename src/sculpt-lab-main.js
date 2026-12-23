@@ -16,6 +16,9 @@ import {mountSculptPlayCompassV1} from './ui/sculpt-play-compass-v1.js';
 import {mountPlayerTutorialV1} from './play/player-tutorial-v1.js';
 import {normalizeWorldTutorialV1,TUTORIAL_STEPS_V1,TUTORIAL_DEFAULT_TEXTS_V1} from './world/tutorial-settings-v1.js';
 import {normalizeExplorationHudV1,explorationHudShowsV1} from './world/exploration-hud-settings-v1.js';
+import {normalizeExplorationRenderV1} from './world/exploration-render-settings-v1.js';
+import {createExploration3DControllerV1} from './play/exploration-3d-controller-v1.js';
+import {createExploration3DSnapshotV1} from './play/exploration-3d-snapshot-v1.js';
 import {nearestSculptObjectInteractionV1,objectInteractionDescriptorV1,objectInteractionPreviewV1,objectInteractionKeyV1,createObjectInteractionStateQueryV1,EXPLORATION_OBJECT_INTERACTION_COMMITTED_V1} from './play/sculpt-object-interaction-runtime-v1.js';
 import {mountNpcWildBehaviorControlsV1} from './actors/npc-wild-behavior-controls-v1.js';
 import {projectDefeatedPlacedWildV1} from './actors/npc-wild-defeat-projection-v1.js';
@@ -26,7 +29,7 @@ import {materialPackV1} from './materials/material-pack-v1.js';
 import {resolveMaterialAsset} from './assets/material-asset-adapter.js';
 import {reliefPersonalMaterials,sculptNavigationWaterSupports,SCULPT_TERRAIN_MAX_LEVEL,createSculptTerrain,sculptDemo,applySculptStroke,applySculptWaterStroke,setSculptWaterAnimation,sculptBrushFootprint,applySculptNavigationBlockStroke,applySculptOcclusionStroke,appendSculptNavigationAllowedCorridor,removeSculptNavigationAllowedCorridorAt,sculptWaterAt,serializeSculptTerrain,importSculptTerrain,sculptHeightAt,sculptFaces,appendSculptSphere,removeSculptSphereAt,sculptSphereAt,sculptSphereDisplacementAt,sculptTerrainRampProjections,appendSculptTerrainRamp,removeSculptTerrainRampAt} from './world/sculpt-height-model.js?rev=terrain-sixteen-author-maps-three-v1-repaired-20261115-living-water-author-atlas-v1-nav-brush-20261130-map-occlusion-20261204';
 import {clipSculptLocalHeroV1,interiorWallSlices} from './render/sculpt-local-hero-occlusion-v1.js?rev=room-partition-20261212';
-import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-foreground-water-c4-status-north-c5-depth-c6-plane-c7-multi-c8-core-boundary-c9-existing-maps-c10-organic-water-shore-20261130-editor-brush-perf-20261130-painted-snow-path-cache-base-ground-ux-hero-occlusion-20261202';
+import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS,SCULPT_ROCK_PALETTES} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-foreground-water-c4-status-north-c5-depth-c6-plane-c7-multi-c8-core-boundary-c9-existing-maps-c10-organic-water-shore-20261130-editor-brush-perf-20261130-painted-snow-path-cache-base-ground-ux-hero-occlusion-20261202';
 import {RELIEF_PRESETS,normalizeReliefSettings,normalizeWorldOrganicReliefV1} from './world/world-organic-relief-v1.js?rev=per-area-v1';
 import {loadAnimatedSurfaceAtlas,SURFACE_RENDER_FPS} from './render/animated-surface-sprites-v1.js';
 import {SCULPT_WATER_MATERIAL_IDS,DEFAULT_SCULPT_WATER_MATERIAL,sculptWaterMaterialCells} from './world/sculpt-water-materials-v1.js';
@@ -1937,9 +1940,72 @@ $('navigation-decor-portions')?.addEventListener('change',()=>{
  sculptDecorPortions.clear();syncSculptDecorPortionsControl();scheduleDraw();
 });
 let sculptObjectPaintCounts={drawn:0,culled:0,tightCulled:0,cacheCandidates:0,cacheMatrixRejected:0};
+// Optional 3D picture of the running session (world setting or player choice).
+// Interiors, loading and the editor keep the native 2.5D painting below.
+const sculpt3DSnapshot=createExploration3DSnapshotV1({tile:SCULPT_TILE,drawTerrain:drawSculptTerrain,
+  rockPalettes:SCULPT_ROCK_PALETTES,createTerrain:createSculptTerrain,sphereLift:sculptSphereDisplacementAt,heightAt:sculptHeightAt});
+const sculpt3D=createExploration3DControllerV1({host:canvas.parentElement,storage:window.localStorage,
+  getWorld:()=>sculptWorldDraft,requestDraw:()=>scheduleDraw(),notify:message=>status(message),
+  isShown:()=>({navigating:navigationTesting&&!!navActor,
+    ready:sculptBootReady&&!sculptPortalLoading&&!activeInteriorId&&!sculptWorldCurrentInterior()&&
+      !document.documentElement.classList.contains('sculpt-play-booting')})});
+function sculpt3DActorLevel(x,y){
+  return sculptHeightAt(terrain,Math.floor(x/SCULPT_TILE.width),Math.floor(y/SCULPT_TILE.height))+sculptSphereDisplacementAt(terrain,x,y);
+}
+function sculpt3DActors(yaw){
+  const cos=Math.cos(yaw),sin=Math.sin(yaw);
+  // Sprites have authored compass views: choose the one seen by the camera.
+  const seen=actor=>{
+    const x=actor.directionX??0,y=actor.directionY??1,right=x*cos-y*sin;
+    return {...actor,directionX:right,directionY:x*sin+y*cos,
+      facingX:Math.abs(right)>.01?Math.sign(right):actor.facingX};
+  };
+  const entries=[];
+  if(captureActorProvider&&captureActorRenderer)for(const placed of gameplayPlacedActors()){
+    const actor=createPlacedMapActorView(placed,captureActorProvider.resolveDefinition);
+    if(!actor?.mapVisual?.assetId)continue;
+    const guardian=navigationActorPreparer.get(navigationActorVisual.assetId)&&ownArenaChampionForActor(actor);
+    entries.push({id:'npc:'+placed.id,x:actor.x,y:actor.y,level:sculpt3DActorLevel(actor.x,actor.y),
+      renderer:guardian?navigationActorRenderer:captureActorRenderer,
+      actor:guardian?seen({...actor,mapVisual:navigationActorVisual,moving:false,directionX:0,directionY:1}):
+        seen({...actor,moving:placed.moving===true})});
+  }
+  if(sculptPlayActive&&sculptPeerProjection&&defaultHeroVisual)for(const peer of sculptPeerProjection.sampleForArea(sculptWorldAreaId))
+    entries.push({id:'peer:'+peer.actorId,x:peer.x,y:peer.y,level:sculpt3DActorLevel(peer.x,peer.y),
+      renderer:defaultHeroVisual.renderer,actor:seen({...peer,mapVisual:defaultHeroVisual.visual}),name:peer.displayName??null});
+  if(!defaultHeroPending&&navigationActorPreparer.get(navigationActorVisual.assetId))
+    entries.push({id:'hero',x:navActor.x,y:navActor.y,level:navVisualLevel??navHeight(),renderer:navigationActorRenderer,
+      actor:seen({...navActor,mapVisual:navigationActorVisual}),name:sculptPlayHeroDisplayName});
+  return sculpt3DSnapshot.actors(entries,navVisualTime);
+}
+function sculpt3DFrame(){
+  const {width,height}=dimensions(),materialId=displayedBaseMaterialId();
+  navigationBackground(); // Collision World reads the same relief in both views.
+  const cell={cellWidth:SCULPT_TILE.width,cellHeight:SCULPT_TILE.height};
+  const slopes=[...resolvedSculptStairs(),...resolvedSculptTerrainRamps().filter(r=>!r.navigationOnly)]
+    .map(slope=>sculptStairCorridor(terrain,slope,cell)).filter(Boolean);
+  const waterBridges=resolvedSculptBridges().filter(b=>b.navigationOnly);
+  const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:true});
+  return {width,height,dpr:Math.min(2,window.devicePixelRatio||1),time:performance.now()/1000,zoom,
+    ground:sculpt3DSnapshot.ground({terrain,surface,material:activeSculptMaterialRegistry().require(materialId,'surface'),
+      texture:displayedGroundTexture(materialId),overlays:ribbonTextures,paintImages:surfacePaintImages,rock:$('rock').value,
+      corridors:slopes,organicReliefPreview:currentOrganicReliefPreview()}),
+    scenery:sculpt3DSnapshot.scenery({terrain,objects:waterBridges.length?[...objects,...waterBridges]:objects,
+      visualRect:o=>sculptPlayVisualRectCache.get(o,terrain,{playing:true}),imageFor:objectImage,assetFor:sculptObjectAsset,
+      drawSprite:drawWorldObjectSprite,bridgeDeck:o=>{
+        const deck=sculptBridgeDeckAt([o],o.transform.x,o.transform.y,0);
+        return deck?{...deck,level:sculptBridgeDeckHeight(terrain,[o],o.transform.x,o.transform.y,cell)??sculpt3DActorLevel(o.transform.x,o.transform.y)}:null;
+      }}),
+    actors:sculpt3DActors(sculpt3D.yaw),hero:{x:navActor.x,y:navActor.y,level:navVisualLevel??navHeight()},
+    portals:worldOutboundPortals().filter(p=>p.enabled!==false).map(p=>{
+      const at=resolvePortalTriggerPoint(sculptWorldDraft.areas,p);
+      return at&&{id:p.id,x:at.x,y:at.y,level:sculpt3DActorLevel(at.x,at.y)};
+    }).filter(Boolean)};
+}
 function draw(){
   updatePlayCompass();
   framePending=false;
+  if(sculpt3D.paint(sculpt3DFrame)){navPaintFrames++;return;}
   sculptObjectPaintCounts={drawn:0,culled:0,tightCulled:0,cacheCandidates:0,cacheMatrixRejected:0};
   sculptStaticSpriteCache.beginFrame();
   sculptDecorPortions.beginFrame();
@@ -4059,7 +4125,7 @@ function placeNpcScreenUi(actor,element,{panel=false}={}){
    above:height*anchorY+bob+6,below:height*(1-anchorY)+6};
  }
  const at=sculptNpcScreenUiPositionV1({
-  projected,pan,zoom,canvasRect:canvas.getBoundingClientRect(),
+  projected,pan,zoom,...(sculpt3D.active?{projected:sculpt3D.project(actor.x,actor.y,level),pan:{x:0,y:0},zoom:1}:{}),canvasRect:canvas.getBoundingClientRect(),
   viewportWidth:window.innerWidth,viewportHeight:window.innerHeight,
   boxWidth:Math.max(1,rect.width||(panel?350:130)),
   boxHeight:Math.max(1,rect.height||(panel?180:42)),
@@ -4673,6 +4739,18 @@ for(const part of ['minimap','proximity'])$('world-hud-'+part)?.addEventListener
  sculptWorldDraft=createWorldBuilderDraft({...sculptWorldDraft,explorationHud:normalizeExplorationHudV1({
   minimap:$('world-hud-minimap').checked,proximity:$('world-hud-proximity').checked})});
 });
+function syncExplorationRenderControls(){
+ const group=$('world-render-settings');if(!group)return;
+ group.hidden=!sculptWorldDraft||sculptPlayRequested;
+ $('world-render-engine').value=sculptWorldDraft?.explorationRender?.engine??'2.5d';
+ $('world-render-vegetation').value=sculptWorldDraft?.explorationRender?.vegetation??'images';
+}
+for(const id of ['engine','vegetation'])$('world-render-'+id)?.addEventListener('change',()=>{
+ if(sculptPlayRequested||!sculptWorldDraft)return;
+ sculptWorldDraft=createWorldBuilderDraft({...sculptWorldDraft,explorationRender:normalizeExplorationRenderV1({
+  engine:$('world-render-engine').value,vegetation:$('world-render-vegetation').value})});
+ sculpt3D.forgetPreference();
+});
 function applyConfirmedQuestProjection(){
  if(!sculptPlayRequested||!questProgressionClient?.ready()||!sculptMountedWorldScene)return;
  const view=questProgressionClient.projectArea(sculptWorldAreaId);
@@ -4945,6 +5023,12 @@ function navigationInput(){
   if(navStick&&Math.hypot(navStick.x,navStick.y)>.13){
     x=navStick.x;y=navStick.y;
   }
+  if(sculpt3D.active){
+    // The 3D camera can turn: express its ground direction as the equivalent
+    // native screen intention, so one conversion still feeds Collision World.
+    const world=sculpt3D.worldIntent({x,y}),view=cameraView();
+    return {x:world.x,y:world.y*view.pitch+view.shear*world.x};
+  }
   return {x,y};
 }
 function navigationTick(time){
@@ -5077,7 +5161,7 @@ function navigationTick(time){
     // Camera and walking are painted with the browser's display RAF clock;
     // scheduleDraw() coalesces concurrent requests into one Canvas paint.
     // Only idle remains lower-rate for portable devices.
-    if(shouldPaintSculptNavigationFrame({
+    if(sculpt3D.active||shouldPaintSculptNavigationFrame({
       moving:navActor.moving,
       altitudeChanging:Math.abs(navVisualLevel-previousVisualLevel)>.0001,
       elapsedSincePaintMs:time-navLastVisualPaint
@@ -9751,7 +9835,7 @@ function mountWorldSculptArea(areaId,validatedScene=null){
   sculptWorldAreaMounted=true;
   sculptExteriorEncounters=area.encounters;
   sculptEncounterConfig=sculptWorldDraft.encounterConfig;
-  syncExplorationHudControls();
+  syncExplorationHudControls();syncExplorationRenderControls();
   syncTutorialControls();
   sculptPaintFamilyManuallyChosen=false;
   refreshSculptTerrainFamilySelectors();
