@@ -59,6 +59,11 @@ for(const rel of ['combat-preview','combat-preview/data/capture/showcase']){
   }
 }
 console.log('EXCLUDED COMBAT AUTHOR ARCHIVE BYTES',excludedCombatArchiveBytes);
+// Combat's animation workshop is an author tool: no engine, page or catalogue
+// of this site reads it. Dropped from the staged copy only.
+const workshop=join(root,'combat-preview/atelier-animations');
+console.log('EXCLUDE COMBAT AUTHOR WORKSHOP BYTES',bytes(workshop));
+rmSync(workshop,{recursive:true,force:true});
 // Record the largest staged directories to diagnose the budget without
 // relaxing it or dropping any catalog-referenced media.
 for(const rel of ['assets','combat-preview','capture-assets']){
