@@ -25,7 +25,10 @@ function rockPicture(colors){
  });
 }
 export function createExploration3DViewV1({THREE,canvas}){
- const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+ // Opaque canvas: the softened edges of the foliage must not show the page behind.
+ const settings={alpha:false,antialias:true,powerPreference:'high-performance'},context=canvas.getContext('webgl2',settings);
+ const renderer=new THREE.WebGLRenderer({canvas,...settings,...(context?{context}:{})});
+ const gl=renderer.getContext(),smooth=gl.getParameter(gl.SAMPLES)>1?1:0;
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(36,1,.5,260);
  const sky=new THREE.Color('#9cc9e8');scene.background=sky;scene.fog=new THREE.Fog(sky,45,110);
  const plane=new THREE.PlaneGeometry(1,1).translate(0,.5,0),flat=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2);
@@ -130,6 +133,9 @@ export function createExploration3DViewV1({THREE,canvas}){
   release(scenery);forest?.dispose();village?.dispose();boards=[];animated=[];
   scenery=new THREE.Group();scene.add(scenery);
   const planted=[],built=[];
+  // Flat pictures placed on the same line would share one plane and flicker:
+  // each one gets its own small, fixed offset.
+  let rank=0;const apart=()=>(++rank*.618%1-.5)*.08;
   for(const o of data.objects){
    if(o.climb){
     // Just above the ground slope, which must not show between two steps.
@@ -152,7 +158,7 @@ export function createExploration3DViewV1({THREE,canvas}){
    }
    const model=o.frame?null:explorationObjectModel3DV1(o.assetId,vegetation);
    if(model&&objects.ready(model)){
-    built.push({model,image:o.image,x,y,z,width:w,height:h,angle:o.angle,flipX:o.flipX});
+    built.push({model,image:o.image,x,y,z:model.type==='plant'?z+apart():z,turn:model.type==='plant'?apart()*8:0,width:w,height:h,angle:o.angle,flipX:o.flipX});
     blob(scenery,x,floor,z-(model.type==='house'?w*.3:0),w*(model.type==='house'?.56:.46),w*(model.type==='house'?.42:.2));continue;
    }
    // Without a model, the object keeps its authored picture, facing the camera.
@@ -162,7 +168,7 @@ export function createExploration3DViewV1({THREE,canvas}){
    }else map=texture(image);
    const material=new THREE.MeshBasicMaterial({map,transparent:true,alphaTest:.3,side:THREE.DoubleSide});
    const mesh=new THREE.Mesh(plane,material);mesh.userData.own=true;
-   mesh.position.set(x,y-o.footOffset/U,z);mesh.scale.set(o.flipX?-w:w,h,1);mesh.rotation.order='YXZ';mesh.rotation.z=-o.angle;
+   mesh.position.set(x+apart(),y-o.footOffset/U,z+apart());mesh.scale.set(o.flipX?-w:w,h,1);mesh.rotation.order='YXZ';mesh.rotation.z=-o.angle;
    scenery.add(mesh);boards.push({mesh,x,z,w,h});
    if(o.kind==='tree'||o.kind==='rock'||o.kind==='building')blob(scenery,x,floor,z-(o.kind==='building'?w*.06:0),w*(o.kind==='building'?.46:.36),w*.13);
   }
@@ -223,9 +229,10 @@ export function createExploration3DViewV1({THREE,canvas}){
    want.set(toX(hero.x),explorationHeight3DV1(hero.level+(hero.lift??0))+1.1,toZ(hero.y));
    if(changed||!focused||focus.distanceTo(want)>6){focus.copy(want);focused=true;}else focus.lerp(want,Math.min(1,dt*9));
    const distance=25/Math.max(.9,zoom)*(camera.aspect<1?1.2:1),level=Math.cos(PITCH)*distance;
+   const near=Math.max(.5,distance*.15);if(Math.abs(camera.near-near)>.01){camera.near=near;camera.updateProjectionMatrix();}
    camera.position.set(focus.x+Math.sin(yaw)*level,focus.y+Math.sin(PITCH)*distance,focus.z+Math.cos(yaw)*level);
    camera.lookAt(focus);
-   trees.hero.value.set(want.x,want.y-.4,want.z);
+   trees.hero.value.set(want.x,want.y-.4,want.z,smooth);
    const fx=Math.sin(yaw),fz=Math.cos(yaw),heroX=want.x,heroZ=want.z;
    for(const b of boards){
     b.mesh.rotation.y=yaw;

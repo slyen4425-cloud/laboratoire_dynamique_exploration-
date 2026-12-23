@@ -29,6 +29,8 @@ function crossedPicture(){
 }
 export function createExplorationObjects3DV1(THREE,{hero,texture,onReady=()=>{},
  url=name=>new URL(`../../assets/exploration/objects/${name}.webp`,import.meta.url).href}){
+ // Low plants never hide the hero: nothing to see through.
+ const nobody={value:new THREE.Vector4(0,-1000,0,1)};
  const shapes=new Map(),drawings=new Map();let white=null;
  // Some models need other drawings than the one the map shows.
  function ready(model){
@@ -52,7 +54,7 @@ export function createExplorationObjects3DV1(THREE,{hero,texture,onReady=()=>{},
   const built=parts.map(part=>{
    if(!part.map&&!white){white=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);white.needsUpdate=true;}
    const geometry=solidGeometry3DV1(THREE,part);geometry.computeBoundingBox();box.union(geometry.boundingBox);
-   return {geometry,material:solidMaterial3DV1(THREE,{map:part.map??white,hero,outline:part.outline})};
+   return {geometry,material:solidMaterial3DV1(THREE,{map:part.map??white,hero:model.type==='plant'?nobody:hero,outline:part.outline})};
   });
   const size=box.getSize(new THREE.Vector3());
   shape={parts:built,width:size.x,depth:size.z,front:box.max.z,drawn:(image?.width??0)/100};shapes.set(model.key,shape);return shape;
@@ -64,7 +66,7 @@ export function createExplorationObjects3DV1(THREE,{hero,texture,onReady=()=>{},
   build(placed){
    const group=new THREE.Group(),lots=new Map(),meshes=[];
    for(const o of placed){
-    const shape=shapeOf(o.model,o.image),turn=(o.flipX?-o.model.turn:o.model.turn)-o.angle;
+    const shape=shapeOf(o.model,o.image),turn=(o.flipX?-o.model.turn:o.model.turn)-o.angle+(o.turn??0);
     const across=Math.abs(Math.cos(turn)),along=Math.abs(Math.sin(turn));
     let sx,sy,sz;
     if(o.model.type==='stairs'){
