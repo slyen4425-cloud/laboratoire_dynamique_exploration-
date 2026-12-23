@@ -1,3 +1,7 @@
+# 2026-12-23 — Petites maisons à porte en 3D, proportions des personnages (NON GREEN)
+- Les trois entrées fantasy (toit bleu, toit rouge, auberge dorée) ont leur modèle 3D validé par l'auteur et se posent dans l'éditeur de carte : elles passent de `door` à `building`, avec empreinte et masque de contact générés.
+- Vue 3D : héros, PNJ et créatures ne sont plus écrasés par la caméra plongeante (retour de l'auteur). Détails : `docs/VUE_3D.md`.
+
 # 2026-12-23 — Escaliers en 3D, hauteur par objet (NON GREEN)
 - Dix escaliers 2,5D en 3D (`exploration-3d-stairs-v1.js`), côtés refaits et validés par l'auteur (« parfait »), avec les dessins de face et de côté déjà livrés. Le héros monte marche par marche ; pente et collisions d'Exploration inchangées.
 - Éditeur : « 🧊 Hauteur en vue 3D » par objet, modèle ou catégorie (`overrides.lift3d`). Détails : `docs/VUE_3D.md`.

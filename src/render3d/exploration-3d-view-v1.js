@@ -8,6 +8,9 @@ import {createExplorationTrees3DV1,explorationTreeStyle3DV1} from './exploration
 import {createExplorationObjects3DV1,explorationObjectModel3DV1} from './exploration-3d-objects-v1.js';
 
 const PITCH=38*Math.PI/180;
+// Seen from above, an upright picture looks shorter: characters keep the
+// proportions of their drawing on screen.
+const UPRIGHT=1/Math.cos(PITCH);
 function paintedCanvas(size,paint){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=size;paint(canvas.getContext('2d'),size);return canvas;
 }
@@ -148,7 +151,7 @@ export function createExploration3DViewV1({THREE,canvas}){
     blob(scenery,x,floor,z,w*.32,w*.24);continue;
    }
    const model=o.frame?null:explorationObjectModel3DV1(o.assetId,vegetation);
-   if(model){
+   if(model&&objects.ready(model)){
     built.push({model,image:o.image,x,y,z,width:w,height:h,angle:o.angle,flipX:o.flipX});
     blob(scenery,x,floor,z-(model.type==='house'?w*.3:0),w*(model.type==='house'?.56:.46),w*(model.type==='house'?.42:.2));continue;
    }
@@ -181,12 +184,12 @@ export function createExploration3DViewV1({THREE,canvas}){
     scene.add(mesh);entry={mesh,shadow,map,revision:-1,lift:a.lift};actors.set(a.id,entry);
    }
    if(entry.revision!==a.revision){entry.map.needsUpdate=true;entry.revision=a.revision;}
-   const x=toX(a.x),z=toZ(a.y),size=a.size/U;
+   const x=toX(a.x),z=toZ(a.y),size=a.size/U,tall=size*UPRIGHT;
    // Stepping on a raised or lowered bridge is a short climb, not a jump.
    entry.lift+=(a.lift-entry.lift)*Math.min(1,dt*12);
    const y=explorationHeight3DV1(a.level+entry.lift);
    // The canvas keeps the actor's foot at its anchor line.
-   entry.mesh.position.set(x,y-size*(1-a.footLine),z);entry.mesh.scale.set(size,size,1);entry.mesh.rotation.y=yaw;
+   entry.mesh.position.set(x,y-tall*(1-a.footLine),z);entry.mesh.scale.set(size,tall,1);entry.mesh.rotation.y=yaw;
    entry.shadow.position.set(x,y+.04,z);
   }
   for(const [id,entry] of actors)if(!seen.has(id)){

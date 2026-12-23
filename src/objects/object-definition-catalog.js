@@ -1742,25 +1742,31 @@ const DEFINITIONS = frozen([
     schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION,
     id: 'objectdef.door.fantasy.wood.01',
     label: 'Entrée bois au toit bleu',
-    kind: 'door',
+    kind: 'building',
     visual: { assetId: 'object.door.fantasy.wood.01' },
-    baseSize: { width: 150, height: 140 }
+    baseSize: { width: 150, height: 140 },
+    footprint: { enabled: true, widthRatio: 0.72, heightRatio: 0.5, offsetX: 0, offsetY: 0.02 },
+    doorAnchors: [{ id: 'main-door', x: 0, y: 0.46 }]
   },
   {
     schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION,
     id: 'objectdef.door.fantasy.stone_redroof.01',
     label: 'Entrée pierre au toit rouge',
-    kind: 'door',
+    kind: 'building',
     visual: { assetId: 'object.door.fantasy.stone_redroof.01' },
-    baseSize: { width: 180, height: 155 }
+    baseSize: { width: 180, height: 155 },
+    footprint: { enabled: true, widthRatio: 0.72, heightRatio: 0.5, offsetX: 0, offsetY: 0.02 },
+    doorAnchors: [{ id: 'main-door', x: 0, y: 0.46 }]
   },
   {
     schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION,
     id: 'objectdef.door.fantasy.tavern_golden.01',
     label: 'Entrée auberge au toit doré',
-    kind: 'door',
+    kind: 'building',
     visual: { assetId: 'object.door.fantasy.tavern_golden.01' },
-    baseSize: { width: 220, height: 170 }
+    baseSize: { width: 220, height: 170 },
+    footprint: { enabled: true, widthRatio: 0.72, heightRatio: 0.5, offsetX: 0, offsetY: 0.02 },
+    doorAnchors: [{ id: 'main-door', x: 0, y: 0.46 }]
   },
   {
     schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION,
