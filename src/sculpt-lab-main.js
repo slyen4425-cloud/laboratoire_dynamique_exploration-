@@ -11,6 +11,8 @@ import {assetQuestItemIdV1} from './world/quest-progression-v1.js';
 import {worldProgressionPlacementRefV1} from './world/world-quest-progression-v1.js';
 import {createTesterQuestLocksV1,testerGateHintV1} from './play/tester-quest-locks-v1.js';
 import {mountSculptQuestJournalV1} from './ui/sculpt-quest-journal-v1.js';
+import {mountSculptPlayCompassV1} from './ui/sculpt-play-compass-v1.js';
+import {normalizeExplorationHudV1,explorationHudShowsV1} from './world/exploration-hud-settings-v1.js';
 import {nearestSculptObjectInteractionV1,objectInteractionDescriptorV1,objectInteractionPreviewV1,objectInteractionKeyV1,createObjectInteractionStateQueryV1,EXPLORATION_OBJECT_INTERACTION_COMMITTED_V1} from './play/sculpt-object-interaction-runtime-v1.js';
 import {mountNpcWildBehaviorControlsV1} from './actors/npc-wild-behavior-controls-v1.js';
 import {projectDefeatedPlacedWildV1} from './actors/npc-wild-defeat-projection-v1.js';
@@ -1899,6 +1901,7 @@ $('navigation-decor-portions')?.addEventListener('change',()=>{
 });
 let sculptObjectPaintCounts={drawn:0,culled:0,tightCulled:0,cacheCandidates:0,cacheMatrixRejected:0};
 function draw(){
+  updatePlayCompass();
   framePending=false;
   sculptObjectPaintCounts={drawn:0,culled:0,tightCulled:0,cacheCandidates:0,cacheMatrixRejected:0};
   sculptStaticSpriteCache.beginFrame();
@@ -4467,6 +4470,28 @@ const testerQuestLocks=createTesterQuestLocksV1();
 let pendingObjectInteraction=null,objectInteractionStateReady=false;
 let questProgressionClient=null,questWorldFingerprint=null,questRespawnTimer=null,pendingQuestCommand=null,questCommandTimer=null,pendingQuestArrival=null;
 const questJournalHud=mountSculptQuestJournalV1({get:$});
+const playCompass=mountSculptPlayCompassV1({get:$});
+function updatePlayCompass(){
+ if(!playCompass)return;
+ if(!sculptPlayActive||!navigationTesting||!navActor||!sculptWorldDraft||activeInteriorId){playCompass.hide();return;}
+ playCompass.update({world:sculptWorldDraft,areaId:sculptWorldAreaId,actor:navActor,
+  terrain,surface,objects:placedObjects,tile:SCULPT_TILE,
+  portalPoints:()=>worldOutboundPortals().filter(p=>p.enabled===true)
+   .map(p=>resolvePortalTriggerPoint(sculptWorldDraft.areas,p)).filter(Boolean),
+  journal:questProgressionClient?.ready()?questProgressionClient.journal():null,
+  stepPlaces:id=>questProgressionClient.stepPlaces(id)});
+}
+// Author side: the two landmarks belong to the world document.
+function syncExplorationHudControls(){
+ const group=$('world-hud-settings');if(!group)return;
+ group.hidden=!sculptWorldDraft||sculptPlayRequested;
+ for(const part of ['minimap','proximity'])$('world-hud-'+part).checked=explorationHudShowsV1(sculptWorldDraft,part);
+}
+for(const part of ['minimap','proximity'])$('world-hud-'+part)?.addEventListener('change',()=>{
+ if(sculptPlayRequested||!sculptWorldDraft)return;
+ sculptWorldDraft=createWorldBuilderDraft({...sculptWorldDraft,explorationHud:normalizeExplorationHudV1({
+  minimap:$('world-hud-minimap').checked,proximity:$('world-hud-proximity').checked})});
+});
 function applyConfirmedQuestProjection(){
  if(!sculptPlayRequested||!questProgressionClient?.ready()||!sculptMountedWorldScene)return;
  const view=questProgressionClient.projectArea(sculptWorldAreaId);
@@ -4483,6 +4508,7 @@ function applyConfirmedQuestProjection(){
  if(pendingQuestArrival&&questProgressionClient.hasEvent(pendingQuestArrival))pendingQuestArrival=null;
  interactionSource=null;
  questJournalHud?.render(questProgressionClient.journal());
+ playCompass?.refresh();scheduleDraw();
  showQuestCompletions(questProgressionClient.takeCompletions());
  const questLine=npcDialogueOpen?questNpcDialogue(npcDialogueAnchor):null;
  if(questLine!==null&&(npcDialogueLines.length!==1||npcDialogueLines[0]!==questLine)){
@@ -9520,6 +9546,7 @@ function mountWorldSculptArea(areaId,validatedScene=null){
   sculptWorldAreaMounted=true;
   sculptExteriorEncounters=area.encounters;
   sculptEncounterConfig=sculptWorldDraft.encounterConfig;
+  syncExplorationHudControls();
   sculptPaintFamilyManuallyChosen=false;
   refreshSculptTerrainFamilySelectors();
   sculptEncounterAreaCache=null;
