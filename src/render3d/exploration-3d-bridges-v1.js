@@ -11,8 +11,8 @@ const COTES={stone_arch:{T:[[97,264],[150,250],[168,250],[169,240],[202,240],[20
  wood_rustic:{M:[[97,288],[154,276],[205,274],[256,273],[307,274],[358,276],[420,289]],B:[[97,314],[154,305],[205,300],[256,299],[307,300],[358,305],[420,315]],base:[55,340,98,370]},
  old_wood:{M:[[97,286],[154,282],[205,280],[256,279],[307,280],[358,282],[420,286]],B:[[97,315],[154,310],[205,307],[256,306],[307,307],[358,310],[420,315]],base:[55,340,98,378]},
  earth_crossing:{M:[[97,284],[154,283],[205,282],[256,282],[307,282],[358,283],[420,284]],B:[[97,310],[154,308],[205,307],[256,307],[307,307],[358,308],[420,310]],base:[55,342,98,374]}};
-const ping=t=>{const k=((t%2)+2)%2;return k<1?k:2-k};
-const R=([x0,y0,x1,y1])=>rect(x0,y0,x1,y1);
+export const ping=t=>{const k=((t%2)+2)%2;return k<1?k:2-k};
+export const R=([x0,y0,x1,y1])=>rect(x0,y0,x1,y1);
 /* bloc à 8 coins : a = dessus [arrière g, arrière d, avant d, avant g], b = dessous ; texture répétée à l'échelle */
 function bloc(F,a,b,m,t=1,ech=.8){
   const c=[0,1,2].map(i=>[...a,...b].reduce((s,p)=>s+p[i]/8,0));
@@ -20,15 +20,15 @@ function bloc(F,a,b,m,t=1,ech=.8){
     F.nappe(nu,nv,(u,v)=>p[0].map((x,q)=>mix(mix(x,p[1][q],u),mix(p[3][q],p[2][q],u),v)),(u,v)=>m(ping(u*nu),ping(v*nv)),t*k,c)};
   face([a[0],a[1],a[2],a[3]],1.04);face([a[3],a[2],b[2],b[3]],.96);face([a[1],a[0],b[0],b[1]],.9);face([a[2],a[1],b[1],b[2]],.86);face([a[0],a[3],b[3],b[0]],.86);
 }
-const barre=(F,x0,x1,z0,z1,bas0,haut0,bas1,haut1,m,t,ech)=>bloc(F,[[x0,haut0,z0],[x1,haut0,z0],[x1,haut1,z1],[x0,haut1,z1]],[[x0,bas0,z0],[x1,bas0,z0],[x1,bas1,z1],[x0,bas1,z1]],m,t,ech);
-const boite=(F,x,z,y0,y1,w,d,m,t,ech)=>barre(F,x-w/2,x+w/2,z-d/2,z+d/2,y0,y1,y0,y1,m,t,ech);
-function pointe(F,x,z,y,w,h,m,t=1){const s=w/2,P=[[x-s,y,z-s],[x+s,y,z-s],[x+s,y,z+s],[x-s,y,z+s]],S=[x,y+h,z];
+export const barre=(F,x0,x1,z0,z1,bas0,haut0,bas1,haut1,m,t,ech)=>bloc(F,[[x0,haut0,z0],[x1,haut0,z0],[x1,haut1,z1],[x0,haut1,z1]],[[x0,bas0,z0],[x1,bas0,z0],[x1,bas1,z1],[x0,bas1,z1]],m,t,ech);
+export const boite=(F,x,z,y0,y1,w,d,m,t,ech)=>barre(F,x-w/2,x+w/2,z-d/2,z+d/2,y0,y1,y0,y1,m,t,ech);
+export function pointe(F,x,z,y,w,h,m,t=1){const s=w/2,P=[[x-s,y,z-s],[x+s,y,z-s],[x+s,y,z+s],[x-s,y,z+s]],S=[x,y+h,z];
   for(let i=0;i<4;i++)F.tri([P[i],P[(i+1)%4],S],[m(.05,.95),m(.95,.95),m(.5,.05)],t*1.04,[x,y,z])}
 /* poteau rond à pans */
-function rondin(F,x,z,y0,y1,r,m,dessus,t=1){const n=9;
+export function rondin(F,x,z,y0,y1,r,m,dessus,t=1){const n=9;
   F.nappe(n,2,(u,v)=>{const a=u*6.2832;return[x+Math.sin(a)*r,mix(y1,y0,v),z+Math.cos(a)*r]},(u,v)=>m(ping(u*4),v),t,[x,(y0+y1)/2,z]);
   F.nappe(n,3,(u,v)=>{const a=u*6.2832;return[x+Math.sin(a)*r*v,y1+.07*(1-v*v),z+Math.cos(a)*r*v]},(u,v)=>{const a=u*6.2832;return dessus(.5+Math.sin(a)*v*.48,.5+Math.cos(a)*v*.48)},t*1.05,[x,y0,z])}
-const anneau=(F,x,z,y,r,ep,m)=>boudin(F,u=>[x+Math.sin(u*6.2832)*r,y,z+Math.cos(u*6.2832)*r],ep,m,24,6);
+export const anneau=(F,x,z,y,r,ep,m)=>boudin(F,u=>[x+Math.sin(u*6.2832)*r,y,z+Math.cos(u*6.2832)*r],ep,m,24,6);
 const LONG=5.6,LARGE=2.6,ECH=(LONG-.1)/328; /* unités par pixel du dessin de profil */
 /* hauteur d'un contour [[x,y],...] à la colonne x */
 const courbe=c=>x=>{let i=0;while(i<c.length-2&&x>c[i+1][0])i++;const [x0,y0]=c[i],[x1,y1]=c[i+1];return mix(y0,y1,Math.max(0,Math.min(1,(x-x0)/(x1-x0||1))))};

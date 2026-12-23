@@ -8,6 +8,7 @@ import {buildExplorationGround3DV1,buildExplorationSlopes3DV1,explorationWater3D
  explorationOutsideLevel3DV1} from '../src/render3d/exploration-3d-ground-v1.js';
 import {EXPLORATION_TREE_MODELS_3D_V1} from '../src/render3d/exploration-3d-tree-models-v1.js';
 import {explorationBridgePictures3DV1} from '../src/render3d/exploration-3d-bridges-v1.js';
+import {buildExplorationStairs3DV1,explorationStairsPictures3DV1} from '../src/render3d/exploration-3d-stairs-v1.js';
 import {explorationObjectModel3DV1} from '../src/render3d/exploration-3d-objects-v1.js';
 import {explorationTreeStyle3DV1} from '../src/render3d/exploration-3d-trees-v1.js';
 import {appendSculptPreviewObject,normalizeSculptPreviewObjects,updateSculptPreviewObject,updateSculptPreviewObjectLift3DV1} from '../src/world/sculpt-scene-preview.js';
@@ -89,6 +90,17 @@ test('each 2.5D bridge has its model and ships both drawings it needs',()=>{
   for(const file of explorationBridgePictures3DV1(name))assert.ok(existsSync(`assets/exploration/objects/${file}.webp`),file);
  }
  assert.equal(explorationObjectModel3DV1('object.bridge.wood.rope_bank.01'),null);
+});
+test('each 2.5D stair has its model and ships both drawings it needs',()=>{
+ const picture={width:384,height:384};
+ for(const name of ['stone_rustic','stone_cobble_town','stone_fortress_dark','stone_ruins_moss','stone_cliff_moss','stone_temple','marble_palace',
+  'timber_stone_village','wood_rustic','earth_log_path']){
+  assert.equal(explorationObjectModel3DV1(`object.stairs.${name}_2p5d.side.01`).key,'stairs:'+name);
+  for(const file of explorationStairsPictures3DV1(name))assert.ok(existsSync(`assets/exploration/objects/${file}.webp`),file);
+  for(const part of buildExplorationStairs3DV1(name,[picture,picture],image=>image))
+   assert.ok(part.position.length&&[...part.position,...part.uv].every(Number.isFinite),name);
+ }
+ assert.equal(explorationObjectModel3DV1('object.stairs.stone.simple.01'),null);
 });
 test('the rounded cliff starts exactly on the plateau edge, without a gap',()=>{
  const built=buildExplorationGround3DV1({terrain:sculptDemo()}),key=(p,i)=>p.slice(i,i+3).map(v=>v.toFixed(4)).join();
