@@ -1,3 +1,6 @@
+# 2026-12-23 — Arbres 3D dessinés (NON GREEN)
+- Arbres validés par l'auteur (« yes, là on est bien ! ») portés dans la vue 3D : pins et épicéa en plans croisés avec tronc tourné, cerisiers et arbre torsadé avec tronc peint en volume et feuillage en bouquets (`src/render3d/exploration-3d-tree-models-v1.js`). Images (577 Ko, `assets/exploration/objects/trees/models-3d/`) chargées seulement en « Arbres 3D » ; en attendant, l'arbre garde son image. Le feuillu rond reste procédural, les autres arbres gardent leur image. Les créatures restent plates.
+
 # 2026-12-23 — Choix de vue 2,5D ou 3D (NON GREEN)
 - Demande auteur. Le 2,5D reste natif et par défaut ; la carte peut proposer la 3D (Réglages de la carte > Vue 2.5D ou 3D, champ `explorationRender` du monde, écrit seulement s'il diffère du défaut) avec végétation en images ou en 3D groupée. En jeu, le joueur change de vue et d'arbres pour son appareil ; caméra tournante. Même carte, mêmes collisions, passages et dialogues : seul l'affichage change (`src/render3d/`, `src/play/exploration-3d-*`).
 - three.js 0.160.0 (licence MIT, `src/render3d/vendor/`) est téléchargé uniquement quand la 3D est demandée ; échec de chargement ou WebGL absent : retour au 2,5D.

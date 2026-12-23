@@ -1,34 +1,25 @@
-// Procedural 3D vegetation, drawn grouped: at most two draw calls per species
-// whatever the tree count. No image file: foliage is painted at run time.
+import {createExplorationTreeModels3DV1,explorationTreeModel3DV1} from './exploration-3d-tree-models-v1.js';
+// 3D vegetation, drawn grouped: a few draw calls per species whatever the tree
+// count. The round broadleaf is procedural; the others use the author's drawings.
 // A tree without a model here keeps its authored 2D picture.
 const STYLES=Object.freeze({
- broadleaf:Object.freeze({crown:['#14485a','#1d5f5c','#2f7d4c','#5aa23c','#9ac935','#d6dc3c']}),
- blossom:Object.freeze({crown:['#7a3566','#a2497d','#c9689a','#e58fb4','#f4b6cf','#ffdbe8']}),
- pine:Object.freeze({crown:['#0f3b3c','#165046','#1f664a','#2f7f4c','#47964e','#7fb95a'],conifer:true})
+ broadleaf:Object.freeze({crown:['#14485a','#1d5f5c','#2f7d4c','#5aa23c','#9ac935','#d6dc3c']})
 });
 export function explorationTreeStyle3DV1(assetId){
  const id=String(assetId??'').toLowerCase();
  if(!/tree/.test(id)||/snow|bare|dead|palm|user\.|bonsai|willow|birch/.test(id))return null;
- if(/blossom/.test(id))return 'blossom';
- if(/pine|spruce|fir|cedar/.test(id))return 'pine';
- if(/broadleaf|oak|ancient|forest/.test(id))return 'broadleaf';
+ const model=explorationTreeModel3DV1(id);if(model)return model;
+ if(/broadleaf|oak/.test(id))return 'broadleaf';
  return null;
 }
 // [x, y, z, radius] of the foliage clumps, in a 5 unit tall broadleaf.
 const CLUMPS=[[0,4.5,0,.62],[-.6,4,.35,.68],[.6,4.1,-.45,.66],[0,3.7,.75,.6],[1.2,3.7,0,.68],[-1.2,3.3,.15,.72],[1.75,3.15,-.2,.66],
  [-.6,3.1,.95,.62],[.7,2.9,-1,.72],[-1.65,2.75,-.4,.58],[.9,2.6,.8,.72],[-1.9,2.1,.1,.56],[-1.05,2.1,.45,.62],[2,2.9,.1,.5],
  [1.65,1.95,.25,.66],[0,4.2,-.85,.62],[-.85,3.35,-.95,.7],[.3,2.85,-1.15,.75],[-1.45,2.2,-.75,.62],[1.45,2.2,-.85,.66],[-.4,2.4,-1.05,.62],[1.5,2.9,.6,.5],[0,3.4,.1,.8]];
-// Conifer: tiers of drooping boughs, wide at the foot and pointed at the top.
-const BOUGHS=[];
-for(let tier=0;tier<8;tier++){
- const t=tier/7,count=Math.max(1,Math.round(8*(1-t))),radius=1.25*(1-t);
- for(let i=0;i<count;i++){const a=i/count*6.283+tier*.8;BOUGHS.push([Math.cos(a)*radius,1.05+tier*.52,Math.sin(a)*radius,.62-t*.3]);}
- if(tier<6)BOUGHS.push([0,1.2+tier*.55,0,.7-t*.35]);
-}
 const HEIGHT=5.2;
 function seeded(seed){let n=seed;return()=>(n=(n*16807)%2147483647)/2147483647;}
 // Four painted leaf clusters side by side, light from the upper left.
-function foliageSheet(THREE,palette,needles){
+function foliageSheet(THREE,palette){
  const size=256,canvas=document.createElement('canvas');canvas.width=size*4;canvas.height=size;
  const g=canvas.getContext('2d'),rnd=seeded(31);
  for(let v=0;v<4;v++){
@@ -36,7 +27,7 @@ function foliageSheet(THREE,palette,needles){
   for(let i=0;i<260;i++){
    const a=rnd()*6.283,d=Math.sqrt(rnd())*size*.40,x=cx+Math.cos(a)*d,y=cy+Math.sin(a)*d*.9,
      light=(cy-y)/size+(cx-x)/(size*2.4)+.5+(i/260-.5)*.5+(rnd()-.5)*.25;
-   const s=needles?20+rnd()*12:13+rnd()*10,turn=needles?1.57+(x-cx)/size*-2.2+(rnd()-.5)*.5:Math.atan2(y-cy,x-cx)+(rnd()-.5),thick=needles?.3:.75;
+   const s=13+rnd()*10,turn=Math.atan2(y-cy,x-cx)+(rnd()-.5),thick=.75;
    g.save();g.translate(x,y);g.rotate(turn);
    g.beginPath();g.moveTo(-s,0);g.quadraticCurveTo(0,-s*thick,s,0);g.quadraticCurveTo(0,s*thick,-s,0);
    g.fillStyle=palette[Math.max(0,Math.min(palette.length-1,Math.floor(light*palette.length)))];g.fill();
@@ -78,52 +69,72 @@ function trunkGeometry(THREE){
   parts.push(limb(THREE,[0,1.5,0],[x,y,z],.2,.07,bark));
  return merged(THREE,parts);
 }
-const coniferTrunk=THREE=>merged(THREE,[limb(THREE,[0,-.1,0],[0,4.4,0],.3,.05,new THREE.Color('#7a5036'))]);
-const VERTEX=`attribute vec3 iPos,iCol;attribute float iSize,iOff;varying vec2 vUv;varying vec3 vCol;varying float vFade;uniform vec3 uHero;
+const VERTEX=`attribute vec3 iPos,iCol;attribute float iSize,iOff;varying vec2 vUv;varying vec3 vCol;varying float vFade;uniform vec3 uHero;uniform float uCell;
 void main(){vec4 mv=viewMatrix*vec4(iPos,1.);vec4 hero=viewMatrix*vec4(uHero,1.);
  vFade=(mv.z>hero.z+.6&&distance(mv.xy*(hero.z/mv.z),hero.xy)<1.6+iSize*.35)?1.:0.;
- mv.xy+=position.xy*iSize;vUv=vec2(iOff+uv.x*.25,uv.y);vCol=iCol;gl_Position=projectionMatrix*mv;}`;
+ mv.xy+=position.xy*iSize;vUv=vec2(iOff+uv.x*uCell,uv.y);vCol=iCol;gl_Position=projectionMatrix*mv;}`;
 const FRAGMENT=`uniform sampler2D map;varying vec2 vUv;varying vec3 vCol;varying float vFade;
 void main(){vec4 t=texture2D(map,vUv);if(t.a<.5)discard;
  if(vFade>.5&&mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.)<1.)discard;
  gl_FragColor=vec4(t.rgb*vCol,1.);
  #include <colorspace_fragment>
 }`;
-export function createExplorationTrees3DV1(THREE){
- const sheets=new Map(),trunk=trunkGeometry(THREE),mast=coniferTrunk(THREE);
+export function createExplorationTrees3DV1(THREE,{onReady}={}){
+ const sheets=new Map(),trunk=trunkGeometry(THREE);
  const solid=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
  const hero={value:new THREE.Vector3(0,-100,0)};
+ const models=createExplorationTreeModels3DV1(THREE,{hero,onReady});
+ function crown(group,disposables,map,cell,cards){
+  const quad=new THREE.PlaneGeometry(1,1),leaves=new THREE.InstancedBufferGeometry();
+  leaves.index=quad.index;leaves.setAttribute('position',quad.attributes.position);leaves.setAttribute('uv',quad.attributes.uv);
+  for(const [name,data,width] of [['iPos',cards.pos,3],['iSize',cards.size,1],['iOff',cards.off,1],['iCol',cards.col,3]])
+   leaves.setAttribute(name,new THREE.InstancedBufferAttribute(new Float32Array(data),width));
+  leaves.instanceCount=cards.size.length;
+  const material=new THREE.ShaderMaterial({uniforms:{map:{value:map},uHero:hero,uCell:{value:cell}},vertexShader:VERTEX,fragmentShader:FRAGMENT});
+  const mesh=new THREE.Mesh(leaves,material);mesh.frustumCulled=false;group.add(mesh);disposables.push(leaves,material);
+ }
+ function grouped(group,disposables,geometry,material,matrices){
+  const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);
+  matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.frustumCulled=false;group.add(mesh);disposables.push(mesh);
+ }
  return Object.freeze({
   hero,
+  // False while the drawings of a model are on their way: show the picture.
+  ready:style=>style in STYLES||models.ready(style),
   // trees: [{style,x,y,z,height,turn}] in scene units.
   build(trees){
-   const group=new THREE.Group(),dummy=new THREE.Object3D(),disposables=[];
-   for(const style of Object.keys(STYLES)){
-    const list=trees.filter(t=>t.style===style);if(!list.length)continue;
-    const spec=STYLES[style];
-    const matrices=list.map(t=>{dummy.position.set(t.x,t.y,t.z);dummy.rotation.set(0,t.turn,0);
-     dummy.scale.setScalar(t.height/HEIGHT);dummy.updateMatrix();return dummy.matrix.clone();});
-    const geometry=spec.conifer?mast:trunk,clumps=spec.conifer?BOUGHS:CLUMPS;
-    const wood=new THREE.InstancedMesh(geometry,solid,list.length);
-    matrices.forEach((m,i)=>wood.setMatrixAt(i,m));wood.frustumCulled=false;group.add(wood);disposables.push(wood);
-    if(!sheets.has(style))sheets.set(style,foliageSheet(THREE,spec.crown,spec.conifer));
-    const rnd=seeded(7),pos=[],size=[],off=[],col=[],v=new THREE.Vector3(),low=new THREE.Color('#7d9aa6'),high=new THREE.Color('#ffffff'),tone=new THREE.Color();
-    list.forEach((t,index)=>{
-     for(const [x,y,z,r] of clumps){
-      v.set(x,y,z).applyMatrix4(matrices[index]);pos.push(v.x,v.y,v.z);
-      size.push(r*2.25*t.height/HEIGHT);off.push(Math.floor(rnd()*4)*.25);
-      tone.copy(low).lerp(high,Math.max(0,Math.min(1,(y-1.8)/2.4+(rnd()-.5)*.2)));col.push(tone.r,tone.g,tone.b);
+   const group=new THREE.Group(),dummy=new THREE.Object3D(),disposables=[],v=new THREE.Vector3();
+   for(const style of new Set(trees.map(t=>t.style))){
+    const list=trees.filter(t=>t.style===style),drawn=!(style in STYLES),cards={pos:[],size:[],off:[],col:[]};
+    const scales=list.map(t=>drawn?models.scaleFor(style,t.height):t.height/HEIGHT);
+    const matrices=list.map((t,i)=>{dummy.position.set(t.x,t.y,t.z);
+     // A drawn trunk has a front: it only turns a little.
+     dummy.rotation.set(0,drawn?(t.turn/6.28-.5)*.5:t.turn,0);
+     dummy.scale.setScalar(scales[i]);dummy.updateMatrix();return dummy.matrix.clone();});
+    if(drawn){
+     const shape=models.shapeOf(style);
+     for(const s of shape.solids)grouped(group,disposables,s.geometry,s.material,matrices);
+     if(shape.crown){
+      matrices.forEach((m,i)=>{for(const c of shape.crown.cards){
+       v.set(c.x,c.y,c.z).applyMatrix4(m);cards.pos.push(v.x,v.y,v.z);cards.size.push(c.size*scales[i]);
+       cards.off.push(c.cell/shape.crown.cells);cards.col.push(...c.color);
+      }});
+      crown(group,disposables,shape.crown.map,1/shape.crown.cells,cards);
      }
-    });
-    const quad=new THREE.PlaneGeometry(1,1),leaves=new THREE.InstancedBufferGeometry();
-    leaves.index=quad.index;leaves.setAttribute('position',quad.attributes.position);leaves.setAttribute('uv',quad.attributes.uv);
-    for(const [name,data,width] of [['iPos',pos,3],['iSize',size,1],['iOff',off,1],['iCol',col,3]])
-     leaves.setAttribute(name,new THREE.InstancedBufferAttribute(new Float32Array(data),width));
-    leaves.instanceCount=size.length;
-    const material=new THREE.ShaderMaterial({uniforms:{map:{value:sheets.get(style)},uHero:hero},vertexShader:VERTEX,fragmentShader:FRAGMENT});
-    const crown=new THREE.Mesh(leaves,material);crown.frustumCulled=false;group.add(crown);disposables.push(leaves,material);
+     continue;
+    }
+    grouped(group,disposables,trunk,solid,matrices);
+    if(!sheets.has(style))sheets.set(style,foliageSheet(THREE,STYLES[style].crown));
+    const rnd=seeded(7),low=new THREE.Color('#7d9aa6'),high=new THREE.Color('#ffffff'),tone=new THREE.Color();
+    matrices.forEach((m,i)=>{for(const [x,y,z,r] of CLUMPS){
+     v.set(x,y,z).applyMatrix4(m);cards.pos.push(v.x,v.y,v.z);
+     cards.size.push(r*2.25*scales[i]);cards.off.push(Math.floor(rnd()*4)*.25);
+     tone.copy(low).lerp(high,Math.max(0,Math.min(1,(y-1.8)/2.4+(rnd()-.5)*.2)));cards.col.push(tone.r,tone.g,tone.b);
+    }});
+    crown(group,disposables,sheets.get(style),.25,cards);
    }
    return Object.freeze({group,dispose(){for(const d of disposables)d.dispose();}});
-  }
+  },
+  dispose(){models.dispose();for(const t of sheets.values())t.dispose();}
  });
 }
