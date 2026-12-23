@@ -977,6 +977,19 @@ body.sculpt-play-mode #play-proximity:not([hidden]){
 #play-proximity strong{display:block;font-size:.85rem}
 #play-proximity .play-proximity-track{height:9px;margin-top:3px;border-radius:5px;background:#ffffff26}
 #play-proximity-fill{height:100%;border-radius:5px;transition:width .3s,background-color .3s}
+/* First-time hints: below the top landmarks, above the thumbs. */
+#play-tutorial{position:fixed;z-index:46;left:50%;transform:translateX(-50%);
+  top:calc(env(safe-area-inset-top,0px) + 190px);width:min(360px,calc(100vw - 24px));
+  box-sizing:border-box;padding:9px 12px;border:2px solid #f0cf83;border-radius:12px;
+  background:#10353af5;color:#f2fff6;font-size:.86rem;line-height:1.35}
+#play-tutorial[hidden]{display:none}
+#play-tutorial p{margin:0 0 7px}
+#play-tutorial div{display:flex;justify-content:space-between;gap:10px}
+#play-tutorial button{min-height:40px;border-radius:9px;border:1px solid #89d6bd;background:#163a3b;color:#f2fff6;padding:6px 12px;touch-action:manipulation}
+#play-tutorial-ok{font-weight:800}
+@media (orientation:landscape) and (max-height:520px){
+  #play-tutorial{top:calc(env(safe-area-inset-top,0px) + 6px);width:min(380px,calc(100vw - 270px));font-size:.78rem}
+}
 /* The native map's own first frame must finish before any editor is visible. */
 #sculpt-play-boot-mask{display:none;position:fixed;inset:0;z-index:3000;
   background:#07151d;color:#e9fff6;place-items:center;text-align:center;pointer-events:auto}
@@ -1271,6 +1284,10 @@ body.navigation-testing #mode-zone-events{display:none!important}
 <main>
 <button id="play-menu-button" type="button" hidden aria-label="Enregistrer et revenir à l'écran titre">☰ Menu</button>
 <output id="play-location" hidden aria-live="polite"></output>
+<aside id="play-tutorial" hidden aria-live="polite">
+ <p id="play-tutorial-text"></p>
+ <div><button id="play-tutorial-off" type="button">Ne plus afficher</button><button id="play-tutorial-ok" type="button">Compris</button></div>
+</aside>
 <button id="play-minimap" type="button" hidden aria-label="Agrandir ou réduire la mini-carte"><canvas id="play-minimap-canvas"></canvas></button>
 <button id="play-proximity" type="button" hidden>
  <span id="play-proximity-title"></span><strong id="play-proximity-label"></strong>
@@ -2514,6 +2531,18 @@ body.navigation-testing #mode-zone-events{display:none!important}
   <label><input id="world-hud-proximity" type="checkbox" checked> Barre de proximité de l’objectif (plus verte en approchant)</label>
  </div>
 </details>
+<details id="world-tutorial-settings" class="sculpt-tool-group" hidden>
+ <summary>🎓 Tutoriel du joueur <small>Conseils à la première partie</small></summary>
+ <div class="sculpt-tool-group-content">
+  <label><input id="world-tutorial-device" type="checkbox"> L’afficher sur cet appareil (désactivé par défaut ; cocher le rejoue depuis le début)</label>
+  <label><input id="world-tutorial-offered" type="checkbox" checked> Proposer le tutoriel dans ce monde</label>
+  <label>Se déplacer <textarea id="world-tutorial-move" maxlength="240" rows="3"></textarea></label>
+  <label>Parler à un personnage <textarea id="world-tutorial-talk" maxlength="240" rows="3"></textarea></label>
+  <label>Premier combat <textarea id="world-tutorial-combat" maxlength="240" rows="3"></textarea></label>
+  <label>Équipe et sac <textarea id="world-tutorial-team" maxlength="240" rows="3"></textarea></label>
+  <small>Laisser vide garde la phrase affichée en gris.</small>
+ </div>
+</details>
 <h3 class="settings-section-title">⛰ Terrain</h3>
 <details class="sculpt-tool-group" open>
  <summary>⛰ Relief <small>Niveau exact et réinitialisation</small></summary>
@@ -2724,6 +2753,6 @@ attachSculptPhoneEditorLockV1(window);
 import {attachSculptMobileShellV1} from './src/ui/sculpt-mobile-shell-v1.js?rev=mobile-shell-v1';
 attachSculptMobileShellV1(window);
 </script>
-<script type="module" src="./src/sculpt-lab-main.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-grade-v69-deck-v70-rails-v71-directions-v72-vertical-v73-assets-v74-waterfalls-v3-cliff-lock-v75-north-r2-sphere-v76-volume-r2-plateau-textures-r3-smooth-r4-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-stairs-visible-r15-stairs-dynamic-v78-stairs-depth-perspective-r2-natural-ramp-v77-ground-sculpt-v77-r2-touch-ux-r3-interior-v79-r2-interior-r3e-polygon-camera-balance-no-stair-arrow-encounter-editor-v1-world-portal-v1-compact-ux-v1-markers-v2-map-presets-v3-house-interiors-v1-test-hud-edge-gates-v1-legacy-return-v1-playable-routes-v1-preset-travel-encounters-v2-exploration-mobile-real-play-r2-navigation-raf-pacing-v1-author-maps-three-v1-npc-visual-v2-npc-catalog-retry-v1-combat-arena-v1-trainer-encounters-v1-trainer-engagement-v1-trainer-test-paths-v1-relief-16-dense-forest-depth-20261115-shadow-model-profiles-world-interior-tools-20261115-hero-cliff-mixed-depth-c3-20261116-library-ux-20261118-world-lighting-20261125-interior-inspector-20261126-living-water-author-atlas-20261126-object-library-tree-v1-personal-layout-v1-graphic-import-storage-v1-local-object-runtime-v1-local-texture-runtime-v1-surface-fluidity-36-v1-seamless-20261128-organic-preview-r5-separated-water-c3c-foreground-water-c4-status-world-editor-boot-v1-north-c5-unavailable-return-v2-depth-c6-plane-c7-multi-c8-core-boundary-c9-decor-cache-real-world-r1-existing-maps-c10-native-play-c11-navigation-brush-20261130-organic-water-shore-object-interaction-v1-play-ground-readiness-20261201-painted-snow-base-ground-ux-editor-base-material-parity-object-depth-20261202-hero-occlusion-20261202-contact-library-20261202-map-occlusion-20261204-bridge-rails-20261204-local-encounters-20261204-trainer-fragments-20261204-occlusion-atelier-20261204-area-music-portal-v1-object-immersion-20261206-theme-early-ready-20261207-interior-envelope-depth-20261212-wall-placement-20261212-south-door-20261212-wall-transfer-npc-shadow-direct-placement-20261213-clean-wall-ui-hero15-20261213-vegetation-size-v1-quest-rewards-destroy-20261222-quest-catch-20261223-placement-preview-v1-quest-escort-20261223-escort-defeat-20261223-minimap-proximity-20261223"></script>
+<script type="module" src="./src/sculpt-lab-main.js?rev=sculpt-bridge-deck-anchor-v67-mask-v68-grade-v69-deck-v70-rails-v71-directions-v72-vertical-v73-assets-v74-waterfalls-v3-cliff-lock-v75-north-r2-sphere-v76-volume-r2-plateau-textures-r3-smooth-r4-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-stairs-visible-r15-stairs-dynamic-v78-stairs-depth-perspective-r2-natural-ramp-v77-ground-sculpt-v77-r2-touch-ux-r3-interior-v79-r2-interior-r3e-polygon-camera-balance-no-stair-arrow-encounter-editor-v1-world-portal-v1-compact-ux-v1-markers-v2-map-presets-v3-house-interiors-v1-test-hud-edge-gates-v1-legacy-return-v1-playable-routes-v1-preset-travel-encounters-v2-exploration-mobile-real-play-r2-navigation-raf-pacing-v1-author-maps-three-v1-npc-visual-v2-npc-catalog-retry-v1-combat-arena-v1-trainer-encounters-v1-trainer-engagement-v1-trainer-test-paths-v1-relief-16-dense-forest-depth-20261115-shadow-model-profiles-world-interior-tools-20261115-hero-cliff-mixed-depth-c3-20261116-library-ux-20261118-world-lighting-20261125-interior-inspector-20261126-living-water-author-atlas-20261126-object-library-tree-v1-personal-layout-v1-graphic-import-storage-v1-local-object-runtime-v1-local-texture-runtime-v1-surface-fluidity-36-v1-seamless-20261128-organic-preview-r5-separated-water-c3c-foreground-water-c4-status-world-editor-boot-v1-north-c5-unavailable-return-v2-depth-c6-plane-c7-multi-c8-core-boundary-c9-decor-cache-real-world-r1-existing-maps-c10-native-play-c11-navigation-brush-20261130-organic-water-shore-object-interaction-v1-play-ground-readiness-20261201-painted-snow-base-ground-ux-editor-base-material-parity-object-depth-20261202-hero-occlusion-20261202-contact-library-20261202-map-occlusion-20261204-bridge-rails-20261204-local-encounters-20261204-trainer-fragments-20261204-occlusion-atelier-20261204-area-music-portal-v1-object-immersion-20261206-theme-early-ready-20261207-interior-envelope-depth-20261212-wall-placement-20261212-south-door-20261212-wall-transfer-npc-shadow-direct-placement-20261213-clean-wall-ui-hero15-20261213-vegetation-size-v1-quest-rewards-destroy-20261222-quest-catch-20261223-placement-preview-v1-quest-escort-20261223-escort-defeat-20261223-minimap-proximity-20261223-player-tutorial-20261223"></script>
 </body>
 </html>

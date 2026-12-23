@@ -1,3 +1,6 @@
+# 2026-12-23 — Tutoriel du joueur (NON GREEN)
+- Demande auteur : conseils la première fois (se déplacer, parler, premier combat, équipe et sac), en Jouer et Tester. Désactivé par défaut tant que l’auteur développe : réglage par appareil (gensrpg.tutorial.device.v1). Textes et retrait par monde (world.tutorial, stocké seulement si modifié).
+
 # 2026-12-23 — Un vrai héros à la place du bonhomme (NON GREEN)
 - Demande auteur : remplacer le bonhomme en formes simples (Tester de l’éditeur de carte, et partie sans héros choisi) par un vrai modèle. Ordre : apparence réglée sur une fiche « Héros jouable » de l’univers, puis première apparence créée dans l’univers, puis Héros vert officiel. Affichage seul : rien n’est écrit dans la bibliothèque de héros ni dans les sauvegardes ; un héros choisi reste prioritaire et son échec reste visible. La figure de démonstration ne sert plus que si aucun modèle ne se charge.
 
