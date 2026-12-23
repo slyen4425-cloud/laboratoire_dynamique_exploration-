@@ -25,7 +25,7 @@ export function quickQuestChoicesV1(world,catalog,resolveNpcDefinition=()=>null)
 
    if(object.overrides?.interaction?.action!=='pickup'){
     const anchored=(area.spawns??[]).some(s=>s.anchor?.objectId===object.id)||(world.portals??[]).some(p=>p.sourceAreaId===area.id&&p.trigger?.objectId===object.id);
-    if(!anchored)obstacles.push({id:worldProgressionPlacementRefV1('object',area.id,object.id),label:label+' · '+areaName+' · nº '+(index+1),definitionId:object.objectDefinitionId});
+    if(!anchored)obstacles.push({id:worldProgressionPlacementRefV1('object',area.id,object.id),label:label+' · '+areaName+' · nº '+(index+1),definitionId:object.objectDefinitionId,destructible:object.overrides?.interaction?.action==='destroy'});
     continue;
    }
    const id=assetQuestItemIdV1(object.objectDefinitionId);
@@ -156,7 +156,7 @@ export function appendQuestObjectiveV1(world,questId,input,{catalog,resolveNpcDe
   {...q,objectives:[...q.objectives,objective],turnInItems:items}:q)});
 }
 export function quickGateTargetsV1(choices,kind){
- return ({area:choices.lockableAreas,object:choices.obstacles,actor:choices.guardians,portal:choices.portals})[kind]??[];
+ return ({area:choices.lockableAreas,object:choices.obstacles.filter(o=>!o.destructible),actor:choices.guardians,portal:choices.portals})[kind]??[];
 }
 export function quickGateConditionsV1(choices,kind){
  return ({questCompleted:choices.quests,objectiveReached:choices.steps,hasItem:choices.items,victory:choices.guardians})[kind]??[];

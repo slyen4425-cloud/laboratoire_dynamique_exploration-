@@ -1,3 +1,6 @@
+# 2026-12-23 — Objets destructibles par objet ou compétence (NON GREEN)
+- Demande auteur. Action « Objet destructible » dans le réglage Interaction d'un objet placé : un objet récupérable du monde (consommable ou non) ou une compétence de l'équipe ; message automatique ou personnalisé, affiché en passant devant sans l'avoir. Le verrou est projeté depuis le placement (même propriétaire que les verrous de quête, aucune seconde liste). Fonctionne avec l'objectif de quête « Détruire un obstacle », avant ou après acceptation. Raccord Hub : reconnaître l'action et fournir les compétences de l'équipe (memberSkillIds). Test test/destructible-obstacle-v1.test.js.
+
 # 2026-12-22 — Éditeur de carte : variation de taille de la végétation (NON GREEN)
 - Demande auteur. Curseur « Variation de taille » (0 à ± 50 %, 0 par défaut) dans la palette Objets, visible pour la seule végétation (arbres, buissons, fleurs, imports personnels de Végétation). Appliqué à la pose, carte et frange décorative ; la taille tirée est la taille du placement existant, sans nouveau champ. Cartes existantes inchangées. Test tests/sculpt-vegetation-size-variation-v1.test.js. Repin Hub ensuite.
 

@@ -3,6 +3,8 @@ import {championArenaIdentityV1} from './world/champion-arena.js';
 import {createSculptObjectInteractionControlsV1} from './ui/sculpt-object-interaction-controls-v1.js';
 import {mountWorldQuickQuestV1} from './builder/world-quick-quest-ui-v1.js';
 import {createQuestProgressionClientV1} from './play/quest-progression-client-v1.js';
+import {assetQuestItemIdV1} from './world/quest-progression-v1.js';
+import {worldProgressionPlacementRefV1} from './world/world-quest-progression-v1.js';
 import {createTesterQuestLocksV1,testerGateHintV1} from './play/tester-quest-locks-v1.js';
 import {mountSculptQuestJournalV1} from './ui/sculpt-quest-journal-v1.js';
 import {nearestSculptObjectInteractionV1,objectInteractionDescriptorV1,objectInteractionPreviewV1,objectInteractionKeyV1,createObjectInteractionStateQueryV1,EXPLORATION_OBJECT_INTERACTION_COMMITTED_V1} from './play/sculpt-object-interaction-runtime-v1.js';
@@ -4360,12 +4362,12 @@ function scheduleQuestRespawnRefresh(){
  },Math.min(Math.max(100,delay),2147483647));
 }
 window.addEventListener('pagehide',()=>{clearTimeout(questRespawnTimer);clearTimeout(questCommandTimer);},{once:true});
-function requestQuestCommand(command){
+function requestQuestCommand(command,successMessage=null){
  if(!sculptPlayActive||!questProgressionClient?.ready()||!objectInteractionStateReady||
   pendingQuestCommand||pendingObjectInteraction||!playOptions?.sessionId||window.parent===window)return false;
  if(!persistPlayNavigationCheckpoint()){showSculptObjectInteractionNotice('Position non enregistrée : action annulée.');return false;}
  const requestId=crypto.randomUUID();
- pendingQuestCommand={requestId,command};
+ pendingQuestCommand={requestId,command,successMessage};
  window.parent.postMessage({schema:'gensrpg.exploration.quest-progression.command.v1',
   sessionId:playOptions.sessionId,worldId:sculptWorldDraft.id,worldFingerprint:questWorldFingerprint,
   areaId:sculptWorldAreaId,requestId,command},window.location.origin);
@@ -4393,7 +4395,7 @@ window.addEventListener('message',event=>{
   else showSculptObjectInteractionNotice(String(data.ok===false?(data.message??fallback??'Action indisponible.'):'Action non confirmée.'));
  }else if(action.command.kind!=='talk'){
   const messages={accept:'Quête acceptée.',turnIn:'Quête terminée.',openGate:'Passage débloqué.',destroy:'Obstacle détruit.',interact:'C’est fait.'};
-  showSculptObjectInteractionNotice(String(data.message??messages[action.command.kind]??'Action enregistrée.'));
+  showSculptObjectInteractionNotice(String(data.message??action.successMessage??messages[action.command.kind]??'Action enregistrée.'));
  }
  renderNpcQuestOffers();updateNpcInteraction();updateSculptWorldPortalAction();updateSculptObjectInteraction();
 });
@@ -4466,7 +4468,25 @@ function nearbySculptObjectInteraction(){
  });
 }
 // One large, unmistakable banner for every quest lock (passage, map, obstacle).
-let questLockBannerTimer=null;
+let questLockBannerTimer=null,destructibleNoticeId=null;
+// Passing by an obstacle you cannot break yet says what is missing, once per visit.
+function destructibleNotice(object){
+ const gate=object&&currentQuestObjectGate(object),authored=object?.overrides?.interaction;
+ let message=null,hint='';
+ if(gate?.destructible){
+  if(gate.destructible.met===false){message=gate.blockedMessage;
+   hint=(gate.destructible.kind==='skill'?'Compétence nécessaire : ':'Objet nécessaire : ')+gate.destructible.name;}
+ }else if(!sculptPlayRequested&&authored?.action==='destroy'){
+  message=authored.blockedMessage??('Il te faut « '+authored.requirement.name+' » pour détruire cet obstacle.');
+  hint='Test : en partie, l’obstacle disparaît quand le joueur a « '+authored.requirement.name+' ».';
+ }
+ return message===null?null:{message,hint};
+}
+function announceDestructible(object){
+ const notice=destructibleNotice(object),id=notice?object.id:null;
+ if(id&&id!==destructibleNoticeId)showQuestLockBanner(notice.message,notice.hint);
+ destructibleNoticeId=id;
+}
 function showQuestLockBanner(message,hint=''){
  const banner=$('quest-lock-banner');if(!banner)return;
  $('quest-lock-banner-message').textContent=String(message||'Passage bloqué.');
@@ -4485,20 +4505,24 @@ function showSculptObjectInteractionNotice(text){
 function updateSculptObjectInteraction(){
  const button=$('object-interact');if(!button)return;
  const object=nearbySculptObjectInteraction();
+ announceDestructible(object);
  // Existing portal and NPC controls retain precedence if they occupy the
  // same screen area; never hijack a door or a combat action.
  button.hidden=!object||!!pendingObjectInteraction||!!pendingQuestCommand||!$('npc-talk')?.hidden||!$('world-portal-traverse')?.disabled&&!$('world-portal-traverse')?.hidden;
  if(button.hidden)return;
  const descriptor=objectInteractionDescriptorV1(object,currentQuestObjectGate(object));
- button.textContent='✋ '+descriptor.label;
+ button.textContent=(descriptor.action==='destroy'||currentQuestObjectGate(object)?.destructible?'⛏ ':'✋ ')+descriptor.label;
  button.setAttribute('aria-label',descriptor.label);
  placeNpcScreenUi(object.transform,button);
 }
 $('object-interact')?.addEventListener('click',()=>{
  const object=nearbySculptObjectInteraction();if(!object)return;
  const i=objectInteractionDescriptorV1(object,currentQuestObjectGate(object));
+ const missing=destructibleNotice(object);
+ if(missing){showQuestLockBanner(missing.message,missing.hint);return;}
  if(i.action==='openGate'){
-  requestQuestCommand({kind:'openGate',targetKind:'object',gateId:i.gateId,areaId:sculptWorldAreaId,objectId:object.id});return;
+  const destructible=currentQuestObjectGate(object)?.destructible;
+  requestQuestCommand({kind:'openGate',targetKind:'object',gateId:i.gateId,areaId:sculptWorldAreaId,objectId:object.id},destructible?.success);return;
  }
  if(currentQuestObjectGate(object)&&(i.action==='destroy'||i.action==='interact')){
   requestQuestCommand({kind:i.action,areaId:sculptWorldAreaId,objectId:object.id});return;
@@ -6195,10 +6219,49 @@ const championArenaControls=mountChampionArenaControls({
   return {world:sculptWorldDraft,areaId:sculptWorldAreaId,building};
  },commit:championArena=>editSelectedObject({championArena})
 });
+// Items the player can collect anywhere in this world, then the team skills.
+let destructibleSkillChoices=null;
+function destructibleRequirementChoices(kind){
+ if(kind==='skill'){
+  if(destructibleSkillChoices===null){
+   destructibleSkillChoices=[];
+   void loadCaptureAuthorEncounterBundleV1().then(bundle=>{
+    destructibleSkillChoices=bundle.skillTransfers.map(t=>({id:t.draft.id,name:String(t.draft.definition?.name??t.draft.id).slice(0,80)}))
+     .sort((a,b)=>a.name.localeCompare(b.name,'fr'));
+    objectInteractionControls?.refreshRequirements();
+   },()=>{destructibleSkillChoices=null;objectInteractionControls?.catalogStatus('Compétences indisponibles : bestiaire non chargé.');});
+  }
+  return destructibleSkillChoices;
+ }
+ const rows=new Map(),catalog=activeSculptObjectCatalog();
+ const aliases=new Map((sculptWorldDraft?.questProgression?.assetLabels??[]).map(a=>[a.definitionId,a.label]));
+ const objects=[...(sculptWorldDraft?.areas??[]).filter(a=>a.id!==sculptWorldAreaId).flatMap(a=>a.objects??[]),...placedObjects];
+ for(const o of objects){
+  if(o.overrides?.interaction?.action!=='pickup')continue;
+  const id=assetQuestItemIdV1(o.objectDefinitionId);
+  if(!rows.has(id))rows.set(id,{id,name:String(aliases.get(o.objectDefinitionId)??catalog.get(o.objectDefinitionId)?.label??o.objectDefinitionId).slice(0,80)});
+ }
+ return [...rows.values()].sort((a,b)=>a.name.localeCompare(b.name,'fr'));
+}
+// A door or a locked element cannot also be a destructible obstacle.
+function destructibleRefusal(object){
+ const world=sculptWorldDraft,areaId=activeInteriorId??sculptWorldAreaId;
+ if(!world||!areaId)return null;
+ const area=world.areas.find(a=>a.id===areaId);
+ if((area?.spawns??[]).some(s=>s.anchor?.objectId===object.id)||
+  (world.portals??[]).some(p=>p.sourceAreaId===areaId&&p.trigger?.objectId===object.id))
+  return 'Ce bâtiment sert de passage : verrouille plutôt le passage dans les quêtes.';
+ const target=worldProgressionPlacementRefV1('object',areaId,object.id);
+ if((world.questProgression?.gates??[]).some(g=>g.targetKind==='object'&&g.targetId===target))
+  return 'Cet objet a déjà un verrou de quête : retire-le d’abord.';
+ return null;
+}
 const objectInteractionControls=createSculptObjectInteractionControlsV1({
  get:$,selected:()=>placedObjects.find(o=>o.id===objectSelectedId),scope:()=>activeInteriorId??sculptWorldAreaId??'standalone',
  commit:interaction=>editSelectedObject({interaction}),
  choices:()=>npcRewardChoices,
+ requirements:kind=>destructibleRequirementChoices(kind),
+ canBeDestructible:object=>destructibleRefusal(object),
  requestCatalog:()=>{if(window.parent===window)objectInteractionControls?.catalogStatus('Ouvre le World Builder depuis Monster Capture pour charger les objets officiels.');else requestNpcRewardCatalog();}
 });
 function npcRewardCatalogRefresh(){
@@ -9618,7 +9681,7 @@ async function installSculptPlayMode(access=sculptWorldAccess){
     sculptWorldDraft=world;
     questWorldFingerprint=checkpoint.worldFingerprint;
     pendingQuestArrival=checkpoint.questArrival?.requestId??null;
-    if(world.questProgression||world.areas.some(a=>a.objects.some(o=>o.overrides?.interaction?.action==='pickup')))
+    if(world.questProgression||world.areas.some(a=>a.objects.some(o=>['pickup','destroy'].includes(o.overrides?.interaction?.action))))
      questProgressionClient=createQuestProgressionClientV1({world,sessionId:playOptions?.sessionId,worldFingerprint:questWorldFingerprint,
       resolveAssetName:id=>activeSculptObjectCatalog().get(id)?.label??null});
     sculptEncounterConfig=world.encounterConfig;
