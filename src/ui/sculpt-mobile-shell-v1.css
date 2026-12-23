@@ -28,6 +28,7 @@ body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) .editor-switch>b
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) .editor-switch>button[hidden]{display:none!important}
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) #active-tool-label,
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) #mode-quests,
+body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) #mode-zone-events,
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) #navigation-toggle,
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) #new-map-toggle,
 body.mobile-shell-on:not(.navigation-testing,.sculpt-play-mode) #sculpt-settings-toggle,

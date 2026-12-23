@@ -13,7 +13,7 @@ export const SCULPT_MOBILE_SHELL_QUERY='(max-width: 600px)';
 export const SCULPT_MOBILE_SHELL_DRAWER_RATIO=.32;
 // Rare actions moved into the "Plus" sheet on phones. Order = display order.
 export const SCULPT_MOBILE_SHELL_MORE_IDS=Object.freeze([
-  'mode-quests','navigation-toggle','new-map-toggle','sculpt-settings-toggle','fullscreen-toggle'
+  'mode-quests','mode-zone-events','navigation-toggle','new-map-toggle','sculpt-settings-toggle','fullscreen-toggle'
 ]);
 const AUX_PANEL_IDS=['sculpt-settings','sculpt-map-preset-panel','interior-controls-details'];
 const DRAWER_IDS=['object-palette','surface-palette','waypoints-palette','sculpt-encounter-editor'];

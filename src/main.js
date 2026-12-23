@@ -78,7 +78,7 @@ import {
 } from './world/portal-model.js?rev=builder-dynamic-return-v1';
 import {
   createWorldEventController
-} from './world/world-event-controller.js?rev=world-event-message-v1';
+} from './world/world-event-controller.js?rev=zone-events-v1';
 import { demoWorldDocument } from './world/demo-world.js?rev=terrain-family-palette-editable-v2&speed=terrain-family-speed-editor-v1';
 import {
   readWorldBuilderTestHandoff,
