@@ -148,11 +148,17 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
    row.append(text,button);return row;
   }));
  }
+ // Bestiary sheet used when the escorted character joins the player's fights.
+ function refreshFighters(name,kind){
+  el(name+'-row').hidden=kind!=='escort';
+  fill(el(name),creatures.map(c=>({id:c.id,label:c.displayName??c.name??c.id})),'Non, il suit seulement',true);
+ }
  function refreshTargets(){
   if(!choices)return;
   const kind=el('kind').value,collect=kind==='collect';
   el('respawn-row').hidden=kind!=='catch'&&kind!=='escort';
   el('defeat-row').hidden=kind!=='escort';
+  refreshFighters('fighter',kind);
   el('destination-row').hidden=kind!=='escort';fill(el('destination'),choices.destinations,'Choisir un lieu',true);
   fillObjective('target',kind,objectiveRows(kind));
   renderPreview('target',objectiveRows(kind));
@@ -188,6 +194,7 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
   if(kind==='catch')el('step-quantity').disabled=false;
   el('step-respawn-row').hidden=kind!=='catch'&&kind!=='escort';
   el('step-defeat-row').hidden=kind!=='escort';
+  refreshFighters('step-fighter',kind);
   el('step-destination-row').hidden=kind!=='escort';fill(el('step-destination'),choices.destinations,'Choisir un lieu',true);
   refreshEditOpens(quest);
   el('step-consume-row').hidden=!collect||!quest?.turnInId;
@@ -353,7 +360,7 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
   busy=true;el('submit').disabled=true;
   const kind=el('kind').value;
   const input={name:el('name').value,giverId:el('giver').value,kind,targetId:el('target').value,
-   quantity:el('quantity').value,respawn:el('respawn').checked,destinationId:el('destination').value,failOnDefeat:el('defeat').checked,additionalPickupIds:kind==='collect'?additionalPickupIds('target'):[],returnToGiver:el('return').checked,
+   quantity:el('quantity').value,respawn:el('respawn').checked,destinationId:el('destination').value,failOnDefeat:el('defeat').checked,fighterId:el('fighter').value,additionalPickupIds:kind==='collect'?additionalPickupIds('target'):[],returnToGiver:el('return').checked,
    consume:kind==='collect'&&el('return').checked&&el('consume').checked,
    currency:el('currency').value,previousQuestId:el('previous').value,rewardItems:draftRewards,
    xpStoneQuantity:el('new-xp-stone-quantity').value,xpStoneXp:el('new-xp-stone-xp').value};
@@ -387,7 +394,7 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
   event.preventDefault();
   const id=el('edit-select').value,kind=el('step-kind').value;
   const q=readWorld().questProgression?.quests.find(q=>q.id===id);
-  const input={kind,targetId:el('step-target').value,quantity:el('step-quantity').value,respawn:el('step-respawn').checked,destinationId:el('step-destination').value,failOnDefeat:el('step-defeat').checked,additionalPickupIds:kind==='collect'?additionalPickupIds('step-target'):[],
+  const input={kind,targetId:el('step-target').value,quantity:el('step-quantity').value,respawn:el('step-respawn').checked,destinationId:el('step-destination').value,failOnDefeat:el('step-defeat').checked,fighterId:el('step-fighter').value,additionalPickupIds:kind==='collect'?additionalPickupIds('step-target'):[],
    consume:kind==='collect'&&!!q?.turnInId&&el('step-consume').checked};
   return advancedAction(world=>appendQuestObjectiveV1(world,id,input,{catalog:displayCatalog,resolveNpcDefinition}),'Étape ajoutée.',()=>el('step-form').reset());
  });

@@ -70,6 +70,13 @@ export function createCaptureEncounterSnapshot(raw = {}) {
   ]);
   if(!opponents.length)throw new RangeError('Trainer encounter needs at least one published opponent');
   const combatArenaIds = normalizeCombatArenaIdsV1(raw.combatArenaIds);
+  // Characters fighting beside the player (escorted PNJ), never party members.
+  if(raw.guests!==undefined&&(!Array.isArray(raw.guests)||raw.guests.length>3))
+    throw new RangeError('Encounter guests: at most 3');
+  const guests=(raw.guests??[]).map(guest=>Object.freeze({
+    creatureId:requiredText(guest?.creatureId,'guest.creatureId'),
+    ...(guest.name===undefined?{}:{name:requiredText(guest.name,'guest.name')})
+  }));
 
   return Object.freeze({
     schema: CAPTURE_ENCOUNTER_SNAPSHOT_SCHEMA,
@@ -94,7 +101,8 @@ export function createCaptureEncounterSnapshot(raw = {}) {
       ...(raw.arenaChampionChallenge===true?{arenaChampionChallenge:true}:{}),
       ...(trainerActorId&&raw.trainerReward!==undefined?
         {trainerReward:normalizeNpcTrainerRewardV1(raw.trainerReward)}:{}),
-      ...(combatArenaIds.length ? {combatArenaIds:Object.freeze(combatArenaIds)} : {})
+      ...(combatArenaIds.length ? {combatArenaIds:Object.freeze(combatArenaIds)} : {}),
+      ...(guests.length ? {guests:Object.freeze(guests)} : {})
     }),
     returnToken
   });

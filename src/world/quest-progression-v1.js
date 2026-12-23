@@ -85,9 +85,12 @@ function objective(raw){
     destination=ref(raw.destination);
     if(quantity!==1||destination===raw.targetId)throw Error('Invalid escort objective');
   }else if(raw.destination!=null)throw Error('A destination requires an escort objective');
+  // Optional bestiary sheet: the escorted character then fights beside the player.
+  if(raw.fighter!=null&&raw.kind!=='escort')throw Error('A fighter sheet requires an escort objective');
+  const fighter=raw.fighter==null?null:ref(raw.fighter);
   return {id:ref(raw.id),label:label(raw.label),kind:raw.kind,targetId:ref(raw.targetId),quantity,...(pickup?{pickup}:{}),...(pickupGroup?{pickupGroup}:{}),
     ...(actors?{targets:actors,respawn:raw.respawn!==false}:{}),
-    ...(destination?{destination,respawn:raw.respawn!==false,...(raw.failOnDefeat===false?{failOnDefeat:false}:{})}:{})};
+    ...(destination?{destination,...(fighter?{fighter}:{}),respawn:raw.respawn!==false,...(raw.failOnDefeat===false?{failOnDefeat:false}:{})}:{})};
 }
 function quest(raw){
   const objectives=list(raw.objectives).map(objective);
@@ -305,7 +308,7 @@ export function questFollowersV1(def,state){
   return state.quests.flatMap(entry=>{
     if(!entry.following)return [];
     const o=def.quests.find(q=>q.id===entry.id)?.objectives.find(x=>x.id===entry.following);
-    return o?[{questId:entry.id,targetId:o.targetId,destination:o.destination}]:[];
+    return o?[{questId:entry.id,targetId:o.targetId,destination:o.destination,...(o.fighter?{fighter:o.fighter}:{})}]:[];
   });
 }
 // The unfinished step of an accepted quest that acts on this placed object.
