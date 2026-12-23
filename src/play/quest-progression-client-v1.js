@@ -2,6 +2,7 @@
 import {compileWorldQuestProgressionV1,projectWorldQuestAreaV1,worldProgressionPlacementRefV1,questPortalGatesV1,questEscortArrivedV1} from '../world/world-quest-progression-v1.js';
 import {readQuestProgressionStateV1,worldPickupAvailableV1,questObjectStepV1,questCatchStepV1,destructibleGateV1,questEscortStepV1,questFollowersV1} from '../world/quest-progression-v1.js';
 import {questJournalV1,questActorOffersV1,normalizeQuestOfferAvailabilityV1,questActorDialogueV1,questRewardLinesV1} from '../world/quest-journal-v1.js';
+import {questStepPlacesV1} from './quest-proximity-v1.js';
 export const QUEST_PROGRESSION_SNAPSHOT_SCHEMA_V1='gensrpg.capture.v2.quest-progression.snapshot.v1';
 
 export function createQuestProgressionClientV1({world,sessionId,worldFingerprint,resolveAssetName=()=>null}){
@@ -111,6 +112,7 @@ export function createQuestProgressionClientV1({world,sessionId,worldFingerprint
   },
   hasEvent(eventId){return !!snapshot&&snapshot.state.eventIds.includes(eventId);},
   journal(){return snapshot?questJournalV1(definition,snapshot.state,itemName):null;},
+  stepPlaces(questId){return snapshot?questStepPlacesV1(world,definition,snapshot.state,questId,snapshot.now):[];},
   projectArea(areaId){return snapshot?projectWorldQuestAreaV1(world,definition,snapshot.state,areaId,snapshot.now):null;},
   pickupAllowed(areaId,placementId){
    return !!snapshot&&worldPickupAvailableV1(definition,snapshot.state,areaId,placementId,snapshot.now);

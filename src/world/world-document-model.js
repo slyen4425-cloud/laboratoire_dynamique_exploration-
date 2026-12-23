@@ -25,6 +25,7 @@ import {normalizeWorldObjectShadowProfilesV1} from './world-object-shadow-settin
 
 import {normalizeWorldQuestDefinitionsV1} from './world-quest-progression-v1.js';
 import {normalizeWorldLightingV1} from './world-lighting-v1.js';
+import {normalizeExplorationHudV1} from './exploration-hud-settings-v1.js';
 export const WORLD_DOCUMENT_SCHEMA_VERSION = 3;
 
 function normalizedString(value) {
@@ -125,6 +126,7 @@ export function normalizeWorldDocument(raw = {}) {
 
   const questProgression=normalizeWorldQuestDefinitionsV1(source.questProgression);
   const lighting=normalizeWorldLightingV1(source.lighting);
+  const explorationHud=normalizeExplorationHudV1(source.explorationHud);
   const defaultCombatArenaId = normalizeCombatArenaIdV1(source.defaultCombatArenaId);
   const terrainCombatArenaPools = normalizeTerrainCombatArenaPoolsV1(source.terrainCombatArenaPools);
   return Object.freeze({
@@ -135,6 +137,7 @@ export function normalizeWorldDocument(raw = {}) {
       'world-document',
     terrainFamilies,
     ...(lighting?{lighting}:{}),
+    ...(explorationHud?{explorationHud}:{}),
     ...(questProgression?{questProgression}:{}),
     ...(normalizeWorldObjectShadowProfilesV1(source.objectShadowProfiles).length?
       {objectShadowProfiles:normalizeWorldObjectShadowProfilesV1(source.objectShadowProfiles)}:{}),
