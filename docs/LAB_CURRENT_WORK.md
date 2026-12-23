@@ -1719,3 +1719,7 @@ R8 CI 46186147326 : Chromium et HTTPS pixels SUCCESS, core 1605/1606 (assertion 
 ## 22 décembre 2026 — vue de côté : profil gauche séparé en aventure
 
 Périmètre : `integration/combat-bridge/exploration-encounter.js` et son test. Transmet à Combat le miroir de la vue de côté et `sideViewSeparateCreatureIds` de l'univers (Combat PR 501/503). Temps réel inchangé ; un Combat plus ancien ignore ces options.
+
+## 23 décembre 2026 — positions de combat par arène
+
+L'aventure transmet à Combat les positions réglées dans l'éditeur (`combatPlacements`) avec l'arène de la rencontre. Sans réglage, rien ne change. Demande Combat PR 514.

@@ -469,6 +469,9 @@ async function launch() {
     // Characters that play on their own even when the player commands the team.
     aiAllyCreatureIds:authorBundle.aiAllyCreatureIds??[],
     hudLayout:authorBundle.hudLayout,
+    // Fighter positions authored for this arena (Combat editor), absent = automatic.
+    ...(authorBundle.combatPlacements===undefined?{}:{combatPlacements:authorBundle.combatPlacements,
+      arenaId:nativeVisualSource.arenaId}),
     // Per-universe name/icon of the skill resource (« Mana 🔮 »), absent = « Énergie ⚡ ».
     ...(authorBundle.combatResource===undefined?{}:{combatResource:authorBundle.combatResource}),
     onBattleOutcome:playOfficialCombatResultSoundtrack,
