@@ -21,7 +21,9 @@ function required(value, field) {
 export function buildExplorationNativeCombatSourceV1({
   snapshot, party, adventureParty, showcaseCreatureTransfers, showcaseSkillTransfers,
   nativeSkillCatalog, statRegistry, progressionRules, baseFighterRules,
-  previewLevel = 20, arenaId = 'forest', combatOverride, activeSlots = 1
+  previewLevel = 20, arenaId = 'forest', combatOverride,
+  // Official Showcase default sounds, owned by Combat (null for universes).
+  showcaseAudio = null, activeSlots = 1
 }) {
   const trainer=snapshot?.source==='npc-trainer';
   const placedWild=snapshot?.source==='npc-wild';
@@ -58,7 +60,8 @@ export function buildExplorationNativeCombatSourceV1({
 
   const configuredCreatures=new Map();
   for(const raw of showcaseCreatureTransfers){
-    const result=importCaptureTransferJsonV1(JSON.stringify(raw),{statRegistry});
+    const imported=importCaptureTransferJsonV1(JSON.stringify(raw),{statRegistry});
+    const result=showcaseAudio?showcaseAudio(imported,statRegistry):imported;
     if(result.kind!=='creature')throw new TypeError('Unexpected creature transfer');
     const record=result.value;
     if(configuredCreatures.has(record.draft.id))throw new RangeError('Duplicate Capture creature '+record.draft.id);
@@ -84,7 +87,8 @@ export function buildExplorationNativeCombatSourceV1({
     if(!retired.has(draft.id)&&!configuredSkills.has(draft.id))configuredSkills.set(draft.id,draft);
   }
   for(const raw of showcaseSkillTransfers){
-    const result=importCaptureTransferJsonV1(JSON.stringify(raw));
+    const imported=importCaptureTransferJsonV1(JSON.stringify(raw));
+    const result=showcaseAudio?showcaseAudio(imported):imported;
     if(result.kind!=='skill')throw new TypeError('Unexpected skill transfer');
     configuredSkills.set(result.value.draft.id,result.value.draft);
   }
