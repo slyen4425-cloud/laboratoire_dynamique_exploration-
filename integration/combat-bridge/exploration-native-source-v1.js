@@ -116,9 +116,13 @@ export function buildExplorationNativeCombatSourceV1({
     ...combatOverride?.options
   };
   const sourceCreatureIds=Object.freeze({player:playerId,opponent:enemyId});
+  // Escorted characters join the player's side; Combat keeps them out of the party.
+  const escorts=(snapshot.context?.guests??[]).filter(guest=>configuredCreatures.has(guest.creatureId));
+  const guests=escorts.length?{guests:{local:escorts.map(guest=>(
+    {speciesId:guest.creatureId,...(guest.name?{displayName:guest.name}:{})}))}}:{};
   if((trainer||placedWild)&&!scoped){
     const source=buildCaptureEncounterCombatSourceV1({
-      ...options,wildStatProfile:snapshot.rules?.wildStatProfile??{},
+      ...options,...guests,wildStatProfile:snapshot.rules?.wildStatProfile??{},
       local:{speciesId:playerId,level:previewLevel,instanceId:party.id},
       opponent:rivals[0],opponentReserve
     });
@@ -128,7 +132,7 @@ export function buildExplorationNativeCombatSourceV1({
     const source=buildCaptureEncounterCombatSourceV1({
       // Global real-game HP rule is applied by Combat's one authoritative
       // encounter builder, after official stat projection. No creature edits.
-      ...options,hpMultiplier:adventureParty.combatHpMultiplier,
+      ...options,...guests,hpMultiplier:adventureParty.combatHpMultiplier,
       // Only an explicitly authored WorldArea level activates NPC growth.
       ...(authoredEnemyLevel===undefined?{}:{wildStatProfile:snapshot.rules?.wildStatProfile??{}}),
       local:adventureParty.active,
@@ -142,6 +146,8 @@ export function buildExplorationNativeCombatSourceV1({
     });
     const expected=1+(adventureParty.reserve?.length??0);
     const sideSize=teamId=>(source.battleFormat?.teams?.[teamId]??[])
+      // Guests and summon places are not part of the saved party.
+      .filter(actorId=>!source.battleFormat.actors?.find(actor=>actor.actorId===actorId)?.support)
       .reduce((sum,actorId)=>sum+(source.roster?.teams?.[actorId]?.members?.length??NaN),0);
     if(sideSize('local-team')!==expected)
       throw new Error('Official Combat did not register all Adventure party members');

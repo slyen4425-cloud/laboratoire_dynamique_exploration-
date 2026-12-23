@@ -1142,12 +1142,25 @@ const sculptEncounterHost=sculptEncounterController?createImmersiveEncounterHost
   onFailure(error){status('Combat conservé pour la reprise : '+error.message);}
 }):null;
 
+// Escorted characters given a bestiary sheet join the fight as guests. A sheet
+// absent from the authorised Bestiary is ignored rather than blocking the fight.
+function withEscortGuests(snapshot){
+  const guests=(questProgressionClient?.ready()?questProgressionClient.followers():[]).flatMap(row=>{
+    if(!row.fighter||!sculptEncounterCatalog?.resolveCreature(row.fighter))return [];
+    const [placed]=resolvePlacedNpcDefinitionsV1([row.placement],captureActorProvider?.resolveDefinition??(()=>null));
+    const name=placed?.npc?.name??placed?.name;
+    return [{creatureId:row.fighter,...(typeof name==='string'&&name.trim()?{name}:{})}];
+  }).slice(0,3);
+  return guests.length?Object.freeze({...snapshot,
+    context:Object.freeze({...snapshot.context,guests:Object.freeze(guests)})}):snapshot;
+}
 function launchSculptEncounter(){
   if(!sculptPendingEncounter||sculptEncounterHost.active)return;
   if(scopedEncounter&&!persistPlayNavigationCheckpoint())return;
   explorationSoundtrack.pause(); // Battle owns the music while its iframe is active.
   const player={currentAreaId:navigationEncounterArea().id,x:navActor.x,y:navActor.y};
   try{
+    sculptPendingEncounter=withEscortGuests(sculptPendingEncounter);
     launchCombatHandoffNavigation({
       snapshot:sculptPendingEncounter,player,
       storage:sculptCombatStorage,documentUrl:document.URL,sessionId:sculptCombatSessionId,

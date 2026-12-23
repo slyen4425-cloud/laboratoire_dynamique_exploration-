@@ -57,6 +57,7 @@ function normalizeSnapshot(raw) {
       raw.context?.terrainFamilyId,
     elementId: raw.context?.elementId,
     combatArenaIds: raw.context?.combatArenaIds,
+    guests: raw.context?.guests,
     returnToken: raw.returnToken
   });
 }

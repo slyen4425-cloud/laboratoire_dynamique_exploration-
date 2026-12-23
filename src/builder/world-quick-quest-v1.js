@@ -77,7 +77,7 @@ function escortObjectiveV1(choices,target,input,excluded){
  const place=choices.destinations.find(d=>d.id===input.destinationId);
  if(!place)throw new Error('Choisis le lieu d’arrivée de l’escorte.');
  if(place.id===target.id||place.id===target.areaId)throw new Error('Choisis un lieu d’arrivée différent de l’endroit où se trouve ce PNJ.');
- return {kind:'escort',targetId:target.id,destination:place.id,quantity:1,respawn:input.respawn!==false,...(input.failOnDefeat===false?{failOnDefeat:false}:{}),
+ return {kind:'escort',targetId:target.id,destination:place.id,quantity:1,...(input.fighterId?{fighter:input.fighterId}:{}),respawn:input.respawn!==false,...(input.failOnDefeat===false?{failOnDefeat:false}:{}),
   label:('Escorter '+target.name+' jusqu’à '+place.name).slice(0,240)};
 }
 // Placements of the same character form one target: "3 × Poule".
