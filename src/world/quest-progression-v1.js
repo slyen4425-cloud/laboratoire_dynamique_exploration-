@@ -87,7 +87,7 @@ function objective(raw){
   }else if(raw.destination!=null)throw Error('A destination requires an escort objective');
   return {id:ref(raw.id),label:label(raw.label),kind:raw.kind,targetId:ref(raw.targetId),quantity,...(pickup?{pickup}:{}),...(pickupGroup?{pickupGroup}:{}),
     ...(actors?{targets:actors,respawn:raw.respawn!==false}:{}),
-    ...(destination?{destination,respawn:raw.respawn!==false}:{})};
+    ...(destination?{destination,respawn:raw.respawn!==false,...(raw.failOnDefeat===false?{failOnDefeat:false}:{})}:{})};
 }
 function quest(raw){
   const objectives=list(raw.objectives).map(objective);
@@ -200,7 +200,14 @@ export function readQuestProgressionStateV1(def,state){
       if(entry.status!=='active'||o?.kind!=='escort'||o.id!==entry.following)throw Error('Invalid escort state');
       following=o.id;
     }
-    return {id:q.id,status:entry.status,progress:[...progress],...(following?{following}:{}),...(pickupProgress.length?{pickupProgress}:{}),...(catchProgress.length?{catchProgress}:{})};
+    // Sent home by a lost fight; remembered so the journal can say so.
+    let escortLost=null;
+    if(entry.escortLost!=null){
+      const o=q.objectives[firstIncomplete];
+      if(following||entry.status!=='active'||o?.kind!=='escort'||o.id!==entry.escortLost)throw Error('Invalid escort state');
+      escortLost=o.id;
+    }
+    return {id:q.id,status:entry.status,progress:[...progress],...(following?{following}:{}),...(escortLost?{escortLost}:{}),...(pickupProgress.length?{pickupProgress}:{}),...(catchProgress.length?{catchProgress}:{})};
   });
   const openedGateIds=list(state.openedGateIds).map(ref),eventIds=list(state.eventIds).map(ref);
   distinct(quests.map(x=>x.id));distinct(openedGateIds);distinct(eventIds);
@@ -419,6 +426,17 @@ export function applyQuestProgressionV1(def,previous,command,inventory){
     const targetId=ref(command.targetId),o=questEscortStepV1(def,state,targetId);
     if(!o)return reject('unavailable');
     state.quests.find(e=>e.status==='active'&&def.quests.find(q=>q.id===e.id)?.objectives.some(x=>x.id===o.id)).following=o.id;
+    for(const entry of state.quests)if(entry.following===o.id)delete entry.escortLost;
+  }else if(command.kind==='defeat'){
+    // Trusted Combat owner only: the player lost a fight.
+    let lost=0;
+    for(const entry of state.quests){
+      if(!entry.following)continue;
+      const o=def.quests.find(q=>q.id===entry.id).objectives.find(x=>x.id===entry.following);
+      if(o.failOnDefeat===false)continue;
+      entry.escortLost=entry.following;delete entry.following;lost++;
+    }
+    if(!lost)return reject('no-escort');
   }else if(command.kind==='openGate'){
     const g=def.gates.find(x=>x.id===command.gateId);
     if(!g||g.trigger!=='interaction'||g.targetId!==command.targetId||g.targetKind!==command.targetKind||state.openedGateIds.includes(g.id))return reject('unavailable');

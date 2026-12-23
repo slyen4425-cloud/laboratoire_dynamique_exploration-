@@ -131,4 +131,5 @@ Le premier lot n'est pas jouable : aucun branchement au runtime ni publication. 
 - Objectif `escort` : `targetId` (le PNJ, ni marchand, ni dresseur, ni donneur), `destination` (une carte, ou un PNJ près duquel arriver), `respawn` comme pour `catch`.
 - En jeu, bouton « Suis-moi » ; le PNJ marche derrière le joueur sur toutes les cartes (suivi simple, sans contournement d'obstacle). `following` est enregistré dans la partie.
 - Arrivée détectée automatiquement, revérifiée par le propriétaire de la sauvegarde. Commandes `{kind:'follow',actorId}` et `{kind:'escort',targetId}` sur le canal existant.
-- Pas encore ciblable en combat : lot Combat à part.
+- Défaite en combat (`composeCombat`, résultat `defeat`, pas `fled`) : le PNJ rentre chez lui et il faut retourner le chercher. Réglage d'objectif `failOnDefeat` (défaut vrai ; seul `false` est enregistré).
+- Le PNJ n'apparaît pas dans le combat : une présence ciblable demanderait un lot Combat à part.
