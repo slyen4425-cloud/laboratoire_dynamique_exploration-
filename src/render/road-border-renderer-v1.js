@@ -121,13 +121,16 @@ const TILE_CACHE_LIMIT=768,MAX_RASTER_SCALE=2;
 export function roadBorderRasterScale(ctx){
   const t=typeof ctx?.getTransform==='function'?ctx.getTransform():null;
   const scale=t?Math.hypot(t.a,t.b):NaN;
-  return Number.isFinite(scale)?Math.min(MAX_RASTER_SCALE,Math.max(1,scale)):MAX_RASTER_SCALE;
+  // Three steps only: a zooming view must not rebuild its tiles at every notch.
+  return Number.isFinite(scale)?Math.min(MAX_RASTER_SCALE,Math.max(1,Math.ceil(scale*2-.01)/2)):MAX_RASTER_SCALE;
 }
 function cacheFor(field,tile,images,scale){
   const refs=[];
   for(const entry of field.entries)for(const {asset} of Object.values(entry.styles))if(!refs.some(x=>x[0]===asset.id))refs.push([asset.id,images.get(asset.id)]);
-  const old=rasterCaches.get(field);
-  if(old&&old.w===tile.width&&old.h===tile.height&&old.scale===scale&&old.refs.length===refs.length&&refs.every(([id,ref],i)=>old.refs[i][0]===id&&old.refs[i][1]===ref))return old;
+  // One cache per scale: the ground raster and a zoomed view alternate freely.
+  if(!rasterCaches.has(field))rasterCaches.set(field,new Map());
+  const byScale=rasterCaches.get(field),old=byScale.get(scale);
+  if(old&&old.w===tile.width&&old.h===tile.height&&old.refs.length===refs.length&&refs.every(([id,ref],i)=>old.refs[i][0]===id&&old.refs[i][1]===ref))return old;
   const c={w:tile.width,h:tile.height,scale,refs,tiles:new Map(),emptyTiles:new Set(),bandCells:new Map(),textures:new Map(),spriteBuckets:new Map()};
   for(const [id,imgs] of refs){
     const asset=ROAD_BORDER_ASSETS.find(a=>a.id===id);
@@ -142,7 +145,7 @@ function cacheFor(field,tile,images,scale){
         const k=col+','+row;if(!c.spriteBuckets.has(k))c.spriteBuckets.set(k,[]);c.spriteBuckets.get(k).push(s);
       }
   }
-  rasterCaches.set(field,c);return c;
+  byScale.set(scale,c);return c;
 }
 function tileRaster(field,cache,col,row){
   const key=col+','+row;
