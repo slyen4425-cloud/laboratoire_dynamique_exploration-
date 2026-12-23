@@ -402,7 +402,8 @@ async function launch() {
     snapshot:handoff.snapshot,party,adventureParty,showcaseCreatureTransfers:creatureTransfers,
     showcaseSkillTransfers:skillTransfers,nativeSkillCatalog,statRegistry,
     progressionRules,baseFighterRules,arenaId,previewLevel:20,
-    activeSlots:authorBundle.combatActiveSlots??1
+    activeSlots:authorBundle.combatActiveSlots??1,
+    combatOverride:authorBundle.combatOverride
   });
   // Combat has already applied the creator's HP percentage. An old saved
   // current HP must never exceed that REAL battle maximum on the first frame.
