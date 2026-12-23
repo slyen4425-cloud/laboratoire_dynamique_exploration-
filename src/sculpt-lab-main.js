@@ -8,7 +8,8 @@ import {createSculptZoneEventsV1} from './play/sculpt-zone-events-v1.js';
 import {QUEST_CATCH_RANGE_V1} from './play/world-quest-progression-runtime-v1.js';
 import {createQuestProgressionClientV1} from './play/quest-progression-client-v1.js';
 import {assetQuestItemIdV1} from './world/quest-progression-v1.js';
-import {worldProgressionPlacementRefV1} from './world/world-quest-progression-v1.js';
+import {worldProgressionPlacementRefV1,dialogueGiftQuestIdV1} from './world/world-quest-progression-v1.js';
+import {mountNpcDialogueChoicesEditorV1} from './ui/npc-dialogue-choices-editor-v1.js';
 import {createTesterQuestLocksV1,testerGateHintV1} from './play/tester-quest-locks-v1.js';
 import {mountSculptQuestJournalV1} from './ui/sculpt-quest-journal-v1.js';
 import {nearestSculptObjectInteractionV1,objectInteractionDescriptorV1,objectInteractionPreviewV1,objectInteractionKeyV1,createObjectInteractionStateQueryV1,EXPLORATION_OBJECT_INTERACTION_COMMITTED_V1} from './play/sculpt-object-interaction-runtime-v1.js';
@@ -72,7 +73,7 @@ import {resolveMapActorAsset,createMapActorAssetResolver} from './assets/map-act
 import {createImageAssetLoader} from './assets/image-asset-loader.js';
 import {createCaptureActorPreviewProviderV1} from './capture/capture-actor-preview-loader-v1.js';
 import {createPlacedMapActorView} from './actors/placed-map-actor-view.js';
-import {nearestAggressiveTrainerV1,nearestDialogNpcV1,NPC_TRAINER_ROSTER_LIMIT_V1,NPC_PATROL_MODES_V1,normalizeNpcMovementV1,npcFragmentRewardChoicesV1} from './actors/map-actor-npc-settings-v1.js?rev=trainer-test-paths-v1-fragments-20261204';
+import {nearestAggressiveTrainerV1,nearestDialogNpcV1,NPC_TRAINER_ROSTER_LIMIT_V1,NPC_PATROL_MODES_V1,normalizeNpcMovementV1,npcFragmentRewardChoicesV1} from './actors/map-actor-npc-settings-v1.js?rev=dialogue-choices-v1';
 import {createNpcWanderRuntimeV1} from './actors/npc-wander-runtime-v1.js';
 import {loadCaptureShowcaseEncounterSourceV1} from './capture/capture-showcase-encounter-source-v1.js';
 import {createMapActorVisualPreparer} from './assets/map-actor-visual-preparer.js';
@@ -4024,6 +4025,8 @@ function navigationSpawn(){
 }
 let npcDialogueOpen=false,npcDialogueLines=[],npcDialogueIndex=0,npcDialogueMerchant=null,npcDialogueTrainer=null;
 let npcDialogueAnchor=null;
+// Answers offered on the last screen, and the fight an answer has announced.
+let npcDialogueChoices=[],npcDialogueBattle=null;
 
 // Every DOM widget follows the currently selected NPC via the EXISTING 2.5D
 // camera projection; it never receives a second actor coordinate authority.
@@ -4072,6 +4075,7 @@ function closeNpcDialogue(){
   npcDialogueAnchor=null;
   npcDialogueLines=[];npcDialogueIndex=0;npcDialogueMerchant=null;
   npcDialogueTrainer=null;npcDialogueTrainerNotice='';
+  npcDialogueChoices=[];npcDialogueBattle=null;renderNpcDialogueChoices();
   if($('npc-dialogue-trade'))$('npc-dialogue-trade').hidden=true;
   const offers=$('npc-quest-offers');if(offers){offers.hidden=true;offers.replaceChildren();}
 }
@@ -4202,7 +4206,11 @@ function nearbyNpcForDialogue(){
 function renderNpcQuestOffers(){
  const host=$('npc-quest-offers');if(!host)return;
  host.replaceChildren();
- const actor=npcDialogueAnchor,offers=npcDialogueOpen?questNpcOffers(actor):[];
+ const actor=npcDialogueAnchor;
+ // A quest given through an answer is not offered a second time as a card.
+ const byAnswer=new Set(),walk=list=>{for(const c of list??[]){if(c.action?.kind==='quest')byAnswer.add(c.action.questId);walk(c.choices);}};
+ walk(actor?.npc?.choices);
+ const offers=npcDialogueOpen?questNpcOffers(actor).filter(o=>o.action!=='accept'||!byAnswer.has(o.questId)):[];
  host.hidden=!offers.length;
  for(const offer of offers){
   const card=document.createElement('article');
@@ -4232,6 +4240,102 @@ function renderNpcQuestOffers(){
   }
   host.append(card);
  }
+}
+// ---- Dialogue answers ------------------------------------------------------
+function dialogueQuestsLive(){return !!(sculptPlayActive&&questProgressionClient?.ready()&&sculptWorldAreaId);}
+function dialogueGiftStatus(actor,action){
+  return questProgressionClient.questStatus(dialogueGiftQuestIdV1(sculptWorldAreaId,actor.id,action.giftId));
+}
+// An answer whose effect is already spent is not proposed again.
+function dialogueChoiceAvailable(actor,choice){
+  const action=choice.action;
+  if(!dialogueQuestsLive())return true;
+  if(action?.kind==='quest')return questProgressionClient.questStatus(action.questId)==='available';
+  if(action?.kind==='gift'){
+    const status=dialogueGiftStatus(actor,action);
+    return status==='available'||status==='active';
+  }
+  return true;
+}
+function renderNpcDialogueChoices(){
+  const host=$('npc-dialogue-choices');if(!host)return;
+  host.replaceChildren();
+  const actor=npcDialogueAnchor;
+  const last=npcDialogueIndex>=npcDialogueLines.length-1;
+  const shown=npcDialogueOpen&&actor&&last&&!npcDialogueBattle?
+    npcDialogueChoices.filter(choice=>dialogueChoiceAvailable(actor,choice)):[];
+  host.hidden=!shown.length;
+  for(const choice of shown){
+    const button=document.createElement('button');button.type='button';button.textContent=choice.label;
+    button.disabled=!!choice.action&&['quest','gift'].includes(choice.action.kind)&&!!pendingQuestCommand;
+    button.addEventListener('click',()=>pickNpcDialogueChoice(actor,choice));
+    host.append(button);
+  }
+}
+function pickNpcDialogueChoice(actor,choice){
+  if(!npcDialogueOpen||npcDialogueAnchor?.id!==actor.id||nearbyNpcForDialogue()?.id!==actor.id)return;
+  const action=choice.action;
+  let preview='';
+  if(action?.kind==='quest'||action?.kind==='gift'){
+    if(!dialogueQuestsLive())
+      preview=action.kind==='quest'?'(Essai : la quête se lance seulement dans une partie.)':
+        '(Essai : le cadeau est remis seulement dans une partie.)';
+    else if(action.kind==='quest'){
+      if(!requestQuestCommand({kind:'accept',questId:action.questId,actorId:actor.id}))preview='Réessaie dans un instant.';
+    }else{
+      // Accept then talk to the giver: the Adventure owner grants it once.
+      const questId=dialogueGiftQuestIdV1(sculptWorldAreaId,actor.id,action.giftId);
+      const talk={kind:'talk',actorId:actor.id};
+      const sent=dialogueGiftStatus(actor,action)==='active'?requestQuestCommand(talk):
+        requestQuestCommand({kind:'accept',questId,actorId:actor.id},'',talk);
+      if(!sent)preview='Réessaie dans un instant.';
+    }
+    if(preview==='Réessaie dans un instant.'){showSculptObjectInteractionNotice(preview);return;}
+  }
+  const lines=(choice.reply??'').split(/\r?\n/).map(t=>t.trim()).filter(Boolean);
+  if(preview)lines.push(preview);
+  let battle=null;
+  if(action?.kind==='duel'){
+    const refusal=actor.npc.kind==='trainer'?sculptTrainerChallengeNotice(actor):'Ce personnage n’a pas d’équipe.';
+    if(refusal)lines.push(refusal);
+    else battle=()=>startSculptTrainerBattle(actor);
+  }else if(action?.kind==='battle'){
+    const refusal=dialogueBattleRefusal(action);
+    if(refusal)lines.push(refusal);
+    else battle=()=>startDialogueCreatureBattle(action);
+  }
+  npcDialogueTrainer=null;npcDialogueMerchant=null;npcDialogueTrainerNotice='';
+  npcDialogueChoices=choice.choices??[];
+  if(!lines.length&&!npcDialogueChoices.length){
+    closeNpcDialogue();
+    if(battle)battle();
+    updateNpcInteraction();return;
+  }
+  npcDialogueBattle=battle;
+  npcDialogueLines=lines.length?lines:[npcDialogueLines.at(-1)??''];
+  npcDialogueIndex=0;
+  renderNpcDialogueStep();
+}
+function dialogueBattleRefusal(action){
+  if(!sculptEncounterController||!sculptEncounterCatalog)return 'Le bestiaire officiel est indisponible.';
+  if(!sculptEncounterCatalog.resolveCreature(action.creatureId))return 'Cette créature est absente du bestiaire de cette partie.';
+  if(sculptPlayRequested&&!scopedEncounter?.armed)return 'Ouvre le monde depuis Aventure pour combattre.';
+  if(scopedEncounter?.party.active.hp===0)return 'Ton combattant actif est K.O.';
+  return '';
+}
+function startDialogueCreatureBattle(action){
+  if(!navigationTesting||sculptPendingEncounter||sculptPortalLoading||!navActor||dialogueBattleRefusal(action))return false;
+  const area=navigationEncounterArea();
+  const creature=sculptEncounterCatalog.resolveCreature(action.creatureId);
+  const terrainHere=resolveTerrainFamilyAtPoint(area.surface,navActor.x,navActor.y);
+  return startSculptPlacedEncounter(createCaptureEncounterSnapshot({
+    ...newSculptEncounterIds(),source:'terrain-random',
+    opponentCreatureId:action.creatureId,opponentLevel:action.level,
+    playerPartyRef:scopedEncounter?.party.partyRef??sculptPreviewPartyRef,areaId:area.id,
+    terrainFamilyId:terrainHere.terrainFamilyId??area.surface.baseTerrainFamilyId,
+    elementId:creature.elements[0]??'neutral',rulesetId:'capture.standard.1v1',
+    combatArenaIds:sculptBattleArenaIds(area)
+  }));
 }
 // Scoped player greeting. Official Navigation is the ONLY position authority.
 // This is a cosmetic interaction, not a duel, reward or world-state mutation.
@@ -4426,7 +4530,8 @@ $('npc-talk')?.addEventListener('click',()=>{
   const canChallenge=trainer&&!npcDialogueTrainerNotice;
   const questLine=questNpcDialogue(npc);
   const hasQuest=questNpcOffers(npc).length>0||questNpcNeedsTalk(npc)||questLine!==null;
-  if(canShop&&!npc.npc.dialogue.trim()&&!hasQuest){
+  const choices=npc.npc.choices??[];
+  if(canShop&&!npc.npc.dialogue.trim()&&!hasQuest&&!choices.length){
     requestNpcMerchantShop(npc);return;
   }
   npcDialogueLines=questLine!==null?[questLine]:npc.npc.dialogue.split(/\r?\n/).map(t=>t.trim()).filter(Boolean);
@@ -4437,10 +4542,14 @@ $('npc-talk')?.addEventListener('click',()=>{
   // its roster/session/victory conditions now prevent combat.
   if(trainer&&!canChallenge&&!npcDialogueLines.length)
     npcDialogueLines.push('Combat indisponible pour ce dresseur.');
-  if(!npcDialogueLines.length&&!canChallenge&&!hasQuest)return;
-  if(!npcDialogueLines.length&&hasQuest)npcDialogueLines.push('Bonjour !');
+  if(!npcDialogueLines.length&&!canChallenge&&!hasQuest&&!choices.length)return;
+  if(!npcDialogueLines.length&&(hasQuest||choices.length))npcDialogueLines.push('Bonjour !');
   npcDialogueMerchant=canShop?npc:null;
   npcDialogueTrainer=canChallenge?npc:null;
+  // An authored duel answer replaces the automatic duel button.
+  const answersDuel=list=>list.some(c=>c.action?.kind==='duel'||answersDuel(c.choices??[]));
+  if(answersDuel(choices))npcDialogueTrainer=null;
+  npcDialogueChoices=choices;npcDialogueBattle=null;
   npcDialogueIndex=0;npcDialogueOpen=true;npcDialogueAnchor=npc;
   $('npc-dialogue-speaker').textContent=isCurrentChampion(npc)?'Champion — '+(npc.npc.name||''):(npc.npc.name||'Personnage');
   renderNpcDialogueStep();
@@ -4471,6 +4580,10 @@ function renderNpcDialogueStep(){
   $('npc-dialogue-trade').hidden=!npcDialogueMerchant||offersTrade;
   $('npc-dialogue-next').textContent=hasNextLine?'Suivant':offersDuel?(champion?'Défier le champion':'Accepter le duel'):offersTrade?'🛒 Commercer':'Terminer';
   $('npc-dialogue-close').textContent=offersDuel?'Refuser':'Fermer';
+  renderNpcDialogueChoices();
+  const answering=!$('npc-dialogue-choices')?.hidden&&!hasNextLine&&!offersDuel&&!offersTrade;
+  $('npc-dialogue-next').hidden=answering;
+  if(!hasNextLine&&npcDialogueBattle)$('npc-dialogue-next').textContent='⚔ Combattre';
   renderNpcQuestOffers();
   if(npcDialogueOpen&&!$('npc-dialogue-overlay').hidden)
     requestAnimationFrame(placeActiveNpcDialog);
@@ -4479,10 +4592,12 @@ $('npc-dialogue-next')?.addEventListener('click',()=>{
   if(!npcDialogueOpen)return;
   npcDialogueIndex+=1;
   if(npcDialogueIndex>=npcDialogueLines.length){
+    const battle=npcDialogueBattle;
     const trainer=npcDialogueTrainer,merchant=npcDialogueMerchant;
     closeNpcDialogue();
     if(trainer)startSculptTrainerBattle(trainer);
     else if(merchant)requestNpcMerchantShop(merchant);
+    else if(battle)battle();
     updateNpcInteraction();
     return;
   }
@@ -4530,9 +4645,12 @@ function showQuestCompletions(done){
  const panel=$('quest-reward-panel');if(!panel||!done.length)return;
  const list=$('quest-reward-list');
  if(panel.hidden)list.replaceChildren();
+ const onlyGifts=done.every(q=>q.gift);
+ panel.querySelector('h2').textContent=onlyGifts?'🎁 Cadeau !':'🎉 Quête terminée !';
+ panel.setAttribute('aria-label',onlyGifts?'Cadeau reçu':'Quête terminée');
  for(const quest of done){
   const card=document.createElement('article');
-  const title=document.createElement('strong');title.textContent=quest.title;card.append(title);
+  const title=document.createElement('strong');title.textContent=quest.gift?'🎁 Cadeau reçu':quest.title;card.append(title);
   for(const text of quest.rewards.length?quest.rewards:['Aucune récompense.']){
    const line=document.createElement('p');line.textContent=text;card.append(line);
   }
@@ -4549,12 +4667,12 @@ function scheduleQuestRespawnRefresh(){
  },Math.min(Math.max(100,delay),2147483647));
 }
 window.addEventListener('pagehide',()=>{clearTimeout(questRespawnTimer);clearTimeout(questCommandTimer);},{once:true});
-function requestQuestCommand(command,successMessage=null){
+function requestQuestCommand(command,successMessage=null,followUp=null){
  if(!sculptPlayActive||!questProgressionClient?.ready()||!objectInteractionStateReady||
   pendingQuestCommand||pendingObjectInteraction||!playOptions?.sessionId||window.parent===window)return false;
  if(!persistPlayNavigationCheckpoint()){showSculptObjectInteractionNotice('Position non enregistrée : action annulée.');return false;}
  const requestId=crypto.randomUUID();
- pendingQuestCommand={requestId,command,successMessage};
+ pendingQuestCommand={requestId,command,successMessage,followUp};
  window.parent.postMessage({schema:'gensrpg.exploration.quest-progression.command.v1',
   sessionId:playOptions.sessionId,worldId:sculptWorldDraft.id,worldFingerprint:questWorldFingerprint,
   areaId:sculptWorldAreaId,requestId,command},window.location.origin);
@@ -4580,11 +4698,15 @@ window.addEventListener('message',event=>{
    questProgressionClient.objectGate(action.command.areaId,action.command.objectId)?.blockedMessage:null;
   if(action.command.kind==='openGate'&&data.ok===false)showQuestLockBanner(data.message??fallback??'Passage bloqué.');
   else showSculptObjectInteractionNotice(String(data.ok===false?(data.message??fallback??'Action indisponible.'):'Action non confirmée.'));
+ }else if(action.followUp){
+  requestQuestCommand(action.followUp);
  }else if(action.command.kind!=='talk'){
   const messages={accept:'Quête acceptée.',turnIn:'Quête terminée.',openGate:'Passage débloqué.',destroy:'Obstacle détruit.',interact:'C’est fait.',catch:'Attrapé !',follow:'Ton compagnon te suit.',escort:'Vous êtes arrivés !'};
   showSculptObjectInteractionNotice(String(data.message??action.successMessage??messages[action.command.kind]??'Action enregistrée.'));
  }
- renderNpcQuestOffers();updateNpcInteraction();updateSculptWorldPortalAction();updateSculptObjectInteraction();
+ renderNpcQuestOffers();
+ if(npcDialogueOpen)renderNpcDialogueStep();
+ updateNpcInteraction();updateSculptWorldPortalAction();updateSculptObjectInteraction();
 });
 const objectInteractionStateQuery=createObjectInteractionStateQueryV1({
  createId:()=>crypto.randomUUID(),
@@ -6468,6 +6590,7 @@ const objectInteractionControls=createSculptObjectInteractionControlsV1({
 function npcRewardCatalogRefresh(){
  const picker=$('npc-reward-item');
  if(!picker)return;
+ dialogueChoicesEditor?.refresh();
  const selected=npcSelectedActor();
  const reward=selected?.npc?.trainerReward??{currency:0,items:[]};
  const kind=$('actor-npc-kind')?.value;
@@ -6548,6 +6671,17 @@ window.addEventListener('message',event=>{
     npcDialogueOpen=false;updateNpcInteraction();
   }
 });
+const dialogueChoicesEditor=mountNpcDialogueChoicesEditorV1($('actor-npc-choices'),{
+  getContext:()=>{
+    const actor=npcSelectedActor(),npc=actor?.npc;
+    const ref=actor&&sculptWorldAreaId?worldProgressionPlacementRefV1('actor',sculptWorldAreaId,actor.id):null;
+    return {enabled:!!actor,canQuest:true,canBattle:true,canGift:true,canDuel:$('actor-npc-kind')?.value==='trainer'&&!!npc,
+      quests:(sculptWorldDraft?.questProgression?.quests??[]).filter(q=>q.giverId===ref).map(q=>({id:q.id,name:q.name})),
+      creatures:npcOfficialCreatures,items:npcRewardChoices,
+      requestItems:window.parent===window?null:requestNpcRewardCatalog};
+  },
+  onChange:choices=>npcApplyAuthoringPatch({choices})
+});
 const wildBehaviorControls=mountNpcWildBehaviorControlsV1($('npc-wild-behavior'),()=>{
   const actor=npcSelectedActor();
   if(actor?.actorDefinitionId.startsWith('npc.user.'))return;
@@ -6567,6 +6701,7 @@ function npcSettingsFromControls(){
     kind,name:$('actor-npc-name').value,
     movement:current?.movement??{mode:'static',radius:90},
     dialogue:$('actor-npc-dialogue').value,
+    ...(current?.choices?{choices:current.choices}:{}),
     questId:current?.questId??'',
     trainerTeamId:current?.trainerTeamId??'',
     merchantId:current?.merchantId??'',
@@ -6611,6 +6746,7 @@ function npcRoleEditorRefresh(){
   if($('npc-merchant-editor'))$('npc-merchant-editor').hidden=kind!=='merchant';
   $('npc-role-pending').hidden=kind!=='quest';
   const selected=npcSelectedActor(),npc=selected?.npc;
+  dialogueChoicesEditor?.set(npc?.choices);
   const engagement=$('npc-trainer-engagement');
   if(engagement){
     engagement.value=npc?.trainerEngagement??'offer';

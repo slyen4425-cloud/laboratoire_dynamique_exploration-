@@ -16,8 +16,14 @@ import {projectNpcCombatAuthoringCatalogV1} from './npc-combat-authoring-catalog
 import {NPC_TRAINER_ROSTER_LIMIT_V1,npcFragmentRewardChoicesV1} from './map-actor-npc-settings-v1.js';
 
 import {mountNpcWildBehaviorControlsV1} from './npc-wild-behavior-controls-v1.js';
+import {mountNpcDialogueChoicesEditorV1} from '../ui/npc-dialogue-choices-editor-v1.js';
 const $=id=>document.getElementById(id),store=createUserNpcStoreV1();
 const wildBehaviorControls=mountNpcWildBehaviorControlsV1($('npc-wild-behavior'),markDirty);
+// A reusable sheet knows no map: quests and gifts are authored on the placed NPC.
+const dialogueChoicesEditor=mountNpcDialogueChoicesEditorV1($('npc-choices'),{
+ getContext:()=>({enabled:true,canBattle:true,canDuel:$('npc-role').value.startsWith('trainer-'),creatures:officialCreatures}),
+ onChange:markDirty
+});
 const canvas=$('npc-canvas'),ctx=canvas.getContext('2d');
 let selected=null,preview=null,epoch=0,disposed=false;
 let previewMoving=false,previewDirection='S',busy=false,dirty=false;
@@ -293,6 +299,7 @@ function loadGameplayFields(record){
  $('npc-wild-level').value=String(wildCreatureDraft?.level??10);
  wildBehaviorControls.set(record?.npc?.wildBehavior);
  renderCreatureChoices();renderRewardChoices();roleSections();
+ dialogueChoicesEditor?.reset(record?.npc?.choices);
 }
 async function loadCreatureCatalog(){
  if(npcCatalogLoading)return;
@@ -310,7 +317,7 @@ async function loadCreatureCatalog(){
   $('npc-creature-status').textContent='Bestiaire officiel indisponible : '+error.message+
    '. Les anciennes références sont conservées.';
  }finally{
-  npcCatalogLoading=false;renderCreatureChoices();
+  npcCatalogLoading=false;renderCreatureChoices();dialogueChoicesEditor?.refresh();
  }
 }
 function closeInlineMerchantEditor(){
@@ -541,6 +548,7 @@ async function draftFromForm({newId=false}={}){
  const npc={
   ...(selected?.npc??{}),
   dialogue:$('npc-dialogue').value,
+  choices:dialogueChoicesEditor?.value()??selected?.npc?.choices??[],
   movement:{mode:$('npc-movement').value,radius:number('npc-radius')},
   ...(role.startsWith('trainer-')?{
     allowFlee:$('npc-allow-flee').checked,

@@ -55,7 +55,7 @@ export function createQuestProgressionClientV1({world,sessionId,worldFingerprint
     if(snapshot)for(const entry of state.quests){
      if(entry.status!=='completed'||snapshot.state.quests.some(e=>e.id===entry.id&&e.status==='completed'))continue;
      const q=definition.quests.find(q=>q.id===entry.id);
-     completions.push(Object.freeze({questId:q.id,title:q.name,rewards:questRewardLinesV1(q.reward,itemName)}));
+     completions.push(Object.freeze({questId:q.id,title:q.name,gift:q.id.startsWith('gift.'),rewards:questRewardLinesV1(q.reward,itemName)}));
     }
     const met=Array.isArray(raw.metGateIds)?new Set(raw.metGateIds):null;
     snapshot={revision:raw.revision,now:raw.now,state,availability,met};
@@ -71,6 +71,13 @@ export function createQuestProgressionClientV1({world,sessionId,worldFingerprint
    const id=worldProgressionPlacementRefV1('actor',areaId,actorId);
    return questActorDialogueV1(definition,snapshot.state,id,actorOffers.get(id)??[]);
   },
+  // 'available' | 'active' | 'completed' | null (not confirmed or locked).
+  questStatus(questId){
+   if(!snapshot?.availability)return null;
+   return snapshot.state.quests.find(q=>q.id===questId)?.status??
+    (snapshot.availability.availableQuestIds.includes(questId)?'available':null);
+  },
+  questTitle(questId){return definition.quests.find(q=>q.id===questId)?.name??null;},
   canCatch(areaId,actorId){return !!snapshot&&!!questCatchStepV1(definition,snapshot.state,worldProgressionPlacementRefV1('actor',areaId,actorId));},
   canFollow(areaId,actorId){return !!snapshot&&!!questEscortStepV1(definition,snapshot.state,worldProgressionPlacementRefV1('actor',areaId,actorId));},
   // Escorted characters with their authored placement, wherever their home map is.
