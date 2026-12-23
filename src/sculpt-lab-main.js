@@ -88,6 +88,7 @@ import {createMapActorRenderer} from './render/map-actor-renderer.js';
 import {normalizeMapActorVisual} from './actors/map-actor-visual-model.js';
 import {createUserHeroStoreV1} from './storage/user-hero-store-v1.js';
 import {createUserNpcStoreV1} from './storage/user-npc-store-v1.js';
+import {createSculptGroundStoreV1,sculptGroundContentKeyV1} from './storage/sculpt-ground-raster-store-v1.js';
 import {createUserNpcAssetResolverV1,resolvePlacedNpcDefinitionsV1} from './actors/user-npc-definition-v1.js';
 import {createExplorationUniverseWorkspaceStorageV1} from './storage/exploration-universe-workspace-storage-v1.js';
 import {createUserHeroAssetResolverV1} from './actors/user-hero-definition-v1.js';
@@ -1405,6 +1406,66 @@ function navigationBackground(){
   navTerrainCache=buildSculptGroundRaster(inputs);
   return navTerrainCache;
 }
+// Remembered ground (Jouer only). Remove this block, its three call sites and
+// the store module to drop the feature.
+const sculptGroundStore=createSculptGroundStoreV1();
+// True from the mount of a remembered area until the readiness gate, so that
+// nothing is painted under the loading cover before the stored ground is tried.
+let sculptGroundHeld=false;
+const sculptGroundSlot=areaId=>[sculptUniverseId??'',sculptWorldDraft?.id??'',areaId].join('/');
+function releaseSculptGround(){
+  if(sculptGroundHeld){sculptGroundHeld=false;scheduleDraw();}
+}
+async function restoreSculptGround(){
+  const materialId=displayedBaseMaterialId(),texture=displayedGroundTexture(materialId);
+  const inputs=sculptGroundInputs(terrain,surface,texture,materialId,currentOrganicReliefPreview(),Boolean(decorativeFringe));
+  const paintIds=sculptGroundPaintIds(surface);
+  const slot=sculptGroundSlot(sculptWorldAreaId);
+  const key=await sculptGroundContentKeyV1({
+    terrain:inputs.visualTerrain,surface:inputs.visualSurface,texture,
+    material:activeSculptMaterialRegistry().require(materialId,'surface'),
+    relief:inputs.organicReliefPreview,fringe:inputs.fringePresent,scale:inputs.scale,
+    rock:inputs.rockPalette,moss:!!$('rock-moss')?.checked,
+    ambient:currentSculptLighting()?.ambientOcclusionPct??null,
+    cliffs:[cliffAtlasReady&&cliffAtlasImage,cliffHDLoaded&&cliffHDImage],
+    ribbons:ribbonTextures,spheres:sphereWallImages,
+    paints:paintIds.map(id=>[id,surfacePaintImages.get(id)??null])
+  },{version:window.document.lastModified});
+  if(!key)return null;
+  const stored=await sculptGroundStore.load(slot,key);
+  if(!stored)return {slot,key,restored:false};
+  try{
+    const canvasOf=async blob=>{
+      if(!blob)return null;
+      const bitmap=await createImageBitmap(blob);
+      const copy=window.document.createElement('canvas');
+      copy.width=bitmap.width;copy.height=bitmap.height;
+      copy.getContext('2d').drawImage(bitmap,0,0);
+      bitmap.close();
+      return copy;
+    };
+    const [image,waterMask]=await Promise.all([canvasOf(stored.image),canvasOf(stored.waterMask)]);
+    if(terrain!==inputs.visualTerrain)return null;
+    navTerrainCache={terrain,texture,signature:inputs.signature,
+      waterTexture:ribbonTextures.water?.texture,roadTexture:ribbonTextures.road?.texture,
+      paintSurface:surface,fringePresent:inputs.fringePresent,image,scale:inputs.scale,
+      paddingX:stored.paddingX,paddingY:stored.paddingY,result:stored.result,waterMask,
+      organicReliefPreview:inputs.organicReliefPreview};
+    return {slot,key,restored:true};
+  }catch{return {slot,key,restored:false};}
+}
+// Encoding happens once the zone is playable; the player never waits for it.
+function rememberSculptGround({slot,key},snapshot){
+  setTimeout(async()=>{
+    const blobOf=canvas=>new Promise(resolve=>canvas?canvas.toBlob(resolve,'image/webp',1):resolve(null));
+    try{
+      const [image,waterMask]=await Promise.all([blobOf(snapshot.image),blobOf(snapshot.waterMask)]);
+      if(!image||(snapshot.waterMask&&!waterMask))return;
+      await sculptGroundStore.save(slot,key,{image,waterMask,result:snapshot.result,
+        paddingX:snapshot.paddingX,paddingY:snapshot.paddingY});
+    }catch(error){console.warn('Sol de carte non mémorisé',error);}
+  },1500);
+}
 function buildSculptGroundRaster(inputs){
   const {visualTerrain:terrain,visualSurface:surface,texture:currentTexture,materialId,organicReliefPreview,fringePresent,rockPalette,signature,scale}=inputs;
   const maxLevel=Math.max(SCULPT_TERRAIN_MAX_LEVEL,...(terrain.spheres??[]).map(s=>s.baseLevel+s.height));
@@ -2005,6 +2066,7 @@ function sculpt3DFrame(){
 function draw(){
   updatePlayCompass();
   framePending=false;
+  if(sculptGroundHeld&&!scopedEncounter?.terminal)return;
   if(sculpt3D.paint(sculpt3DFrame)){navPaintFrames++;return;}
   sculptObjectPaintCounts={drawn:0,culled:0,tightCulled:0,cacheCandidates:0,cacheMatrixRejected:0};
   sculptStaticSpriteCache.beginFrame();
@@ -9893,9 +9955,13 @@ async function awaitSculptPlayArtReady(signal){
   // navigationBackground already validates the exact terrain, texture,
   // material settings and scale. Do not discard a valid active raster here.
   const rasterStart=performance.now();
+  const remembered=sculptPlayRequested?await restoreSculptGround():null;
+  check();
+  sculptGroundHeld=false;
   // The native ground raster and decor preparation share the existing
   // loading owner. No authored map mutation or second renderer.
-  navigationBackground();
+  const snapshot=navigationBackground();
+  if(remembered&&!remembered.restored)rememberSculptGround(remembered,snapshot);
   const rasterMs=performance.now()-rasterStart;
   await prewarmSculptActiveArea(signal);
   check();
@@ -10020,7 +10086,9 @@ async function traverseSculptWorldPortal(sourcePoint=null){
       ?validatedTargetScene
       :sculptWorldAreaScene(document.areas.find(a=>a.id===transition.currentAreaId),sculptGraphicContext());
     if(!destinationScene)throw Error('Scene de destination invalide');
+    const remembered=sculptPlayActive&&await sculptGroundStore.has(sculptGroundSlot(transition.currentAreaId));
     const mountDestination=()=>{
+      sculptGroundHeld=remembered;
       const canReturn=sculptPlayActive&&target.kind==='exterior'&&sculptWorldArea()?.kind==='exterior'&&
         document.portals.some(p=>p.enabled===true&&p.sourceAreaId===target.id&&p.targetAreaId===sculptWorldAreaId);
       if(canReturn&&sculptDecorAuditParams.get('auditAreaPreload')!=='off'&&sculptDecorAuditParams.get('auditReturnRaster')!=='off')
@@ -10097,6 +10165,7 @@ async function traverseSculptWorldPortal(sourcePoint=null){
       reportScopedPlayZoneLoadingV1(false);
     }
     sculptPortalLoading=false;
+    releaseSculptGround();
     // Only the committed destination (or the restored source on rollback) owns the music.
     if(navigationTesting&&navActor)explorationSoundtrack.finishAreaTransition(sculptWorldArea()?.music,{allowPlayback:!sculptEncounterHost?.active});
     else explorationSoundtrack.stop();
@@ -10187,6 +10256,7 @@ async function installSculptPlayMode(access=sculptWorldAccess){
   if(!sculptPlayRequested)return;
   document.body.classList.add('sculpt-play-mode');
   const fail=error=>{
+    releaseSculptGround();
     document.body.classList.add('sculpt-play-unavailable','sculpt-immersive');
     $('play-start-error').hidden=false;
     $('play-start-error-message').textContent=error.message;
@@ -10248,6 +10318,7 @@ async function installSculptPlayMode(access=sculptWorldAccess){
       resolveAssetName:id=>activeSculptObjectCatalog().get(id)?.label??null});
     sculptEncounterConfig=world.encounterConfig;
     document.body.classList.add('world-area-editing');
+    sculptGroundHeld=await sculptGroundStore.has(sculptGroundSlot(checkpoint.currentAreaId));
     mountWorldSculptArea(checkpoint.currentAreaId);
     // Selection is owned by GenSRPG, visual definitions/media by Exploration.
     // A missing grant preserves old standalone/Jouer saves. A requested but
