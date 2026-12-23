@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {normalizeExplorationRenderV1,resolveExplorationRenderV1} from '../src/world/exploration-render-settings-v1.js';
 import {normalizeWorldDocument} from '../src/world/world-document-model.js';
 import {createSculptTerrain,sculptDemo} from '../src/world/sculpt-height-model.js';
 import {buildExplorationGround3DV1,buildExplorationSlopes3DV1,explorationWater3DV1,explorationHeight3DV1,
  explorationOutsideLevel3DV1} from '../src/render3d/exploration-3d-ground-v1.js';
+import {EXPLORATION_TREE_MODELS_3D_V1} from '../src/render3d/exploration-3d-tree-models-v1.js';
 import {explorationTreeStyle3DV1} from '../src/render3d/exploration-3d-trees-v1.js';
 
 test('2.5D stays native: only a 3D choice is stored in the world',()=>{
@@ -57,7 +58,15 @@ test('a tree without a 3D model keeps its picture',()=>{
  assert.equal(explorationTreeStyle3DV1('exploration.tree.forest.broadleaf.01'),'broadleaf');
  assert.equal(explorationTreeStyle3DV1('exploration.tree.forest.pine.01'),'pine');
  assert.equal(explorationTreeStyle3DV1('exploration.tree.fantasy.blossom.01'),'blossom');
- for(const id of ['exploration.tree.snow.broadleaf_oak_01','user.object.tree.1','',null])assert.equal(explorationTreeStyle3DV1(id),null);
+ for(const id of ['exploration.tree.snow.broadleaf_oak_01','user.object.tree.1','exploration.tree.fantasy.unknown.01','',null])assert.equal(explorationTreeStyle3DV1(id),null);
+});
+test('every drawn 3D tree ships its pictures',()=>{
+ const folder='assets/exploration/objects/trees/models-3d/';
+ assert.deepEqual(Object.keys(EXPLORATION_TREE_MODELS_3D_V1),['pine_dense','spruce_tall','pine','blossom','ancient_blossom','ancient_twist']);
+ for(const [key,{file,lathe,clumps}] of Object.entries(EXPLORATION_TREE_MODELS_3D_V1)){
+  assert.equal(explorationTreeStyle3DV1(`exploration.tree.${clumps?'fantasy':'forest'}.${key}.01`),key);
+  for(const suffix of clumps?['_t','_f']:lathe?['_i','_t']:['_i'])assert.ok(existsSync(folder+file+suffix+'.webp'),file+suffix);
+ }
 });
 test('the rounded cliff starts exactly on the plateau edge, without a gap',()=>{
  const built=buildExplorationGround3DV1({terrain:sculptDemo()}),key=(p,i)=>p.slice(i,i+3).map(v=>v.toFixed(4)).join();

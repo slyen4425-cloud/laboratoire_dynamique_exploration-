@@ -25,7 +25,7 @@ export function createExploration3DViewV1({THREE,canvas}){
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(36,1,.5,260);
  const sky=new THREE.Color('#9cc9e8');scene.background=sky;scene.fog=new THREE.Fog(sky,45,110);
  const plane=new THREE.PlaneGeometry(1,1).translate(0,.5,0),flat=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2);
- const textures=new Map(),trees=createExplorationTrees3DV1(THREE);
+ const textures=new Map(),trees=createExplorationTrees3DV1(THREE,{onReady:()=>{sceneryKey=null;}});
  function texture(image,{repeat=false}={}){
   let out=textures.get(image);
   if(!out){
@@ -129,8 +129,8 @@ export function createExploration3DViewV1({THREE,canvas}){
    const x=toX(o.x),z=toZ(o.y),y=explorationHeight3DV1(o.level),w=o.width/U,h=o.height/U;
    if(o.deck){bridge(scenery,o);continue;}
    const style=vegetation==='3d'&&o.kind==='tree'?explorationTreeStyle3DV1(o.assetId):null;
-   if(style){
-    planted.push({style,x,y,z,height:h*1.08,turn:(Math.abs(Math.sin(o.x*12.9+o.y*78.2))*6.28)});
+   if(style&&trees.ready(style)){
+    planted.push({style,x,y,z,height:h,turn:(Math.abs(Math.sin(o.x*12.9+o.y*78.2))*6.28)});
     blob(scenery,x,y,z,w*.32,w*.24);continue;
    }
    // Without a model, the object keeps its authored picture, facing the camera.
@@ -218,6 +218,6 @@ export function createExploration3DViewV1({THREE,canvas}){
    return {x:(projected.x+1)/2*size.width,y:(1-projected.y)/2*size.height};
   },
   stats(){return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,trees:scenery?forest.group.children.length:0};},
-  dispose(){release(ground);release(scenery);forest?.dispose();for(const t of textures.values())t.dispose();renderer.dispose();}
+  dispose(){release(ground);release(scenery);forest?.dispose();trees.dispose();for(const t of textures.values())t.dispose();renderer.dispose();}
  });
 }
