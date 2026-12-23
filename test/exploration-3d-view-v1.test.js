@@ -7,6 +7,8 @@ import {createSculptTerrain,sculptDemo} from '../src/world/sculpt-height-model.j
 import {buildExplorationGround3DV1,buildExplorationSlopes3DV1,explorationWater3DV1,explorationHeight3DV1,
  explorationOutsideLevel3DV1} from '../src/render3d/exploration-3d-ground-v1.js';
 import {EXPLORATION_TREE_MODELS_3D_V1} from '../src/render3d/exploration-3d-tree-models-v1.js';
+import {explorationBridgePictures3DV1} from '../src/render3d/exploration-3d-bridges-v1.js';
+import {explorationObjectModel3DV1} from '../src/render3d/exploration-3d-objects-v1.js';
 import {explorationTreeStyle3DV1} from '../src/render3d/exploration-3d-trees-v1.js';
 
 test('2.5D stays native: only a 3D choice is stored in the world',()=>{
@@ -67,6 +69,24 @@ test('every drawn 3D tree ships its pictures',()=>{
   assert.equal(explorationTreeStyle3DV1(`exploration.tree.${clumps?'fantasy':'forest'}.${key}.01`),key);
   for(const suffix of clumps?['_t','_f']:lathe?['_i','_t']:['_i'])assert.ok(existsSync(folder+file+suffix+'.webp'),file+suffix);
  }
+});
+test('houses and props always have their model, plants only with 3D vegetation',()=>{
+ const model=(id,vegetation)=>explorationObjectModel3DV1(id,vegetation)?.key??null;
+ assert.equal(model('object.building.house.red_tile_2p5d.front.01'),'house:red_tile');
+ assert.equal(model('object.building.inn.golden_thatch_2p5d.side.01'),'house:golden_thatch');
+ assert.equal(model('object.decor.genesis.barrel_wood.01'),'prop:barrel_wood');
+ assert.equal(model('object.decor.genesis.bush_green.01'),null);
+ assert.equal(model('object.decor.genesis.bush_green.01','3d'),'plant:object.decor.genesis.bush_green.01');
+ for(const id of ['object.building.house.red_tile.01','object.building.house.unknown_2p5d.front.01','object.decor.genesis.farm_vertical.01',
+  'object.decor.genesis.flower_vase.01','object.decor.genesis.toString.01','user.object.1',null])assert.equal(model(id,'3d'),null,String(id));
+});
+test('each 2.5D bridge has its model and ships both drawings it needs',()=>{
+ for(const name of ['stone_arch','cobblestone','castle','elegant','wood_rustic','old_wood','earth_crossing']){
+  for(const view of ['horizontal','vertical','diagonal_left','diagonal_right'])
+   assert.equal(explorationObjectModel3DV1(`object.bridge.${name}_2p5d.${view}.01`).key,'bridge:'+name);
+  for(const file of explorationBridgePictures3DV1(name))assert.ok(existsSync(`assets/exploration/objects/${file}.webp`),file);
+ }
+ assert.equal(explorationObjectModel3DV1('object.bridge.wood.rope_bank.01'),null);
 });
 test('the rounded cliff starts exactly on the plateau edge, without a gap',()=>{
  const built=buildExplorationGround3DV1({terrain:sculptDemo()}),key=(p,i)=>p.slice(i,i+3).map(v=>v.toFixed(4)).join();

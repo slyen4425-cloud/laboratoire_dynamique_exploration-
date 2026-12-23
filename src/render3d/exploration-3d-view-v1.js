@@ -5,6 +5,7 @@ import {
  explorationOutsideLevel3DV1,explorationHeight3DV1,EXPLORATION_3D_UNIT as U
 } from './exploration-3d-ground-v1.js';
 import {createExplorationTrees3DV1,explorationTreeStyle3DV1} from './exploration-3d-trees-v1.js';
+import {createExplorationObjects3DV1,explorationObjectModel3DV1} from './exploration-3d-objects-v1.js';
 
 const PITCH=38*Math.PI/180;
 function paintedCanvas(size,paint){
@@ -35,6 +36,7 @@ export function createExploration3DViewV1({THREE,canvas}){
   }
   return out;
  }
+ const objects=createExplorationObjects3DV1(THREE,{hero:trees.hero,texture,onReady:()=>{sceneryKey=null;}});
  const canvasTexture=(image,options)=>texture(image,options);
  const shadowPicture=paintedCanvas(128,(g,s)=>{
   const fill=g.createRadialGradient(s/2,s/2,4,s/2,s/2,s/2-2);fill.addColorStop(0,'rgba(0,0,0,.5)');fill.addColorStop(1,'rgba(0,0,0,0)');
@@ -94,7 +96,7 @@ export function createExploration3DViewV1({THREE,canvas}){
   water=waterMap;
   mesh(wet,new THREE.MeshBasicMaterial({map:waterMap,transparent:true,opacity:.86,side:THREE.DoubleSide}));
   // The base material continues around the map, so the horizon is never empty.
-  const far=140,w=built.width/U/2,h=built.height/U/2,y=explorationHeight3DV1(outside)-.02,meadow={position:[],uv:[]};
+  const far=140,w=built.width/U/2-.05,h=built.height/U/2-.05,y=explorationHeight3DV1(outside)-.02,meadow={position:[],uv:[]};
   for(const [x0,z0,x1,z1] of [[-far,-far,far,-h],[-far,h,far,far],[-far,-h,-w,h],[w,-h,far,h]])
    for(const [x,z] of [[x0,z0],[x1,z1],[x1,z0],[x0,z0],[x0,z1],[x1,z1]]){meadow.position.push(x,y,z);meadow.uv.push(x/1.76,-z/1.76);}
   let around=null;
@@ -104,7 +106,7 @@ export function createExploration3DViewV1({THREE,canvas}){
  }
 
  // ---- objects and vegetation ----
- let scenery=null,sceneryKey=null,boards=[],forest=null,animated=[];
+ let scenery=null,sceneryKey=null,boards=[],forest=null,village=null,animated=[];
  function bridge(group,o){
   const length=o.deck.length/U,width=o.deck.width/U,deck=new THREE.Group();
   deck.position.set(toX(o.x),explorationHeight3DV1(o.level)+.05,toZ(o.y));deck.rotation.y=-o.angle;
@@ -122,16 +124,26 @@ export function createExploration3DViewV1({THREE,canvas}){
  }
  function setScenery(data,vegetation){
   if(sceneryKey===data.key+'|'+vegetation)return;sceneryKey=data.key+'|'+vegetation;
-  release(scenery);forest?.dispose();boards=[];animated=[];
+  release(scenery);forest?.dispose();village?.dispose();boards=[];animated=[];
   scenery=new THREE.Group();scene.add(scenery);
-  const planted=[];
+  const planted=[],built=[];
   for(const o of data.objects){
    const x=toX(o.x),z=toZ(o.y),y=explorationHeight3DV1(o.level),w=o.width/U,h=o.height/U;
-   if(o.deck){bridge(scenery,o);continue;}
+   if(o.deck){
+    const model=explorationObjectModel3DV1(o.assetId);
+    if(model&&objects.ready(model))built.push({model,x,y:y+.03,z,angle:o.angle,length:o.deck.length/U,across:o.deck.width/U});
+    else bridge(scenery,o);
+    continue;
+   }
    const style=vegetation==='3d'&&o.kind==='tree'?explorationTreeStyle3DV1(o.assetId):null;
    if(style&&trees.ready(style)){
     planted.push({style,x,y,z,height:h,turn:(Math.abs(Math.sin(o.x*12.9+o.y*78.2))*6.28)});
     blob(scenery,x,y,z,w*.32,w*.24);continue;
+   }
+   const model=o.frame?null:explorationObjectModel3DV1(o.assetId,vegetation);
+   if(model){
+    built.push({model,image:o.image,x,y,z,width:w,height:h,angle:o.angle,flipX:o.flipX});
+    blob(scenery,x,y,z-(model.type==='house'?w*.3:0),w*(model.type==='house'?.56:.46),w*(model.type==='house'?.42:.2));continue;
    }
    // Without a model, the object keeps its authored picture, facing the camera.
    let image=o.image,map;
@@ -144,7 +156,7 @@ export function createExploration3DViewV1({THREE,canvas}){
    scenery.add(mesh);boards.push({mesh,x,z,w,h});
    if(o.kind==='tree'||o.kind==='rock'||o.kind==='building')blob(scenery,x,y,z-(o.kind==='building'?w*.06:0),w*(o.kind==='building'?.46:.36),w*.13);
   }
-  forest=trees.build(planted);scenery.add(forest.group);
+  forest=trees.build(planted);scenery.add(forest.group);village=objects.build(built);scenery.add(village.group);
  }
 
  // ---- actors and portals ----
@@ -218,6 +230,6 @@ export function createExploration3DViewV1({THREE,canvas}){
    return {x:(projected.x+1)/2*size.width,y:(1-projected.y)/2*size.height};
   },
   stats(){return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,trees:scenery?forest.group.children.length:0};},
-  dispose(){release(ground);release(scenery);forest?.dispose();trees.dispose();for(const t of textures.values())t.dispose();renderer.dispose();}
+  dispose(){release(ground);release(scenery);forest?.dispose();village?.dispose();trees.dispose();objects.dispose();for(const t of textures.values())t.dispose();renderer.dispose();}
  });
 }

@@ -48,7 +48,7 @@ export function createExploration3DSnapshotV1({tile,drawTerrain,rockPalettes,cre
    const t=object.transform;
    if(object.kind==='bridge'){
     const deck=bridgeDeck(object);
-    if(deck){list.push({id:object.id,kind:'bridge',x:deck.x,y:deck.y,level:deck.level,angle:deck.rotation,deck});continue;}
+    if(deck){list.push({id:object.id,kind:'bridge',assetId:object.visual?.assetId,x:deck.x,y:deck.y,level:deck.level,angle:deck.rotation,deck});continue;}
    }
    const image=imageFor(object.visual?.assetId);if(!loaded(image))continue;
    const {rect,artShift}=visualRect(object),asset=assetFor(object.visual?.assetId);
