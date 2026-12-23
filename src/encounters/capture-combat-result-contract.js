@@ -23,7 +23,16 @@ function jsonValue(value, fallback) {
 
 // Project only the hero's native roster. The separate enemy roster has no
 // Adventure instance IDs and cannot report Encourager uses to the save owner.
-export function projectAdventureCombatMembersV1({party,members,instanceIds}={}) {
+// The skill resource a member ends the fight with, reported only when its
+// universe keeps it between combats. Capture alone decides what to save.
+export function projectAdventureCombatEnergyV1(member) {
+  const {energy,maxEnergy}=member??{};
+  if (!Number.isFinite(energy) || energy<0 || !Number.isFinite(maxEnergy) || maxEnergy<0)
+    throw new RangeError('Native Combat energy is invalid');
+  return {energy:Math.min(energy,maxEnergy),energyMax:maxEnergy};
+}
+
+export function projectAdventureCombatMembersV1({party,members,instanceIds,carryEnergy=false}={}) {
   if (!party || (!party.reserve?.length && !party.encourage)) return null;
   const saved = new Map([party.active,...(party.reserve??[])].map(actor=>[actor.instanceId,actor.speciesId]));
   if (!Array.isArray(members) || members.length!==saved.size || !instanceIds)
@@ -46,6 +55,7 @@ export function projectAdventureCombatMembersV1({party,members,instanceIds}={}) 
       loss.riskPercent<1||loss.riskPercent>100))
       throw new RangeError('Native Combat permanent loss receipt is invalid');
     return Object.freeze({instanceId,speciesId:member.creatureId,hp:member.hp,
+      ...(carryEnergy?projectAdventureCombatEnergyV1(member):{}),
       ...(uses>0?{encourageUses:uses}:{}),
       ...(immediate?{encourageRiskResolved:true}:{}),
       ...(loss!==undefined?{permanentLoss:Object.freeze({riskPercent:loss.riskPercent})}:{})});

@@ -18,7 +18,7 @@ import {
 import { createCombatSoundtrackPreviewBridgeV1 } from '../../src/adapters/audio/combat-soundtrack-preview-bridge-v1.js';
 import { buildExplorationNativeCombatSourceV1,officialAdventureCombatRequestV1 } from './exploration-native-source-v1.js?rev=escort-guests-20261223-sounds-20261223';
 import { readCombatHandoff, saveCombatHandoff } from '../../../src/encounters/combat-handoff-store.js';
-import { createCaptureCombatResult,projectAdventureCombatMembersV1 } from '../../../src/encounters/capture-combat-result-contract.js';
+import { createCaptureCombatResult,projectAdventureCombatEnergyV1,projectAdventureCombatMembersV1 } from '../../../src/encounters/capture-combat-result-contract.js';
 import {createCombatOutcomeHoldV1} from '../../../src/encounters/combat-outcome-hold-v1.js';
 import {captureEncounterVisualFilesV1} from '../../../src/encounters/capture-combat-warmup-v1.js';
 import {applyNativeArenaPresentationAnchorsV1} from '../../../src/encounters/combat-arena-presentation-bridge-v1.js';
@@ -249,7 +249,7 @@ function showNativeCombatOutcome(outcome) {
   message(outcome==='victory'?'Victoire ! · fin du combat':
     outcome==='defeat'?'Défaite · fin du combat':'Fuite · retour en exploration');
 }
-function recordCombatResult(handoff, outcome, hp, instanceId, nativePartyMembers=null) {
+function recordCombatResult(handoff, outcome, hp, instanceId, nativePartyMembers=null, energy=null) {
   if(outcome==='fled'&&handoff.snapshot.context?.fleeAllowed===false)
     throw new Error('La fuite est interdite pour ce PNJ');
   const result = createCaptureCombatResult({
@@ -259,6 +259,7 @@ function recordCombatResult(handoff, outcome, hp, instanceId, nativePartyMembers
     partyState: {
       activeCreatureId: mountedCombat.format.actor('local-1').creatureId,
       hp,
+      ...(energy??{}),
       ...(instanceId === undefined ? {} : {activeInstanceId:instanceId}),
       ...(nativePartyMembers===null?{}:{members:nativePartyMembers})
     }
@@ -501,7 +502,10 @@ async function launch() {
       // No second HP ledger: Combat's existing RosterSession supplies all
       // member HP after recalls and KO replacements, mapped to the immutable
       // instance IDs projected by the source builder.
+      // « Conservée » universes: the energy left is saved with the party.
+      const carryEnergy=Boolean(adventureParty)&&authorBundle.combatResource?.carryOver===true;
       const nativeMembers=projectAdventureCombatMembersV1({
+        carryEnergy,
         // Every local slot's members (several fighters on screen per side).
         party:adventureParty,members:nativeCombatSource.battleFormat.teams['local-team']
           .flatMap(actorId=>roster?.[actorId]?.members??[]),
@@ -510,7 +514,8 @@ async function launch() {
       // Persist the native result immediately. Closing during presentation
       // must leave a recoverable outcome, not a replayable completed battle.
       recordCombatResult(handoff,resolved,state.fighters['local-1'].hp,
-        adventureParty?.active.instanceId,nativeMembers);
+        adventureParty?.active.instanceId,nativeMembers,
+        carryEnergy?projectAdventureCombatEnergyV1(state.fighters['local-1']):null);
       fleeButton.hidden=true;
       showNativeCombatOutcome(resolved);
     }).catch(error=>message('Résultat de combat non enregistré : '+error.message,true));
