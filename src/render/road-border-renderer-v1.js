@@ -115,13 +115,23 @@ function sampleTexture(tex,u,v,profile){
   }
   return {r,g,b,a};
 }
-const TILE_CACHE_LIMIT=768,RASTER_SCALE=2;
-function cacheFor(field,tile,images){
+const TILE_CACHE_LIMIT=768,MAX_RASTER_SCALE=2;
+// Pixels per world unit of the destination: computing more than the ground
+// raster can keep (1 on most desktops, 1.5 on phones) only costs load time.
+export function roadBorderRasterScale(ctx){
+  const t=typeof ctx?.getTransform==='function'?ctx.getTransform():null;
+  const scale=t?Math.hypot(t.a,t.b):NaN;
+  // Three steps only: a zooming view must not rebuild its tiles at every notch.
+  return Number.isFinite(scale)?Math.min(MAX_RASTER_SCALE,Math.max(1,Math.ceil(scale*2-.01)/2)):MAX_RASTER_SCALE;
+}
+function cacheFor(field,tile,images,scale){
   const refs=[];
   for(const entry of field.entries)for(const {asset} of Object.values(entry.styles))if(!refs.some(x=>x[0]===asset.id))refs.push([asset.id,images.get(asset.id)]);
-  const old=rasterCaches.get(field);
+  // One cache per scale: the ground raster and a zoomed view alternate freely.
+  if(!rasterCaches.has(field))rasterCaches.set(field,new Map());
+  const byScale=rasterCaches.get(field),old=byScale.get(scale);
   if(old&&old.w===tile.width&&old.h===tile.height&&old.refs.length===refs.length&&refs.every(([id,ref],i)=>old.refs[i][0]===id&&old.refs[i][1]===ref))return old;
-  const c={w:tile.width,h:tile.height,refs,tiles:new Map(),emptyTiles:new Set(),bandCells:new Map(),textures:new Map(),spriteBuckets:new Map()};
+  const c={w:tile.width,h:tile.height,scale,refs,tiles:new Map(),emptyTiles:new Set(),bandCells:new Map(),textures:new Map(),spriteBuckets:new Map()};
   for(const [id,imgs] of refs){
     const asset=ROAD_BORDER_ASSETS.find(a=>a.id===id);
     if(asset?.kind==='band'&&imgs?.[0]){
@@ -135,13 +145,13 @@ function cacheFor(field,tile,images){
         const k=col+','+row;if(!c.spriteBuckets.has(k))c.spriteBuckets.set(k,[]);c.spriteBuckets.get(k).push(s);
       }
   }
-  rasterCaches.set(field,c);return c;
+  byScale.set(scale,c);return c;
 }
 function tileRaster(field,cache,col,row){
   const key=col+','+row;
   if(cache.emptyTiles.has(key))return null;
   if(cache.tiles.has(key)){const old=cache.tiles.get(key);cache.tiles.delete(key);cache.tiles.set(key,old);return old;}
-  const w=Math.ceil(cache.w*RASTER_SCALE),h=Math.ceil(cache.h*RASTER_SCALE);
+  const w=Math.ceil(cache.w*cache.scale),h=Math.ceil(cache.h*cache.scale);
   const canvas=makeCanvas(w,h),ctx=canvas?.getContext('2d');if(!ctx)return null;
   const pixels=ctx.createImageData(w,h);let visible=false;
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -168,7 +178,7 @@ function tileRaster(field,cache,col,row){
 }
 export function roadBorderCellPainter(ctx,terrain,tile,routes,images){
   if(!routes?.some(r=>r.border?.enabled))return null;
-  const field=fieldFor(routes),cache=cacheFor(field,tile,images);
+  const field=fieldFor(routes),cache=cacheFor(field,tile,images,roadBorderRasterScale(ctx));
   if(!cache.textures.size&&!cache.spriteBuckets.size)return null;
   const hasBand=(col,row)=>{
     if(!cache.textures.size)return false;
