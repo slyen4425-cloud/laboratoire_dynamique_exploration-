@@ -174,7 +174,10 @@ export function buildRoadBorderField(routes,assets){
 }
 export function roadBorderMappingAt(field,x,y,sourceProfiles){
   const p={x,y},k=blockKey(x,y),entries=field.blocks.get(k)??[],result=[];
-  if(!entries.some(e=>e.guideIndex?.has(k)))return result;
+  // Most pixels of a block are too far from any contour: leave before the
+  // route searches below, a band texture could not reach them anyway.
+  if(!entries.some(e=>e.guideIndex?.has(k)&&
+    cellList(e.guideCells,x,y,e.guideIndex.get(k),false,e.useful).length))return result;
   const nearby=entries.map(e=>({e,hit:nearest(p,cellList(e.strokeCells,x,y,e.strokeIndex.get(k),e.square,Infinity),e.square)}));
   for(const {e,hit} of nearby){
     if(!hit||!e.guideIndex?.has(k)||Math.abs(hit.d-e.radius)>e.reach+2)continue;
