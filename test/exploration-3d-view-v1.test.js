@@ -9,9 +9,11 @@ import {buildExplorationGround3DV1,buildExplorationSlopes3DV1,explorationWater3D
 import {EXPLORATION_TREE_MODELS_3D_V1} from '../src/render3d/exploration-3d-tree-models-v1.js';
 import {explorationBridgePictures3DV1} from '../src/render3d/exploration-3d-bridges-v1.js';
 import {buildExplorationStairs3DV1,explorationStairsPictures3DV1} from '../src/render3d/exploration-3d-stairs-v1.js';
+import {buildExplorationDoor3DV1,explorationDoorPictures3DV1} from '../src/render3d/exploration-3d-doors-v1.js';
+import {objectDefinitionCatalogV1} from '../src/objects/object-definition-catalog.js';
 import {explorationObjectModel3DV1} from '../src/render3d/exploration-3d-objects-v1.js';
 import {explorationTreeStyle3DV1} from '../src/render3d/exploration-3d-trees-v1.js';
-import {appendSculptPreviewObject,normalizeSculptPreviewObjects,updateSculptPreviewObject,updateSculptPreviewObjectLift3DV1} from '../src/world/sculpt-scene-preview.js';
+import {appendSculptPreviewObject,listSculptPlaceableDefinitions,normalizeSculptPreviewObjects,updateSculptPreviewObject,updateSculptPreviewObjectLift3DV1} from '../src/world/sculpt-scene-preview.js';
 import {resolveWorldObjectPlacement} from '../src/world/world-object-placement-model.js';
 
 test('2.5D stays native: only a 3D choice is stored in the world',()=>{
@@ -101,6 +103,17 @@ test('each 2.5D stair has its model and ships both drawings it needs',()=>{
    assert.ok(part.position.length&&[...part.position,...part.uv].every(Number.isFinite),name);
  }
  assert.equal(explorationObjectModel3DV1('object.stairs.stone.simple.01'),null);
+});
+test('the three small houses with an entrance have their model and can be placed on a map',()=>{
+ const placeable=new Set(listSculptPlaceableDefinitions().map(d=>d.id)),sheet=()=>({width:768,height:768});
+ for(const name of ['wood','stone_redroof','tavern_golden']){
+  assert.equal(explorationObjectModel3DV1(`object.door.fantasy.${name}.01`).key,'door:'+name);
+  for(const file of explorationDoorPictures3DV1(name))assert.ok(existsSync(`assets/exploration/objects/${file}.webp`),file);
+  const [door]=buildExplorationDoor3DV1(name,[],null,sheet);
+  assert.ok(door.position.length&&[...door.position,...door.uv].every(Number.isFinite),name);
+  const id=`objectdef.door.fantasy.${name}.01`;
+  assert.ok(placeable.has(id),id);assert.equal(objectDefinitionCatalogV1.get(id).footprint.enabled,true);
+ }
 });
 test('the rounded cliff starts exactly on the plateau edge, without a gap',()=>{
  const built=buildExplorationGround3DV1({terrain:sculptDemo()}),key=(p,i)=>p.slice(i,i+3).map(v=>v.toFixed(4)).join();

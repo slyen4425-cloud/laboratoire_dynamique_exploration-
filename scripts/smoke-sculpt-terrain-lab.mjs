@@ -3539,6 +3539,13 @@ try{
   // squeezed Terre/Eau/Objets into illegible icons even on large phones.
   await send('Emulation.setDeviceMetricsOverride',{
     width:1100,height:620,deviceScaleFactor:1,mobile:false});
+  // The phone shell hides these buttons below 600px: measure once the browser
+  // has really applied the wide layout, not in the frame of the resize.
+  for(let attempt=0;attempt<40;attempt++){
+    if(await run(`innerWidth===1100&&!matchMedia('(max-width: 600px)').matches&&
+      getComputedStyle(document.querySelector('#navigation-toggle')).display!=='none'`))break;
+    await sleep(50);
+  }
   const v43Toolbar=await run(`(()=>{ 
     if(!document.body.classList.contains('sculpt-immersive'))
       document.querySelector('#fullscreen-toggle').click();

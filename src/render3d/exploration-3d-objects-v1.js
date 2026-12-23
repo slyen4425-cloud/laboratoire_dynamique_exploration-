@@ -4,6 +4,7 @@ import {buildExplorationHouse3DV1,explorationHouse3DV1} from './exploration-3d-h
 import {buildExplorationProp3DV1,explorationProp3DV1,filled} from './exploration-3d-props-v1.js';
 import {buildExplorationBridge3DV1,explorationBridge3DV1,explorationBridgePictures3DV1,EXPLORATION_BRIDGE_SIZE_3D_V1 as BRIDGE} from './exploration-3d-bridges-v1.js';
 import {buildExplorationStairs3DV1,explorationStairs3DV1,explorationStairsPictures3DV1,EXPLORATION_STAIRS_SIZE_3D_V1 as STAIRS} from './exploration-3d-stairs-v1.js';
+import {buildExplorationDoor3DV1,explorationDoor3DV1,explorationDoorPictures3DV1} from './exploration-3d-doors-v1.js';
 import {solidGeometry3DV1,solidMaterial3DV1,groupedMesh3DV1} from './exploration-3d-solid-v1.js';
 
 const PLANT=/(?:^|\.)decor\.genesis\.(?:bush_|daisy_bush|flower_(?!vase)|grass_|meadow_|purple_spikes)/;
@@ -12,10 +13,11 @@ export function explorationObjectModel3DV1(assetId,vegetation='images'){
  const prop=explorationProp3DV1(assetId);if(prop)return {type:'prop',key:'prop:'+prop,name:prop,turn:0};
  const bridge=explorationBridge3DV1(assetId);if(bridge)return {type:'bridge',key:'bridge:'+bridge,name:bridge,turn:0};
  const stairs=explorationStairs3DV1(assetId);if(stairs)return {type:'stairs',key:'stairs:'+stairs,name:stairs,turn:0};
+ const door=explorationDoor3DV1(assetId);if(door)return {type:'door',key:'door:'+door,name:door,turn:0};
  return vegetation==='3d'&&PLANT.test(String(assetId??''))?{type:'plant',key:'plant:'+assetId,turn:0}:null;
 }
-const picturesOf={bridge:explorationBridgePictures3DV1,stairs:explorationStairsPictures3DV1};
-const builderOf={bridge:buildExplorationBridge3DV1,stairs:buildExplorationStairs3DV1};
+const picturesOf={bridge:explorationBridgePictures3DV1,stairs:explorationStairsPictures3DV1,door:explorationDoorPictures3DV1};
+const builderOf={bridge:buildExplorationBridge3DV1,stairs:buildExplorationStairs3DV1,door:buildExplorationDoor3DV1};
 // The drawing itself on three crossed planes, one unit wide and tall.
 function crossedPicture(){
  const out={position:[],uv:[],tone:[]};
@@ -27,8 +29,10 @@ function crossedPicture(){
 }
 export function createExplorationObjects3DV1(THREE,{hero,texture,onReady=()=>{},
  url=name=>new URL(`../../assets/exploration/objects/${name}.webp`,import.meta.url).href}){
+ // Low plants never hide the hero: nothing to see through.
+ const nobody={value:new THREE.Vector4(0,-1000,0,1)};
  const shapes=new Map(),drawings=new Map();let white=null;
- // Bridges and stairs may need another drawing than the one the map shows.
+ // Some models need other drawings than the one the map shows.
  function ready(model){
   if(!picturesOf[model.type])return true;
   const names=picturesOf[model.type](model.name);
@@ -50,10 +54,10 @@ export function createExplorationObjects3DV1(THREE,{hero,texture,onReady=()=>{},
   const built=parts.map(part=>{
    if(!part.map&&!white){white=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);white.needsUpdate=true;}
    const geometry=solidGeometry3DV1(THREE,part);geometry.computeBoundingBox();box.union(geometry.boundingBox);
-   return {geometry,material:solidMaterial3DV1(THREE,{map:part.map??white,hero,outline:part.outline})};
+   return {geometry,material:solidMaterial3DV1(THREE,{map:part.map??white,hero:model.type==='plant'?nobody:hero,outline:part.outline})};
   });
   const size=box.getSize(new THREE.Vector3());
-  shape={parts:built,width:size.x,depth:size.z,drawn:(image?.width??0)/100};shapes.set(model.key,shape);return shape;
+  shape={parts:built,width:size.x,depth:size.z,front:box.max.z,drawn:(image?.width??0)/100};shapes.set(model.key,shape);return shape;
  }
  const matrix=new THREE.Matrix4(),spin=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0);
  return Object.freeze({
@@ -62,7 +66,7 @@ export function createExplorationObjects3DV1(THREE,{hero,texture,onReady=()=>{},
   build(placed){
    const group=new THREE.Group(),lots=new Map(),meshes=[];
    for(const o of placed){
-    const shape=shapeOf(o.model,o.image),turn=(o.flipX?-o.model.turn:o.model.turn)-o.angle;
+    const shape=shapeOf(o.model,o.image),turn=(o.flipX?-o.model.turn:o.model.turn)-o.angle+(o.turn??0);
     const across=Math.abs(Math.cos(turn)),along=Math.abs(Math.sin(turn));
     let sx,sy,sz;
     if(o.model.type==='stairs'){
@@ -78,10 +82,11 @@ export function createExplorationObjects3DV1(THREE,{hero,texture,onReady=()=>{},
     }
     // A house keeps one size whichever side is drawn; props are measured in pixels.
     if(o.model.type==='house')sx=sy=sz=o.width*.82/shape.width;
-    else if(o.model.type==='prop')sx=sy=sz=o.width/shape.drawn;
+    else if(o.model.type==='prop'||o.model.type==='door')sx=sy=sz=o.width/shape.drawn;
     else{sx=sz=o.width;sy=o.height;}
-    // The anchor is the foot of the drawing: the model stands just behind it.
-    const back=o.model.type==='plant'?0:(shape.width*along+shape.depth*across)*sx*.35;
+    // The anchor is the foot of the drawing: the model stands just behind it,
+    // doorsteps included.
+    const back=o.model.type==='plant'?0:o.model.type==='door'?shape.front*sx:(shape.width*along+shape.depth*across)*sx*.35;
     if(o.flipX&&o.model.type!=='house')sx=-sx;
     matrix.compose(new THREE.Vector3(o.x,o.y-.03,o.z-back),spin.setFromAxisAngle(up,turn),new THREE.Vector3(sx,sy,sz));
     const lot=lots.get(shape)??[];lot.push(matrix.clone());lots.set(shape,lot);
