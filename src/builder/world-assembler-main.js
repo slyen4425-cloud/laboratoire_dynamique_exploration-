@@ -611,7 +611,7 @@ export async function installWorldAssembler({owner=null,store=null}={}){
       title.textContent=names[event.activation]??'Événement';
       const detail=document.createElement('small');
       detail.textContent=(event.enabled?'Actif':'Désactivé')+' · '+
-        (event.action?.text??event.id).slice(0,100);
+        (event.label||event.action?.text||({'wild-battle':'Combat précis','trainer-battle':'Duel de dresseur'})[event.action?.kind]||event.id).slice(0,100);
       meta.append(title,detail);
       row.append(icon,meta);
       // Events remain visible but cannot reopen the retired 2D editor.
