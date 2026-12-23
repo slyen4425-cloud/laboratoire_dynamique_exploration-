@@ -121,3 +121,8 @@ Le premier lot n'est pas jouable : aucun branchement au runtime ni publication. 
 - Objectifs `destroy` (l'obstacle disparaît, état déduit de la progression) et `interact` (levier…). Commande joueur `{kind:'destroy'|'interact',areaId,objectId}` sur le canal de commandes existant : aucun changement côté hôte Aventure.
 - « Passage ouvert par la quête » : crée un verrou ordinaire (`questCompleted` ou `objectiveReached`) depuis la quête.
 - Limite : le Tester ne joue pas les quêtes ; ces parcours se vérifient dans une partie Aventure.
+
+## Attraper et ramener des PNJ (23/12)
+- Objectif `catch` : `targets` (placements d'un même personnage), `quantity` voulue, ordre libre ; ni marchand, ni dresseur, ni donneur.
+- En jeu, bouton « Attraper » ; le personnage disparaît. `respawn` (défaut vrai) : il revient à sa place quand la quête est terminée.
+- Commande `{kind:'catch',actorId}` sur le canal existant. La portée tient compte du déplacement autorisé du PNJ. Un PNJ recherché ne déclenche ni dialogue ni combat de contact.

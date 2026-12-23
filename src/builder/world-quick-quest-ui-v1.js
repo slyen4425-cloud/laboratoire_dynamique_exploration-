@@ -24,7 +24,7 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
  const fillObjective=(id,kind,rows)=>{
   const select=el(id);
   fill(select,rows,rows.length?'Choisir un objectif':({
-   destroy:'Aucun obstacle libre',interact:'Aucun objet libre',collect:'Aucun objet récupérable',victory:'Aucun dresseur ou PNJ sauvage',talk:'Aucun PNJ disponible'
+   destroy:'Aucun obstacle libre',interact:'Aucun objet libre',collect:'Aucun objet récupérable',victory:'Aucun dresseur ou PNJ sauvage',catch:'Aucun PNJ à attraper',talk:'Aucun PNJ disponible'
   }[kind]??'Aucune cible'));
   let help=el(id+'-help');
   if(!help){
@@ -151,9 +151,11 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
  function refreshTargets(){
   if(!choices)return;
   const kind=el('kind').value,collect=kind==='collect';
+  el('respawn-row').hidden=kind!=='catch';
   fillObjective('target',kind,objectiveRows(kind));
   renderPreview('target',objectiveRows(kind));
-  el('quantity-row').hidden=!collect;renderPickupGroup('target',kind);
+  el('quantity-row').hidden=!collect&&kind!=='catch';renderPickupGroup('target',kind);
+  if(kind==='catch')el('quantity').disabled=false;
   el('consume-row').hidden=!collect||!el('return').checked;
   refreshNewRewards();refreshNewOpens();
   el('submit').disabled=busy||!choices.npcs.length||!objectiveRows(kind).length;
@@ -180,7 +182,9 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
    el('reward-save').disabled=busy||!quest;
    el('reward-summary').textContent=quest?(quest.reward.currency+' pièces'+quest.reward.items.map(i=>' · '+(rewardRows.find(x=>x.id===i.itemId)?.label??'Objet')+' × '+i.quantity).join('')+(quest.reward.xpStones?' · '+quest.reward.xpStones.quantity+' pierre(s) d’XP de '+quest.reward.xpStones.xp+' XP':'')):'';
   }
-  el('step-quantity-row').hidden=!collect;renderPickupGroup('step-target',kind);
+  el('step-quantity-row').hidden=!collect&&kind!=='catch';renderPickupGroup('step-target',kind);
+  if(kind==='catch')el('step-quantity').disabled=false;
+  el('step-respawn-row').hidden=kind!=='catch';
   refreshEditOpens(quest);
   el('step-consume-row').hidden=!collect||!quest?.turnInId;
   el('rename').disabled=busy||!quest;el('quest-delete').disabled=busy||!quest;el('step-submit').disabled=busy||!quest||!targets.length;
@@ -345,7 +349,7 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
   busy=true;el('submit').disabled=true;
   const kind=el('kind').value;
   const input={name:el('name').value,giverId:el('giver').value,kind,targetId:el('target').value,
-   quantity:el('quantity').value,additionalPickupIds:kind==='collect'?additionalPickupIds('target'):[],returnToGiver:el('return').checked,
+   quantity:el('quantity').value,respawn:el('respawn').checked,additionalPickupIds:kind==='collect'?additionalPickupIds('target'):[],returnToGiver:el('return').checked,
    consume:kind==='collect'&&el('return').checked&&el('consume').checked,
    currency:el('currency').value,previousQuestId:el('previous').value,rewardItems:draftRewards,
    xpStoneQuantity:el('new-xp-stone-quantity').value,xpStoneXp:el('new-xp-stone-xp').value};
@@ -379,7 +383,7 @@ export function mountWorldQuickQuestV1({root,readWorld,readAreaId,apply,catalog,
   event.preventDefault();
   const id=el('edit-select').value,kind=el('step-kind').value;
   const q=readWorld().questProgression?.quests.find(q=>q.id===id);
-  const input={kind,targetId:el('step-target').value,quantity:el('step-quantity').value,additionalPickupIds:kind==='collect'?additionalPickupIds('step-target'):[],
+  const input={kind,targetId:el('step-target').value,quantity:el('step-quantity').value,respawn:el('step-respawn').checked,additionalPickupIds:kind==='collect'?additionalPickupIds('step-target'):[],
    consume:kind==='collect'&&!!q?.turnInId&&el('step-consume').checked};
   return advancedAction(world=>appendQuestObjectiveV1(world,id,input,{catalog:displayCatalog,resolveNpcDefinition}),'Étape ajoutée.',()=>el('step-form').reset());
  });

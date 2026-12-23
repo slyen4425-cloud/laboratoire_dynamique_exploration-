@@ -2,6 +2,7 @@ import {mountChampionArenaControls} from './ui/champion-arena-controls.js';
 import {championArenaIdentityV1} from './world/champion-arena.js';
 import {createSculptObjectInteractionControlsV1} from './ui/sculpt-object-interaction-controls-v1.js';
 import {mountWorldQuickQuestV1} from './builder/world-quick-quest-ui-v1.js';
+import {QUEST_CATCH_RANGE_V1} from './play/world-quest-progression-runtime-v1.js';
 import {createQuestProgressionClientV1} from './play/quest-progression-client-v1.js';
 import {createTesterQuestLocksV1,testerGateHintV1} from './play/tester-quest-locks-v1.js';
 import {mountSculptQuestJournalV1} from './ui/sculpt-quest-journal-v1.js';
@@ -3959,7 +3960,7 @@ function startSculptWildBattle(actor){
 }
 function startNearbyWildContact(){
   if(sculptPendingEncounter||sculptPortalLoading||!navActor)return false;
-  const actor=npcWanderRuntime.nearestWildContact({actors:npcActorsWithDefinitions(),player:navActor,
+  const actor=npcWanderRuntime.nearestWildContact({actors:npcActorsWithDefinitions().filter(a=>!questNpcCatchable(a)),player:navActor,
     world:navigationWorld(),collisionContext:navigationContext(),canEngage:canChallengeSculptWild});
   return !!actor&&startSculptWildBattle(actor);
 }
@@ -4005,9 +4006,22 @@ function questNpcNeedsTalk(actor){
  return !!(sculptPlayActive&&questProgressionClient?.ready()&&sculptWorldAreaId&&actor&&
   questProgressionClient.needsTalk(sculptWorldAreaId,actor.id));
 }
+function questNpcCatchable(actor){
+ return !!(sculptPlayActive&&questProgressionClient?.ready()&&sculptWorldAreaId&&actor&&
+  questProgressionClient.canCatch(sculptWorldAreaId,actor.id));
+}
+function nearbyCatchableNpc(){
+ if(!sculptPlayActive||!navigationTesting||!navActor||npcDialogueOpen||sculptPendingEncounter||sculptPortalLoading||!objectInteractionStateReady)return null;
+ let best=null,distance=QUEST_CATCH_RANGE_V1;
+ for(const actor of gameplayPlacedActors()){
+  const d=Math.hypot(actor.x-navActor.x,actor.y-navActor.y);
+  if(d<=distance&&questNpcCatchable(actor)){best=actor;distance=d;}
+ }
+ return best;
+}
 function nearbyNpcForDialogue(){
   return navigationTesting&&!sculptPendingEncounter&&navActor
-    ?nearestDialogNpcV1(gameplayPlacedActors(),navActor,undefined,canChallengeSculptTrainer,canManuallyChallengeSculptWild,
+    ?nearestDialogNpcV1(gameplayPlacedActors().filter(a=>!questNpcCatchable(a)),navActor,undefined,canChallengeSculptTrainer,canManuallyChallengeSculptWild,
       actor=>questNpcOffers(actor).length>0||questNpcNeedsTalk(actor)||questNpcDialogue(actor)!==null):null;
 }
 function renderNpcQuestOffers(){
@@ -4392,7 +4406,7 @@ window.addEventListener('message',event=>{
   if(action.command.kind==='openGate'&&data.ok===false)showQuestLockBanner(data.message??fallback??'Passage bloqué.');
   else showSculptObjectInteractionNotice(String(data.ok===false?(data.message??fallback??'Action indisponible.'):'Action non confirmée.'));
  }else if(action.command.kind!=='talk'){
-  const messages={accept:'Quête acceptée.',turnIn:'Quête terminée.',openGate:'Passage débloqué.',destroy:'Obstacle détruit.',interact:'C’est fait.'};
+  const messages={accept:'Quête acceptée.',turnIn:'Quête terminée.',openGate:'Passage débloqué.',destroy:'Obstacle détruit.',interact:'C’est fait.',catch:'Attrapé !'};
   showSculptObjectInteractionNotice(String(data.message??messages[action.command.kind]??'Action enregistrée.'));
  }
  renderNpcQuestOffers();updateNpcInteraction();updateSculptWorldPortalAction();updateSculptObjectInteraction();
@@ -4484,6 +4498,13 @@ function showSculptObjectInteractionNotice(text){
 }
 function updateSculptObjectInteraction(){
  const button=$('object-interact');if(!button)return;
+ const prey=nearbyCatchableNpc();
+ if(prey){
+  button.hidden=!!pendingObjectInteraction||!!pendingQuestCommand;
+  button.textContent='🫳 Attraper';button.setAttribute('aria-label','Attraper');
+  if(!button.hidden)placeNpcScreenUi(prey,button);
+  return;
+ }
  const object=nearbySculptObjectInteraction();
  // Existing portal and NPC controls retain precedence if they occupy the
  // same screen area; never hijack a door or a combat action.
@@ -4495,6 +4516,8 @@ function updateSculptObjectInteraction(){
  placeNpcScreenUi(object.transform,button);
 }
 $('object-interact')?.addEventListener('click',()=>{
+ const prey=nearbyCatchableNpc();
+ if(prey){requestQuestCommand({kind:'catch',actorId:prey.id});return;}
  const object=nearbySculptObjectInteraction();if(!object)return;
  const i=objectInteractionDescriptorV1(object,currentQuestObjectGate(object));
  if(i.action==='openGate'){
