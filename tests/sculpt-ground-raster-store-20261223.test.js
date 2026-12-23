@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
-import {createSculptGroundStoreV1,sculptGroundContentKeyV1} from '../src/storage/sculpt-ground-raster-store-v1.js';
+import {readFileSync} from 'node:fs';
+import path from 'node:path';
+import {createSculptGroundStoreV1,sculptGroundContentKeyV1,sculptGroundDrawingVersionV1,SCULPT_GROUND_DRAWING_FILES} from '../src/storage/sculpt-ground-raster-store-v1.js';
 
 const options={version:'v1',subtle:webcrypto.subtle};
 const image=(src,size=64)=>({src,naturalWidth:size,naturalHeight:size});
@@ -34,4 +36,23 @@ test('without IndexedDB or a describable input, nothing is remembered and nothin
   assert.equal(await store.save('a','k',{image:{size:1}}),false);
   const circular={};circular.self=circular;
   assert.equal(await sculptGroundContentKeyV1(circular,options),null);
+});
+
+test('the drawing version covers the whole ground renderer and follows its code',async()=>{
+  const seen=new Set();
+  const walk=file=>{
+    if(seen.has(file))return;
+    seen.add(file);
+    const code=readFileSync(new URL('../src/'+file,import.meta.url),'utf8');
+    for(const match of code.matchAll(/(?:^|\n)\s*(?:(?:import|export)[^'";]*?from\s*|import\s*)['"](\.[^'"]+)['"]/g))
+      walk(path.posix.join(path.posix.dirname(file),match[1].split('?')[0]));
+  };
+  walk('render/sculpt-height-renderer.js');
+  seen.add('sculpt-lab-main.js');
+  assert.deepEqual([...SCULPT_GROUND_DRAWING_FILES].sort(),[...seen].sort());
+  const version=code=>sculptGroundDrawingVersionV1({subtle:webcrypto.subtle,
+    fetchFile:async url=>({ok:true,text:async()=>url.pathname.endsWith('height-renderer.js')?code:'same'})});
+  assert.equal(await version('a'),await version('a'));
+  assert.notEqual(await version('a'),await version('b'));
+  assert.equal(await sculptGroundDrawingVersionV1({subtle:webcrypto.subtle,fetchFile:async()=>({ok:false})}),null);
 });

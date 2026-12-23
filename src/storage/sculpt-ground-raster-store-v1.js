@@ -6,9 +6,70 @@ export const SCULPT_GROUND_DB_NAME='gensrpg-sculpt-ground-v1';
 export const SCULPT_GROUND_MAX_ENTRIES=8;
 export const SCULPT_GROUND_MAX_BYTES=60*1024*1024;
 
+// The code that paints the ground (relative to src/): a change to any of it
+// repaints. A test keeps this list equal to the renderer's import graph. The
+// publication date cannot serve here, GitHub Pages' servers disagree on it.
+export const SCULPT_GROUND_DRAWING_FILES=Object.freeze([
+  'actors/map-actor-npc-settings-v1.js',
+  'actors/map-actor-visual-model.js',
+  'actors/npc-combat-instance-transport-v1.js',
+  'actors/user-npc-definition-v1.js',
+  'assets/aquatic-object-pack-v1.js',
+  'core/geometry.js',
+  'core/sculpt-stair-traversal.js',
+  'core/world-object-contact-mask-v1.js',
+  'materials/road-border-catalog-v1.js',
+  'objects/object-definition-catalog.js',
+  'objects/object-library-layout-v1.js',
+  'objects/object-library-taxonomy.js',
+  'render/animated-surface-sprites-v1.js',
+  'render/road-border-contour-v3.js',
+  'render/road-border-renderer-v1.js',
+  'render/sculpt-altitude-visual.js',
+  'render/sculpt-camera-projection.js',
+  'render/sculpt-cliff-atlas.js',
+  'render/sculpt-cliff-hd.js',
+  'render/sculpt-height-renderer.js',
+  'render/sculpt-hill-region-contour.js',
+  'render/sculpt-organic-relief-v1.js',
+  'render/sculpt-organic-water-shore-v1.js',
+  'render/sculpt-ramp-renderer.js',
+  'render/sculpt-rock-detail.js',
+  'render/sculpt-sphere-mesh.js',
+  'sculpt-lab-main.js',
+  'world/champion-arena.js',
+  'world/interior-material-catalog.js',
+  'world/sculpt-height-model.js',
+  'world/sculpt-water-materials-v1.js',
+  'world/surface-brush-geometry.js',
+  'world/world-combat-arena-v1.js',
+  'world/world-object-immersion-v1.js',
+  'world/world-object-interaction-v1.js',
+  'world/world-object-lift3d-v1.js',
+  'world/world-object-model.js',
+  'world/world-object-occlusion-mask-v1.js',
+  'world/world-object-passage-profile-v1.js',
+  'world/world-object-placement-model.js',
+  'world/world-object-shadow-settings-v1.js',
+  'world/world-organic-relief-v1.js'
+]);
+export async function sculptGroundDrawingVersionV1({base=new URL('../',import.meta.url),
+  subtle=globalThis.crypto?.subtle,fetchFile=url=>fetch(url)}={}){
+  if(!subtle)return null;
+  try{
+    const texts=await Promise.all(SCULPT_GROUND_DRAWING_FILES.map(async file=>{
+      const response=await fetchFile(new URL(file,base));
+      if(!response.ok)throw Error('illisible : '+file);
+      return response.text();
+    }));
+    const digest=await subtle.digest('SHA-256',new TextEncoder().encode(texts.join('\0')));
+    return [...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,'0')).join('');
+  }catch{return null;}
+}
+
 // Digest of the painting inputs, or null when they cannot be described
 // faithfully. Images are identified by address and size; blob: addresses change
-// every session, so their bytes are read instead. `version` is the publication.
+// every session, so their bytes are read instead. `version` is the drawing code.
 export async function sculptGroundContentKeyV1(input,{version,subtle=globalThis.crypto?.subtle,
   readBytes=async url=>(await fetch(url)).arrayBuffer()}={}){
   if(!subtle)return null;
