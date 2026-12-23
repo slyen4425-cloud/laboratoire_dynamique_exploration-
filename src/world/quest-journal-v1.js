@@ -23,7 +23,8 @@ export function questJournalV1(definition,committedState,resolveName){
  const current=[],completed=[];
  for(const entry of state.quests){
   const q=definition.quests.find(quest=>quest.id===entry.id);
-  const objectives=Object.freeze(q.objectives.map((objective,i)=>objectiveView(objective,entry.progress[i])));
+  const objectives=Object.freeze(q.objectives.map((objective,i)=>objectiveView(objective.id===entry.escortLost
+   ?{...objective,label:objective.label+' — combat perdu : retourne chercher ton compagnon'}:objective,entry.progress[i])));
   const card=Object.freeze({
    questId:q.id,title:q.name,status:entry.status,objectives,rewards:questRewardLinesV1(q.reward,resolveName),
    currentObjective:objectives.find(o=>!o.done)??null,

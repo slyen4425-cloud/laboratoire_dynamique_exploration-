@@ -4,6 +4,7 @@ import {createQuestLabFixtureV1} from '../src/play/quest-lab-fixture-v1.js';
 import {quickQuestChoicesV1,appendQuickQuestV1,quickQuestTargetsV1} from '../src/builder/world-quick-quest-v1.js';
 import {createQuestProgressionClientV1,QUEST_PROGRESSION_SNAPSHOT_SCHEMA_V1} from '../src/play/quest-progression-client-v1.js';
 import {worldProgressionPlacementRefV1,projectWorldQuestAreaV1,compileWorldQuestProgressionV1} from '../src/world/world-quest-progression-v1.js';
+import {questJournalV1} from '../src/world/quest-journal-v1.js';
 import {createAdventureQuestOwnerAdapterV1} from '../src/play/adventure-quest-owner-adapter-v1.js';
 
 const ref=(area,id)=>worldProgressionPlacementRefV1('actor',area,id);
@@ -31,7 +32,8 @@ function play(world){
    revision:n,now:99,state:session.questProgression.state}),true);
   return c;
  };
- return {run,visible,client,session:()=>session};
+ const read=()=>session;read.set=v=>{session=v;};
+ return {run,visible,client,owner,session:read};
 }
 
 test('the escorted character follows, arrives on the wanted map and comes home after the quest',()=>{
@@ -77,4 +79,33 @@ test('the map editor asks who to escort and where',()=>{
  if(other)assert.equal(appendQuickQuestV1(world,{...input,destinationId:other.id}).questProgression.quests.at(-1).objectives[0].destination,other.id);
  assert.throws(()=>appendQuickQuestV1(world,{...input,destinationId:world.areas[0].id}),/différent/);
  assert.throws(()=>appendQuickQuestV1(world,{...input,destinationId:''}),/lieu d’arrivée/);
+});
+
+test('a lost fight sends the escorted character home, unless the author turned that off',()=>{
+ for(const failOnDefeat of [true,false]){
+  const world=makeWorld('village');
+  world.areas[0].actors.push({id:'brute',x:700,y:100,npc:{kind:'trainer',name:'Brute'}});
+  if(!failOnDefeat)world.questProgression.quests[0].objectives[0].failOnDefeat=false;
+  const {run,visible,session,owner,client}=play(world);
+  run({kind:'accept',questId:'q',actorId:'fermier'});
+  run({kind:'follow',actorId:'enfant'},400);
+  const previous=session(),after={...previous,processedEncounterKeys:['enc:tok']};
+  const combat=outcome=>owner.composeCombat({previous,result:{applied:true,session:after},now:90,
+   envelope:{snapshot:{encounterId:'enc',returnToken:'tok',source:'npc-trainer',context:{areaId:'ferme',trainerActorId:'brute'}},result:{outcome}}});
+  assert.equal(combat('fled').session,after);
+  const lost=combat('defeat').session;
+  const entry=lost.questProgression.state.quests[0];
+  assert.equal(!!entry.following,!failOnDefeat);
+  assert.equal(!!entry.escortLost,failOnDefeat);
+  if(!failOnDefeat)continue;
+  const c=client();
+  assert.equal(c.followers().length,1);
+  const definition=compileWorldQuestProgressionV1(world);
+  assert.match(questJournalV1(definition,lost.questProgression.state).current[0].currentObjective.text,/combat perdu/);
+  assert.ok(projectWorldQuestAreaV1(world,definition,lost.questProgression.state,'ferme',99).actors.some(a=>a.id==='enfant'));
+  session.set(lost);
+  assert.equal(run({kind:'follow',actorId:'enfant'},400).ok,true);
+  assert.equal(session().questProgression.state.quests[0].escortLost,undefined);
+  assert.equal(visible().includes('enfant'),false);
+ }
 });
