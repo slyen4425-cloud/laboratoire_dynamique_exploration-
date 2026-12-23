@@ -368,6 +368,26 @@ export function progressionTargetBlockedV1(def,state,targetKind,targetId){
   const g=def.gates.find(x=>x.targetKind===targetKind&&x.targetId===targetId);
   return Boolean(g&&!state.openedGateIds.includes(g.id));
 }
+// Credits a collect step with the stock already in the inventory. A step that
+// names placements only counts the ones this game has really picked up.
+// Progress never goes down here.
+function countOwned(state,entry,index,o,inventory){
+  const owned=inventory.quantityOf(o.targetId);
+  if(!Number.isSafeInteger(owned)||owned<=entry.progress[index])return;
+  const collected=new Set(state.collectedPickups.map(pickupKey));
+  if(o.pickup&&!collected.has(pickupKey(o.pickup)))return;
+  if(!o.pickupGroup){entry.progress[index]=Math.min(o.quantity,owned);return;}
+  const known=entry.pickupProgress?.find(x=>x.objectiveId===o.id);
+  const picked=[...(known?.picked??[])],seen=new Set(picked.map(pickupKey));
+  for(const p of o.pickupGroup){
+    if(picked.length>=owned)break;
+    if(collected.has(pickupKey(p))&&!seen.has(pickupKey(p)))picked.push({areaId:p.areaId,placementId:p.placementId});
+  }
+  if(picked.length===entry.progress[index])return;
+  if(known)known.picked=picked;
+  else(entry.pickupProgress??=[]).push({objectiveId:o.id,picked});
+  entry.progress[index]=picked.length;
+}
 // Only trusted host events may be supplied. A victory event is emitted ONLY
 // after the canonical Combat result confirms victory; quantity is a committed
 // collection/delivery delta, never a UI claim. Event IDs are stable on replay.
@@ -471,25 +491,32 @@ export function applyQuestProgressionV1(def,previous,command,inventory){
     }
     advanceEvent(kind,targetId,quantity,pickup);
   }else if(command.kind!=='refresh')return reject('unknown-command');
-  // A quest may ask for an obstacle the player has already broken.
+  // The balance this command leaves behind. The host must commit all returned
+  // effects and state together or discard both.
+  const projected={knowsSkill:skillId=>inventory?.knowsSkill?.(skillId)===true,quantityOf(itemId){
+    const base=inventory?.quantityOf?.(itemId);
+    if(!Number.isSafeInteger(base)||base<0)return undefined;
+    return effects.reduce((n,e)=>n+(e.items?.find(i=>i.itemId===itemId)?.quantity??0)*(e.kind==='consume'?-1:1),base);
+  }};
+  // A step may ask for something the player already has: an obstacle already
+  // broken, or objects picked up before the quest was accepted.
   const broken=new Set(def.gates.filter(g=>destructibleGateV1(g)&&state.openedGateIds.includes(g.id)).map(g=>g.targetId));
-  if(broken.size)for(const entry of state.quests){
+  for(const entry of state.quests){
     if(entry.status!=='active')continue;
     const q=def.quests.find(x=>x.id===entry.id);
     for(;;){
       const i=q.objectives.findIndex((o,n)=>entry.progress[n]<o.quantity),o=q.objectives[i];
-      if(o?.kind!=='destroy'||!broken.has(o.targetId))break;
-      entry.progress[i]=o.quantity;
-      if(entry.progress.every((n,k)=>n===q.objectives[k].quantity)){if(q.turnInId)entry.status='ready';else complete(q,entry);}
+      if(o?.kind==='destroy'&&broken.has(o.targetId))entry.progress[i]=o.quantity;
+      else if(o?.kind==='collect')countOwned(state,entry,i,o,projected);
+      else break;
+      if(entry.progress[i]<o.quantity)break;
+      if(entry.progress.every((n,k)=>n===q.objectives[k].quantity)){
+        if(q.turnInId)entry.status='ready';else complete(q,entry);
+        break;
+      }
     }
   }
-  // Evaluate automatic unlocks against the projected transaction balance.
-  // The host must commit all returned effects and state together or discard both.
-  const projected={knowsSkill:skillId=>inventory?.knowsSkill?.(skillId)===true,quantityOf(itemId){
-    const base=inventory?.quantityOf?.(itemId);
-    if(!Number.isSafeInteger(base)||base<0)return undefined;
-    return effects.reduce((n,e)=>n+(e.items.find(i=>i.itemId===itemId)?.quantity??0)*(e.kind==='consume'?-1:1),base);
-  }};
+  // Evaluate automatic unlocks against the same balance.
   let changed;
   do{
     changed=false;

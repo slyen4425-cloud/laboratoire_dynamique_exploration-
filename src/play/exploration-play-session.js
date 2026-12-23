@@ -121,9 +121,7 @@ export function createNewExplorationPlay(storage,rawWorld,options){
   return result;
 }
 
-export function readExplorationPlay(storage,rawWorld,options){
-  const scope=playScope(options);
-  const world=authoritativeWorld(rawWorld);
+function readCheckpoint(storage,world,scope,fingerprint){
   const saved=storageRequired(storage).getItem(scope.key);
   if(saved===null)return null;
   let value;
@@ -133,12 +131,28 @@ export function readExplorationPlay(storage,rawWorld,options){
     throw new Error('Version du checkpoint de partie incompatible');
   if((value.sessionId??null)!==scope.sessionId)
     throw new Error('Checkpoint de navigation de session incompatible : sauvegarde conservée');
-  if(value.worldId!==world.id||value.worldFingerprint!==playWorldFingerprint(world))
+  if(value.worldId!==world.id||value.worldFingerprint!==fingerprint())
     throw new Error('Le monde a été modifié depuis la sauvegarde : partie conservée, reprise bloquée');
   const position=requirePlayableState(world,value);
   const questArrival=value.questArrival===undefined?undefined:normalizeQuestArrivalReceiptV1(world,value.questArrival,position.currentAreaId);
   if(questArrival&&!scope.sessionId)throw Error('Reçu de passage sans partie Aventure');
   return Object.freeze({...value,...position,...(questArrival?{questArrival}:{})});
+}
+
+export function readExplorationPlay(storage,rawWorld,options){
+  const scope=playScope(options);
+  const world=authoritativeWorld(rawWorld);
+  return readCheckpoint(storage,world,scope,()=>playWorldFingerprint(world));
+}
+
+// For a play host that keeps one unchanged WorldDocument for its whole life:
+// hashing a large world on every player action freezes the screen.
+export function createExplorationPlayReader(storage,rawWorld,options){
+  const scope=playScope(options);
+  const world=authoritativeWorld(rawWorld);
+  let hashed=null;
+  const fingerprint=()=>hashed??=playWorldFingerprint(world);
+  return ()=>readCheckpoint(storage,world,scope,fingerprint);
 }
 
 // A named universe can own a session created before checkpoints were scoped.
