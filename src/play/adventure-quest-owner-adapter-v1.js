@@ -75,11 +75,14 @@ export function createAdventureQuestOwnerAdapterV1({world,worldFingerprint,fragm
   if(!enabled)return session;
   const prior=readRecord(session);
   const result=applyQuestProgressionV1(definition,prior.state,{kind:'refresh',id:eventId},inventoryOf(session));
-  // An ordinary read is not a permanent event. Only an actual auto-unlock
-  // is persisted in the event ledger; inventory-dependent availability alone
-  // advances the revision without inventing a gameplay action.
-  const state=result.accepted&&!same(result.state.openedGateIds,prior.state.openedGateIds)?result.state:prior.state;
-  return withProgression(session,prior,state,now);
+  // An ordinary read is not a permanent event. It is persisted only when the
+  // inventory moved the game on (auto-unlock, objects already owned), with
+  // its effects; availability alone advances the revision without an action.
+  const moved=result.accepted&&(!same(result.state.openedGateIds,prior.state.openedGateIds)||
+   !same(result.state.quests,prior.state.quests));
+  if(!moved)return withProgression(session,prior,prior.state,now);
+  return withProgression(session,prior,result.state,now,
+   result.effects.length?applyEffects(session,result.effects):session.inventory);
  }
  function resultSession(session,prior,proposal,now){
   if(!proposal.accepted)return {session,accepted:false,reason:proposal.reason};
