@@ -72,7 +72,8 @@ export function buildExplorationGround3DV1({terrain,tileWidth=28,tileHeight=21,l
     if(!(a[2]&&b[2]))continue;
     const ring=([px,py],spread,down)=>{
      const gx=sample(field,px+6,py)-sample(field,px-6,py),gy=sample(field,px,py+6)-sample(field,px,py-6),l=Math.hypot(gx,gy)||1;
-     const d=spread+bump(px*3.1+down*40,py*3.1)*1.8;
+     // The first ring is the plateau edge itself: any offset would open a gap.
+     const d=down===0?0:spread+bump(px*3.1+down*40,py*3.1)*1.8;
      return [px-gx/l*d,py-gy/l*d,Y(T,px,py)-down];
     };
     const steps=[[0,0],[2.5,.09],[2,drop*.2],[6,drop*.58],[5,drop-.03],[9,drop+.02]];

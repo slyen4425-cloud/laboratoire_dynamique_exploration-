@@ -59,3 +59,10 @@ test('a tree without a 3D model keeps its picture',()=>{
  assert.equal(explorationTreeStyle3DV1('exploration.tree.fantasy.blossom.01'),'blossom');
  for(const id of ['exploration.tree.snow.broadleaf_oak_01','user.object.tree.1','',null])assert.equal(explorationTreeStyle3DV1(id),null);
 });
+test('the rounded cliff starts exactly on the plateau edge, without a gap',()=>{
+ const built=buildExplorationGround3DV1({terrain:sculptDemo()}),key=(p,i)=>p.slice(i,i+3).map(v=>v.toFixed(4)).join();
+ const edge=new Set();for(let i=0;i<built.tops.position.length;i+=3)edge.add(key(built.tops.position,i));
+ assert.ok(built.lips.position.length>0);
+ // Lip quads are written as corners 0,1,2,0,2,3: corners 0 and 1 are the edge.
+ for(let i=0;i<built.lips.position.length;i+=18)for(const n of [0,3])assert.ok(edge.has(key(built.lips.position,i+n)));
+});
