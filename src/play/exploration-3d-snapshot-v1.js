@@ -40,7 +40,7 @@ export function createExploration3DSnapshotV1({tile,drawTerrain,rockPalettes,cre
   }
   return entry;
  }
- function scenery({terrain,objects,visualRect,imageFor,assetFor,drawSprite,bridgeDeck,corridorOf=()=>null}){
+ function scenery({terrain,objects,visualRect,imageFor,assetFor,drawSprite,bridgeDeck,corridorOf=()=>null,contactOf=()=>null}){
   const list=[];
   for(const object of objects){
    if(object.navigationOnly&&object.kind!=='bridge')continue;
@@ -59,7 +59,7 @@ export function createExploration3DSnapshotV1({tile,drawTerrain,rockPalettes,cre
    const image=imageFor(object.visual?.assetId);if(!loaded(image))continue;
    const {rect,artShift}=visualRect(object),asset=assetFor(object.visual?.assetId);
    list.push({id:object.id,kind:object.kind,assetId:object.visual?.assetId,x:t.x,y:t.y,level:(t.y-rect.y)/tile.rise,lift:(object.lift3d??0)/100,
-    width:rect.width,height:rect.height,footOffset:artShift,angle:rect.angle,flipX:t.flipX===true,image,
+    width:rect.width,height:rect.height,footOffset:artShift,angle:rect.angle,flipX:t.flipX===true,image,contact:contactOf(object),
     frame:asset?.animation?animationFrame(image,asset,drawSprite):null});
   }
   return {key:[id(terrain),id(objects),list.length].join('|'),objects:list};

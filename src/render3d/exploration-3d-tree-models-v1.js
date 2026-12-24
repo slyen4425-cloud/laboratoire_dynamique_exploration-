@@ -135,7 +135,8 @@ export function createExplorationTreeModels3DV1(THREE,{hero,onReady=()=>{},
    solid(inflatedTrunk(opaque,model.origin),first);solid(turnedTrunk(opaque,model.origin,model.lathe,.82),first);
    crown={map:second,cells,cards:foliage(model,cells)};
   }
-  const shape={solids,crown};shapes.set(key,shape);return shape;
+  // The last volume is the trunk: conifers also have crossed planes of foliage.
+  const shape={solids,crown,trunk:key in CONIFERS?solids.slice(1):solids};shapes.set(key,shape);return shape;
  }
  return Object.freeze({
   // True once every drawing of this tree is here; the first call asks for them.
@@ -148,6 +149,7 @@ export function createExplorationTreeModels3DV1(THREE,{hero,onReady=()=>{},
   },
   scaleFor:(key,height)=>height*S/EXPLORATION_TREE_MODELS_3D_V1[key].drawn,
   shapeOf,
+  trunkOf:key=>shapeOf(key).trunk.map(s=>s.geometry),
   dispose(){
    for(const {solids} of shapes.values())for(const s of solids){s.geometry.dispose();s.material.dispose();}
    for(const map of pictures.values())map.dispose();

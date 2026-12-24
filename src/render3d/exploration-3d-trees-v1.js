@@ -1,4 +1,5 @@
 import {createExplorationTreeModels3DV1,explorationTreeModel3DV1} from './exploration-3d-tree-models-v1.js';
+import {modelFootprint3DV1,placedFootprint3DV1} from './exploration-3d-footprint-v1.js';
 import {groupedMesh3DV1,CUTOUT_3D_V1,CUTOUT_MATERIAL_3D_V1,SEE_THROUGH_3D_V1} from './exploration-3d-solid-v1.js';
 // 3D vegetation, drawn grouped: a few draw calls per species whatever the tree
 // count. The round broadleaf is procedural; the others use the author's drawings.
@@ -83,7 +84,7 @@ void main(){vec4 t=texture2D(map,vUv);${CUTOUT_3D_V1}
  #include <colorspace_fragment>
 }`;
 export function createExplorationTrees3DV1(THREE,{onReady}={}){
- const sheets=new Map(),trunk=trunkGeometry(THREE);
+ const feet=new Map(),sheets=new Map(),trunk=trunkGeometry(THREE);
  const solid=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
  const hero={value:new THREE.Vector4(0,-100,0,1)};
  const models=createExplorationTreeModels3DV1(THREE,{hero,onReady});
@@ -103,15 +104,18 @@ export function createExplorationTrees3DV1(THREE,{onReady}={}){
   hero,
   // False while the drawings of a model are on their way: show the picture.
   ready:style=>style in STYLES||models.ready(style),
-  // trees: [{style,x,y,z,height,turn}] in scene units.
-  build(trees){
-   const group=new THREE.Group(),dummy=new THREE.Object3D(),disposables=[],v=new THREE.Vector3();
+  // trees: [{id,style,x,y,z,height,turn}] in scene units.
+  build(trees,at){
+   const footprints=new Map(),group=new THREE.Group(),dummy=new THREE.Object3D(),disposables=[],v=new THREE.Vector3();
    for(const style of new Set(trees.map(t=>t.style))){
     const list=trees.filter(t=>t.style===style),drawn=!(style in STYLES),cards={pos:[],size:[],off:[],col:[]};
     const scales=list.map(t=>drawn?models.scaleFor(style,t.height):t.height/HEIGHT);
+    // A walker bumps into the foot of the trunk, not into the foliage.
+    if(!feet.has(style))feet.set(style,modelFootprint3DV1((drawn?models.trunkOf(style):[trunk]).map(g=>g.attributes.position.array),drawn?.12:.2));
     const matrices=list.map((t,i)=>{dummy.position.set(t.x,t.y,t.z);
      // A drawn trunk has a front: it only turns a little.
      dummy.rotation.set(0,drawn?(t.turn/6.28-.5)*.5:t.turn,0);
+     const foot=feet.get(style);if(t.id&&foot)footprints.set(t.id,placedFootprint3DV1(foot,{x:t.x,z:t.z,turn:dummy.rotation.y,scaleX:scales[i],scaleZ:scales[i]},at));
      dummy.scale.setScalar(scales[i]);dummy.updateMatrix();return dummy.matrix.clone();});
     if(drawn){
      const shape=models.shapeOf(style);
@@ -135,7 +139,7 @@ export function createExplorationTrees3DV1(THREE,{onReady}={}){
     }});
     crown(group,disposables,sheets.get(style),.25,cards);
    }
-   return Object.freeze({group,dispose(){for(const d of disposables)d.dispose();}});
+   return Object.freeze({group,footprints,dispose(){for(const d of disposables)d.dispose();}});
   },
   dispose(){models.dispose();for(const t of sheets.values())t.dispose();}
  });

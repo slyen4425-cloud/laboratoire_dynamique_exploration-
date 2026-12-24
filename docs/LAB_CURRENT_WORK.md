@@ -1,3 +1,6 @@
+# 2026-12-24 — Collisions de la vue 3D (NON GREEN)
+- Retour de l'auteur : en 3D, on passait à travers arbres, rochers et maisons, car les contacts sont de fines bandes prévues pour les images. Le héros s'arrête maintenant à l'emprise des modèles, en 3D seulement ; 2,5D et sauvegardes inchangés. Sur les huit zones des deux cartes du projet, tous les passages et personnages restent accessibles. Détails : `docs/VUE_3D.md`.
+
 # 2026-12-23 — Petites maisons à porte en 3D, proportions des personnages (NON GREEN)
 - Les trois entrées fantasy (toit bleu, toit rouge, auberge dorée) ont leur modèle 3D validé par l'auteur et se posent dans l'éditeur de carte : elles passent de `door` à `building`, avec empreinte et masque de contact générés.
 - Vue 3D : héros, PNJ et créatures ne sont plus écrasés par la caméra plongeante (retour de l'auteur). Détails : `docs/VUE_3D.md`.

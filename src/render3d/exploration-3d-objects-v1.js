@@ -5,6 +5,7 @@ import {buildExplorationProp3DV1,explorationProp3DV1,filled} from './exploration
 import {buildExplorationBridge3DV1,explorationBridge3DV1,explorationBridgePictures3DV1,EXPLORATION_BRIDGE_SIZE_3D_V1 as BRIDGE} from './exploration-3d-bridges-v1.js';
 import {buildExplorationStairs3DV1,explorationStairs3DV1,explorationStairsPictures3DV1,EXPLORATION_STAIRS_SIZE_3D_V1 as STAIRS} from './exploration-3d-stairs-v1.js';
 import {buildExplorationDoor3DV1,explorationDoor3DV1,explorationDoorPictures3DV1} from './exploration-3d-doors-v1.js';
+import {modelFootprint3DV1,placedFootprint3DV1} from './exploration-3d-footprint-v1.js';
 import {solidGeometry3DV1,solidMaterial3DV1,groupedMesh3DV1} from './exploration-3d-solid-v1.js';
 
 const PLANT=/(?:^|\.)decor\.genesis\.(?:bush_|daisy_bush|flower_(?!vase)|grass_|meadow_|purple_spikes)/;
@@ -57,14 +58,17 @@ export function createExplorationObjects3DV1(THREE,{hero,texture,onReady=()=>{},
    return {geometry,material:solidMaterial3DV1(THREE,{map:part.map??white,hero:model.type==='plant'?nobody:hero,outline:part.outline})};
   });
   const size=box.getSize(new THREE.Vector3());
-  shape={parts:built,width:size.x,depth:size.z,front:box.max.z,drawn:(image?.width??0)/100};shapes.set(model.key,shape);return shape;
+  // What a walker bumps into: the walls of a house, not its roof.
+  const solid=['house','prop','door'].includes(model.type);
+  shape={foot:solid?modelFootprint3DV1(built.map(p=>p.geometry.attributes.position.array),model.type==='prop'?.6:.22):null,
+   parts:built,width:size.x,depth:size.z,front:box.max.z,drawn:(image?.width??0)/100};shapes.set(model.key,shape);return shape;
  }
  const matrix=new THREE.Matrix4(),spin=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0);
  return Object.freeze({
   ready,
-  // placed: [{model,image,x,y,z,width,height,angle,flipX}] in scene units.
-  build(placed){
-   const group=new THREE.Group(),lots=new Map(),meshes=[];
+  // placed: [{id,model,image,x,y,z,width,height,angle,flipX}] in scene units.
+  build(placed,at){
+   const footprints=new Map(),group=new THREE.Group(),lots=new Map(),meshes=[];
    for(const o of placed){
     const shape=shapeOf(o.model,o.image),turn=(o.flipX?-o.model.turn:o.model.turn)-o.angle+(o.turn??0);
     const across=Math.abs(Math.cos(turn)),along=Math.abs(Math.sin(turn));
@@ -89,12 +93,13 @@ export function createExplorationObjects3DV1(THREE,{hero,texture,onReady=()=>{},
     const back=o.model.type==='plant'?0:o.model.type==='door'?shape.front*sx:(shape.width*along+shape.depth*across)*sx*.35;
     if(o.flipX&&o.model.type!=='house')sx=-sx;
     matrix.compose(new THREE.Vector3(o.x,o.y-.03,o.z-back),spin.setFromAxisAngle(up,turn),new THREE.Vector3(sx,sy,sz));
+    if(o.id&&shape.foot)footprints.set(o.id,placedFootprint3DV1(shape.foot,{x:o.x,z:o.z-back,turn,scaleX:sx,scaleZ:sz},at));
     const lot=lots.get(shape)??[];lot.push(matrix.clone());lots.set(shape,lot);
    }
    for(const [shape,matrices] of lots)for(const p of shape.parts){
     const mesh=groupedMesh3DV1(THREE,p.geometry,p.material,matrices);group.add(mesh);meshes.push(mesh);
    }
-   return Object.freeze({group,dispose(){for(const m of meshes)m.dispose();}});
+   return Object.freeze({group,footprints,dispose(){for(const m of meshes)m.dispose();}});
   },
   dispose(){
    for(const shape of shapes.values())for(const p of shape.parts){

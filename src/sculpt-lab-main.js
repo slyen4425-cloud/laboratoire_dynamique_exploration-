@@ -2079,7 +2079,7 @@ function sculpt3DFrame(){
       corridors:slopes,organicReliefPreview:currentOrganicReliefPreview()}),
     scenery:sculpt3DSnapshot.scenery({terrain,objects:waterBridges.length?[...objects,...waterBridges]:objects,
       visualRect:o=>sculptPlayVisualRectCache.get(o,terrain,{playing:true}),imageFor:objectImage,assetFor:sculptObjectAsset,
-      drawSprite:drawWorldObjectSprite,corridorOf:o=>slopes.find(c=>c.id===o.id)??null,bridgeDeck:o=>{
+      drawSprite:drawWorldObjectSprite,corridorOf:o=>slopes.find(c=>c.id===o.id)??null,contactOf:o=>solidContacts().get(o.id)??null,bridgeDeck:o=>{
         const deck=sculptBridgeDeckAt([o],o.transform.x,o.transform.y,0);
         return deck?{...deck,level:sculptBridgeDeckHeight(terrain,[o],o.transform.x,o.transform.y,cell)??sculpt3DActorLevel(o.transform.x,o.transform.y)}:null;
       }}),
@@ -3935,6 +3935,7 @@ function currentHeroReliefGeometry(){
 function navigationContext(){
   const maxStep=navigationMaxStep(),relief=currentHeroReliefGeometry();
   return {objectCatalog:activeSculptCollisionCatalog(),objectCollisionCache:sculptObjectCollisionCache,
+    modelFootprints:sculpt3D.footprints,
     sculptNavigation:{terrain,cellWidth:SCULPT_TILE.width,
       cellHeight:SCULPT_TILE.height,projectionRise:SCULPT_TILE.rise,
        maxStepUp:maxStep,maxStepDown:maxStep,
@@ -5824,18 +5825,21 @@ function localPaintedOcclusionObjects(view,excluded=[]){
 // Derived from the very same catalog used by navigationContext / Collision World.
 // Cache only immutable scene geometry, never a hero position or a hit result.
 let solidContactSource=null,solidContactCatalog=null,solidContactRects=new Map();
-function localSolidDecorBehindHero(){
-  if(!navActor||currentInteriorArea())return [];
+function solidContacts(){
   const catalog=activeSculptCollisionCatalog();
   if(solidContactSource!==placedObjects||solidContactCatalog!==catalog||!Object.isFrozen(placedObjects)){
     solidContactSource=placedObjects;solidContactCatalog=catalog;
     solidContactRects=new Map(resolveWorldObjectPlacements(placedObjects,catalog)
       .map(o=>[o.id,worldObjectObstacleRect(o)]).filter(([,rect])=>rect));
   }
-  const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:true});
+  return solidContactRects;
+}
+function localSolidDecorBehindHero(){
+  if(!navActor||currentInteriorArea())return [];
+  const contacts=solidContacts(),objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:true});
   const level=navHeight(),front=[];
   for(const object of objects){
-    const rect=solidContactRects.get(object.id);
+    const rect=contacts.get(object.id);
     if(!solidDecorBehindHeroV1(object,rect,navActor))continue;
     const t=object.transform;
     // Do not change layering across elevation, on water or in interiors.

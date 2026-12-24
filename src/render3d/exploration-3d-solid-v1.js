@@ -12,7 +12,9 @@ export const CUTOUT_MATERIAL_3D_V1={alphaToCoverage:true,extensions:{derivatives
 const FRAGMENT=`uniform sampler2D map;uniform vec4 uHero;varying vec2 vUv;varying vec3 vTone,vPos;
 void main(){vec4 t=texture2D(map,vUv);${CUTOUT_3D_V1}
  vec3 hero=(viewMatrix*vec4(uHero.xyz,1.)).xyz;
- float see=vPos.z>hero.z+.6?1.-smoothstep(1.2,1.8,distance(vPos.xy*(hero.z/vPos.z),hero.xy)):0.;
+ // In front of the hero on the ground, however low: also the wall he stands behind.
+ vec3 up=viewMatrix[1].xyz,gap=vPos-hero;
+ float see=gap.z-dot(gap,up)*up.z>.08?1.-smoothstep(1.2,1.8,distance(vPos.xy*(hero.z/vPos.z),hero.xy)):0.;
  ${SEE_THROUGH_3D_V1}
  gl_FragColor=vec4(t.rgb*vTone,min(cut,1.));
  #include <colorspace_fragment>

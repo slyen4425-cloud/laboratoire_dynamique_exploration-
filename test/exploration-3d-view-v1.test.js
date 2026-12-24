@@ -14,6 +14,10 @@ import {objectDefinitionCatalogV1} from '../src/objects/object-definition-catalo
 import {explorationObjectModel3DV1} from '../src/render3d/exploration-3d-objects-v1.js';
 import {explorationTreeStyle3DV1} from '../src/render3d/exploration-3d-trees-v1.js';
 import {appendSculptPreviewObject,listSculptPlaceableDefinitions,normalizeSculptPreviewObjects,updateSculptPreviewObject,updateSculptPreviewObjectLift3DV1} from '../src/world/sculpt-scene-preview.js';
+import {modelFootprint3DV1,placedFootprint3DV1,pictureFootprint3DV1} from '../src/render3d/exploration-3d-footprint-v1.js';
+import {circleIntersectsWorldObjectObstacleV1} from '../src/core/world-object-contact-mask-v1.js';
+import {stepMovement} from '../src/core/movement.js';
+import {isBlocked} from '../src/core/collision.js';
 import {resolveWorldObjectPlacement} from '../src/world/world-object-placement-model.js';
 
 test('2.5D stays native: only a 3D choice is stored in the world',()=>{
@@ -133,4 +137,33 @@ test('the 3D height of an object is saved with the map, 0 leaves no trace',()=>{
  assert.equal(updateSculptPreviewObject(one,a.id,{x:310})[0].overrides.lift3d,-35,'another edit keeps the height');
  assert.deepEqual(updateSculptPreviewObjectLift3DV1(one,a.id,{lift3d:0}),start);
  assert.deepEqual(updateSculptPreviewObjectLift3DV1(start,b.id,{scope:'model',lift3d:999}).map(o=>o.overrides.lift3d),[200,200]);
+});
+
+// Four walls, 4 units wide and 2 deep, under a much wider roof.
+const wall=(x0,z0,x1,z1,y0,y1)=>[x0,y0,z0,x1,y0,z1,x1,y1,z1,x0,y0,z0,x1,y1,z1,x0,y1,z0];
+const HUT=[[...wall(-2,-1,2,-1,0,3),...wall(-2,1,2,1,0,3),...wall(-2,-1,-2,1,0,3),...wall(2,-1,2,1,0,3),...wall(-5,-5,5,5,3,4)]];
+const toMap=Object.assign((x,z)=>({x:x*10+100,y:z*10+100}),{unit:10});
+test('a model takes the ground of its walls, filled, without its roof',()=>{
+ const foot=modelFootprint3DV1(HUT,.22);
+ assert.ok(Math.abs(foot.length-4)<1e-6&&Math.abs(foot.width-2)<1e-6);
+ const placed=placedFootprint3DV1(foot,{x:0,z:0,turn:Math.PI/2,scaleX:1,scaleZ:1},toMap);
+ const hit=(x,y)=>circleIntersectsWorldObjectObstacleV1(x,y,1,placed);
+ assert.ok(hit(100,118)&&hit(108,100),'turned a quarter: long from north to south');
+ assert.ok(!hit(118,100)&&!hit(130,130));
+});
+test('a picture gets a rounded volume behind the front of its native contact',()=>{
+ const foot=pictureFootprint3DV1({x:50,y:40,rotation:0,length:100,width:20});
+ assert.equal(foot.y+foot.width/2,50);assert.equal(foot.length,100);
+ const hit=(x,y)=>circleIntersectsWorldObjectObstacleV1(x,y,1,foot);
+ assert.ok(hit(50,foot.y));assert.ok(!hit(3,48),'rounded corner');
+});
+test('models only stop a walking actor, who can always leave them',()=>{
+ const terrain=createSculptTerrain({width:20,height:20}),world={width:560,height:420,objects:[],obstacles:[]};
+ const foot=placedFootprint3DV1(modelFootprint3DV1(HUT,.22),{x:10,z:10,turn:0,scaleX:2,scaleZ:2},toMap);
+ const context={sculptNavigation:{terrain,cellWidth:28,cellHeight:21,projectionRise:18},modelFootprints:Object.freeze([foot])};
+ const walk=(x,y,input,ctx=context)=>{const a={x,y,radius:5,locomotion:{modes:['ground']}};for(let i=0;i<120;i++)stepMovement(world,a,input,1/60,{maxSpeed:80},undefined,ctx);return a;};
+ assert.ok(walk(120,200,{x:1,y:0}).x<=155.5,'stops at the wall');
+ assert.ok(walk(120,200,{x:1,y:0},{...context,modelFootprints:null}).x>270,'2.5D is unchanged');
+ assert.ok(walk(200,200,{x:1,y:0}).x>250,'walks out when the view has just changed');
+ assert.equal(isBlocked(world,{x:200,y:200,radius:5,locomotion:{modes:['ground']}},200,200,undefined,context),false,'a saved position stays valid');
 });
