@@ -1,3 +1,4 @@
+import {drawSculptSoftHillsV1} from './sculpt-soft-hills-v1.js';
 import {roadBorderCellPainter,ROAD_BORDER_ASSETS} from './road-border-renderer-v1.js';
 import {sculptWaterMaterialCells} from '../world/sculpt-water-materials-v1.js';
 import {surfaceMaterialFrame,animatedSurfaceSprite} from './animated-surface-sprites-v1.js';
@@ -1027,7 +1028,17 @@ export function drawSculptWaterSupport(ctx,bridge,rise,outline=false){
   ctx.restore();
 }
 
-export function drawSculptTerrain(ctx,{terrain,material,texture=null,
+export function drawSculptTerrain(ctx,options={}){
+  const result=drawSculptFlatTerrain(ctx,options);
+  const {terrain,tile=SCULPT_TILE}=options;
+  if(ctx&&terrain?.softHills?.length){
+    const {softHills,...flat}=terrain;
+    drawSculptSoftHillsV1(ctx,{terrain,tile,paintFlat:picture=>drawSculptFlatTerrain(picture,
+      {...options,terrain:flat,waterMask:null,captureHeroOcclusion:false})});
+  }
+  return result;
+}
+function drawSculptFlatTerrain(ctx,{terrain,material,texture=null,
   rockPalette='warm',cliffAtlas=null,cliffHD=null,cliffMoss=false,
   sphereWallImages=null,
   overlays={},paintSurface=null,paintImages=null,tile=SCULPT_TILE,

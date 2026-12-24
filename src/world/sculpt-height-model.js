@@ -1,5 +1,6 @@
 import {INTERIOR_WALL_MATERIALS} from './interior-material-catalog.js';
 import {normalizeSculptWaterMaterialRuns,validSculptWaterMaterialRuns,sculptWaterMaterialCells,compactSculptWaterMaterialCells,isSculptWaterMaterial,DEFAULT_SCULPT_WATER_MATERIAL} from './sculpt-water-materials-v1.js';
+import {SCULPT_SOFT_HILL_LIMIT,validSculptSoftHill,sculptSoftHillCoversCell,sculptSoftHillAt} from './sculpt-soft-hills-v1.js';
 // Experimental heightfield. Isolated from WorldSurface/WorldDocument and Collision World.
 // Cells, heights and brush results are deterministic, immutable, JSON-compatible data.
 export const SCULPT_SCHEMA_VERSION=1;
@@ -72,6 +73,7 @@ export function appendSculptSphere(terrain,{kind='hill',x,y,radius=112,height=3,
       return terrain;
   if((terrain.spheres??[]).some(old=>Math.hypot(x-old.x,y-old.y)<radius+old.radius))
     return terrain;
+  if(sculptSoftHillAt(terrain,x,y,radius))return terrain;
   return Object.freeze({...terrain,spheres:Object.freeze([...(terrain.spheres??[]),f])});
 }
 export function removeSculptSphereAt(terrain,x,y){
@@ -81,7 +83,7 @@ export function removeSculptSphereAt(terrain,x,y){
 
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const int=(v,f)=>Number.isInteger(v)?v:f;
-export function createSculptTerrain({width=36,height=24,levels=null,reliefMaterials=null,waterLevels=null,roundness=null,spheres=null,ramps=null,navigationBlockedCells=null,navigationAllowedCells=null,occlusionCells=null,waterMaterialRuns=null,waterAnimationFps=8,waterFoamPct=60}={}){
+export function createSculptTerrain({width=36,height=24,levels=null,reliefMaterials=null,waterLevels=null,roundness=null,spheres=null,softHills=null,ramps=null,navigationBlockedCells=null,navigationAllowedCells=null,occlusionCells=null,waterMaterialRuns=null,waterAnimationFps=8,waterFoamPct=60}={}){
   const w=clamp(int(width,36),8,80),h=clamp(int(height,24),8,64);
   const finishes={};
   for(const [key,f] of Object.entries(reliefMaterials??{})){
@@ -112,6 +114,7 @@ export function createSculptTerrain({width=36,height=24,levels=null,reliefMateri
     levels:Object.freeze(data),waterLevels:Object.freeze(water),roundness:Object.freeze(contours),
     spheres:Object.freeze((Array.isArray(spheres)?spheres:[]).map(f=>Object.freeze({...f}))),
     ramps:Object.freeze((Array.isArray(ramps)?ramps:[]).map(f=>Object.freeze({...f}))),
+    ...(Array.isArray(softHills)&&softHills.length?{softHills:Object.freeze(softHills.map(f=>Object.freeze({...f})))}:{}),
     ...(blocks.length?{navigationBlockedCells:Object.freeze(blocks)}:{}),
     ...(allowed.length?{navigationAllowedCells:Object.freeze(allowed)}:{}),
     ...(occlusion.length?{occlusionCells:Object.freeze(occlusion)}:{})});
@@ -390,6 +393,7 @@ export function applySculptStroke(terrain,{
     // Keep the flat base under an authored continuous sphere immutable.
     if(sculptSphereAt(terrain,(i%terrain.width+.5)*28,
       (Math.floor(i/terrain.width)+.5)*21))continue;
+    if(sculptSoftHillCoversCell(terrain,i%terrain.width,Math.floor(i/terrain.width)))continue;
     // An opt-in cosmetic brush: edit existing contour profile only. Reuse
     // the canonical brush footprint, never touch land/water or navigation.
     if(mode==='cliff-round'){
@@ -459,6 +463,7 @@ export function applySculptWaterStroke(terrain,{
   for(let i=0;i<weights.length;i++){
     const influence=weights[i];
     if(influence<=0)continue;
+    if(sculptSoftHillCoversCell(terrain,i%terrain.width,Math.floor(i/terrain.width)))continue;
     const previous=terrain.waterLevels[i];
     const ground=terrain.levels[i];
     const step=Math.max(1,Math.round(power*influence));
@@ -539,6 +544,7 @@ export function serializeSculptTerrain(terrain){
     ...(terrain.waterFoamPct!==undefined?{waterFoamPct:terrain.waterFoamPct}:{}),
     spheres:(terrain.spheres??[]).map(f=>({...f})),
     ramps:(terrain.ramps??[]).map(f=>({...f})),
+    ...(terrain.softHills?.length?{softHills:terrain.softHills.map(f=>({...f}))}:{}),
     ...(terrain.navigationBlockedCells?.length
       ?{navigationBlockedCells:[...terrain.navigationBlockedCells]}:{}),
     ...(terrain.navigationAllowedCells?.length?{navigationAllowedCells:[...terrain.navigationAllowedCells]}:{}),
@@ -564,6 +570,10 @@ export function importSculptTerrain(serialized){
        input.spheres.length>SCULPT_SPHERE_LIMIT||
        !input.spheres.every(f=>validSphere(f,input.width,input.height))||
        new Set(input.spheres.map(f=>f.id)).size!==input.spheres.length))||
+     (input.softHills!==undefined&&(!Array.isArray(input.softHills)||
+       input.softHills.length>SCULPT_SOFT_HILL_LIMIT||
+       !input.softHills.every(f=>validSculptSoftHill(f,input.width,input.height))||
+       new Set(input.softHills.map(f=>f.id)).size!==input.softHills.length))||
      (input.ramps!==undefined&&(!Array.isArray(input.ramps)||
        input.ramps.length>SCULPT_TERRAIN_RAMP_LIMIT||
        !input.ramps.every(f=>validTerrainRamp(f,input.width,input.height))||

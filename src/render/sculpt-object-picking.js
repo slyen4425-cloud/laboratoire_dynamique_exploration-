@@ -5,6 +5,7 @@ import {sculptCameraProject,sculptInteriorBillboardKindV1} from './sculpt-camera
 // Visual-only hit testing for the SAME resolved WorldObject rectangles
 // used by the sculpt renderer. Never creates a gameplay collision shape.
 import {sculptHeightAt} from '../world/sculpt-height-model.js';
+import {sculptSoftLiftAt} from '../world/sculpt-soft-hills-v1.js';
 import {worldObjectBaseDimensions} from '../world/world-object-model.js?rev=sculpt-bridge-dimensions-v63-deck-v70-rails-v71';
 import {sculptBridgeDeckHeight} from '../core/sculpt-navigation-collision.js?rev=sculpt-bridge-crossing-v60-deck-v70-rails-v71';
 import {sculptStairCorridor,sculptStairArtFrame} from '../core/sculpt-stair-traversal.js?rev=natural-ramp-v77';
@@ -52,6 +53,8 @@ export function sculptObjectVisualRect(object,terrain,{tileWidth=28,tileHeight=2
       {cellWidth:tileWidth,cellHeight:tileHeight}):null;
   const structural=['bridge','stairs','ramp'].includes(object.kind);
   const level=bridgeDeck??(structural?groundLevel:sculptObjectSurfaceLevel(terrain,col,row));
+  // Objects stand on the slope of a gentle hill.
+  const slope=sculptSoftLiftAt(terrain,t.x,t.y)*rise;
   // The stair picture must actually REACH the upper platform on screen.
   // Vertical world distance is the full footprint; rise adds only its
   // projected altitude, read from the same corridor as Collision World.
@@ -66,7 +69,7 @@ export function sculptObjectVisualRect(object,terrain,{tileWidth=28,tileHeight=2
   const width=verticalBridgeArt?(base?.height??80)*t.scaleY:(base?.width??80)*t.scaleX;
   const height=(verticalBridgeArt?(base?.width??80)*t.scaleX:(base?.height??80)*t.scaleY)+stairLift;
   return Object.freeze({
-    x:t.x,y:t.y-level*rise,width,height,
+    x:t.x,y:t.y-level*rise-slope,width,height,
     // Use the very same foot anchor as the canonical staircase corridor.
     // No independent visual or navigation axis is reconstructed here.
     ...(artFrame?{stairArtVariant:artFrame.variant,

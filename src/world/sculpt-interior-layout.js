@@ -46,7 +46,7 @@ export function resizeSculptInterior(entry,{width=entry.terrain.width,
   }));
   // The sculpt relief model owns terrain height and slopes. Resizing authored
   // slopes/spheres would distort their world geometry: prevent accidental loss.
-  if((old.spheres?.length||old.ramps?.length)&&(sx!==1||sy!==1))
+  if((old.spheres?.length||old.ramps?.length||old.softHills?.length)&&(sx!==1||sy!==1))
     throw Error('Dimensions bloquées : retire les reliefs/pentes avant de redimensionner.');
   const terrain=createSculptTerrain({
     width:w,height:h,
@@ -65,7 +65,7 @@ export function resizeSculptInterior(entry,{width=entry.terrain.width,
       const row=Math.min(old.height-1,Math.floor(Math.floor(i/w)/sy));
       return old.roundness[row*old.width+col];
     }),
-    spheres:old.spheres,ramps:old.ramps
+    spheres:old.spheres,softHills:old.softHills,ramps:old.ramps
   });
   const area=normalizeWorldArea({...entry.area,width:w*28,height:h*21,
     boundary:sculptInteriorBoundary(shape),walls,
