@@ -5,6 +5,7 @@
 import {solidGeometry3DV1,solidMaterial3DV1} from './exploration-3d-solid-v1.js';
 import {EXPLORATION_SNOW_TREES_3D_V1,explorationSnowTreePictures3DV1,buildExplorationSnowTree3DV1,snowMaterial3DV1} from './exploration-3d-snow-trees-v1.js';
 import {EXPLORATION_SNOW_CONIFERS_3D_V1,buildExplorationSnowConifer3DV1} from './exploration-3d-snow-conifers-v1.js';
+import {EXPLORATION_PLANTS_3D_V1 as PLANTS,explorationPlantPicture3DV1,buildExplorationPlant3DV1} from './exploration-3d-plants-v1.js';
 const S=94;
 const CONIFERS={
  pine_dense:Object.freeze({file:'pin_dense',origin:[250,488],drawn:476,lathe:330}),
@@ -28,12 +29,13 @@ const SNOWY={
  'snow.birch_bare_01':drawing([258,483],{lathe:400,bare:true}),'snow.oak_bare_01':drawing([244,483],{lathe:400,bare:true})
 };
 const MODELLED=Object.fromEntries(Object.entries(EXPLORATION_SNOW_TREES_3D_V1).map(([name,{origin}])=>['snow.'+name,drawing(origin)]));
-export const EXPLORATION_TREE_MODELS_3D_V1=Object.freeze({...CONIFERS,...PAINTED,...SNOWY,...MODELLED});
+export const EXPLORATION_TREE_MODELS_3D_V1=Object.freeze({...CONIFERS,...PAINTED,...SNOWY,...MODELLED,...PLANTS});
 export function explorationTreeModel3DV1(assetId){
  const id=String(assetId??''),name=/(?:^|\.)tree\.(?:forest|fantasy)\.([a-z_]+)\.01$/.exec(id)?.[1]??/(?:^|\.)tree\.(snow\.\w+)$/.exec(id)?.[1];
  return name&&Object.hasOwn(EXPLORATION_TREE_MODELS_3D_V1,name)?name:null;
 }
 export const explorationTreePictures3DV1=key=>{
+ if(key in PLANTS)return [explorationPlantPicture3DV1(key)];
  if(key==='snow.willow_frosted_01')return ['saule_bois','saule_meches'];
  if(key in SNOWY)return ['../tree_'+key.replace('.','_'),...(SNOWY[key].bare?[]:['neige_etages'])];
  if(key in MODELLED)return explorationSnowTreePictures3DV1(key.slice(5));
@@ -141,7 +143,14 @@ export function createExplorationTreeModels3DV1(THREE,{onReady=()=>{},wind=null,
   };
   const crossed=()=>crossedPlanes(model.origin).forEach(({facing,...plane})=>solid(plane,first,{facing,wind}));
   let crown=null,trunk=null;
-  if(key in SNOWY){
+  if(key in PLANTS){
+   const plant=buildExplorationPlant3DV1(THREE,key,first.image);trunk=[];
+   if(plant.solid)solid(plant.solid,first,{wind});
+   if(plant.crown){
+    const map=new THREE.CanvasTexture(plant.crown.canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
+    pictures.set(key+'/clusters',map);crown={map,cards:plant.crown.cards};
+   }
+  }else if(key in SNOWY){
    const opaque=opaqueReader(first.image),turned=turnedTrunk(opaque,model.origin,model.lathe??420,model.bare?.85:1);
    if(model.bare||key==='snow.willow_frosted_01')for(const facing of [[0,0,1,.3],[1,0,0,.3]]){
     const wood=inflatedTrunk(opaque,model.origin);
