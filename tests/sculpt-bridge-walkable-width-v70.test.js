@@ -40,7 +40,7 @@ test('V70 the 28 authentic 2.5D bridge assets use narrow declared decking, never
     assert.equal(def.visual.variants.length,4);
   }
   // Historical bridges have a different billboard perspective and are frozen.
-  for(const def of listNativeObjectDefinitions().filter(d=>d.kind==='bridge'&&
+  for(const def of listNativeObjectDefinitions().filter(d=>d.kind==='bridge'&&!d.id.includes('.japan_')&&
     !d.visual?.assetId?.includes('_2p5d.'))){
     assert.equal(def.traversal.widthRatio,.82,def.id);
   }

@@ -40,6 +40,7 @@ const FOLDERS = Object.freeze([
   Object.freeze({ id: 'vegetation/trees/japan', categoryId: 'vegetation', label: 'Arbres · Japon', defaultKind: 'tree' }),
   Object.freeze({ id: 'decor/water', categoryId: 'decor', label: 'Eau · Cascades et fontaines', defaultKind: 'decor' }),
   Object.freeze({ id: 'decor/urban', categoryId: 'decor', label: 'Décorations urbaines', defaultKind: 'decor' }),
+  Object.freeze({ id: 'decor/japan', categoryId: 'decor', label: 'Village · Japon', defaultKind: 'decor' }),
   Object.freeze({ id: 'vegetation/bushes', categoryId: 'vegetation', label: 'Buissons', defaultKind: 'decor' }),
   Object.freeze({ id: 'vegetation/flowers-grass', categoryId: 'vegetation', label: 'Fleurs / herbes', defaultKind: 'decor' }),
   Object.freeze({ id: 'rocks/general', categoryId: 'rocks', label: 'Rochers', defaultKind: 'rock' }),
