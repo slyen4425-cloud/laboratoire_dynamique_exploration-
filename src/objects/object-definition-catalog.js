@@ -149,6 +149,15 @@ const JAPAN_BUILDINGS = [
 const DEFINITIONS = frozen([
   ...JAPAN_BUILDINGS,
   ...JAPAN_TREES,
+  {
+    schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION,
+    id: 'objectdef.rock.japan.flower_rock.01',
+    label: 'Rocher fleuri · Japon',
+    kind: 'rock',
+    visual: { assetId: 'object.rock.japan.flower_rock.01' },
+    baseSize: { width: 200, height: 163 },
+    collision: { role: 'obstacle', shape: 'box', widthRatio: 0.8, heightRatio: 0.45, offsetX: 0, offsetY: 0.22 }
+  },
   ...aquaticObjectDefinitions(OBJECT_DEFINITION_SCHEMA_VERSION),
   { schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION, ...{"id":"objectdef.building.city.boutique_dresseurs.face.01","label":"Boutique de dresseurs · Face","kind":"building","library":{"categoryId":"buildings","folderId":"buildings/city/services","provenance":"native"},"visual":{"assetId":"object.building.city.boutique_dresseurs.face.01"},"baseSize":{"width":310,"height":310},"footprint":{"enabled":false},"doorAnchors":[]} },
   { schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION, ...{"id":"objectdef.building.city.boutique_dresseurs.profil.01","label":"Boutique de dresseurs · Côté","kind":"building","library":{"categoryId":"buildings","folderId":"buildings/city/services","provenance":"native"},"visual":{"assetId":"object.building.city.boutique_dresseurs.profil.01"},"baseSize":{"width":310,"height":310},"footprint":{"enabled":false},"doorAnchors":[]} },
