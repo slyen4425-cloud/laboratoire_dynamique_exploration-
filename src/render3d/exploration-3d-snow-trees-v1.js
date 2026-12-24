@@ -1,5 +1,5 @@
 // Snowy trees with a modelled trunk, validated by the author on 2026-12-24:
-// bark in relief, snow lying on the upper side of the wood, painted clusters.
+// bark in relief, snow lying on the upper side of the wood, painted foliage.
 // limbs: [points, first radius, last radius, twist]; roots: their tips; pads:
 // [x, y, z, radius] of the clusters. Pixels of the 512 px drawing, z in units.
 import {CUTOUT_MATERIAL_3D_V1} from './exploration-3d-solid-v1.js';
@@ -12,6 +12,10 @@ const S=94,TREES={
   limbs:[[[[241,478,0],[258,420,0.05],[305,370,0.15],[276,336,0.05],[205,326,-0.1],[165,300,0],[180,265,0.1],[232,244,0],[278,228,0]],52,16,1.3],[[[195,262,0],[206,225,-0.1],[184,190,-0.25],[169,155,-0.3],[180,118,-0.3]],17,6,0.8],[[[270,234,0],[290,205,0.15],[268,178,0.25],[292,145,0.3]],19,7,0.8],[[[292,236,0],[348,214,0.05],[370,246,0],[410,230,0],[424,200,0]],14,6,0.8],[[[168,285,0],[125,262,0.05],[92,278,0.1],[68,306,0.15]],13,4,0.8],[[[125,262,0.05],[104,240,0.1],[97,225,0.1]],9,5,0.6],[[[300,360,0.2],[362,362,0.3],[372,412,0.4],[336,452,0.5]],24,8,0.9]],
   roots:[[82,458,0.25],[138,474,0.75],[215,474,0.85],[292,482,0.8],[456,448,0.15],[405,458,-0.55],[330,465,-0.8],[170,462,-0.75]],
   pads:[[174,108,-0.3,82],[296,138,0.3,84],[420,200,0,68],[97,230,0.15,68],[68,300,0.2,24],[428,270,0.05,22],[215,150,-1.0,55],[340,185,-0.95,52],[240,110,-0.6,58],[355,130,0.5,44],[135,170,-0.8,46]]},
+ birch_multi_01:{origin:[246,482],crown:[244,427],snow:0.22,bark:'ecorce_bouleau',rootWidth:.19,light:[.62,1.02],rim:[.133,.093,.102],rootTint:[.72,.56,.4],
+  limbs:[[[[242,470,0],[237,415,0],[224,362,0],[200,315,0.05],[170,272,0.05],[141,207,0.1]],34,8,0.06],[[[225,365,0],[242,305,-0.1],[245,230,-0.15],[256,154,-0.2]],17,7,0.06],[[[258,462,0],[272,420,0.1],[279,372,0.15],[291,335,0.2],[296,285,0.15],[298,240,0]],23,9,0.06],[[[291,338,0.2],[328,302,0.25],[356,246,0.3]],13,6,0.06],[[[243,260,-0.1],[287,185,-0.1],[294,123,-0.2]],9,4,0.06],[[[200,315,0],[179,276,-0.4],[156,230,-0.6]],10,4,0.06]],
+  roots:[[196,470,0.2],[303,470,0.15],[247,481,0.75],[268,462,-0.55],[216,462,-0.55]],
+  pads:[[302,73,0,81],[237,65,-0.3,58],[168,157,0.2,92],[344,219,0.3,94],[102,219,0,45],[387,154,-0.2,42],[417,257,0.1,42],[271,123,0.5,58],[164,192,-0.8,65],[310,184,-0.8,65],[225,146,-0.7,61]]},
  bonsai_01:{origin:[214,482],crown:[211,435],snow:0.35,bark:'ecorce_neige',
   limbs:[[[[211,480,0],[209,399,0],[219,357,0.05],[265,323,0.05],[307,296,0],[313,257,0],[288,230,0],[269,204,-0.05],[253,184,0]],29,7,1.0],[[[253,196,0],[230,184,-0.15],[207,165,-0.2]],7,3,0.6],[[[273,204,0],[307,165,0.15],[323,138,0.2],[338,131,0.2]],8,3,0.6],[[[265,207,0],[273,154,-0.2],[280,108,-0.25]],8,3,0.6],[[[307,265,0],[346,253,0.1],[384,273,0.1],[422,276,0.1]],8,3,0.6],[[[313,253,0],[338,223,0.2],[361,207,0.25]],7,3,0.6],[[[201,376,0],[165,357,0.1],[123,342,0.2],[100,311,0.25]],12,4,0.6],[[[188,369,0],[184,323,0.3],[192,284,0.35]],8,3,0.6]],
   roots:[[142,469,0.2],[173,472,0.7],[219,482,0.8],[286,470,0.2],[253,465,-0.6],[165,461,-0.6]],
@@ -46,7 +50,7 @@ const S=94,TREES={
   pads:[[274,200,0,81],[205,204,-0.3,58],[159,280,0.2,77],[374,288,0.2,77],[282,326,0.6,61],[93,349,0.2,46],[404,384,0.1,46],[228,253,-0.8,77],[328,261,-0.8,73],[182,338,-0.6,61],[343,346,-0.5,54]]}
 };
 export const EXPLORATION_SNOW_TREES_3D_V1=TREES;
-export const explorationSnowTreePictures3DV1=name=>[`neige_${name.slice(0,-3)}_f`,TREES[name].bark,TREES[name].bark+'_h'];
+export const explorationSnowTreePictures3DV1=name=>[`neige_${name.slice(0,-3)}_f`,TREES[name].bark,...(TREES[name].light?[]:[TREES[name].bark+'_h'])];
 // tone carries the direction of the wood, uv.x how much snow this tree holds.
 const SNOW_VERTEX=`attribute vec3 tone;varying vec3 vP,vN;varying float vF;
 void main(){vP=position;vN=tone;vF=uv.x;gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);}`;
@@ -60,20 +64,49 @@ void main(){vec3 n=normalize(vN);
  vec3 c=mix(vec3(.55,.62,.82),vec3(.94,.96,1.),smoothstep(.1,.85,l));c=mix(vec3(.47,.54,.77),c,smoothstep(.0,.2,m));
  gl_FragColor=vec4(c,min(cut,1.));}`;
 export const snowMaterial3DV1=THREE=>new THREE.ShaderMaterial({vertexShader:SNOW_VERTEX,fragmentShader:SNOW_FRAGMENT,...CUTOUT_MATERIAL_3D_V1,side:THREE.DoubleSide});
-// Four clusters side by side, brought to square cells for the shared foliage.
-export function snowClusters3DV1(image){
- const canvas=document.createElement('canvas'),cell=image.width/4;canvas.width=image.width;canvas.height=cell;
- canvas.getContext('2d').drawImage(image,0,(cell-image.height)/2);return canvas;
+// The drawing of a species: 4 x 3 snowy clusters, then 4 tufts of small leaves.
+const CLUSTER=180/668,TUFT=128/668;
+const cellOf=(tuft,n,mirror)=>{
+ const w=tuft?.125:.25,h=tuft?TUFT:CLUSTER,x=(n%4)*w,y=tuft?0:1-((n>>2)+1)*h;
+ return mirror?[x+w,y,-w,h]:[x,y,w,h];
+};
+// Dark core, twelve jagged clusters turned both ways, a snow cushion on top and
+// small leaves sticking out. light: 0 in the shade, 1 at the top of the tree.
+function snowFoliage(pads,at,random){
+ const cards=[],heights=pads.map(([x,y])=>at(x,y,0).y),low=Math.min(...heights)-.5,high=Math.max(...heights)+.4;
+ const light=y=>.38+.62*(y-low)/(high-low);
+ const cell=(tuft,n,mirror,turn,l)=>{const s=Math.round(Math.min(1,Math.max(0,l))*6)/6;return {cell:cellOf(tuft,n,mirror),turn:(turn-1)*.16,color:[.62+.38*s,.72+.28*s,.9+.1*s]};};
+ const put=(look,x,y,z,width,tall,sway)=>cards.push({...look,x,y,z,size:[width,tall],sway:[sway,random()*6.28]});
+ let k=0;
+ for(const [px,py,pz,r] of pads){
+  const {x,y,z}=at(px,py,pz),R=r/S;
+  for(let i=0;i<3;i++){const a=i*2.094+px;put(cell(true,i%4,i&1,i%3,.22),x+Math.cos(a)*R*.42,y-R*.18+(random()-.5)*R*.3,z+Math.sin(a)*R*.42,R*.9,R*.82,.012);}
+  const choice=y>low+(high-low)*.45?[0,1,3,4,5,6,2,7]:[2,7,8,9,5,4,11,1];
+  const cluster=(cx,cy,cz,size,l)=>put(cell(false,choice[(k++*3+((random()*3)|0))%choice.length],random()<.5,(random()*3)|0,l),cx,cy,cz,size,size*.7,.025);
+  cluster(x,y,z,R*1.72,light(y)+.24);
+  for(let i=0;i<4;i++){const a=i*1.571+px*.05,h=[.04,-.2,-.06,-.28][i];cluster(x+Math.cos(a)*R*.62,y+h*R,z+Math.sin(a)*R*.66,R*(.98+random()*.26),light(y+h*R*1.6)+.14);}
+  for(let i=0;i<3;i++){const a=i*2.094+pz*3;put(cell(false,[0,1,3][(k+i)%3],(k+i)&1,1,light(y)+.35),x+Math.cos(a)*R*.3,y+R*.3,z+Math.sin(a)*R*.3,R*1.3,R*.84,.02);}
+  for(let i=0;i<11;i++){
+   const a=i/11*6.283+random()*.3,h=-.42+random()*.3,d=R*(.92+random()*.24),t=R*(.38+random()*.22);
+   put(cell(true,(random()*4)|0,random()<.5,(random()*3)|0,light(y+h*R*2.4)+.08),x+Math.cos(a)*d,y+h*R,z+Math.sin(a)*d,t,t*.92,.055);
+  }
+ }
+ return cards;
 }
 // {bark, snow, rim, cards}: three volumes {position, uv, tone} and the clusters.
 export function buildExplorationSnowTree3DV1(THREE,name,relief){
- const {origin,crown,snow:held,limbs,roots,pads}=TREES[name];
+ const {origin,crown,snow:held,limbs,roots,pads,light,rootWidth=.24,rootTint,rim:edge=[.0685,.0343,.0369]}=TREES[name];
+ // The birch has its own pale wood, without relief picture.
+ const dark=light?[light[0],light[0]*.95,light[0]*1.12]:[.34,.3,.46],pale=light?[light[1],light[1]*.98,light[1]*.97]:[1.2,1.12,1];
  let n=7;const random=()=>(n=(n*16807)%2147483647)/2147483647;
  const V=(x,y,z)=>new THREE.Vector3(x,y,z),at=(x,y,z)=>V((x-origin[0])/S,(origin[1]-y)/S,z),sun=V(-.6,.45,.66).normalize();
  const part=()=>({position:[],uv:[],tone:[]}),bark=part(),snow=part(),rim=part();
- const canvas=document.createElement('canvas'),W=canvas.width=relief.width,H=canvas.height=relief.height,g=canvas.getContext('2d',{willReadFrequently:true});
- g.drawImage(relief,0,0);const depth=g.getImageData(0,0,W,H).data,wrap=v=>((v%1)+1)%1;
- const height=(u,v)=>depth[(Math.floor((1-wrap(v))*H)%H*W+Math.floor(wrap(u)*W)%W)*4]/255;
+ let depth=null,W=0,H=0;const wrap=v=>((v%1)+1)%1;
+ if(relief){
+  const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
+  W=canvas.width=relief.width;H=canvas.height=relief.height;g.drawImage(relief,0,0);depth=g.getImageData(0,0,W,H).data;
+ }
+ const height=(u,v)=>!depth?.6:depth[(Math.floor((1-wrap(v))*H)%H*W+Math.floor(wrap(u)*W)%W)*4]/255;
  const quad=[[0,0],[0,1],[1,1],[0,0],[1,1],[1,0]];
  function limb(points,r0,r1,twist,{sides,lobes,root=false}){
   const curve=new THREE.CatmullRomCurve3(points),length=curve.getLength(),steps=Math.max(5,Math.ceil(length/(r0>.2?.12:.17)));
@@ -86,7 +119,7 @@ export function buildExplorationSnowTree3DV1(THREE,name,relief){
     const turn=k/sides*6.2832,a=turn+t*length*twist,out=V(0,0,0).addScaledVector(frame.normals[i],Math.cos(a)).addScaledVector(frame.binormals[i],Math.sin(a));
     const r=radius(t)*(1+.072*Math.cos(lobes*turn)+(r0>.2?.2:.1)*(height(k/sides*repeat,rows[i])-.6));
     const lit=Math.min(1,Math.max(0,.55*out.dot(sun)+.55)),shade=.86+.14*Math.min(1,Math.cos(lobes*turn)*.5+.8);
-    grid.push({p:centre.clone().addScaledVector(out,r),out,t,u:k/sides*repeat,v:rows[i],tone:[.34+.86*lit,.3+.82*lit,.46+.54*lit].map(c=>c*shade)});
+    grid.push({p:centre.clone().addScaledVector(out,r),out,t,u:k/sides*repeat,v:rows[i],tone:dark.map((c,j)=>(c+(pale[j]-c)*lit)*shade*(root&&rootTint?rootTint[j]:1))});
    }
   }
   const put=(to,p,u,v,tone)=>{to.position.push(p.x,p.y,p.z);to.uv.push(u,v);to.tone.push(...tone);};
@@ -97,8 +130,8 @@ export function buildExplorationSnowTree3DV1(THREE,name,relief){
   };
   for(let i=0;i<steps;i++)for(let k=0;k<sides;k++){
    const Q=quad.map(([a,b])=>grid[(i+a)*(sides+1)+k+b]);
-   for(const q of Q){put(bark,q.p,q.u,q.v,q.tone);put(rim,q.p.clone().addScaledVector(q.out,.02),0,0,[.0685,.0343,.0369]);}
-   for(const t of [0,3]){const T=Q.slice(t,t+3);if(Math.max(...T.map(q=>q.out.y))>=-.05)T.forEach(cap);}
+   for(const q of Q){put(bark,q.p,q.u,q.v,q.tone);put(rim,q.p.clone().addScaledVector(q.out,.02),0,0,edge);}
+   if(!(root&&rootTint))for(const t of [0,3]){const T=Q.slice(t,t+3);if(Math.max(...T.map(q=>q.out.y))>=-.05)T.forEach(cap);}
   }
   const tip=curve.getPointAt(1).addScaledVector(curve.getTangentAt(1),r1);
   for(let k=0;k<sides;k++){
@@ -111,16 +144,7 @@ export function buildExplorationSnowTree3DV1(THREE,name,relief){
  for(const tip of roots){
   const end=at(...tip),middle=foot.clone().lerp(end,.42),low=foot.clone().lerp(end,.74);
   middle.y=foot.y*.52;low.y=Math.max(.09,end.y+.05);end.y=Math.max(.03,end.y);
-  limb([foot,middle,low,end],.24,.04,.5,{sides:10,lobes:3,root:true});
+  limb([foot,middle,low,end],rootWidth,.04,.5,{sides:10,lobes:3,root:true});
  }
- const cards=[],card=(x,y,z,size,light)=>{
-  const cell=(random()*4)|0,s=Math.round(Math.min(1,Math.max(0,light))*4)/4;
-  cards.push({x,y,z,size,cell,color:[.72+.28*s,.76+.24*s,.86+.14*s]});
- };
- for(const [px,py,z,r] of pads){
-  const {x,y}=at(px,py,z),R=r/S,light=.75+z*.25;
-  card(x,y,z,R*2.05,light+.15);
-  for(let i=0;i<3;i++){const a=i*2.094+px*.05,up=i?-.1:.2;card(x+Math.cos(a)*R*.5,y+up*R,z+Math.sin(a)*R*.55,R*(1.3+random()*.2),light+up-.1);}
- }
- return {bark,snow,rim,cards};
+ return {bark,snow,rim,cards:snowFoliage(pads,at,random)};
 }

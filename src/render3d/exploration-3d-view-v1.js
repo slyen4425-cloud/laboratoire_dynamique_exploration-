@@ -1,6 +1,7 @@
 // Optional 3D picture of the running 2.5D session. It only reads a snapshot:
 // movement, portals and encounters stay in Exploration, which also reads the
 // ground taken by the models (`footprints`) while the hero walks.
+import {createExploration3DWeatherV1} from './exploration-3d-weather-v1.js';
 import {
  buildExplorationGround3DV1,buildExplorationSlopes3DV1,buildExplorationRim3DV1,explorationWater3DV1,
  explorationOutsideLevel3DV1,explorationHeight3DV1,EXPLORATION_3D_UNIT as U
@@ -213,6 +214,7 @@ export function createExploration3DViewV1({THREE,canvas}){
    scene.remove(entry.mesh,entry.shadow);entry.mesh.material.dispose();entry.map.dispose();actors.delete(id);
   }
  }
+ const air=createExploration3DWeatherV1(THREE);scene.add(air.points);
  // The hero, drawn again wherever something hides him; the scenery stays whole.
  const hidden=new THREE.Mesh(plane,new THREE.MeshBasicMaterial({transparent:true,opacity:.55,alphaTest:.1,depthFunc:THREE.GreaterDepth,depthWrite:false,side:THREE.DoubleSide,fog:false}));
  hidden.renderOrder=5;hidden.visible=false;scene.add(hidden);
@@ -235,7 +237,7 @@ export function createExploration3DViewV1({THREE,canvas}){
  const focus=new THREE.Vector3(),want=new THREE.Vector3(),projected=new THREE.Vector3();
  let focused=false,size={width:0,height:0,dpr:0},last=0;
  return Object.freeze({
-  draw({width,height,dpr,ground:groundData,scenery:sceneryData,vegetation,actors:actorList,portals,hero,yaw,zoom,time,seeThrough=true}){
+  draw({width,height,dpr,ground:groundData,scenery:sceneryData,vegetation,actors:actorList,portals,hero,yaw,zoom,time,weather,seeThrough=true}){
    if(size.width!==width||size.height!==height||size.dpr!==dpr){
     size={width,height,dpr};renderer.setPixelRatio(dpr);renderer.setSize(width,height,false);
     camera.aspect=width/Math.max(1,height);camera.updateProjectionMatrix();
@@ -260,6 +262,8 @@ export function createExploration3DViewV1({THREE,canvas}){
     }
    }
    if(water)water.offset.set((time*.02)%1,(time*.013)%1);
+   trees.wind.value.set(time,(weather?.windPct??50)/50);
+   air.update(weather,{focus,time,camera,pixels:height*dpr});
    renderer.render(scene,camera);
   },
   // CSS position, inside the 3D canvas, of a map point.
@@ -270,6 +274,6 @@ export function createExploration3DViewV1({THREE,canvas}){
   // Ground taken by the models, in map pixels. A new list when they change.
   get footprints(){return footprints;},
   stats(){return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,trees:scenery?forest.group.children.length:0};},
-  dispose(){release(ground);release(scenery);forest?.dispose();village?.dispose();trees.dispose();objects.dispose();for(const t of textures.values())t.dispose();renderer.dispose();}
+  dispose(){release(ground);release(scenery);forest?.dispose();village?.dispose();trees.dispose();air.dispose();objects.dispose();for(const t of textures.values())t.dispose();renderer.dispose();}
  });
 }

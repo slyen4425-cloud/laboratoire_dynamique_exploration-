@@ -109,7 +109,8 @@ import {worldObjectDrawDepthV1} from './render/world-object-depth-v1.js';
 import {solidDecorBehindHeroV1} from './render/sculpt-solid-contact-depth-v1.js';
 import {worldObjectObstacleRect} from './world/world-object-model.js';
 import {createSculptDecorPortionCacheV1,sculptDecorPortionsActiveV1} from './render/sculpt-decor-portion-cache-v1.js?rev=object-depth-20261202';
-import {normalizeWorldLightingV1,normalizeAreaLightingV1,resolveAreaLightingV1,WORLD_LIGHTING_DEFAULT_V1,WORLD_FOG_DEFAULT_V1} from './world/world-lighting-v1.js';
+import {normalizeWorldLightingV1,normalizeAreaLightingV1,resolveAreaLightingV1,WORLD_LIGHTING_DEFAULT_V1,WORLD_FOG_DEFAULT_V1,WORLD_WEATHER_DEFAULT_V1} from './world/world-lighting-v1.js';
+import {drawSculptWeatherV1} from './render/sculpt-weather-v1.js';
 import {drawSculptWarmLightV1,drawSculptWorldCloudShadowsV1,drawSculptAtmosphericFogV1} from './render/sculpt-world-lighting-v1.js';
 import {normalizeWorldObjectShadowSettingsV1,WORLD_OBJECT_SHADOW_DEFAULT_V1,normalizeWorldObjectShadowProfilesV1,worldObjectShadowProfileForAssetV1,setWorldObjectShadowProfileV1} from './world/world-object-shadow-settings-v1.js?rev=shadow-model-profiles-20261115';
 import {createSculptPlayObjectDrawCacheV1,createSculptPlayVisualRectCacheV1,createSculptFringeObjectDrawCacheV1} from './render/sculpt-play-object-draw-cache-v1.js?rev=object-depth-20261202';
@@ -2076,7 +2077,7 @@ function sculpt3DFrame(){
     .map(slope=>sculptStairCorridor(terrain,slope,cell)).filter(Boolean);
   const waterBridges=resolvedSculptBridges().filter(b=>b.navigationOnly);
   const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:true});
-  return {width,height,dpr:Math.min(2,window.devicePixelRatio||1),time:performance.now()/1000,zoom,
+  return {width,height,dpr:Math.min(2,window.devicePixelRatio||1),time:performance.now()/1000,zoom,weather:currentSculptAtmosphere()?.weather??WORLD_WEATHER_DEFAULT_V1,
     ground:sculpt3DSnapshot.ground({terrain,surface,material:activeSculptMaterialRegistry().require(materialId,'surface'),
       texture:displayedGroundTexture(materialId),overlays:ribbonTextures,paintImages:surfacePaintImages,rock:$('rock').value,
       corridors:slopes,organicReliefPreview:currentOrganicReliefPreview()}),
@@ -2322,6 +2323,8 @@ function draw(){
     const foot=sculptCameraProject(view,navActor.x,navActor.y-(navVisualLevel??navHeight())*SCULPT_TILE.rise);
     drawSculptAtmosphericFogV1(ctx,{fog,width,height,dpr,anchorY:pan.y+foot.y*zoom,zoom,pitch:view.pitch,tileHeight:SCULPT_TILE.height});
   }
+  if(navigationTesting&&navActor)drawSculptWeatherV1(ctx,{weather:currentSculptAtmosphere()?.weather,
+    interior:!!activeInteriorId||!!sculptWorldCurrentInterior(),width,height,dpr,pan,timeSeconds:performance.now()/1000});
   // Author-approved rollback: the terrain has already been fully painted.
   // Keep the original object/actor Y-order above it (before PR #468).
   // No later cliff-mask replay may cut a tree, building or the hero.
@@ -6021,6 +6024,7 @@ function sculptAreaOwnsLighting(){return !!sculptWorldArea()?.lighting;}
 function currentSculptLighting(){const l=currentSculptAtmosphere();return l?.enabled===true?l:null;}
 const lightingFieldNames=Object.keys(WORLD_LIGHTING_DEFAULT_V1);
 const fogFieldNames=Object.keys(WORLD_FOG_DEFAULT_V1);
+const weatherFieldNames=Object.keys(WORLD_WEATHER_DEFAULT_V1);
 function syncSculptLightingControls(){
  if(!$('world-light-enabled'))return;
  const own=$('world-light-area-own');
@@ -6040,7 +6044,23 @@ function syncSculptLightingControls(){
   const output=$('world-light-'+name+'-value');if(output)output.textContent=input.value+(name.endsWith('Deg')?'°':name.endsWith('Pct')?' %':'');
  }
  if($('world-light-direction-label'))$('world-light-direction-label').textContent=values.autoShadowAnchor?'Provenance de la lumière':'Direction des ombres';
- syncSculptFogControls();
+ syncSculptFogControls();syncSculptWeatherControls();
+}
+function syncSculptWeatherControls(){
+ if(!$('world-weather-precipitation'))return;
+ const weather=currentSculptAtmosphere()?.weather??WORLD_WEATHER_DEFAULT_V1;
+ for(const name of weatherFieldNames)$('world-weather-'+name).value=String(weather[name]);
+ labelSculptWeatherControls();
+}
+function labelSculptWeatherControls(){
+ $('world-weather-intensity').hidden=$('world-weather-precipitation').value==='none';
+ for(const name of ['intensityPct','windPct'])$('world-weather-'+name+'-value').textContent=
+  name==='windPct'&&$('world-weather-windPct').value==='0'?'aucun':$('world-weather-'+name).value+' %';
+}
+function readSculptWeatherControls(){
+ if(!$('world-weather-precipitation'))return currentSculptAtmosphere()?.weather;
+ labelSculptWeatherControls();
+ return Object.fromEntries(weatherFieldNames.map(name=>[name,$('world-weather-'+name).value]));
 }
 function syncSculptFogControls(){
  if(!$('world-fog-enabled'))return;
@@ -6061,7 +6081,7 @@ function readSculptFogControls(){
  return fog;
 }
 function readSculptLightingControls(){
- const raw={enabled:$('world-light-enabled').checked,fog:readSculptFogControls()};
+ const raw={enabled:$('world-light-enabled').checked,fog:readSculptFogControls(),weather:readSculptWeatherControls()};
  for(const name of lightingFieldNames){const input=$('world-light-'+name);
   if(!input){raw[name]=currentSculptLighting()?.[name]??WORLD_LIGHTING_DEFAULT_V1[name];continue;}
   raw[name]=input.type==='checkbox'?input.checked:input.type==='range'?Number(input.value):input.value;
@@ -6104,7 +6124,7 @@ if($('world-light-enabled')){
   input.addEventListener('input',()=>{if(sculptPlayActive)return;sculptLightingPreview=readSculptLightingControls();scheduleDraw();});
   input.addEventListener('change',()=>commitSculptLighting(readSculptLightingControls()));
  }
- for(const name of fogFieldNames){const input=$('world-fog-'+name);
+ for(const input of [...fogFieldNames.map(name=>$('world-fog-'+name)),...weatherFieldNames.map(name=>$('world-weather-'+name))]){
   if(!input)continue;
   input.addEventListener('input',()=>{if(sculptPlayActive)return;sculptLightingPreview=readSculptLightingControls();scheduleDraw();});
   input.addEventListener('change',()=>commitSculptLighting(readSculptLightingControls()));
@@ -6118,7 +6138,7 @@ if($('world-light-enabled')){
   refreshSelectedObjectShadowControlsV1(placedObjects.find(o=>o.id===objectSelectedId));
   scheduleDraw();
  });
- $('world-light-reset').addEventListener('click',()=>commitSculptLighting(normalizeWorldLightingV1({enabled:false,fog:currentSculptAtmosphere()?.fog})));
+ $('world-light-reset').addEventListener('click',()=>commitSculptLighting(normalizeWorldLightingV1({enabled:false,fog:currentSculptAtmosphere()?.fog,weather:currentSculptAtmosphere()?.weather})));
  syncSculptLightingControls();
 }
 const emptyWorldShadowProfiles=Object.freeze([]);

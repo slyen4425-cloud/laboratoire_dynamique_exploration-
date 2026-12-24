@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeWorldLightingV1,normalizeWorldFogV1} from '../src/world/world-lighting-v1.js';
+import {normalizeWorldLightingV1,normalizeWorldFogV1,resolveAreaLightingV1,normalizeWorldWeatherV1} from '../src/world/world-lighting-v1.js';
 import {normalizeWorldDocument} from '../src/world/world-document-model.js';
 import {createWorldBuilderDraft} from '../src/builder/world-builder-draft.js';
 import {createBlankSculptPreviewScene,serializeSculptPreviewScene,importSculptPreviewScene} from '../src/world/sculpt-scene-preview.js';
 import {drawSculptAtmosphericFogV1,sculptFogDepthBandV1,drawSculptWarmLightV1,drawSculptWorldCloudShadowsV1} from '../src/render/sculpt-world-lighting-v1.js';
+import {drawSculptWeatherV1} from '../src/render/sculpt-weather-v1.js';
 import {worldObjectShadowProjectionV1} from '../src/render/world-object-renderer.js';
 const fog=normalizeWorldFogV1({enabled:true,color:'#AABBCC',intensityPct:55,startTiles:3,rangeTiles:8});
 test('fog is optional, independent and bounded; legacy lighting shape remains unchanged',()=>{
@@ -48,4 +49,25 @@ test('single native gradient, no near-plane paint or canvas state leak',()=>{
   fillRect(...a){calls.push(a)}};
  assert.equal(drawSculptAtmosphericFogV1(ctx,args),true);
  assert.deepEqual(calls,['save',[2,0,0,2,0,0],[0,19,0,187],[0,'rgba(170,187,204,0.55)'],[1,'rgba(170,187,204,0)'],[0,0,800,187],'restore']);
+});
+test('weather is optional and bounded, belongs to one map, and keeps the fog',()=>{
+ assert.equal(normalizeWorldWeatherV1({precipitation:'none',windPct:50}),null,'the default leaves no trace');
+ assert.deepEqual(normalizeWorldWeatherV1({precipitation:'hail',windPct:'0'}),{precipitation:'none',intensityPct:50,windPct:0});
+ const weather=normalizeWorldWeatherV1({precipitation:'snow',intensityPct:500,windPct:20});
+ assert.deepEqual(weather,{precipitation:'snow',intensityPct:100,windPct:20});
+ assert.deepEqual(normalizeWorldLightingV1({enabled:false,fog,weather}),{enabled:false,fog,weather});
+ const area={id:'a',width:280,height:210,spawns:[{id:'s',x:50,y:50}]};
+ const world=createWorldBuilderDraft(normalizeWorldDocument({areas:[{...area,lighting:{enabled:false,weather}},{...area,id:'b'}]}));
+ assert.deepEqual(resolveAreaLightingV1(world,world.areas[0]).weather,weather);
+ assert.equal(resolveAreaLightingV1(world,world.areas[1]),null);
+});
+test('rain and snow are only painted outdoors',()=>{
+ let marks=0;const ctx={save(){},restore(){},setTransform(){},beginPath(){},moveTo(){},lineTo(){marks++;},arc(){marks++;},stroke(){},fill(){}};
+ const args={width:800,height:400,pan:{x:5,y:-9000},timeSeconds:1e5};
+ for(const precipitation of ['rain','snow']){
+  const weather={precipitation,intensityPct:50,windPct:50};marks=0;
+  assert.ok(drawSculptWeatherV1(ctx,{...args,weather})>50);assert.ok(marks>50);
+  assert.equal(drawSculptWeatherV1(ctx,{...args,weather,interior:true}),0);
+ }
+ assert.equal(drawSculptWeatherV1(ctx,{...args,weather:null}),0);
 });

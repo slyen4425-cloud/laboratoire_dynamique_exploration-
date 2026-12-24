@@ -16,10 +16,19 @@ export function normalizeWorldFogV1(raw){
   startTiles:number(raw.startTiles,d.startTiles,2,40),
   rangeTiles:number(raw.rangeTiles,d.rangeTiles,1,60)});
 }
+// Weather, next to the fog. windPct 50 is the sway drawn by the author: it is
+// also the wind of a map that never chose any weather.
+export const WORLD_WEATHER_DEFAULT_V1=Object.freeze({precipitation:'none',intensityPct:50,windPct:50});
+export function normalizeWorldWeatherV1(raw){
+ const d=WORLD_WEATHER_DEFAULT_V1;if(!raw||typeof raw!=='object')return null;
+ const out={precipitation:['rain','snow'].includes(raw.precipitation)?raw.precipitation:'none',
+  intensityPct:number(raw.intensityPct,d.intensityPct,10,100),windPct:number(raw.windPct,d.windPct,0,100)};
+ return out.precipitation==='none'&&out.windPct===d.windPct?null:Object.freeze(out);
+}
 export function normalizeWorldLightingV1(raw){
  if(!raw||typeof raw!=='object')return null;
- const fog=normalizeWorldFogV1(raw.fog);
- if(raw.enabled!==true)return fog?Object.freeze({enabled:false,fog}):null;
+ const fog=normalizeWorldFogV1(raw.fog),weather=normalizeWorldWeatherV1(raw.weather),air={...(fog?{fog}:{}),...(weather?{weather}:{})};
+ if(raw.enabled!==true)return fog||weather?Object.freeze({enabled:false,...air}):null;
  const d=WORLD_LIGHTING_DEFAULT_V1;
  return Object.freeze({enabled:true,directionDeg:angle(raw.directionDeg,d.directionDeg),
   shadowColor:color(raw.shadowColor,d.shadowColor),
@@ -32,7 +41,7 @@ export function normalizeWorldLightingV1(raw){
   cloudOpacityPct:number(raw.cloudOpacityPct,d.cloudOpacityPct,0,25),
   cloudSpeed:number(raw.cloudSpeed,d.cloudSpeed,0,60),
   cloudSize:number(raw.cloudSize,d.cloudSize,150,1200),
-  cloudDirectionDeg:angle(raw.cloudDirectionDeg,d.cloudDirectionDeg),...(fog?{fog}:{})});
+  cloudDirectionDeg:angle(raw.cloudDirectionDeg,d.cloudDirectionDeg),...air});
 }
 // A map may own its ambiance. Present = this map ignores the world settings,
 // even when everything is off ({enabled:false}). Absent/null = inherit.

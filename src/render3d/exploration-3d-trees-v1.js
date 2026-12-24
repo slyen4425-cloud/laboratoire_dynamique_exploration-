@@ -71,11 +71,13 @@ function trunkGeometry(THREE){
   parts.push(limb(THREE,[0,1.5,0],[x,y,z],.2,.07,bark));
  return merged(THREE,parts);
 }
-const VERTEX=`attribute vec3 iPos,iCol;attribute float iSize,iOff;varying vec2 vUv;varying vec3 vCol;uniform float uCell;
-void main(){vec4 mv=viewMatrix*vec4(iPos,1.);
+const VERTEX=`attribute vec3 iPos,iCol;attribute vec4 iCell;attribute vec2 iSize,iSway;attribute float iTurn;varying vec2 vUv;varying vec3 vCol;uniform vec2 uWind;
+void main(){float a=iSway.x*uWind.y,t=uWind.x,ph=iSway.y;
+ vec4 mv=viewMatrix*vec4(iPos+vec3(sin(t*1.3+ph+iPos.y),sin(t*2.1+ph)*.4,cos(t*1.1+ph)*.6)*a,1.);
  // Clusters at the same distance keep a fixed order instead of flickering.
  mv.z+=.05*fract(dot(iPos,vec3(12.9,78.2,37.7)));
- mv.xy+=position.xy*iSize;vUv=vec2(iOff+uv.x*uCell,uv.y);vCol=iCol;gl_Position=projectionMatrix*mv;}`;
+ vec2 q=position.xy*iSize;float c=cos(iTurn),s=sin(iTurn);mv.xy+=vec2(c*q.x-s*q.y,s*q.x+c*q.y);
+ vUv=iCell.xy+uv*iCell.zw;vCol=iCol;gl_Position=projectionMatrix*mv;}`;
 const FRAGMENT=`uniform sampler2D map;varying vec2 vUv;varying vec3 vCol;
 void main(){vec4 t=texture2D(map,vUv);${CUTOUT_3D_V1}
  gl_FragColor=vec4(t.rgb*vCol,min(cut,1.));
@@ -85,26 +87,29 @@ export function createExplorationTrees3DV1(THREE,{onReady}={}){
  const feet=new Map(),sheets=new Map(),trunk=trunkGeometry(THREE);
  const solid=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
  const models=createExplorationTreeModels3DV1(THREE,{onReady});
- function crown(group,disposables,map,cell,cards){
+ // Shared by every foliage: time in seconds, strength (1 as drawn by the author).
+ const wind={value:new THREE.Vector2(0,1)};
+ function crown(group,disposables,map,cards){
   const quad=new THREE.PlaneGeometry(1,1),leaves=new THREE.InstancedBufferGeometry();
   leaves.index=quad.index;leaves.setAttribute('position',quad.attributes.position);leaves.setAttribute('uv',quad.attributes.uv);
-  for(const [name,data,width] of [['iPos',cards.pos,3],['iSize',cards.size,1],['iOff',cards.off,1],['iCol',cards.col,3]])
+  for(const [name,data,width] of [['iPos',cards.pos,3],['iSize',cards.size,2],['iCell',cards.cell,4],['iTurn',cards.turn,1],['iSway',cards.sway,2],['iCol',cards.col,3]])
    leaves.setAttribute(name,new THREE.InstancedBufferAttribute(new Float32Array(data),width));
-  leaves.instanceCount=cards.size.length;
-  const material=new THREE.ShaderMaterial({uniforms:{map:{value:map},uCell:{value:cell}},vertexShader:VERTEX,fragmentShader:FRAGMENT,...CUTOUT_MATERIAL_3D_V1});
+  leaves.instanceCount=cards.turn.length;
+  const material=new THREE.ShaderMaterial({uniforms:{map:{value:map},uWind:wind},vertexShader:VERTEX,fragmentShader:FRAGMENT,...CUTOUT_MATERIAL_3D_V1});
   const mesh=new THREE.Mesh(leaves,material);mesh.frustumCulled=false;group.add(mesh);disposables.push(leaves,material);
  }
  function grouped(group,disposables,geometry,material,matrices){
   const mesh=groupedMesh3DV1(THREE,geometry,material,matrices);group.add(mesh);disposables.push(mesh);
  }
  return Object.freeze({
+  wind,
   // False while the drawings of a model are on their way: show the picture.
   ready:style=>style in STYLES||models.ready(style),
   // trees: [{id,style,x,y,z,height,turn}] in scene units.
   build(trees,at){
    const footprints=new Map(),group=new THREE.Group(),dummy=new THREE.Object3D(),disposables=[],v=new THREE.Vector3();
    for(const style of new Set(trees.map(t=>t.style))){
-    const list=trees.filter(t=>t.style===style),drawn=!(style in STYLES),cards={pos:[],size:[],off:[],col:[]};
+    const list=trees.filter(t=>t.style===style),drawn=!(style in STYLES),cards={pos:[],size:[],cell:[],turn:[],sway:[],col:[]};
     const scales=list.map(t=>drawn?models.scaleFor(style,t.height):t.height/HEIGHT);
     // A walker bumps into the foot of the trunk, not into the foliage.
     if(!feet.has(style))feet.set(style,modelFootprint3DV1((drawn?models.trunkOf(style):[trunk]).map(g=>g.attributes.position.array),drawn?.12:.2));
@@ -118,10 +123,10 @@ export function createExplorationTrees3DV1(THREE,{onReady}={}){
      for(const s of shape.solids)grouped(group,disposables,s.geometry,s.material,matrices);
      if(shape.crown){
       matrices.forEach((m,i)=>{for(const c of shape.crown.cards){
-       v.set(c.x,c.y,c.z).applyMatrix4(m);cards.pos.push(v.x,v.y,v.z);cards.size.push(c.size*scales[i]);
-       cards.off.push(c.cell/shape.crown.cells);cards.col.push(...c.color);
+       v.set(c.x,c.y,c.z).applyMatrix4(m);cards.pos.push(v.x,v.y,v.z);cards.size.push(c.size[0]*scales[i],c.size[1]*scales[i]);
+       cards.cell.push(...c.cell);cards.turn.push(c.turn);cards.sway.push(c.sway[0]*scales[i],c.sway[1]+i*1.7);cards.col.push(...c.color);
       }});
-      crown(group,disposables,shape.crown.map,1/shape.crown.cells,cards);
+      crown(group,disposables,shape.crown.map,cards);
      }
      continue;
     }
@@ -130,10 +135,11 @@ export function createExplorationTrees3DV1(THREE,{onReady}={}){
     const rnd=seeded(7),low=new THREE.Color('#7d9aa6'),high=new THREE.Color('#ffffff'),tone=new THREE.Color();
     matrices.forEach((m,i)=>{for(const [x,y,z,r] of CLUMPS){
      v.set(x,y,z).applyMatrix4(m);cards.pos.push(v.x,v.y,v.z);
-     cards.size.push(r*2.25*scales[i]);cards.off.push(Math.floor(rnd()*4)*.25);
+     const size=r*2.25*scales[i];cards.size.push(size,size);cards.cell.push(Math.floor(rnd()*4)*.25,0,.25,1);
+     cards.turn.push(0);cards.sway.push(size*.02,x*9+y*5+i*1.7);
      tone.copy(low).lerp(high,Math.max(0,Math.min(1,(y-1.8)/2.4+(rnd()-.5)*.2)));cards.col.push(tone.r,tone.g,tone.b);
     }});
-    crown(group,disposables,sheets.get(style),.25,cards);
+    crown(group,disposables,sheets.get(style),cards);
    }
    return Object.freeze({group,footprints,dispose(){for(const d of disposables)d.dispose();}});
   },
