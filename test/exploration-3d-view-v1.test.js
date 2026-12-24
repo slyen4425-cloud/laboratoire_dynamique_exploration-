@@ -114,9 +114,12 @@ test('houses and props have their model, plants belong to the vegetation',()=>{
  const model=id=>explorationObjectModel3DV1(id)?.key??null;
  assert.equal(model('object.building.house.red_tile_2p5d.front.01'),'house:red_tile');
  assert.equal(model('object.building.inn.golden_thatch_2p5d.side.01'),'house:golden_thatch');
+ // The older straight-on drawings of the same houses share these models.
+ for(const [id,key] of [['house.red_tile','red_tile'],['house.blue_cottage','blue_cottage'],['inn.golden_thatch','golden_thatch']])
+  for(const view of ['','.side','.back'])assert.equal(model(`object.building.${id}${view}.01`),'house:'+key);
  assert.equal(model('object.decor.genesis.barrel_wood.01'),'prop:barrel_wood');
  assert.equal(model('object.decor.genesis.bush_green.01'),null);
- for(const id of ['object.building.house.red_tile.01','object.building.house.unknown_2p5d.front.01','object.decor.genesis.farm_vertical.01',
+ for(const id of ['object.building.house.fantasy_wood_stone.01','object.building.house.unknown_2p5d.front.01','object.decor.genesis.farm_vertical.01',
   'object.decor.genesis.flower_vase.01','object.decor.genesis.toString.01','user.object.1',null]){assert.equal(model(id),null,String(id));assert.equal(explorationPlant3DV1(id),null,String(id));}
 });
 test('every bush, flower and grass of the catalogue has its 3D plant and picture',()=>{

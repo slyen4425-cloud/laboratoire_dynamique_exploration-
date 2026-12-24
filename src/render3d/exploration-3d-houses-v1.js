@@ -279,10 +279,14 @@ function bake(THREE,groups){
 }
 const NAMES={red_tile:'rouge',blue_cottage:'bleue',green_moss:'verte',purple_ivy:'violette',terracotta:'terre',golden_thatch:'auberge'};
 // How each drawing looks at the house, as a turn of the model.
-const VIEWS={front:-.18,oblique:-.5,side:Math.PI/2,back:Math.PI-.4};
+const VIEWS={front:-.18,oblique:-.5,side:Math.PI/2,back:Math.PI-.4},STRAIGHT={front:0,side:Math.PI/2,back:Math.PI};
 export function explorationHouse3DV1(assetId){
- const [,name,view]=/(?:^|\.)building\.(?:house|inn)\.([a-z_]+)_2p5d\.([a-z]+)\.01$/.exec(String(assetId??''))??[];
- return Object.hasOwn(NAMES,name??'')&&Object.hasOwn(VIEWS,view)?{name,turn:VIEWS[view]}:null;
+ const [,name,drawing,view='front']=/(?:^|\.)building\.(?:house|inn)\.([a-z_]+?)(_2p5d)?(?:\.([a-z]+))?\.01$/.exec(String(assetId??''))??[];
+ if(!Object.hasOwn(NAMES,name??''))return null;
+ // The older drawings of the red, blue and thatched houses, seen straight on,
+ // share the model of their 2.5D version.
+ const views=drawing?VIEWS:STRAIGHT;
+ return Object.hasOwn(views,view)?{name,turn:views[view]}:null;
 }
 // Parts: [{position, uv, tone, map|null, outline}].
 export const buildExplorationHouse3DV1=(THREE,name)=>buildHouse(THREE,VARIANTS[NAMES[name]].v);
