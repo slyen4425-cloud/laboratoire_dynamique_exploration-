@@ -3,7 +3,7 @@
 // painted trunk given volume, with foliage clusters facing the camera.
 // Coordinates are those of the drawing brought to 512 px; 94 px = 1 model unit.
 import {solidGeometry3DV1,solidMaterial3DV1} from './exploration-3d-solid-v1.js';
-import {EXPLORATION_SNOW_TREES_3D_V1,explorationSnowTreePictures3DV1,buildExplorationSnowTree3DV1,snowClusters3DV1,snowMaterial3DV1} from './exploration-3d-snow-trees-v1.js';
+import {EXPLORATION_SNOW_TREES_3D_V1,explorationSnowTreePictures3DV1,buildExplorationSnowTree3DV1,snowMaterial3DV1} from './exploration-3d-snow-trees-v1.js';
 const S=94;
 const CONIFERS={
  pine_dense:Object.freeze({file:'pin_dense',origin:[250,488],drawn:476,lathe:330}),
@@ -114,7 +114,7 @@ function foliage(model,cells){
  const cards=[],rnd=seeded(9),main=cells===6?[0,1,2,3]:[...Array(cells).keys()],tint=model.crownTint??[1,1,1];
  const card=(x,y,z,size,cell,light)=>{
   const s=Math.round(Math.max(0,Math.min(1,light))*5)/5,b=model.shade,mix=low=>low+(1-low)*s;
-  cards.push({x,y,z,size,cell,color:[mix(b)*tint[0],mix(b*.96)*tint[1],mix(b*1.08)*tint[2]]});
+  cards.push({x,y,z,size:[size,size],cell:[cell/cells,0,1/cells,1],turn:0,sway:[size*.02,x*9+y*5],color:[mix(b)*tint[0],mix(b*.96)*tint[1],mix(b*1.08)*tint[2]]});
  };
  const clump=([px,py,z,r],choice)=>{
   const x=(px-model.origin[0])/S,y=(model.origin[1]-py)/S,R=r/S*1.12,pick=()=>choice[(rnd()*choice.length)|0];
@@ -152,20 +152,20 @@ export function createExplorationTreeModels3DV1(THREE,{onReady=()=>{},
    if(model.lathe)solid(turned,first);
    trunk=[{geometry:solidGeometry3DV1(THREE,turned)}];
   }else if(key in MODELLED){
-   const {bark,snow,rim,cards}=buildExplorationSnowTree3DV1(THREE,key.slice(5),pictures.get(explorationTreePictures3DV1(key)[2]).image);
+   const {bark,snow,rim,cards}=buildExplorationSnowTree3DV1(THREE,key.slice(5),pictures.get(explorationTreePictures3DV1(key)[2])?.image);
    second.wrapS=second.wrapT=THREE.RepeatWrapping;second.needsUpdate=true;
-   const plain=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1),clusters=new THREE.CanvasTexture(snowClusters3DV1(first.image));
-   plain.needsUpdate=true;clusters.colorSpace=THREE.SRGBColorSpace;pictures.set(key+'/plain',plain);pictures.set(key+'/clusters',clusters);
+   const plain=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);
+   plain.needsUpdate=true;pictures.set(key+'/plain',plain);
    solid(bark,second);solid(rim,plain,{outline:true});
    solids.push({geometry:solidGeometry3DV1(THREE,snow),material:snowMaterial3DV1(THREE)});
-   crown={map:clusters,cells:4,cards};trunk=solids.slice(0,1);
+   crown={map:first,cards};trunk=solids.slice(0,1);
   }else if(key in CONIFERS){
    crossed();
    if(second)solid(turnedTrunk(opaqueReader(second.image),model.origin,model.lathe,1),second);
   }else{
    const opaque=opaqueReader(first.image),cells=Math.round(second.image.width/second.image.height);
    solid(inflatedTrunk(opaque,model.origin),first);solid(turnedTrunk(opaque,model.origin,model.lathe,.82),first);
-   crown={map:second,cells,cards:foliage(model,cells)};
+   crown={map:second,cards:foliage(model,cells)};
   }
   // What a walker bumps into: conifers start with four planes of foliage.
   const shape={solids,crown,trunk:trunk??(key in CONIFERS?solids.slice(4):solids)};shapes.set(key,shape);return shape;

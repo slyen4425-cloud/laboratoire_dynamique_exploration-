@@ -268,7 +268,7 @@ body.sculpt-immersive #sphere-profile-wrap{background:#193b43eb;box-shadow:inset
 /* Compact native shadow settings, collapsed by default and touch-friendly. */
 #object-shadow-details{border:1px solid #4f8980;border-radius:9px;
  background:#173840ab;padding:5px 7px;min-width:0}
-#object-shadow-details[hidden],#object-shadow-fields[hidden],#world-light-fields[hidden],#world-fog-fields[hidden]{display:none!important}
+#object-shadow-details[hidden],#object-shadow-fields[hidden],#world-light-fields[hidden],#world-fog-fields[hidden],#world-weather-intensity[hidden]{display:none!important}
 #object-shadow-details summary{cursor:pointer;min-height:34px;display:flex;
  align-items:center;gap:5px;font-weight:750;touch-action:manipulation}
 #object-shadow-details summary::marker{color:#92e7ce}
@@ -2734,7 +2734,7 @@ body.navigation-testing #mode-zone-events{display:none!important}
 <details class="sculpt-tool-group" id="world-lighting-panel">
  <summary>☀ Éclairage et ambiance <small>Par carte ou pour tout le monde</small></summary>
  <div class="sculpt-tool-group-content">
-  <label hidden><input type="checkbox" id="world-light-area-own"> Ambiance propre à cette carte (éclairage, nuages, brume)</label>
+  <label hidden><input type="checkbox" id="world-light-area-own"> Ambiance propre à cette carte (éclairage, nuages, brume, météo)</label>
   <small id="world-light-scope">Réglages de la carte</small>
   <label><input type="checkbox" id="world-light-enabled"> Activer l’éclairage personnalisé</label>
   <div id="world-light-fields" class="sculpt-tool-group-content" hidden>
@@ -2761,6 +2761,15 @@ body.navigation-testing #mode-zone-events{display:none!important}
    <label class="control">Étendue (cases) <output id="world-fog-rangeTiles-value">8</output><input id="world-fog-rangeTiles" type="range" min="1" max="60" value="8"></label>
    <small>Aperçu dans Tester et Jouer, extérieur uniquement. Le premier plan reste lisible.</small>
   </div>
+  <details id="world-weather-panel">
+   <summary>🌦 Météo : pluie, neige, vent</summary>
+   <div class="sculpt-tool-group-content">
+    <label>Temps <select id="world-weather-precipitation"><option value="none">Sec</option><option value="rain">Pluie</option><option value="snow">Neige (flocons)</option></select></label>
+    <label class="control" id="world-weather-intensity" hidden>Quantité <output id="world-weather-intensityPct-value">50 %</output><input id="world-weather-intensityPct" type="range" min="10" max="100" value="50"></label>
+    <label class="control">Vent <output id="world-weather-windPct-value">50 %</output><input id="world-weather-windPct" type="range" min="0" max="100" step="5" value="50"></label>
+    <small>Le vent pousse la pluie et la neige, et fait bouger le feuillage dans la vue 3D ; 0 l’arrête. Visible dans Tester et Jouer, à l’extérieur.</small>
+   </div>
+  </details>
   <button type="button" id="world-light-reset">Restaurer l’éclairage d’origine</button>
   <small>Enregistré avec le monde par la commande habituelle. Aperçu direct dans l’éditeur et Tester.</small>
  </div>

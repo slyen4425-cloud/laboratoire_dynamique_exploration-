@@ -70,7 +70,7 @@ test('a tree without a 3D model keeps its picture',()=>{
  assert.equal(explorationTreeStyle3DV1('exploration.tree.forest.broadleaf.01'),'broadleaf');
  assert.equal(explorationTreeStyle3DV1('exploration.tree.forest.pine.01'),'pine');
  assert.equal(explorationTreeStyle3DV1('exploration.tree.fantasy.blossom.01'),'blossom');
- for(const id of ['exploration.tree.snow.birch_multi_01','user.object.tree.1','exploration.tree.fantasy.unknown.01','',null])assert.equal(explorationTreeStyle3DV1(id),null);
+ for(const id of ['user.object.tree.1','exploration.tree.fantasy.unknown.01','',null])assert.equal(explorationTreeStyle3DV1(id),null);
 });
 test('every drawn 3D tree ships its pictures',()=>{
  const folder='assets/exploration/objects/trees/models-3d/';
@@ -80,9 +80,9 @@ test('every drawn 3D tree ships its pictures',()=>{
   if(!snowy.includes(key))assert.equal(explorationTreeStyle3DV1(`exploration.tree.${clumps?'fantasy':'forest'}.${key}.01`),key);
   for(const name of explorationTreePictures3DV1(key))assert.ok(existsSync(folder+name+'.webp'),name);
  }
- // Every snowy tree of the catalogue but the birches, which await validation.
+ // Every snowy tree of the catalogue.
  const catalogue=listNativeObjectDefinitions().map(d=>d.visual?.assetId).filter(id=>/tree\.snow\./.test(id));
- assert.equal(snowy.length,19);assert.deepEqual(catalogue.filter(id=>!explorationTreeStyle3DV1(id)),['object.tree.snow.birch_multi_01']);
+ assert.equal(snowy.length,20);assert.deepEqual(catalogue.filter(id=>!explorationTreeStyle3DV1(id)),[]);
 });
 test('houses and props always have their model, plants only with 3D vegetation',()=>{
  const model=(id,vegetation)=>explorationObjectModel3DV1(id,vegetation)?.key??null;
