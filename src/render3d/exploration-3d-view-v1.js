@@ -163,7 +163,8 @@ export function createExploration3DViewV1({THREE,canvas}){
    const model=o.frame?null:explorationObjectModel3DV1(o.assetId,vegetation);
    if(model&&objects.ready(model)){
     built.push({id:o.contact&&o.id,model,image:o.image,x,y,z:model.type==='plant'?z+apart():z,turn:model.type==='plant'?apart()*8:0,width:w,height:h,angle:o.angle,flipX:o.flipX});
-    blob(scenery,x,floor,z-(model.type==='house'?w*.3:0),w*(model.type==='house'?.56:.46),w*(model.type==='house'?.42:.2));continue;
+    const house=['house','round'].includes(model.type);
+    blob(scenery,x,floor,z-(house?w*.3:0),w*(house?.56:.46),w*(house?.42:.2));continue;
    }
    // Without a model, the object keeps its authored picture, facing the camera.
    let image=o.image,map;

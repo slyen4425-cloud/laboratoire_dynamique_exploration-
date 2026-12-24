@@ -1,3 +1,4 @@
+import {buildExplorationRoundHouse3DV1,explorationRoundHousePictures3DV1,EXPLORATION_ROUND_HOUSES_3D_V1} from '../src/render3d/exploration-3d-round-houses-v1.js';
 import {EXPLORATION_SNOW_CONIFERS_3D_V1,buildExplorationSnowConifer3DV1} from '../src/render3d/exploration-3d-snow-conifers-v1.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -103,6 +104,16 @@ test('houses and props always have their model, plants only with 3D vegetation',
  assert.equal(model('object.decor.genesis.bush_green.01','3d'),'plant:object.decor.genesis.bush_green.01');
  for(const id of ['object.building.house.red_tile.01','object.building.house.unknown_2p5d.front.01','object.decor.genesis.farm_vertical.01',
   'object.decor.genesis.flower_vase.01','object.decor.genesis.toString.01','user.object.1',null])assert.equal(model(id,'3d'),null,String(id));
+});
+test('the snowy round houses have their model, turned as each drawing shows them',()=>{
+ const picture={width:384,height:384},catalogue=listNativeObjectDefinitions();
+ for(const name of EXPLORATION_ROUND_HOUSES_3D_V1){
+  const {variants}=catalogue.find(d=>d.id===`objectdef.building.house.snow_${name}_2p5d.01`).visual;
+  assert.deepEqual(variants.map(v=>explorationObjectModel3DV1(v.assetId)?.turn),[0,Math.PI/2,Math.PI]);
+  for(const file of explorationRoundHousePictures3DV1(name))assert.ok(existsSync(`assets/exploration/objects/${file}.webp`),file);
+  for(const part of buildExplorationRoundHouse3DV1(name,[picture,picture,picture],image=>image))
+   assert.ok(part.position.length&&[...part.position,...part.uv,...part.tone].every(Number.isFinite),name);
+ }
 });
 test('each 2.5D bridge has its model and ships both drawings it needs',()=>{
  for(const name of ['stone_arch','cobblestone','castle','elegant','wood_rustic','old_wood','earth_crossing']){

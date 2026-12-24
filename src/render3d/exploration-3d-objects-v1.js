@@ -6,12 +6,14 @@ import {buildExplorationBridge3DV1,explorationBridge3DV1,explorationBridgePictur
 import {buildExplorationStairs3DV1,explorationStairs3DV1,explorationStairsPictures3DV1,EXPLORATION_STAIRS_SIZE_3D_V1 as STAIRS} from './exploration-3d-stairs-v1.js';
 import {buildExplorationDoor3DV1,explorationDoor3DV1,explorationDoorPictures3DV1} from './exploration-3d-doors-v1.js';
 import {buildExplorationRock3DV1,explorationRock3DV1,EXPLORATION_ROCK_WIDTH_3D_V1 as ROCK_WIDTH} from './exploration-3d-rocks-v1.js';
+import {buildExplorationRoundHouse3DV1,explorationRoundHouse3DV1,explorationRoundHousePictures3DV1,EXPLORATION_ROUND_HOUSE_WIDTH_3D_V1 as ROUND_WIDTH} from './exploration-3d-round-houses-v1.js';
 import {modelFootprint3DV1,placedFootprint3DV1} from './exploration-3d-footprint-v1.js';
 import {solidGeometry3DV1,solidMaterial3DV1,groupedMesh3DV1} from './exploration-3d-solid-v1.js';
 
 const PLANT=/(?:^|\.)decor\.genesis\.(?:bush_|daisy_bush|flower_(?!vase)|grass_|meadow_|purple_spikes)/;
 export function explorationObjectModel3DV1(assetId,vegetation='images'){
  const house=explorationHouse3DV1(assetId);if(house)return {type:'house',key:'house:'+house.name,...house};
+ const round=explorationRoundHouse3DV1(assetId);if(round)return {type:'round',key:'round:'+round.name,...round};
  const prop=explorationProp3DV1(assetId);if(prop)return {type:'prop',key:'prop:'+prop,name:prop,turn:0};
  const bridge=explorationBridge3DV1(assetId);if(bridge)return {type:'bridge',key:'bridge:'+bridge,name:bridge,turn:0};
  const stairs=explorationStairs3DV1(assetId);if(stairs)return {type:'stairs',key:'stairs:'+stairs,name:stairs,turn:0};
@@ -19,8 +21,8 @@ export function explorationObjectModel3DV1(assetId,vegetation='images'){
  const rock=explorationRock3DV1(assetId);if(rock)return {type:'rock',key:'rock:'+rock,name:rock,turn:0};
  return vegetation==='3d'&&PLANT.test(String(assetId??''))?{type:'plant',key:'plant:'+assetId,turn:0}:null;
 }
-const picturesOf={bridge:explorationBridgePictures3DV1,stairs:explorationStairsPictures3DV1,door:explorationDoorPictures3DV1};
-const builderOf={bridge:buildExplorationBridge3DV1,stairs:buildExplorationStairs3DV1,door:buildExplorationDoor3DV1};
+const picturesOf={bridge:explorationBridgePictures3DV1,stairs:explorationStairsPictures3DV1,door:explorationDoorPictures3DV1,round:explorationRoundHousePictures3DV1};
+const builderOf={bridge:buildExplorationBridge3DV1,stairs:buildExplorationStairs3DV1,door:buildExplorationDoor3DV1,round:buildExplorationRoundHouse3DV1};
 // The drawing itself on three crossed planes, one unit wide and tall.
 function crossedPicture(){
  const out={position:[],uv:[],tone:[]};
@@ -60,9 +62,9 @@ export function createExplorationObjects3DV1(THREE,{texture,onReady=()=>{},
   });
   const size=box.getSize(new THREE.Vector3());
   // What a walker bumps into: the walls of a house, not its roof.
-  const solid=['house','prop','door','rock'].includes(model.type);
+  const solid=['house','round','prop','door','rock'].includes(model.type);
   shape={foot:solid?modelFootprint3DV1(built.map(p=>p.geometry.attributes.position.array),['prop','rock'].includes(model.type)?.6:.22):null,
-   parts:built,width:size.x,depth:size.z,front:box.max.z,drawn:model.type==='rock'?ROCK_WIDTH:(image?.width??0)/100};shapes.set(model.key,shape);return shape;
+   parts:built,width:size.x,depth:size.z,front:box.max.z,drawn:{rock:ROCK_WIDTH,round:ROUND_WIDTH}[model.type]??(image?.width??0)/100};shapes.set(model.key,shape);return shape;
  }
  const matrix=new THREE.Matrix4(),spin=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0);
  return Object.freeze({
@@ -87,12 +89,12 @@ export function createExplorationObjects3DV1(THREE,{texture,onReady=()=>{},
     }
     // A house keeps one size whichever side is drawn; props are measured in pixels.
     if(o.model.type==='house')sx=sy=sz=o.width*.82/shape.width;
-    else if(['prop','door','rock'].includes(o.model.type))sx=sy=sz=o.width/shape.drawn;
+    else if(['prop','door','rock','round'].includes(o.model.type))sx=sy=sz=o.width/shape.drawn;
     else{sx=sz=o.width;sy=o.height;}
     // The anchor is the foot of the drawing: the model stands just behind it,
     // doorsteps included.
     const back=o.model.type==='plant'?0:o.model.type==='door'?shape.front*sx:(shape.width*along+shape.depth*across)*sx*.35;
-    if(o.flipX&&o.model.type!=='house')sx=-sx;
+    if(o.flipX&&!['house','round'].includes(o.model.type))sx=-sx;
     matrix.compose(new THREE.Vector3(o.x,o.y-.03,o.z-back),spin.setFromAxisAngle(up,turn),new THREE.Vector3(sx,sy,sz));
     if(o.id&&shape.foot)footprints.set(o.id,placedFootprint3DV1(shape.foot,{x:o.x,z:o.z-back,turn,scaleX:sx,scaleZ:sz},at));
     const lot=lots.get(shape)??[];lot.push(matrix.clone());lots.set(shape,lot);
