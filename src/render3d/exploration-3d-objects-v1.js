@@ -30,10 +30,8 @@ function crossedPicture(){
   }
  return out;
 }
-export function createExplorationObjects3DV1(THREE,{hero,texture,onReady=()=>{},
+export function createExplorationObjects3DV1(THREE,{texture,onReady=()=>{},
  url=name=>new URL(`../../assets/exploration/objects/${name}.webp`,import.meta.url).href}){
- // Low plants never hide the hero: nothing to see through.
- const nobody={value:new THREE.Vector4(0,-1000,0,1)};
  const shapes=new Map(),drawings=new Map();let white=null;
  // Some models need other drawings than the one the map shows.
  function ready(model){
@@ -58,7 +56,7 @@ export function createExplorationObjects3DV1(THREE,{hero,texture,onReady=()=>{},
   const built=parts.map(part=>{
    if(!part.map&&!white){white=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);white.needsUpdate=true;}
    const geometry=solidGeometry3DV1(THREE,part);geometry.computeBoundingBox();box.union(geometry.boundingBox);
-   return {geometry,material:solidMaterial3DV1(THREE,{map:part.map??white,hero:model.type==='plant'?nobody:hero,outline:part.outline})};
+   return {geometry,material:solidMaterial3DV1(THREE,{map:part.map??white,outline:part.outline})};
   });
   const size=box.getSize(new THREE.Vector3());
   // What a walker bumps into: the walls of a house, not its roof.

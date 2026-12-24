@@ -31,10 +31,10 @@ test('2.5D stays native: only a 3D choice is stored in the world',()=>{
  assert.deepEqual(normalizeWorldDocument(JSON.parse(JSON.stringify(world))).explorationRender,{engine:'3d',vegetation:'3d'});
 });
 test('a device choice wins over the world, setting by setting',()=>{
- assert.deepEqual(resolveExplorationRenderV1(null,{}),{engine:'2.5d',vegetation:'images'});
+ assert.deepEqual(resolveExplorationRenderV1(null,{}),{engine:'2.5d',vegetation:'images',seeThrough:true});
  const world={explorationRender:{engine:'3d',vegetation:'3d'}};
- assert.deepEqual(resolveExplorationRenderV1(world,{engine:'2.5d'}),{engine:'2.5d',vegetation:'3d'});
- assert.deepEqual(resolveExplorationRenderV1(world,{engine:'other'}),{engine:'3d',vegetation:'3d'});
+ assert.deepEqual(resolveExplorationRenderV1(world,{engine:'2.5d'}),{engine:'2.5d',vegetation:'3d',seeThrough:true});
+ assert.deepEqual(resolveExplorationRenderV1(world,{engine:'other'}),{engine:'3d',vegetation:'3d',seeThrough:true});
 });
 test('three.js is only loaded on demand',()=>{
  const main=readFileSync('src/sculpt-lab-main.js','utf8'),controller=readFileSync('src/play/exploration-3d-controller-v1.js','utf8');
@@ -178,10 +178,12 @@ test('the universe default sits between the player and the map',()=>{
  assert.equal(readExplorationUniverseRenderV1(storage,'u1'),null);
  writeExplorationUniverseRenderV1(storage,'u1',{engine:'3d',vegetation:'3d'});
  const universe=readExplorationUniverseRenderV1(storage,'u1');
- assert.deepEqual(resolveExplorationRenderV1(null,{},universe),{engine:'3d',vegetation:'3d'});
- assert.deepEqual(resolveExplorationRenderV1(null,{engine:'2.5d'},universe),{engine:'2.5d',vegetation:'3d'});
+ assert.deepEqual(resolveExplorationRenderV1(null,{},universe),{engine:'3d',vegetation:'3d',seeThrough:true});
+ assert.deepEqual(resolveExplorationRenderV1(null,{engine:'2.5d'},universe),{engine:'2.5d',vegetation:'3d',seeThrough:true});
  assert.equal(readExplorationUniverseRenderV1(storage,null),null,'other universes keep their own');
- writeExplorationUniverseRenderV1(storage,'u1',{engine:''});assert.equal(data.size,0);
+ writeExplorationUniverseRenderV1(storage,'u1',{engine:'',seeThrough:false});
+ assert.deepEqual(resolveExplorationRenderV1({explorationRender:{engine:'3d'}},{},readExplorationUniverseRenderV1(storage,'u1')),{engine:'3d',vegetation:'images',seeThrough:false},'the map still decides the view');
+ writeExplorationUniverseRenderV1(storage,'u1',{engine:'',seeThrough:true});assert.equal(data.size,0);
  assert.equal(resolveExplorationRenderV1({explorationRender:{engine:'3d'}},{},null).engine,'3d');
 });
 

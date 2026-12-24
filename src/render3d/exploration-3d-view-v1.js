@@ -30,7 +30,6 @@ export function createExploration3DViewV1({THREE,canvas}){
  // Opaque canvas: the softened edges of the foliage must not show the page behind.
  const settings={alpha:false,antialias:true,powerPreference:'high-performance'},context=canvas.getContext('webgl2',settings);
  const renderer=new THREE.WebGLRenderer({canvas,...settings,...(context?{context}:{})});
- const gl=renderer.getContext(),smooth=gl.getParameter(gl.SAMPLES)>1?1:0;
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(36,1,.5,260);
  const sky=new THREE.Color('#9cc9e8');scene.background=sky;scene.fog=new THREE.Fog(sky,45,110);
  const plane=new THREE.PlaneGeometry(1,1).translate(0,.5,0),flat=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2);
@@ -44,7 +43,7 @@ export function createExploration3DViewV1({THREE,canvas}){
   }
   return out;
  }
- const objects=createExplorationObjects3DV1(THREE,{hero:trees.hero,texture,onReady:()=>{sceneryKey=null;}});
+ const objects=createExplorationObjects3DV1(THREE,{texture,onReady:()=>{sceneryKey=null;}});
  const canvasTexture=(image,options)=>texture(image,options);
  const shadowPicture=paintedCanvas(128,(g,s)=>{
   const fill=g.createRadialGradient(s/2,s/2,4,s/2,s/2,s/2-2);fill.addColorStop(0,'rgba(0,0,0,.5)');fill.addColorStop(1,'rgba(0,0,0,0)');
@@ -214,6 +213,14 @@ export function createExploration3DViewV1({THREE,canvas}){
    scene.remove(entry.mesh,entry.shadow);entry.mesh.material.dispose();entry.map.dispose();actors.delete(id);
   }
  }
+ // The hero, drawn again wherever something hides him; the scenery stays whole.
+ const hidden=new THREE.Mesh(plane,new THREE.MeshBasicMaterial({transparent:true,opacity:.55,alphaTest:.1,depthFunc:THREE.GreaterDepth,depthWrite:false,side:THREE.DoubleSide,fog:false}));
+ hidden.renderOrder=5;hidden.visible=false;scene.add(hidden);
+ function showHidden(mesh){
+  if(!(hidden.visible=!!mesh))return;
+  if(hidden.material.map!==mesh.material.map){hidden.material.map=mesh.material.map;hidden.material.needsUpdate=true;}
+  hidden.position.copy(mesh.position);hidden.scale.copy(mesh.scale);hidden.rotation.copy(mesh.rotation);
+ }
  const ringGeometry=new THREE.TorusGeometry(.55,.07,8,28).rotateX(-Math.PI/2),ringMaterial=new THREE.MeshBasicMaterial({color:0x8fe8ff});
  function syncPortals(list){
   const seen=new Set();
@@ -228,7 +235,7 @@ export function createExploration3DViewV1({THREE,canvas}){
  const focus=new THREE.Vector3(),want=new THREE.Vector3(),projected=new THREE.Vector3();
  let focused=false,size={width:0,height:0,dpr:0},last=0;
  return Object.freeze({
-  draw({width,height,dpr,ground:groundData,scenery:sceneryData,vegetation,actors:actorList,portals,hero,yaw,zoom,time}){
+  draw({width,height,dpr,ground:groundData,scenery:sceneryData,vegetation,actors:actorList,portals,hero,yaw,zoom,time,seeThrough=true}){
    if(size.width!==width||size.height!==height||size.dpr!==dpr){
     size={width,height,dpr};renderer.setPixelRatio(dpr);renderer.setSize(width,height,false);
     camera.aspect=width/Math.max(1,height);camera.updateProjectionMatrix();
@@ -237,25 +244,20 @@ export function createExploration3DViewV1({THREE,canvas}){
    setGround(groundData);setScenery(sceneryData,vegetation);
    for(const {o,map} of animated)if(o.frame.update(time))map.needsUpdate=true;
    const dt=Math.min(.1,Math.max(0,time-last));last=time;
-   syncActors(actorList,yaw,dt);syncPortals(portals);
+   syncActors(actorList,yaw,dt);showHidden(seeThrough&&actors.get('hero')?.mesh);syncPortals(portals);
    want.set(toX(hero.x),explorationHeight3DV1(hero.level+(hero.lift??0))+1.1,toZ(hero.y));
    if(changed||!focused||focus.distanceTo(want)>6){focus.copy(want);focused=true;}else focus.lerp(want,Math.min(1,dt*9));
    const distance=25/Math.max(.9,zoom)*(camera.aspect<1?1.2:1),level=Math.cos(PITCH)*distance;
    const near=Math.max(.5,distance*.15);if(Math.abs(camera.near-near)>.01){camera.near=near;camera.updateProjectionMatrix();}
    camera.position.set(focus.x+Math.sin(yaw)*level,focus.y+Math.sin(PITCH)*distance,focus.z+Math.cos(yaw)*level);
    camera.lookAt(focus);
-   trees.hero.value.set(want.x,want.y-.4,want.z,smooth);
-   const fx=Math.sin(yaw),fz=Math.cos(yaw),heroX=want.x,heroZ=want.z;
+   const fx=Math.sin(yaw),fz=Math.cos(yaw);
    for(const b of boards){
     b.mesh.rotation.y=yaw;
     if(b.volume){
      const v=b.volume,near=Math.hypot(v.a*fx,v.b*fz)-v.b,dx=b.x-v.x,dz=b.z-v.z-v.b;
      b.mesh.position.x=v.x+dx*fz+(v.b+near+dz)*fx;b.mesh.position.z=v.z-dx*fx+(v.b+near+dz)*fz;
     }
-    // See through whatever stands between the camera and the hero.
-    const rx=b.mesh.position.x-heroX,rz=b.mesh.position.z-heroZ,front=rx*fx+rz*fz,side=Math.abs(rx*fz-rz*fx);
-    b.mesh.material.opacity=b.h>1.6&&front>.2&&front<b.h*1.4&&side<b.w*.45?.35:1;
-    b.mesh.material.depthWrite=b.mesh.material.opacity===1;
    }
    if(water)water.offset.set((time*.02)%1,(time*.013)%1);
    renderer.render(scene,camera);

@@ -2299,6 +2299,7 @@ function draw(){
     if($('navigation-show-bridge-corridor')?.checked)drawNavigationBridgeCorridors();
     drawObjectsAndActorsByDepth(Infinity,heroDepth,layeredBridge?.id,activeStair?.id,frontPaintedIds,contactFrontIds);
     drawExplorationPeerActors(Infinity,navActor?.y??Infinity);
+    drawHiddenNavigationActor();
   }else{
     drawObjectsAndActorsByDepth();
     drawPlacementPreview();
@@ -4108,6 +4109,17 @@ function drawNavigationBridgeCorridors(){
     ctx.strokeStyle='rgba(84,233,193,.85)';ctx.lineWidth=1.8;ctx.stroke();ctx.restore();
   }
 }
+// The hero again, faint, above the scenery: he shows through what hides him and
+// looks unchanged elsewhere. The universe can turn this off.
+let navHeroPicture=null;
+function drawHiddenNavigationActor(){
+  if(!navActor||!navHeroPicture||!sculpt3D.settings().seeThrough)return;
+  const {mapVisual}=navHeroPicture;
+  ctx.save();ctx.globalAlpha=.55;
+  navigationActorRenderer.draw(ctx,{camera:{x:0,y:0},timeSeconds:navVisualTime,
+    actors:[{...navHeroPicture,mapVisual:{...mapVisual,shadow:{...mapVisual.shadow,enabled:false}}}]});
+  ctx.restore();
+}
 function drawNavigationActor(){
   if(!navActor)return;
   const deckBridge=activeSculptBridge();
@@ -4136,15 +4148,14 @@ function drawNavigationActor(){
   });
   // The native Exploration actor renderer owns idle/walk motion, shadow,
   // visual anchor and direction; gameplay state is read-only.
-  if(!defaultHeroPending&&navigationActorPreparer.get(navigationActorVisual.assetId))
-    navigationActorRenderer.draw(ctx,{
-      camera:{x:0,y:0},
-      actors:[{x:projected.x,y:projected.y,facingX:navActor.facingX,
-        directionX:navActor.directionX??0,directionY:navActor.directionY??1,
-        moving:navActor.moving,mapVisual:navigationActorVisual,
-         visualScale:sculptAltitudeVisualState(navVisualLevel??navHeight()).heroScale}],
-      timeSeconds:navVisualTime
-    });
+  navHeroPicture=null;
+  if(!defaultHeroPending&&navigationActorPreparer.get(navigationActorVisual.assetId)){
+    navHeroPicture={x:projected.x,y:projected.y,facingX:navActor.facingX,
+      directionX:navActor.directionX??0,directionY:navActor.directionY??1,
+      moving:navActor.moving,mapVisual:navigationActorVisual,
+      visualScale:sculptAltitudeVisualState(navVisualLevel??navHeight()).heroScale};
+    navigationActorRenderer.draw(ctx,{camera:{x:0,y:0},actors:[navHeroPicture],timeSeconds:navVisualTime});
+  }
   // Display-only nameplate: the Exploration actor renderer still owns the
   // sprite, camera and world coordinates. The label never changes collision.
   if(sculptPlayHeroDisplayName){

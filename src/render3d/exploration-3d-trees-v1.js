@@ -1,6 +1,6 @@
 import {createExplorationTreeModels3DV1,explorationTreeModel3DV1} from './exploration-3d-tree-models-v1.js';
 import {modelFootprint3DV1,placedFootprint3DV1} from './exploration-3d-footprint-v1.js';
-import {groupedMesh3DV1,CUTOUT_3D_V1,CUTOUT_MATERIAL_3D_V1,SEE_THROUGH_3D_V1} from './exploration-3d-solid-v1.js';
+import {groupedMesh3DV1,CUTOUT_3D_V1,CUTOUT_MATERIAL_3D_V1} from './exploration-3d-solid-v1.js';
 // 3D vegetation, drawn grouped: a few draw calls per species whatever the tree
 // count. The round broadleaf is procedural; the others use the author's drawings.
 // A tree without a model here keeps its authored 2D picture.
@@ -71,37 +71,33 @@ function trunkGeometry(THREE){
   parts.push(limb(THREE,[0,1.5,0],[x,y,z],.2,.07,bark));
  return merged(THREE,parts);
 }
-const VERTEX=`attribute vec3 iPos,iCol;attribute float iSize,iOff;varying vec2 vUv;varying vec3 vCol;varying float vFade;uniform vec4 uHero;uniform float uCell;
-void main(){vec4 mv=viewMatrix*vec4(iPos,1.);vec4 hero=viewMatrix*vec4(uHero.xyz,1.);
- vFade=mv.z>hero.z+.6?1.-smoothstep(1.1,1.8,distance(mv.xy*(hero.z/mv.z),hero.xy)-iSize*.35):0.;
+const VERTEX=`attribute vec3 iPos,iCol;attribute float iSize,iOff;varying vec2 vUv;varying vec3 vCol;uniform float uCell;
+void main(){vec4 mv=viewMatrix*vec4(iPos,1.);
  // Clusters at the same distance keep a fixed order instead of flickering.
  mv.z+=.05*fract(dot(iPos,vec3(12.9,78.2,37.7)));
  mv.xy+=position.xy*iSize;vUv=vec2(iOff+uv.x*uCell,uv.y);vCol=iCol;gl_Position=projectionMatrix*mv;}`;
-const FRAGMENT=`uniform sampler2D map;uniform vec4 uHero;varying vec2 vUv;varying vec3 vCol;varying float vFade;
+const FRAGMENT=`uniform sampler2D map;varying vec2 vUv;varying vec3 vCol;
 void main(){vec4 t=texture2D(map,vUv);${CUTOUT_3D_V1}
- float see=vFade;${SEE_THROUGH_3D_V1}
  gl_FragColor=vec4(t.rgb*vCol,min(cut,1.));
  #include <colorspace_fragment>
 }`;
 export function createExplorationTrees3DV1(THREE,{onReady}={}){
  const feet=new Map(),sheets=new Map(),trunk=trunkGeometry(THREE);
  const solid=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
- const hero={value:new THREE.Vector4(0,-100,0,1)};
- const models=createExplorationTreeModels3DV1(THREE,{hero,onReady});
+ const models=createExplorationTreeModels3DV1(THREE,{onReady});
  function crown(group,disposables,map,cell,cards){
   const quad=new THREE.PlaneGeometry(1,1),leaves=new THREE.InstancedBufferGeometry();
   leaves.index=quad.index;leaves.setAttribute('position',quad.attributes.position);leaves.setAttribute('uv',quad.attributes.uv);
   for(const [name,data,width] of [['iPos',cards.pos,3],['iSize',cards.size,1],['iOff',cards.off,1],['iCol',cards.col,3]])
    leaves.setAttribute(name,new THREE.InstancedBufferAttribute(new Float32Array(data),width));
   leaves.instanceCount=cards.size.length;
-  const material=new THREE.ShaderMaterial({uniforms:{map:{value:map},uHero:hero,uCell:{value:cell}},vertexShader:VERTEX,fragmentShader:FRAGMENT,...CUTOUT_MATERIAL_3D_V1});
+  const material=new THREE.ShaderMaterial({uniforms:{map:{value:map},uCell:{value:cell}},vertexShader:VERTEX,fragmentShader:FRAGMENT,...CUTOUT_MATERIAL_3D_V1});
   const mesh=new THREE.Mesh(leaves,material);mesh.frustumCulled=false;group.add(mesh);disposables.push(leaves,material);
  }
  function grouped(group,disposables,geometry,material,matrices){
   const mesh=groupedMesh3DV1(THREE,geometry,material,matrices);group.add(mesh);disposables.push(mesh);
  }
  return Object.freeze({
-  hero,
   // False while the drawings of a model are on their way: show the picture.
   ready:style=>style in STYLES||models.ready(style),
   // trees: [{id,style,x,y,z,height,turn}] in scene units.
