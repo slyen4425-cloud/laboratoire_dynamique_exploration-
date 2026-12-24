@@ -1,3 +1,4 @@
+import {EXPLORATION_SNOW_CONIFERS_3D_V1,buildExplorationSnowConifer3DV1} from '../src/render3d/exploration-3d-snow-conifers-v1.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
@@ -83,6 +84,15 @@ test('every drawn 3D tree ships its pictures',()=>{
  // Every snowy tree of the catalogue.
  const catalogue=listNativeObjectDefinitions().map(d=>d.visual?.assetId).filter(id=>/tree\.snow\./.test(id));
  assert.equal(snowy.length,20);assert.deepEqual(catalogue.filter(id=>!explorationTreeStyle3DV1(id)),[]);
+});
+test('a snowy conifer keeps one top, on the axis of its trunk',()=>{
+ for(const [name,{axis,origin}] of Object.entries(EXPLORATION_SNOW_CONIFERS_3D_V1)){
+  const {position,uv,tone}=buildExplorationSnowConifer3DV1(name);
+  assert.ok(position.length&&[...position,...uv,...tone].every(Number.isFinite),name);
+  if(!axis)continue;
+  const peak=Math.max(...position.filter((_,i)=>i%3===1));
+  for(let i=0;i<position.length;i+=3)if(position[i+1]>peak-.05)assert.ok(Math.hypot(position[i]-(axis-origin[0])/94,position[i+2])<.12,name);
+ }
 });
 test('houses and props always have their model, plants only with 3D vegetation',()=>{
  const model=(id,vegetation)=>explorationObjectModel3DV1(id,vegetation)?.key??null;

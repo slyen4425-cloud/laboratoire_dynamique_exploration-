@@ -4,6 +4,7 @@
 // Coordinates are those of the drawing brought to 512 px; 94 px = 1 model unit.
 import {solidGeometry3DV1,solidMaterial3DV1} from './exploration-3d-solid-v1.js';
 import {EXPLORATION_SNOW_TREES_3D_V1,explorationSnowTreePictures3DV1,buildExplorationSnowTree3DV1,snowMaterial3DV1} from './exploration-3d-snow-trees-v1.js';
+import {EXPLORATION_SNOW_CONIFERS_3D_V1,buildExplorationSnowConifer3DV1} from './exploration-3d-snow-conifers-v1.js';
 const S=94;
 const CONIFERS={
  pine_dense:Object.freeze({file:'pin_dense',origin:[250,488],drawn:476,lathe:330}),
@@ -19,13 +20,11 @@ const PAINTED={
  ancient_twist:Object.freeze({file:'arbre_torsade',origin:[262,470],drawn:487,lathe:330,shade:.7,
   clumps:[[300,62,0,48],[345,95,.1,44],[255,90,.3,46],[180,85,.1,44],[130,115,.2,42],[205,140,.6,48],[260,150,.5,42],[95,175,.3,42],[150,175,.7,42],[50,205,.1,38],[95,228,.5,38],[160,235,.6,40],[162,285,.6,34],[392,120,-.1,44],[420,150,0,34],[385,195,.4,44],[345,225,.6,36],[432,215,.4,42],[472,242,.1,36],[415,250,.6,38],[405,312,.5,34],[445,325,.4,38],[465,345,.2,28],[425,370,.5,30],[250,120,-.8,48],[180,170,-.7,46],[330,150,-.9,48],[400,200,-.7,42]]})
 };
-// Snowy trees drawn whole: crossed planes, or for bare ones the inflated wood
-// twice at a right angle. They only use the picture of the catalogue.
+// Bare snowy trees: the inflated wood twice at a right angle, from the picture
+// of the catalogue. Snowy conifers take their trunk from it.
 const drawing=(origin,extra)=>Object.freeze({origin,drawn:512,...extra});
 const SNOWY={
- 'snow.fir_tall_03':drawing([255,483],{lathe:420}),'snow.fir_tiered_01':drawing([261,483],{lathe:420}),'snow.fir_wide_02':drawing([264,483],{lathe:420}),
- 'snow.sapling_01':drawing([256,481],{lathe:420}),'snow.spruce_dense_01':drawing([252,482],{lathe:420}),'snow.spruce_slender_01':drawing([259,483],{lathe:420}),
- 'snow.willow_frosted_01':drawing([226,482]),
+ ...Object.fromEntries(Object.entries(EXPLORATION_SNOW_CONIFERS_3D_V1).map(([name,{origin}])=>['snow.'+name,drawing(origin,{lathe:420})])),
  'snow.birch_bare_01':drawing([258,483],{lathe:400,bare:true}),'snow.oak_bare_01':drawing([244,483],{lathe:400,bare:true})
 };
 const MODELLED=Object.fromEntries(Object.entries(EXPLORATION_SNOW_TREES_3D_V1).map(([name,{origin}])=>['snow.'+name,drawing(origin)]));
@@ -35,7 +34,8 @@ export function explorationTreeModel3DV1(assetId){
  return name&&Object.hasOwn(EXPLORATION_TREE_MODELS_3D_V1,name)?name:null;
 }
 export const explorationTreePictures3DV1=key=>{
- if(key in SNOWY)return ['../tree_'+key.replace('.','_')];
+ if(key==='snow.willow_frosted_01')return ['saule_bois','saule_meches'];
+ if(key in SNOWY)return ['../tree_'+key.replace('.','_'),...(SNOWY[key].bare?[]:['neige_etages'])];
  if(key in MODELLED)return explorationSnowTreePictures3DV1(key.slice(5));
  const {file,lathe}=EXPLORATION_TREE_MODELS_3D_V1[key];
  return key in CONIFERS?[file+'_i',...(lathe?[file+'_t']:[])]:[file+'_t',file+'_f'];
@@ -130,7 +130,7 @@ function foliage(model,cells){
  }
  return cards;
 }
-export function createExplorationTreeModels3DV1(THREE,{onReady=()=>{},
+export function createExplorationTreeModels3DV1(THREE,{onReady=()=>{},wind=null,
  url=name=>new URL(`../../assets/exploration/objects/trees/models-3d/${name}.webp`,import.meta.url).href}){
  const pictures=new Map(),loading=new Map(),shapes=new Map(),loader=new THREE.TextureLoader();
  function shapeOf(key){
@@ -139,17 +139,18 @@ export function createExplorationTreeModels3DV1(THREE,{onReady=()=>{},
   const solid=(data,map,options)=>{
    if(data.position.length)solids.push({geometry:solidGeometry3DV1(THREE,data),material:solidMaterial3DV1(THREE,{map,...options})});
   };
-  const crossed=()=>crossedPlanes(model.origin).forEach(({facing,...plane})=>solid(plane,first,{facing}));
+  const crossed=()=>crossedPlanes(model.origin).forEach(({facing,...plane})=>solid(plane,first,{facing,wind}));
   let crown=null,trunk=null;
   if(key in SNOWY){
    const opaque=opaqueReader(first.image),turned=turnedTrunk(opaque,model.origin,model.lathe??420,model.bare?.85:1);
-   if(model.bare)for(const facing of [[0,0,1,.3],[1,0,0,.3]]){
+   if(model.bare||key==='snow.willow_frosted_01')for(const facing of [[0,0,1,.3],[1,0,0,.3]]){
     const wood=inflatedTrunk(opaque,model.origin);
     if(facing[0])for(let i=0;i<wood.position.length;i+=3)[wood.position[i],wood.position[i+2]]=[wood.position[i+2],-wood.position[i]];
-    solid(wood,first,{facing});
-   }else crossed();
+    solid(wood,first,{facing,wind:model.bare?null:wind});
+   }
+   if(second){second.wrapS=THREE.RepeatWrapping;second.needsUpdate=true;solid(buildExplorationSnowConifer3DV1(key.slice(5)),second,{wind});}
    // The willow keeps no turned foot, but a walker still bumps into it.
-   if(model.lathe)solid(turned,first);
+   if(key!=='snow.willow_frosted_01')solid(turned,first);
    trunk=[{geometry:solidGeometry3DV1(THREE,turned)}];
   }else if(key in MODELLED){
    const {bark,snow,rim,cards}=buildExplorationSnowTree3DV1(THREE,key.slice(5),pictures.get(explorationTreePictures3DV1(key)[2])?.image);

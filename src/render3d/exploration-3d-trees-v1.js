@@ -86,9 +86,9 @@ void main(){vec4 t=texture2D(map,vUv);${CUTOUT_3D_V1}
 export function createExplorationTrees3DV1(THREE,{onReady}={}){
  const feet=new Map(),sheets=new Map(),trunk=trunkGeometry(THREE);
  const solid=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
- const models=createExplorationTreeModels3DV1(THREE,{onReady});
  // Shared by every foliage: time in seconds, strength (1 as drawn by the author).
  const wind={value:new THREE.Vector2(0,1)};
+ const models=createExplorationTreeModels3DV1(THREE,{onReady,wind});
  function crown(group,disposables,map,cards){
   const quad=new THREE.PlaneGeometry(1,1),leaves=new THREE.InstancedBufferGeometry();
   leaves.index=quad.index;leaves.setAttribute('position',quad.attributes.position);leaves.setAttribute('uv',quad.attributes.uv);

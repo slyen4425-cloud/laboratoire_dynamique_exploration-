@@ -51,7 +51,7 @@ test('single native gradient, no near-plane paint or canvas state leak',()=>{
  assert.deepEqual(calls,['save',[2,0,0,2,0,0],[0,19,0,187],[0,'rgba(170,187,204,0.55)'],[1,'rgba(170,187,204,0)'],[0,0,800,187],'restore']);
 });
 test('weather is optional and bounded, belongs to one map, and keeps the fog',()=>{
- assert.equal(normalizeWorldWeatherV1({precipitation:'none',windPct:50}),null,'the default leaves no trace');
+ assert.equal(normalizeWorldWeatherV1({precipitation:'none',windPct:25}),null,'the default leaves no trace');
  assert.deepEqual(normalizeWorldWeatherV1({precipitation:'hail',windPct:'0'}),{precipitation:'none',intensityPct:50,windPct:0});
  const weather=normalizeWorldWeatherV1({precipitation:'snow',intensityPct:500,windPct:20});
  assert.deepEqual(weather,{precipitation:'snow',intensityPct:100,windPct:20});
