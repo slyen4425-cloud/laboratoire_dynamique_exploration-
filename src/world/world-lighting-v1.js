@@ -17,8 +17,8 @@ export function normalizeWorldFogV1(raw){
   rangeTiles:number(raw.rangeTiles,d.rangeTiles,1,60)});
 }
 // Weather, next to the fog. windPct 0 is a map without wind, 50 the sway of the
-// first models; the author found it too strong, so a map starts at 25.
-export const WORLD_WEATHER_DEFAULT_V1=Object.freeze({precipitation:'none',intensityPct:50,windPct:25});
+// first models; the author found it too strong, validated 20, where a map starts.
+export const WORLD_WEATHER_DEFAULT_V1=Object.freeze({precipitation:'none',intensityPct:50,windPct:20});
 export function normalizeWorldWeatherV1(raw){
  const d=WORLD_WEATHER_DEFAULT_V1;if(!raw||typeof raw!=='object')return null;
  const out={precipitation:['rain','snow'].includes(raw.precipitation)?raw.precipitation:'none',

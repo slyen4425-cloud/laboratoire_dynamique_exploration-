@@ -262,7 +262,7 @@ export function createExploration3DViewV1({THREE,canvas}){
     }
    }
    if(water)water.offset.set((time*.02)%1,(time*.013)%1);
-   trees.wind.value.set(time,(weather?.windPct??25)/50);
+   trees.wind.value.set(time,(weather?.windPct??20)/50);
    air.update(weather,{focus,time,camera,pixels:height*dpr});
    renderer.render(scene,camera);
   },
