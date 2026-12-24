@@ -1,5 +1,9 @@
 import {buildExplorationRoundHouse3DV1,explorationRoundHousePictures3DV1,EXPLORATION_ROUND_HOUSES_3D_V1} from '../src/render3d/exploration-3d-round-houses-v1.js';
 import {EXPLORATION_SNOW_CONIFERS_3D_V1,buildExplorationSnowConifer3DV1} from '../src/render3d/exploration-3d-snow-conifers-v1.js';
+import {createHash} from 'node:crypto';
+import {resolveWorldObjectAsset} from '../src/assets/world-object-asset-adapter.js';
+import {buildExplorationJapanHouse3DV1,explorationJapanHousePictures3DV1,EXPLORATION_JAPAN_HOUSES_3D_V1} from '../src/render3d/exploration-3d-japan-houses-v1.js';
+import {buildExplorationJapanTree3DV1,EXPLORATION_JAPAN_TREES_3D_V1} from '../src/render3d/exploration-3d-japan-trees-v1.js';
 import {buildExplorationSnowHouse3DV1,explorationSnowHousePictures3DV1,EXPLORATION_SNOW_HOUSES_3D_V1} from '../src/render3d/exploration-3d-snow-houses-v1.js';
 import {buildExplorationWindmill3DV1,explorationWindmillPictures3DV1} from '../src/render3d/exploration-3d-windmill-v1.js';
 import * as THREE from '../src/render3d/vendor/three.module.min.js';
@@ -81,15 +85,15 @@ test('a tree without a 3D model keeps its picture',()=>{
 });
 test('every drawn 3D tree ships its pictures',()=>{
  const folder='assets/exploration/objects/trees/models-3d/';
- const keys=Object.keys(EXPLORATION_TREE_MODELS_3D_V1),snowy=keys.filter(key=>key.startsWith('snow.')),plants=Object.keys(EXPLORATION_PLANTS_3D_V1);
+ const keys=Object.keys(EXPLORATION_TREE_MODELS_3D_V1),snowy=keys.filter(key=>/^(snow|japan)\./.test(key)),plants=Object.keys(EXPLORATION_PLANTS_3D_V1);
  assert.deepEqual(keys.filter(key=>!snowy.includes(key)&&!plants.includes(key)),['pine_dense','spruce_tall','pine','blossom','ancient_blossom','ancient_twist']);
  for(const [key,{clumps}] of Object.entries(EXPLORATION_TREE_MODELS_3D_V1)){
   if(!snowy.includes(key)&&!plants.includes(key))assert.equal(explorationTreeStyle3DV1(`exploration.tree.${clumps?'fantasy':'forest'}.${key}.01`),key);
   for(const name of explorationTreePictures3DV1(key))assert.ok(existsSync(folder+name+'.webp'),name);
  }
- // Every snowy tree of the catalogue.
- const catalogue=listNativeObjectDefinitions().map(d=>d.visual?.assetId).filter(id=>/tree\.snow\./.test(id));
- assert.equal(snowy.length,20);assert.deepEqual(catalogue.filter(id=>!explorationTreeStyle3DV1(id)),[]);
+ // Every snowy and Japanese tree of the catalogue.
+ const catalogue=listNativeObjectDefinitions().map(d=>d.visual?.assetId).filter(id=>/tree\.(snow|japan)\./.test(id));
+ assert.equal(snowy.length,27);assert.deepEqual(catalogue.filter(id=>!explorationTreeStyle3DV1(id)),[]);
 });
 test('a snowy conifer keeps one top, on the axis of its trunk',()=>{
  for(const [name,{axis,origin}] of Object.entries(EXPLORATION_SNOW_CONIFERS_3D_V1)){
@@ -125,6 +129,27 @@ test('the snowy round houses have their model, turned as each drawing shows them
   for(const file of explorationRoundHousePictures3DV1(name))assert.ok(existsSync(`assets/exploration/objects/${file}.webp`),file);
   for(const part of buildExplorationRoundHouse3DV1(name,[picture,picture,picture],image=>image))
    assert.ok(part.position.length&&[...part.position,...part.uv,...part.tone].every(Number.isFinite),name);
+ }
+});
+test('the Japanese village is in the catalogue, with its models and drawings',()=>{
+ const catalogue=listNativeObjectDefinitions(),manifest=JSON.parse(readFileSync('assets/exploration/objects/manifest.japan-village.v1.json','utf8'));
+ for(const {assetId,path,sha256} of manifest.files){
+  assert.equal(resolveWorldObjectAsset(assetId)?.path,'./'+path);
+  assert.equal(createHash('sha256').update(readFileSync(path)).digest('hex'),sha256,path);
+ }
+ for(const name of EXPLORATION_JAPAN_HOUSES_3D_V1){
+  const {variants}=catalogue.find(d=>d.id===`objectdef.building.japan.${name}_2p5d.01`).visual;
+  assert.equal(new Set(variants.map(v=>explorationObjectModel3DV1(v.assetId).turn)).size,3);
+  for(const file of explorationJapanHousePictures3DV1(name))assert.ok(existsSync(`assets/exploration/objects/${file}.webp`),file);
+  for(const part of buildExplorationJapanHouse3DV1(name,[{}],null,THREE))
+   assert.ok(part.position.length&&[part.position,part.uv,part.tone].every(list=>list.every(Number.isFinite)),name);
+ }
+ // Without snow on the wood; only the wisterias have hanging bunches.
+ for(const [key,tree] of Object.entries(EXPLORATION_JAPAN_TREES_3D_V1)){
+  const {snow,leaves,cards,...parts}=buildExplorationJapanTree3DV1(THREE,key);
+  assert.ok(!snow?.position.length,key);assert.equal(!!cards?.length,!!tree.pads?.length,key);
+  for(const part of [...Object.values(parts),...(leaves?[leaves]:[])])assert.ok(part.position.length&&part.position.every(Number.isFinite),key);
+  for(const {cell:[u,v,w,h]} of cards??[])assert.ok(v>=0&&v+h<=1.001&&Math.min(u,u+w)>=0&&Math.max(u,u+w)<=1,key);
  }
 });
 test('the other snowy houses have their model and their own painting',()=>{

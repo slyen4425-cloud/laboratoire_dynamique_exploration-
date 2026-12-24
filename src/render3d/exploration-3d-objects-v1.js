@@ -8,6 +8,7 @@ import {buildExplorationDoor3DV1,explorationDoor3DV1,explorationDoorPictures3DV1
 import {buildExplorationRock3DV1,explorationRock3DV1,EXPLORATION_ROCK_WIDTH_3D_V1 as ROCK_WIDTH} from './exploration-3d-rocks-v1.js';
 import {buildExplorationRoundHouse3DV1,explorationRoundHouse3DV1,explorationRoundHousePictures3DV1,EXPLORATION_ROUND_HOUSE_WIDTH_3D_V1 as ROUND_WIDTH} from './exploration-3d-round-houses-v1.js';
 import {buildExplorationSnowHouse3DV1,explorationSnowHouse3DV1,explorationSnowHousePictures3DV1} from './exploration-3d-snow-houses-v1.js';
+import {buildExplorationJapanHouse3DV1,explorationJapanHouse3DV1,explorationJapanHousePictures3DV1} from './exploration-3d-japan-houses-v1.js';
 import {buildExplorationWindmill3DV1,explorationWindmill3DV1,explorationWindmillPictures3DV1,EXPLORATION_WINDMILL_WIDTH_3D_V1 as MILL_WIDTH} from './exploration-3d-windmill-v1.js';
 import {modelFootprint3DV1,placedFootprint3DV1} from './exploration-3d-footprint-v1.js';
 import {solidGeometry3DV1,solidMaterial3DV1,groupedMesh3DV1} from './exploration-3d-solid-v1.js';
@@ -16,6 +17,7 @@ export function explorationObjectModel3DV1(assetId){
  const house=explorationHouse3DV1(assetId);if(house)return {type:'house',key:'house:'+house.name,...house};
  const round=explorationRoundHouse3DV1(assetId);if(round)return {type:'round',key:'round:'+round.name,...round};
  const snow=explorationSnowHouse3DV1(assetId);if(snow)return {type:'snow',key:'snow:'+snow.name,...snow};
+ const japan=explorationJapanHouse3DV1(assetId);if(japan)return {type:'japan',key:'japan:'+japan.name,...japan};
  const mill=explorationWindmill3DV1(assetId);if(mill)return {type:'mill',key:'mill:'+mill.name,...mill};
  const prop=explorationProp3DV1(assetId);if(prop)return {type:'prop',key:'prop:'+prop,name:prop,turn:0};
  const bridge=explorationBridge3DV1(assetId);if(bridge)return {type:'bridge',key:'bridge:'+bridge,name:bridge,turn:0};
@@ -24,8 +26,8 @@ export function explorationObjectModel3DV1(assetId){
  const rock=explorationRock3DV1(assetId);if(rock)return {type:'rock',key:'rock:'+rock,name:rock,turn:0};
  return null;
 }
-const picturesOf={bridge:explorationBridgePictures3DV1,stairs:explorationStairsPictures3DV1,door:explorationDoorPictures3DV1,round:explorationRoundHousePictures3DV1,snow:explorationSnowHousePictures3DV1,mill:explorationWindmillPictures3DV1};
-const builderOf={bridge:buildExplorationBridge3DV1,stairs:buildExplorationStairs3DV1,door:buildExplorationDoor3DV1,round:buildExplorationRoundHouse3DV1,snow:buildExplorationSnowHouse3DV1,mill:buildExplorationWindmill3DV1};
+const picturesOf={bridge:explorationBridgePictures3DV1,stairs:explorationStairsPictures3DV1,door:explorationDoorPictures3DV1,round:explorationRoundHousePictures3DV1,snow:explorationSnowHousePictures3DV1,japan:explorationJapanHousePictures3DV1,mill:explorationWindmillPictures3DV1};
+const builderOf={bridge:buildExplorationBridge3DV1,stairs:buildExplorationStairs3DV1,door:buildExplorationDoor3DV1,round:buildExplorationRoundHouse3DV1,snow:buildExplorationSnowHouse3DV1,japan:buildExplorationJapanHouse3DV1,mill:buildExplorationWindmill3DV1};
 export function createExplorationObjects3DV1(THREE,{texture,wind=null,onReady=()=>{},
  url=name=>new URL(`../../assets/exploration/objects/${name}.webp`,import.meta.url).href}){
  const shapes=new Map(),drawings=new Map();let white=null;
@@ -55,9 +57,9 @@ export function createExplorationObjects3DV1(THREE,{texture,wind=null,onReady=()
   });
   const size=box.getSize(new THREE.Vector3());
   // What a walker bumps into: the walls of a house, not its roof.
-  const solid=['house','round','snow','mill','prop','door','rock'].includes(model.type);
+  const solid=['house','round','snow','japan','mill','prop','door','rock'].includes(model.type);
   shape={foot:solid?modelFootprint3DV1(built.filter(p=>p.walked).map(p=>p.geometry.attributes.position.array),['prop','rock'].includes(model.type)?.6:.22):null,
-   parts:built,width:size.x,depth:size.z,front:box.max.z,drawn:{rock:ROCK_WIDTH,round:ROUND_WIDTH,snow:model.drawn,mill:MILL_WIDTH}[model.type]??(image?.width??0)/100};shapes.set(model.key,shape);return shape;
+   parts:built,width:size.x,depth:size.z,front:box.max.z,drawn:{rock:ROCK_WIDTH,round:ROUND_WIDTH,snow:model.drawn,japan:model.drawn,mill:MILL_WIDTH}[model.type]??(image?.width??0)/100};shapes.set(model.key,shape);return shape;
  }
  const matrix=new THREE.Matrix4(),spin=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0);
  return Object.freeze({
@@ -86,7 +88,7 @@ export function createExplorationObjects3DV1(THREE,{texture,wind=null,onReady=()
     // The anchor is the foot of the drawing: the model stands just behind it,
     // doorsteps included.
     const back=o.model.type==='door'?shape.front*sx:(shape.width*along+shape.depth*across)*sx*.35;
-    if(o.flipX&&!['house','round','snow','mill'].includes(o.model.type))sx=-sx;
+    if(o.flipX&&!['house','round','snow','japan','mill'].includes(o.model.type))sx=-sx;
     matrix.compose(new THREE.Vector3(o.x,o.y-.03,o.z-back),spin.setFromAxisAngle(up,turn),new THREE.Vector3(sx,sy,sz));
     if(o.id&&shape.foot)footprints.set(o.id,placedFootprint3DV1(shape.foot,{x:o.x,z:o.z-back,turn,scaleX:sx,scaleZ:sz},at));
     const list=sx<0?mirrored:lots,lot=list.get(shape)??[];lot.push(matrix.clone());list.set(shape,lot);

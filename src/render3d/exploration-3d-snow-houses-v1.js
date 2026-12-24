@@ -2,8 +2,8 @@
 // 2026-12-24: walls flattened from their drawings, snow roofs in volume. One
 // painting per house (1024 px); rectangles are in its pixels.
 const SUN=[-.45,.8,.4];
-const lerp=(a,b,t)=>a+(b-a)*t,mix=(p,q,t)=>[lerp(p[0],q[0],t),lerp(p[1],q[1],t),lerp(p[2],q[2],t)];
-class Builder{
+export const lerp=(a,b,t)=>a+(b-a)*t,mix=(p,q,t)=>[lerp(p[0],q[0],t),lerp(p[1],q[1],t),lerp(p[2],q[2],t)];
+export class Builder{
  constructor(THREE){this.T=THREE;this.position=[];this.uv=[];this.tone=[]}
  tri(a,b,c,ua,ub,uc,l=1,shadeBy=.22){
   const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],X=c[0]-a[0],Y=c[1]-a[1],Z=c[2]-a[2];let n=[y*Z-z*Y,z*X-x*Z,x*Y-y*X];const d=Math.hypot(...n)||1;

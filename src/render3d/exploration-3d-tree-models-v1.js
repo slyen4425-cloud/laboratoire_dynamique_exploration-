@@ -5,6 +5,7 @@
 import {solidGeometry3DV1,solidMaterial3DV1} from './exploration-3d-solid-v1.js';
 import {EXPLORATION_SNOW_TREES_3D_V1,explorationSnowTreePictures3DV1,buildExplorationSnowTree3DV1,snowMaterial3DV1} from './exploration-3d-snow-trees-v1.js';
 import {EXPLORATION_SNOW_CONIFERS_3D_V1,buildExplorationSnowConifer3DV1} from './exploration-3d-snow-conifers-v1.js';
+import {EXPLORATION_JAPAN_TREES_3D_V1 as JAPAN,explorationJapanTreePictures3DV1,buildExplorationJapanTree3DV1} from './exploration-3d-japan-trees-v1.js';
 import {EXPLORATION_PLANTS_3D_V1 as PLANTS,explorationPlantPicture3DV1,buildExplorationPlant3DV1} from './exploration-3d-plants-v1.js';
 const S=94;
 const CONIFERS={
@@ -29,13 +30,14 @@ const SNOWY={
  'snow.birch_bare_01':drawing([258,483],{lathe:400,bare:true}),'snow.oak_bare_01':drawing([244,483],{lathe:400,bare:true})
 };
 const MODELLED=Object.fromEntries(Object.entries(EXPLORATION_SNOW_TREES_3D_V1).map(([name,{origin}])=>['snow.'+name,drawing(origin)]));
-export const EXPLORATION_TREE_MODELS_3D_V1=Object.freeze({...CONIFERS,...PAINTED,...SNOWY,...MODELLED,...PLANTS});
+export const EXPLORATION_TREE_MODELS_3D_V1=Object.freeze({...CONIFERS,...PAINTED,...SNOWY,...MODELLED,...JAPAN,...PLANTS});
 export function explorationTreeModel3DV1(assetId){
- const id=String(assetId??''),name=/(?:^|\.)tree\.(?:forest|fantasy)\.([a-z_]+)\.01$/.exec(id)?.[1]??/(?:^|\.)tree\.(snow\.\w+)$/.exec(id)?.[1];
+ const id=String(assetId??''),name=/(?:^|\.)tree\.(?:forest|fantasy)\.([a-z_]+)\.01$/.exec(id)?.[1]??/(?:^|\.)tree\.((?:snow|japan)\.\w+)$/.exec(id)?.[1];
  return name&&Object.hasOwn(EXPLORATION_TREE_MODELS_3D_V1,name)?name:null;
 }
 export const explorationTreePictures3DV1=key=>{
  if(key in PLANTS)return [explorationPlantPicture3DV1(key)];
+ if(key in JAPAN)return explorationJapanTreePictures3DV1(key);
  if(key==='snow.willow_frosted_01')return ['saule_bois','saule_meches'];
  if(key in SNOWY)return ['../tree_'+key.replace('.','_'),...(SNOWY[key].bare?[]:['neige_etages'])];
  if(key in MODELLED)return explorationSnowTreePictures3DV1(key.slice(5));
@@ -161,14 +163,18 @@ export function createExplorationTreeModels3DV1(THREE,{onReady=()=>{},wind=null,
    // The willow keeps no turned foot, but a walker still bumps into it.
    if(key!=='snow.willow_frosted_01')solid(turned,first);
    trunk=[{geometry:solidGeometry3DV1(THREE,turned)}];
-  }else if(key in MODELLED){
-   const {bark,snow,rim,cards}=buildExplorationSnowTree3DV1(THREE,key.slice(5),pictures.get(explorationTreePictures3DV1(key)[2])?.image);
-   second.wrapS=second.wrapT=THREE.RepeatWrapping;second.needsUpdate=true;
+  }else if(key in MODELLED||key in JAPAN){
+   const relief=pictures.get(explorationTreePictures3DV1(key)[2])?.image;
+   const {bark,stems,snow,rim,leaves,cards}=key in JAPAN?buildExplorationJapanTree3DV1(THREE,key,relief):buildExplorationSnowTree3DV1(THREE,key.slice(5),relief);
+   if(second){second.wrapS=second.wrapT=THREE.RepeatWrapping;second.needsUpdate=true;}
    const plain=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);
    plain.needsUpdate=true;pictures.set(key+'/plain',plain);
-   solid(bark,second);solid(rim,plain,{outline:true});
-   solids.push({geometry:solidGeometry3DV1(THREE,snow),material:snowMaterial3DV1(THREE)});
-   crown={map:first,cards};trunk=solids.slice(0,1);
+   if(bark)solid(bark,second);
+   if(stems)solid(stems,plain,{wind});
+   solid(rim,plain,{outline:true,wind:stems?wind:null});
+   if(leaves){first.wrapS=THREE.RepeatWrapping;first.needsUpdate=true;solid(leaves,first,{wind});}
+   if(snow?.position.length)solids.push({geometry:solidGeometry3DV1(THREE,snow),material:snowMaterial3DV1(THREE)});
+   crown=cards?.length?{map:first,cards}:null;trunk=solids.slice(0,1);
   }else if(key in CONIFERS){
    crossed();
    if(second)solid(turnedTrunk(opaqueReader(second.image),model.origin,model.lathe,1),second);
