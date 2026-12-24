@@ -70,7 +70,7 @@ export function sculptBridgeVisualFootLift(rect,object=null){
 // repaints the near entrance's planks over the actor. Clip the foreground
 // to the actual projected near edge of the native deck instead.
 export function sculptBridgeDiagonalForegroundPolygon(rect,artShift,object,corridor,view){
-  if(!sculptBridgeUsesDeckArtAnchor(object)||!object?.visual?.assetId?.includes('_2p5d.diagonal_')||
+  if(!sculptBridgeUsesDeckArtAnchor(object)||!object?.visual?.assetId?.includes('.diagonal_')||
      !corridor||!view||!(rect?.width>0)||!(rect?.height>0))return null;
   const cos=Math.cos(corridor.rotation),sin=Math.sin(corridor.rotation);
   const c=Math.cos(rect.angle),s=Math.sin(rect.angle),flip=object.transform?.flipX===true?-1:1;

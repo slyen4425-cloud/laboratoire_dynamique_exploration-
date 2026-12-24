@@ -50,7 +50,7 @@ function assertCompleteWebP(bytes, label) {
 
 test('World Object Asset Adapter preserves four legacy bridges and 28 new views', () => {
   const assets = listWorldObjectAssets()
-    .filter((asset) => asset.kind === 'bridge-visual');
+    .filter((asset) => asset.kind === 'bridge-visual' && !asset.id.includes('.japan_'));
 
   assert.equal(assets.length, 32);
 
@@ -111,7 +111,7 @@ test('bridge manifest and semantic asset adapter stay in sync', async () => {
   );
   const adapterIds = new Set(
     listWorldObjectAssets()
-      .filter((item) => item.kind === 'bridge-visual')
+      .filter((item) => item.kind === 'bridge-visual' && !item.id.includes('.japan_'))
       .map((item) => item.id)
   );
 

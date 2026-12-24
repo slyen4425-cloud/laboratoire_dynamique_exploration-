@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {resolveWorldObjectAsset} from '../src/assets/world-object-asset-adapter.js';
 import {buildExplorationFlowerRock3DV1,explorationFlowerRockPictures3DV1} from '../src/render3d/exploration-3d-flower-rock-v1.js';
 import {buildExplorationJapanHouse3DV1,explorationJapanHousePictures3DV1,EXPLORATION_JAPAN_HOUSES_3D_V1} from '../src/render3d/exploration-3d-japan-houses-v1.js';
+import {buildExplorationJapanWork3DV1,explorationJapanWorkPictures3DV1,explorationJapanWork3DV1,EXPLORATION_JAPAN_WORKS_3D_V1} from '../src/render3d/exploration-3d-japan-works-v1.js';
 import {buildExplorationJapanTree3DV1,EXPLORATION_JAPAN_TREES_3D_V1} from '../src/render3d/exploration-3d-japan-trees-v1.js';
 import {buildExplorationSnowHouse3DV1,explorationSnowHousePictures3DV1,EXPLORATION_SNOW_HOUSES_3D_V1} from '../src/render3d/exploration-3d-snow-houses-v1.js';
 import {buildExplorationWindmill3DV1,explorationWindmillPictures3DV1} from '../src/render3d/exploration-3d-windmill-v1.js';
@@ -352,6 +353,28 @@ test('the country around the map has woods, a stream and its bridge, always the 
  assert.equal(build(cross).stream,null);
  assert.deepEqual(normalizeExplorationRenderV1({outskirts:'few'}),{outskirts:'few'});
  assert.equal(normalizeExplorationRenderV1({outskirts:'normal'}),null);
+});
+test('bridges, walls, gates and lanterns of the Japanese village have their drawing and their model',async()=>{
+ const THREE=await import('../src/render3d/vendor/three.module.min.js'),catalogue=listNativeObjectDefinitions(),before=globalThis.document;
+ const context=new Proxy({},{get:(own,key)=>key in own?own[key]:()=>({addColorStop(){}}),set:(own,key,value)=>{own[key]=value;return true;}});
+ globalThis.document={createElement:()=>({getContext:()=>context})};
+ try{
+  for(const name of EXPLORATION_JAPAN_WORKS_3D_V1){
+   const definition=catalogue.find(d=>[`objectdef.decor.japan.${name}.01`,`objectdef.bridge.japan_${name}.01`].includes(d.id));
+   assert.ok(definition,name);
+   for(const id of definition.visual.variants?.map(v=>v.assetId)??[definition.visual.assetId]){
+    assert.equal(explorationObjectModel3DV1(id)?.key,'work:'+name);assert.ok(existsSync(resolveWorldObjectAsset(id).path),id);
+   }
+   assert.equal(definition.kind==='bridge',!!explorationJapanWork3DV1(definition.visual.assetId).bridge);
+   for(const file of explorationJapanWorkPictures3DV1(name))assert.ok(existsSync(`assets/exploration/objects/${file}.webp`),file);
+   for(const part of buildExplorationJapanWork3DV1(name,[{},{}],null,THREE)){
+    assert.ok(part.position.length>30&&part.position.every(Number.isFinite)&&part.uv.every(Number.isFinite),name);
+    assert.equal(part.uv.length/2,part.position.length/3);assert.equal(part.tone.length,part.position.length);
+   }
+  }
+ }finally{globalThis.document=before;}
+ const solid=id=>!!catalogue.find(d=>d.id===`objectdef.decor.japan.${id}.01`).collision;
+ assert.deepEqual(['wall','gate','well','torii','gate_open'].map(solid),[true,true,true,false,false],'one walks through the open gates');
 });
 test('only the 2.5D picture closes the ground behind a cliff',()=>{
  const W=20,H=20,levels=new Array(W*H).fill(2);

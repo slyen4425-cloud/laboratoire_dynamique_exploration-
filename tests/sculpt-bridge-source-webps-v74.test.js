@@ -16,7 +16,7 @@ const defs=objectDefinitionCatalogV1.list().filter(d=>d.kind==='bridge'&&
 
 test('V74 the original 28 cleaned bridge assets are committed as valid lossless WebP and still resolve by 7 × 4 native ids',()=>{
  assert.equal(defs.length,7);
- const names=readdirSync(folder).filter(x=>/_2p5d_.*\.webp$/.test(x)).sort();
+ const names=readdirSync(folder).filter(x=>/_2p5d_.*\.webp$/.test(x)&&!x.startsWith('bridge_japan_')).sort();
  assert.equal(names.length,28);
  const used=[], hashes=new Set();
  for(const definition of defs){

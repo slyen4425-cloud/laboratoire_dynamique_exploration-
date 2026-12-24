@@ -74,7 +74,10 @@ const PASSABLE_NATIVE_DECOR_IDS_V1=new Set([
   'objectdef.decor.genesis.shop_wall_shelf.01',
   'objectdef.decor.genesis.shop_window.01',
   'objectdef.decor.genesis.hanging_plant.01',
-  'objectdef.relief.waterfall.blue.01'
+  'objectdef.relief.waterfall.blue.01',
+  // One walks through these gates.
+  'objectdef.decor.japan.torii.01',
+  'objectdef.decor.japan.gate_open.01'
 ]);
 function nativeDecorNeedsObstacleV1(definition,library){
   return definition.kind==='decor'&&String(definition.id).startsWith('objectdef.')&&
@@ -140,6 +143,49 @@ const JAPAN_BUILDINGS = [
   };
 });
 
+const JAPAN_DECOR = [
+  ['wall', 'Mur japonais', 155, 142],
+  ['wall_corner', 'Angle de mur japonais', 190, 113],
+  ['gate', 'Portail japonais fermé', 137, 157],
+  ['gate_open', 'Portique japonais ouvert', 135, 153],
+  ['gate_wall', 'Mur japonais avec portail', 236, 200],
+  ['torii', 'Torii', 178, 234],
+  ['stone_lantern', 'Lanterne de pierre', 72, 141],
+  ['sushi_lantern', 'Lanterne à sushis', 74, 158],
+  ['well', 'Puits japonais', 116, 144],
+  ['fence', 'Clôture de bambou', 138, 163]
+].map(([name, label, width, height]) => ({
+  schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION,
+  id: `objectdef.decor.japan.${name}.01`,
+  label,
+  kind: 'decor',
+  library: { categoryId: 'decor', folderId: 'decor/japan', provenance: 'native' },
+  visual: { assetId: `object.decor.japan_${name}_2p5d.front.01` },
+  baseSize: { width, height }
+}));
+// The drawings are at an angle: [axis of the deck when it goes down to the right].
+const JAPAN_BRIDGES = [
+  ['arch', 'Pont arqué japonais', 304, 253, 'right', 27, 0.66, 0.2],
+  ['pier', 'Ponton japonais', 304, 239, 'left', 23, 0.68, 0.21]
+].map(([name, label, length, width, side, axis, lengthRatio, widthRatio]) => {
+  const variant = (id, text) => ({ id: `diagonal_${id}`, label: text, assetId: `object.bridge.japan_${name}.diagonal_${id}.01` });
+  return {
+    schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION,
+    id: `objectdef.bridge.japan_${name}.01`,
+    label,
+    kind: 'bridge',
+    visual: {
+      assetId: `object.bridge.japan_${name}.diagonal_${side}.01`,
+      bridgeDeckAnchor: true,
+      defaultVariantId: `diagonal_${side}`,
+      variants: [variant('left', 'Diagonale gauche'), variant('right', 'Diagonale droite')]
+    },
+    baseSize: { length, width },
+    traversal: { enabled: true, lengthRatio, widthRatio, edgeAssistRatio: 0.15, traversalRuleId: 'terrain.bridge',
+      viewAxesDeg: { diagonal_left: -axis, diagonal_right: axis } }
+  };
+});
+
 // V71: the authentic 2.5D bridge has raised border rails on BOTH sides.
 // Only the centered 35% of its short dimension is walkable; the actor's full
 // collision radius must fit inside that strip. Outside it, the existing
@@ -149,6 +195,8 @@ const JAPAN_BUILDINGS = [
 const DEFINITIONS = frozen([
   ...JAPAN_BUILDINGS,
   ...JAPAN_TREES,
+  ...JAPAN_DECOR,
+  ...JAPAN_BRIDGES,
   {
     schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION,
     id: 'objectdef.rock.japan.flower_rock.01',

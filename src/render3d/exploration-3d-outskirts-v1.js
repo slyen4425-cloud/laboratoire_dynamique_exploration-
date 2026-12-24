@@ -81,7 +81,7 @@ export function placeExplorationOutskirts3DV1({objects,neutral=[],exits=[],width
  }
  if(stream){
   const b=stream.bridge,ends=[-1,1].map(s=>around.at(b.x+Math.cos(b.angle)*b.length/2*s,b.y+Math.sin(b.angle)*b.length/2*s));
-  const own=objects.find(o=>o.deck&&/_2p5d\./.test(o.assetId??''));
+  const own=objects.find(o=>o.deck&&/_2p5d\.|\.japan_/.test(o.assetId??''));
   out.push({id:'around:bridge',kind:'bridge',assetId:own?.assetId??'object.bridge.wood_rustic_2p5d.horizontal.01',x:b.x,y:b.y,
    level:Math.max(stream.level+.3,(ends[0]+ends[1])/2),lift:0,angle:b.angle,deck:{length:b.length,width:b.width}});
  }

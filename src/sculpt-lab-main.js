@@ -2043,7 +2043,14 @@ function sculpt3DHeroLift(){
     }
   }
   const id=navActor?.sculptBridgeId;
-  const lift=id?(resolvedSculptBridges().find(b=>b.id===id)?.lift3d??0)/100:0;
+  const bridge=id?resolvedSculptBridges().find(b=>b.id===id):null;
+  let lift=(bridge?.lift3d??0)/100;
+  const arch=/\.japan_arch\./.test(bridge?.visual?.assetId??'')?sculptBridgeDeckAt([bridge],navActor.x,navActor.y,0):null;
+  if(arch){
+    // The planks of an arched bridge rise towards its middle: .2 of its length.
+    const at=((navActor.x-arch.x)*Math.cos(arch.rotation)+(navActor.y-arch.y)*Math.sin(arch.rotation))*2/arch.length;
+    lift+=Math.max(0,1-at*at)*.2*arch.length/20;
+  }
   return lift<0?Math.max(lift,Math.min(0,sculpt3DActorLevel(navActor.x,navActor.y)-navHeight())):lift;
 }
 function sculpt3DActors(yaw){

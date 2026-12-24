@@ -32,7 +32,7 @@ test('seven bridge families expose native four-direction variants without new ru
       assert.equal(asset?.path,'./assets/exploration/objects/bridges/bridge_'+family+'_2p5d_'+view+'_01.webp');
     }
   }
-  const assetIds=listWorldObjectAssets().filter(a=>a.kind==='bridge-visual').map(a=>a.id);
+  const assetIds=listWorldObjectAssets().filter(a=>a.kind==='bridge-visual'&&!a.id.includes('.japan_')).map(a=>a.id);
   assert.equal(assetIds.length,32);
   assert.equal(new Set(assetIds).size,32);
 });

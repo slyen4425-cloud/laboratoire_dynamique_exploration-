@@ -279,6 +279,10 @@ const WORLD_OBJECT_ASSETS = Object.freeze({
     ...['wisteria_wide', 'wisteria_tall', 'wisteria_twin', 'wisteria_old', 'maple_red', 'fir_green', 'bamboo']
       .map((name) => [`object.tree.japan.${name}_01`, 'tree-visual', `trees/tree_japan_${name}_01`]),
     ['object.rock.japan.flower_rock.01', 'rock-visual', 'rocks/rock_japan_flower_rock_01'],
+    ...['wall', 'wall_corner', 'gate', 'gate_open', 'gate_wall', 'torii', 'stone_lantern', 'sushi_lantern', 'well', 'fence']
+      .map((name) => [`object.decor.japan_${name}_2p5d.front.01`, 'decor-visual', `decor/decor_japan_${name}_2p5d_front_01`]),
+    ...['arch', 'pier'].flatMap((name) => ['left', 'right']
+      .map((side) => [`object.bridge.japan_${name}.diagonal_${side}.01`, 'bridge-visual', `bridges/bridge_japan_${name}_2p5d_diagonal_${side}_01`])),
     ...['temple', 'house'].flatMap((name) => ['front', 'side', 'back']
       .map((view) => [`object.building.japan.${name}_2p5d.${view}.01`, 'building-visual', `buildings/building_japan_${name}_2p5d_${view}_01`]))
   ].map(([id, kind, file]) => [id, Object.freeze({
