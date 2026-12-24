@@ -191,6 +191,13 @@ La validation doit contrôler la perspective, les proportions, la transparence, 
 
 Aucun nouveau style graphique concurrent ne doit être introduit sans validation préalable.
 
+### 6.11 bis La 3D garde le style dessiné (règle de l'auteur, 24 décembre 2026)
+Le style graphique est ce qui distingue GenSrpG des autres jeux : la vue 3D ne doit jamais le dénaturer.
+- Un modèle ou un sol 3D est peint avec le dessin d'origine : mêmes couleurs, contours, mousse, feuillages et ombres peintes. Pas de volumes lisses, plastiques ou cubiques, pas de couleurs unies à la place du dessin.
+- Falaises, rives et reliefs gardent des bords arrondis et irréguliers, comme le masque du 2,5D.
+- Avant livraison, comparer le modèle à son image 2,5D dans la même scène, de face et en tournant.
+- Dans le doute, l'objet garde son image. Un nouveau modèle attend la validation de l'auteur.
+
 ### 6.12 Références visuelles canoniques
 
 Les références ci-dessous sont les assets existants du laboratoire, à consulter dans leur emplacement canonique, sans les dupliquer :
