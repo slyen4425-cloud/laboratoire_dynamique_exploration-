@@ -120,6 +120,15 @@
       "height": 391,
       "bytes": 39110,
       "sha256": "206451c2ec6869cbf54ad59aaabcb86ca77fe910c640feed7f80516aabf319bd"
+    },
+    {
+      "assetId": "object.rock.japan.flower_rock.01",
+      "kind": "rock-visual",
+      "path": "assets/exploration/objects/rocks/rock_japan_flower_rock_01.webp",
+      "width": 429,
+      "height": 350,
+      "bytes": 30754,
+      "sha256": "b921f365d8b38dc927dfbd46eced72d0e0b1f755a6ea30b7bd4420ebd0ae62f5"
     }
   ]
 }

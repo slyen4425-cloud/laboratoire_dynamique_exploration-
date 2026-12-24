@@ -2,6 +2,7 @@ import {buildExplorationRoundHouse3DV1,explorationRoundHousePictures3DV1,EXPLORA
 import {EXPLORATION_SNOW_CONIFERS_3D_V1,buildExplorationSnowConifer3DV1} from '../src/render3d/exploration-3d-snow-conifers-v1.js';
 import {createHash} from 'node:crypto';
 import {resolveWorldObjectAsset} from '../src/assets/world-object-asset-adapter.js';
+import {buildExplorationFlowerRock3DV1,explorationFlowerRockPictures3DV1} from '../src/render3d/exploration-3d-flower-rock-v1.js';
 import {buildExplorationJapanHouse3DV1,explorationJapanHousePictures3DV1,EXPLORATION_JAPAN_HOUSES_3D_V1} from '../src/render3d/exploration-3d-japan-houses-v1.js';
 import {buildExplorationJapanTree3DV1,EXPLORATION_JAPAN_TREES_3D_V1} from '../src/render3d/exploration-3d-japan-trees-v1.js';
 import {buildExplorationSnowHouse3DV1,explorationSnowHousePictures3DV1,EXPLORATION_SNOW_HOUSES_3D_V1} from '../src/render3d/exploration-3d-snow-houses-v1.js';
@@ -130,6 +131,13 @@ test('the snowy round houses have their model, turned as each drawing shows them
   for(const part of buildExplorationRoundHouse3DV1(name,[picture,picture,picture],image=>image))
    assert.ok(part.position.length&&[...part.position,...part.uv,...part.tone].every(Number.isFinite),name);
  }
+});
+test('the flowered rock has its model, and only its stones stop a walker',()=>{
+ assert.equal(explorationObjectModel3DV1('object.rock.japan.flower_rock.01')?.key,'flower_rock');
+ for(const file of explorationFlowerRockPictures3DV1())assert.ok(existsSync(`assets/exploration/objects/${file}.webp`),file);
+ const parts=buildExplorationFlowerRock3DV1('',[{},{}]);
+ for(const p of parts)assert.ok(p.position.length&&[...p.position,...p.uv,...p.tone].every(Number.isFinite));
+ assert.deepEqual(parts.map(p=>!!p.soft),[false,false,true]);
 });
 test('the Japanese village is in the catalogue, with its models and drawings',()=>{
  const catalogue=listNativeObjectDefinitions(),manifest=JSON.parse(readFileSync('assets/exploration/objects/manifest.japan-village.v1.json','utf8'));

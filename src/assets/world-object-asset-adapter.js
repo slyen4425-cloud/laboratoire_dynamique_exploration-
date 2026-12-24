@@ -278,6 +278,7 @@ const WORLD_OBJECT_ASSETS = Object.freeze({
   ...Object.fromEntries([
     ...['wisteria_wide', 'wisteria_tall', 'wisteria_twin', 'wisteria_old', 'maple_red', 'fir_green', 'bamboo']
       .map((name) => [`object.tree.japan.${name}_01`, 'tree-visual', `trees/tree_japan_${name}_01`]),
+    ['object.rock.japan.flower_rock.01', 'rock-visual', 'rocks/rock_japan_flower_rock_01'],
     ...['temple', 'house'].flatMap((name) => ['front', 'side', 'back']
       .map((view) => [`object.building.japan.${name}_2p5d.${view}.01`, 'building-visual', `buildings/building_japan_${name}_2p5d_${view}_01`]))
   ].map(([id, kind, file]) => [id, Object.freeze({
