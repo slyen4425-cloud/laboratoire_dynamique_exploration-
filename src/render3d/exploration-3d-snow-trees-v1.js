@@ -2,7 +2,7 @@
 // bark in relief, snow lying on the upper side of the wood, painted clusters.
 // limbs: [points, first radius, last radius, twist]; roots: their tips; pads:
 // [x, y, z, radius] of the clusters. Pixels of the 512 px drawing, z in units.
-import {CUTOUT_MATERIAL_3D_V1,SEE_THROUGH_3D_V1} from './exploration-3d-solid-v1.js';
+import {CUTOUT_MATERIAL_3D_V1} from './exploration-3d-solid-v1.js';
 const S=94,TREES={
  ancient_oak_01:{origin:[246,481],crown:[250,415],snow:0.85,bark:'ecorce_vieux_chene',
   limbs:[[[[246,481,0],[252,420,0],[262,385,0.05],[290,335,0.05],[278,290,0],[266,245,0],[260,205,0]],58,20,0.7],[[[248,378,0],[205,343,0.15],[154,338,0.25],[92,328,0.3]],20,5,0.7],[[[256,330,0],[225,292,-0.1],[174,277,-0.15],[113,277,-0.1],[72,302,0]],18,5,0.7],[[[284,312,0],[328,277,0.1],[369,251,0.15],[420,222,0.1]],19,5,0.7],[[[282,362,0],[328,358,0.2],[369,333,0.35],[420,348,0.4]],15,5,0.7],[[[266,245,0],[246,184,-0.2],[256,133,-0.25]],17,6,0.8],[[[272,268,0],[307,215,0.3],[334,166,0.45]],14,6,0.8],[[[262,300,0],[240,250,-0.6],[200,205,-0.9],[180,185,-1.0]],15,6,0.8],[[[272,290,0],[300,230,-0.65],[300,180,-1.05]],13,6,0.8]],
@@ -48,9 +48,9 @@ const S=94,TREES={
 export const EXPLORATION_SNOW_TREES_3D_V1=TREES;
 export const explorationSnowTreePictures3DV1=name=>[`neige_${name.slice(0,-3)}_f`,TREES[name].bark,TREES[name].bark+'_h'];
 // tone carries the direction of the wood, uv.x how much snow this tree holds.
-const SNOW_VERTEX=`attribute vec3 tone;varying vec3 vP,vN,vPos;varying float vF;
-void main(){vec4 mv=viewMatrix*instanceMatrix*vec4(position,1.);vPos=mv.xyz;vP=position;vN=tone;vF=uv.x;gl_Position=projectionMatrix*mv;}`;
-const SNOW_FRAGMENT=`uniform vec4 uHero;varying vec3 vP,vN,vPos;varying float vF;
+const SNOW_VERTEX=`attribute vec3 tone;varying vec3 vP,vN;varying float vF;
+void main(){vP=position;vN=tone;vF=uv.x;gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);}`;
+const SNOW_FRAGMENT=`varying vec3 vP,vN;varying float vF;
 float h(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
 float br(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
@@ -58,11 +58,8 @@ void main(){vec3 n=normalize(vN);
  float m=n.y-.93+.42*vF+(br(vP*3.1)-.5)*1.25+(br(vP*9.)-.5)*.5+(br(vP*23.)-.5)*.18,cut=m/.05;if(cut<=0.)discard;
  float l=clamp(dot(n,normalize(vec3(-.6,.45,.66)))*.75+.3+(br(vP*7.)-.5)*.8+(br(vP*17.)-.5)*.3,0.,1.);
  vec3 c=mix(vec3(.55,.62,.82),vec3(.94,.96,1.),smoothstep(.1,.85,l));c=mix(vec3(.47,.54,.77),c,smoothstep(.0,.2,m));
- vec3 hero=(viewMatrix*vec4(uHero.xyz,1.)).xyz,up=viewMatrix[1].xyz,gap=vPos-hero;
- float see=gap.z-dot(gap,up)*up.z>.08?1.-smoothstep(1.2,1.8,distance(vPos.xy*(hero.z/vPos.z),hero.xy)):0.;
- ${SEE_THROUGH_3D_V1}
  gl_FragColor=vec4(c,min(cut,1.));}`;
-export const snowMaterial3DV1=(THREE,hero)=>new THREE.ShaderMaterial({uniforms:{uHero:hero},vertexShader:SNOW_VERTEX,fragmentShader:SNOW_FRAGMENT,...CUTOUT_MATERIAL_3D_V1,side:THREE.DoubleSide});
+export const snowMaterial3DV1=THREE=>new THREE.ShaderMaterial({vertexShader:SNOW_VERTEX,fragmentShader:SNOW_FRAGMENT,...CUTOUT_MATERIAL_3D_V1,side:THREE.DoubleSide});
 // Four clusters side by side, brought to square cells for the shared foliage.
 export function snowClusters3DV1(image){
  const canvas=document.createElement('canvas'),cell=image.width/4;canvas.width=image.width;canvas.height=cell;

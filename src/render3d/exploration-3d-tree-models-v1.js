@@ -130,14 +130,14 @@ function foliage(model,cells){
  }
  return cards;
 }
-export function createExplorationTreeModels3DV1(THREE,{hero,onReady=()=>{},
+export function createExplorationTreeModels3DV1(THREE,{onReady=()=>{},
  url=name=>new URL(`../../assets/exploration/objects/trees/models-3d/${name}.webp`,import.meta.url).href}){
  const pictures=new Map(),loading=new Map(),shapes=new Map(),loader=new THREE.TextureLoader();
  function shapeOf(key){
   if(shapes.has(key))return shapes.get(key);
   const model=EXPLORATION_TREE_MODELS_3D_V1[key],[first,second]=explorationTreePictures3DV1(key).map(name=>pictures.get(name)),solids=[];
   const solid=(data,map,options)=>{
-   if(data.position.length)solids.push({geometry:solidGeometry3DV1(THREE,data),material:solidMaterial3DV1(THREE,{map,hero,...options})});
+   if(data.position.length)solids.push({geometry:solidGeometry3DV1(THREE,data),material:solidMaterial3DV1(THREE,{map,...options})});
   };
   const crossed=()=>crossedPlanes(model.origin).forEach(({facing,...plane})=>solid(plane,first,{facing}));
   let crown=null,trunk=null;
@@ -157,7 +157,7 @@ export function createExplorationTreeModels3DV1(THREE,{hero,onReady=()=>{},
    const plain=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1),clusters=new THREE.CanvasTexture(snowClusters3DV1(first.image));
    plain.needsUpdate=true;clusters.colorSpace=THREE.SRGBColorSpace;pictures.set(key+'/plain',plain);pictures.set(key+'/clusters',clusters);
    solid(bark,second);solid(rim,plain,{outline:true});
-   solids.push({geometry:solidGeometry3DV1(THREE,snow),material:snowMaterial3DV1(THREE,hero)});
+   solids.push({geometry:solidGeometry3DV1(THREE,snow),material:snowMaterial3DV1(THREE)});
    crown={map:clusters,cells:4,cards};trunk=solids.slice(0,1);
   }else if(key in CONIFERS){
    crossed();
