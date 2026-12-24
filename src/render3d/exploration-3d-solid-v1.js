@@ -1,7 +1,16 @@
 // Shared look of every 3D model: a picture multiplied by a light baked in the
 // vertices.
-const VERTEX=`attribute vec3 tone;varying vec2 vUv;varying vec3 vTone;uniform vec4 uFacing;varying float vFace;
-void main(){vec4 mv=viewMatrix*instanceMatrix*vec4(position,1.);vUv=uv;vTone=tone;
+const VERTEX=`attribute vec3 tone;varying vec2 vUv;varying vec3 vTone;uniform vec4 uFacing;uniform vec2 uWind;varying float vFace;
+void main(){vec4 world=instanceMatrix*vec4(position,1.);vUv=uv;
+#ifdef BENDS
+ // A tree bends: nothing at the foot, more and more towards the top, and its
+ // branches quiver.
+ float h=max(0.,position.y),big=length(instanceMatrix[1].xyz),t=uWind.x,ph=instanceMatrix[3].x*.7+instanceMatrix[3].z*.4;
+ float k=uWind.y*big*h*h*.0065,q=uWind.y*big*.028*smoothstep(.6,2.2,h);
+ world.x+=sin(t*1.5+ph+h*.5)*k+sin(t*3.3+ph+position.x*2.6+position.y*2.1)*q;
+ world.z+=cos(t*1.15+ph)*k*.6+cos(t*2.7+ph+position.z*2.4+position.y*1.7)*q;
+#endif
+ vec4 mv=viewMatrix*world;vTone=tone;
  vFace=uFacing.w>0.?abs(dot(normalize((viewMatrix*instanceMatrix*vec4(uFacing.xyz,0.)).xyz),normalize((viewMatrix*instanceMatrix*vec4(0.,position.y,0.,1.)).xyz)))-uFacing.w:1.;gl_Position=projectionMatrix*mv;}`;
 // Cut-out edges are softened over one pixel (alpha to coverage): a hard cut
 // makes leaves and flowers sparkle while the camera moves.
@@ -20,8 +29,9 @@ export function solidGeometry3DV1(THREE,{position,uv,tone}){
  return geometry;
 }
 // facing: [x, y, z, limit] of a flat drawing, which goes away seen from its edge.
-export function solidMaterial3DV1(THREE,{map,outline=false,facing=[0,0,0,0]}){
- return new THREE.ShaderMaterial({uniforms:{map:{value:map},uFacing:{value:new THREE.Vector4(...facing)}},vertexShader:VERTEX,fragmentShader:FRAGMENT,...CUTOUT_MATERIAL_3D_V1,
+// wind: the shared uniform (time, strength) of a tree which bends.
+export function solidMaterial3DV1(THREE,{map,outline=false,facing=[0,0,0,0],wind=null}){
+ return new THREE.ShaderMaterial({uniforms:{map:{value:map},uFacing:{value:new THREE.Vector4(...facing)},...(wind?{uWind:wind}:{})},...(wind?{defines:{BENDS:1}}:{}),vertexShader:VERTEX,fragmentShader:FRAGMENT,...CUTOUT_MATERIAL_3D_V1,
   side:outline?THREE.BackSide:THREE.DoubleSide});
 }
 // One draw call for every copy of a part.

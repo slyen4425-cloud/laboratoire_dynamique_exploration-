@@ -6049,18 +6049,20 @@ function syncSculptLightingControls(){
 function syncSculptWeatherControls(){
  if(!$('world-weather-precipitation'))return;
  const weather=currentSculptAtmosphere()?.weather??WORLD_WEATHER_DEFAULT_V1;
- for(const name of weatherFieldNames)$('world-weather-'+name).value=String(weather[name]);
+ $('world-weather-wind').checked=weather.windPct>0;
+ // Without wind the slider keeps its force for the next time.
+ for(const name of weatherFieldNames)if(name!=='windPct'||weather.windPct>0)$('world-weather-'+name).value=String(weather[name]);
  labelSculptWeatherControls();
 }
 function labelSculptWeatherControls(){
  $('world-weather-intensity').hidden=$('world-weather-precipitation').value==='none';
- for(const name of ['intensityPct','windPct'])$('world-weather-'+name+'-value').textContent=
-  name==='windPct'&&$('world-weather-windPct').value==='0'?'aucun':$('world-weather-'+name).value+' %';
+ $('world-weather-force').hidden=!$('world-weather-wind').checked;
+ for(const name of ['intensityPct','windPct'])$('world-weather-'+name+'-value').textContent=$('world-weather-'+name).value+' %';
 }
 function readSculptWeatherControls(){
  if(!$('world-weather-precipitation'))return currentSculptAtmosphere()?.weather;
  labelSculptWeatherControls();
- return Object.fromEntries(weatherFieldNames.map(name=>[name,$('world-weather-'+name).value]));
+ return Object.fromEntries(weatherFieldNames.map(name=>[name,name==='windPct'&&!$('world-weather-wind').checked?0:$('world-weather-'+name).value]));
 }
 function syncSculptFogControls(){
  if(!$('world-fog-enabled'))return;
@@ -6124,7 +6126,7 @@ if($('world-light-enabled')){
   input.addEventListener('input',()=>{if(sculptPlayActive)return;sculptLightingPreview=readSculptLightingControls();scheduleDraw();});
   input.addEventListener('change',()=>commitSculptLighting(readSculptLightingControls()));
  }
- for(const input of [...fogFieldNames.map(name=>$('world-fog-'+name)),...weatherFieldNames.map(name=>$('world-weather-'+name))]){
+ for(const input of [...fogFieldNames.map(name=>$('world-fog-'+name)),...['wind',...weatherFieldNames].map(name=>$('world-weather-'+name))]){
   if(!input)continue;
   input.addEventListener('input',()=>{if(sculptPlayActive)return;sculptLightingPreview=readSculptLightingControls();scheduleDraw();});
   input.addEventListener('change',()=>commitSculptLighting(readSculptLightingControls()));
