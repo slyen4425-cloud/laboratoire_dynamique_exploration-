@@ -15,9 +15,10 @@ import {existsSync,readFileSync} from 'node:fs';
 import {normalizeExplorationRenderV1,resolveExplorationRenderV1,readExplorationUniverseRenderV1,writeExplorationUniverseRenderV1} from '../src/world/exploration-render-settings-v1.js';
 import {normalizeWorldDocument} from '../src/world/world-document-model.js';
 import {createSculptTerrain,sculptDemo} from '../src/world/sculpt-height-model.js';
-import {buildExplorationGround3DV1,buildExplorationSlopes3DV1,explorationWater3DV1,explorationHeight3DV1} from '../src/render3d/exploration-3d-ground-v1.js';
+import {buildExplorationGround3DV1,buildExplorationSlopes3DV1,buildExplorationHills3DV1,explorationWater3DV1,explorationHeight3DV1} from '../src/render3d/exploration-3d-ground-v1.js';
 import {buildExplorationSurroundings3DV1,buildExplorationRim3DV1} from '../src/render3d/exploration-3d-surroundings-v1.js';
-import {buildExplorationWater3DV1} from '../src/render3d/exploration-3d-water-v1.js';
+import {createExploration3DControllerV1} from '../src/play/exploration-3d-controller-v1.js';
+import {buildExplorationWater3DV1,explorationShore3DV1,explorationDryLand3DV1} from '../src/render3d/exploration-3d-water-v1.js';
 import {isSculptNavigationBlocked} from '../src/core/sculpt-navigation-collision.js';
 import {EXPLORATION_PLANTS_3D_V1,explorationPlant3DV1} from '../src/render3d/exploration-3d-plants-v1.js';
 import {EXPLORATION_TREE_MODELS_3D_V1,explorationTreePictures3DV1} from '../src/render3d/exploration-3d-tree-models-v1.js';
@@ -320,7 +321,7 @@ test('the country goes on around the map, whatever stands on its border',()=>{
  const north=around.cells.filter(c=>c.wet&&c.col===4&&c.row<0);
  assert.ok(north.length>=3&&north.length<9);assert.ok(around.cells.every(c=>c.from%W===4));
  const water=buildExplorationWater3DV1({terrain,cells:[...pools.cells,...around.cells],materials:new Array(W*H).fill('water.clear_blue'),pattern:{width:168,height:126},...size}).get('water.clear_blue');
- assert.equal(water.position.length/3,water.uv.length/2);assert.equal(water.look.length,water.uv.length);
+ assert.equal(water.position.length/3,water.uv.length/2);assert.equal(water.over,false);
  const rim=buildExplorationRim3DV1({terrain,levels:pools.levels,edge:around.edge,...size});
  assert.ok(rim.position.every(Number.isFinite));
 });
@@ -388,4 +389,52 @@ test('only the 2.5D picture closes the ground behind a cliff',()=>{
  assert.equal(isSculptNavigationBlocked({...base,projectionRise:18},{...walker,y:200},280,196),false);
  const main=readFileSync('src/sculpt-lab-main.js','utf8');
  assert.match(main,/projectionRise:restoring\|\|sculpt3D\.active\?0:SCULPT_TILE\.rise/);
+});
+test('a relief keeps the wall painted in the editor, a hill its flank',()=>{
+ const levels=new Array(400).fill(2);for(let y=6;y<12;y++)for(let x=6;x<12;x++)levels[y*20+x]=5;
+ const terrain=createSculptTerrain({width:20,height:20,levels});
+ const plain=buildExplorationGround3DV1({terrain}),brick=buildExplorationGround3DV1({terrain,faceAt:()=>'brick'});
+ assert.equal(plain.clad.size,0);assert.equal(brick.walls.position.length,0);
+ assert.deepEqual(brick.clad.get('brick').position,plain.walls.position);
+ assert.equal(plain.walls.tone.length,plain.walls.position.length);
+ const hill=buildExplorationHills3DV1({hills:[{x:280,y:210,radius:80,inner:.5,baseLevel:2,wall:'rock'}],width:560,height:420,lift:(x,y)=>Math.max(0,3*Math.min(1,2*(1-Math.hypot(x-280,y-210)/80)))}).get('rock');
+ assert.ok(hill.position.every(Number.isFinite)&&hill.uv.every(Number.isFinite));
+ assert.ok(Math.max(...hill.position.filter((_,i)=>i%3===1))>1.4);
+});
+test('the foam follows the rounded shore, and unpainted water leaves no hole',()=>{
+ const W=30,H=24,size={tileWidth:28,tileHeight:21},waterLevels=new Array(W*H).fill(-1),materials=new Array(W*H).fill('water.turquoise');
+ for(let y=6;y<18;y++)for(let x=6;x<22;x++)waterLevels[y*W+x]=3;
+ for(let y=10;y<13;y++)for(let x=10;x<13;x++)materials[y*W+x]='water.clear_blue';
+ const terrain=createSculptTerrain({width:W,height:H,waterLevels}),{levels,cells}=explorationWater3DV1(terrain);
+ const built=buildExplorationGround3DV1({terrain:{width:W,height:H,levels},...size});
+ const shore=explorationShore3DV1({cells,...size,dry:explorationDryLand3DV1({...built,groundAt:()=>9})});
+ const at=(x,y)=>shore.distance[Math.floor((y-shore.y)/7)*shore.columns+Math.floor((x-shore.x)/7)];
+ assert.equal(at(5.2*28,12*21),0,'the bank is dry');assert.equal(at(14*28,12*21),32,'open water is far from it');
+ const near=at(6*28+10,12*21);assert.ok(near>2&&near<24,String(near));
+ const build=list=>buildExplorationWater3DV1({terrain,cells,materials:list,pattern:{width:168,height:126},...size});
+ assert.deepEqual([...build(materials).keys()],['water.turquoise']);
+ // A second water chosen by the author stays, softly laid over the first.
+ const two=build(materials.map(id=>id==='water.clear_blue'?'water.swamp':id));
+ assert.deepEqual([...two].map(([id,part])=>[id,part.over]),[['water.turquoise',false],['water.swamp',true]]);
+});
+test('changing map never goes through the other view',async()=>{
+ const before=globalThis.document,made=[];
+ const element=()=>({hidden:false,append(){},insertBefore(){},setAttribute(){},addEventListener(){},remove(){},blur(){}});
+ globalThis.document={createElement:tag=>{const e=element();e.tag=tag;made.push(e);return e;}};
+ try{
+  let state={navigating:true,ready:true},complete=false,draws=0,engine='3d';
+  const view={draw(){draws++;},get complete(){return complete;}};
+  const control=createExploration3DControllerV1({host:element(),storage:null,getWorld:()=>({explorationRender:{engine}}),isShown:()=>state,
+   requestDraw:()=>control.paint(()=>({})),notify(){},events:null,load:async()=>[{},{createExploration3DViewV1:()=>view}]});
+  let frames=0;const frame=async()=>{if(++frames===5)complete=true;};
+  await control.arrive({frame});
+  assert.ok(control.active&&frames>=5,'waits for every model');
+  const canvas=made.find(e=>e.tag==='canvas'),seen=draws;
+  state={navigating:true,ready:false,held:true};
+  assert.equal(control.paint(()=>({})),true);assert.equal(canvas.hidden,false);assert.equal(draws,seen,'the last picture stays');
+  state={navigating:true,ready:false,held:false};
+  assert.equal(control.paint(()=>({})),false);assert.equal(canvas.hidden,true);
+  state={navigating:true,ready:true};engine='2.5d';frames=0;
+  await control.arrive({frame});assert.equal(frames,0,'2.5D does not wait');
+ }finally{globalThis.document=before;}
 });

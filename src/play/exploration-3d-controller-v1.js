@@ -81,11 +81,23 @@ export function createExploration3DControllerV1({host,storage,getWorld,isShown,r
   paint(snapshot){
    const playing=isShown();
    bar.hidden=!playing.navigating;sync();
+   // Between two maps the last picture stays, instead of a flash of 2.5D.
+   if(playing.held&&this.active&&settings().engine==='3d'&&!failed)return true;
    if(!playing.navigating||!playing.ready||settings().engine!=='3d'||failed){hide();return false;}
    if(!view){prepare();return false;}
    try{canvas.hidden=false;view.draw({...snapshot(),yaw,vegetation:settings().vegetation,seeThrough:settings().seeThrough,outskirts:settings().outskirts});}
    catch(error){fail(error);return false;}
    return true;
+  },
+  // Resolves once the map is wholly shown in 3D, or at once in 2.5D, so that a
+  // loading cover only opens on the chosen view. Never waits beyond `patience`.
+  async arrive({patience=6000,frame=()=>new Promise(next=>requestAnimationFrame(next)),now=()=>performance.now()}={}){
+   const end=now()+patience;
+   while(now()<end){
+    const playing=isShown();
+    if(settings().engine!=='3d'||failed||!playing.navigating||!playing.ready||(this.active&&view.complete))return;
+    requestDraw();await frame();
+   }
   },
   project(x,y,level){return view.project(x,y,level);},
   stats(){return view?.stats()??null;}

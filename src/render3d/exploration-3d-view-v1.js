@@ -4,11 +4,11 @@
 import {explorationPlant3DV1} from './exploration-3d-plants-v1.js';
 import {createExploration3DWeatherV1} from './exploration-3d-weather-v1.js';
 import {
- buildExplorationGround3DV1,buildExplorationSlopes3DV1,explorationWater3DV1,explorationHeight3DV1,EXPLORATION_3D_UNIT as U
+ buildExplorationGround3DV1,buildExplorationSlopes3DV1,buildExplorationHills3DV1,explorationWater3DV1,explorationHeight3DV1,EXPLORATION_3D_UNIT as U
 } from './exploration-3d-ground-v1.js';
 import {buildExplorationSurroundings3DV1,buildExplorationRim3DV1} from './exploration-3d-surroundings-v1.js';
 import {placeExplorationOutskirts3DV1} from './exploration-3d-outskirts-v1.js';
-import {buildExplorationWater3DV1,explorationWaterMaterial3DV1} from './exploration-3d-water-v1.js';
+import {buildExplorationWater3DV1,explorationWaterMaterial3DV1,explorationShore3DV1,explorationDryLand3DV1} from './exploration-3d-water-v1.js';
 import {createExplorationTrees3DV1,explorationTreeStyle3DV1} from './exploration-3d-trees-v1.js';
 import {pictureFootprint3DV1} from './exploration-3d-footprint-v1.js';
 import {createExplorationObjects3DV1,explorationObjectModel3DV1} from './exploration-3d-objects-v1.js';
@@ -73,40 +73,49 @@ export function createExploration3DViewV1({THREE,canvas}){
   release(ground);ground=new THREE.Group();scene.add(ground);
   const {terrain,tile,corridors}=data;
   const pools=explorationWater3DV1(terrain);
-  const built=buildExplorationGround3DV1({terrain:{width:terrain.width,height:terrain.height,levels:pools.levels},tileWidth:tile.width,tileHeight:tile.height,lift:data.lift,corridors});
+  const built=buildExplorationGround3DV1({terrain:{width:terrain.width,height:terrain.height,levels:pools.levels},tileWidth:tile.width,tileHeight:tile.height,lift:data.lift,corridors,faceAt:data.faceAt});
   origin={width:built.width,height:built.height};
   for(const [key,old] of textures)if(old.userData.ground){old.dispose();textures.delete(key);}
   // Beyond the edge the ground picture goes on as in a mirror, without a seam.
   const picture=texture(data.picture);picture.userData.ground=true;picture.wrapS=picture.wrapT=THREE.MirroredRepeatWrapping;
-  const rock=texture(rockPicture(data.rock),{repeat:true});rock.userData.ground=true;
-  const mesh=(part,material)=>{
+  // The cliffs of the 2.5D map: its own rock, or the wall painted on a relief.
+  const cladding=id=>{
+   const {image,span}=data.faces.get(id)??{image:rockPicture(data.rock),span:[55,52]},map=texture(image,{repeat:true});
+   map.userData.ground=true;map.repeat.set(1/span[0],1/span[1]);return map;
+  };
+  const rock=cladding('rock');
+  const mesh=(part,material,order=0)=>{
    if(!part.position.length)return;
    const geometry=new THREE.BufferGeometry();
    geometry.setAttribute('position',new THREE.Float32BufferAttribute(part.position,3));
    geometry.setAttribute('uv',new THREE.Float32BufferAttribute(part.uv,2));
    if(part.tone)geometry.setAttribute('color',new THREE.Float32BufferAttribute(part.tone,3));
-   if(part.look)geometry.setAttribute('look',new THREE.Float32BufferAttribute(part.look,2));
-   const m=new THREE.Mesh(geometry,material);m.userData.own=true;ground.add(m);
+   const m=new THREE.Mesh(geometry,material);m.userData.own=true;m.renderOrder=order;ground.add(m);
   };
   const basic=(map,color=0xffffff)=>new THREE.MeshBasicMaterial({map,color,side:THREE.DoubleSide});
   mesh(built.tops,basic(picture));
   mesh(built.lips,basic(picture,0xc4c4ae));
-  mesh(built.walls,basic(rock,0xe4e4e4));
+  const face=map=>{const m=basic(map);m.vertexColors=true;return m;};
+  mesh(built.walls,face(rock));for(const [id,part] of built.clad)mesh(part,face(cladding(id)));
+  for(const [id,part] of buildExplorationHills3DV1({hills:data.hills,...origin,lift:data.lift})){
+   const flank=face(cladding(id));Object.assign(flank,{polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});mesh(part,flank);
+  }
   const slopes=buildExplorationSlopes3DV1({corridors,width:built.width,height:built.height,levelAt:data.levelAt});
   mesh(slopes.top,basic(picture,0xeee6d8));mesh(slopes.walls,basic(rock,0xd0d0d0));
   around=buildExplorationSurroundings3DV1({stream:outskirts!=='none',exits,terrain,levels:pools.levels,pools:pools.cells,tileWidth:tile.width,tileHeight:tile.height,lift:data.lift});
   const land=basic(picture);land.vertexColors=true;mesh(around.ground,land);
   mesh(buildExplorationRim3DV1({terrain,levels:pools.levels,tileWidth:tile.width,tileHeight:tile.height,edge:around.edge}),basic(rock,0xd8d8d8));
   for(const w of waters)w.dispose();waters=[];
-  const {water}=data;
-  for(const [id,part] of buildExplorationWater3DV1({terrain,cells:[...pools.cells,...around.cells],materials:water.materials,tileWidth:tile.width,tileHeight:tile.height,pattern:water.pattern})){
-   const look=explorationWaterMaterial3DV1(THREE,{lava:id==='water.lava',foamPct:water.foamPct});
-   mesh(part,look.material);waters.push({dispose:look.dispose,update:time=>look.update(time,water.picture(id,time))});
+  const {water}=data,cells=[...pools.cells,...around.cells],size={tileWidth:tile.width,tileHeight:tile.height};
+  const shore=cells.length?explorationShore3DV1({cells,...size,dry:explorationDryLand3DV1({...origin,bankAt:built.bankAt,groundAt:around.at})}):null;
+  for(const [id,part] of buildExplorationWater3DV1({terrain,cells,materials:water.materials,...size,pattern:water.pattern})){
+   const look=explorationWaterMaterial3DV1(THREE,{lava:id==='water.lava',foamPct:water.foamPct,shore,mask:part.mask,over:part.over,...origin});
+   mesh(part,look.material,part.over?-1:0);waters.push({dispose:look.dispose,update:time=>look.update(time,water.picture(id,time))});
   }
  }
 
  // ---- objects and vegetation ----
- let scenery=null,sceneryKey=null,boards=[],forest=null,village=null,animated=[],footprints=null;
+ let scenery=null,sceneryKey=null,boards=[],forest=null,village=null,animated=[],footprints=null,waiting=0;
  function bridge(group,o){
   const length=o.deck.length/U,width=o.deck.width/U,deck=new THREE.Group();
   deck.position.set(toX(o.x),explorationHeight3DV1(o.level+o.lift)+.05,toZ(o.y));deck.rotation.y=-o.angle;
@@ -129,30 +138,32 @@ export function createExploration3DViewV1({THREE,canvas}){
   const planted=[],built=[],solid=new Map();
   // Flat pictures placed on the same line would share one plane and flicker:
   // each one gets its own small, fixed offset.
+  // Models whose drawings are still on their way show their 2.5D picture.
+  waiting=0;const here=(owner,what)=>owner.ready(what)||(waiting++,false);
   let rank=0;const apart=()=>(++rank*.618%1-.5)*.08;
   const outside=placeExplorationOutskirts3DV1({...data,...origin,exits:portals,around,amount:outskirts});
   for(const o of [...data.objects,...outside]){
    if(o.climb){
     // Just above the ground slope, which must not show between two steps.
     const c=o.climb,model=explorationObjectModel3DV1(o.assetId),low=explorationHeight3DV1(c.bottomLevel);
-    if(model&&objects.ready(model))built.push({model,x:toX(c.foot.x+c.ux*c.length/2),y:low+.06,z:toZ(c.foot.y+c.uy*c.length/2),
+    if(model&&here(objects,model))built.push({model,x:toX(c.foot.x+c.ux*c.length/2),y:low+.06,z:toZ(c.foot.y+c.uy*c.length/2),
      facing:Math.atan2(-c.ux,-c.uy),length:c.length/U,across:c.width/U,rise:explorationHeight3DV1(c.topLevel)-low});
     continue;
    }
    const x=toX(o.x),z=toZ(o.y),floor=explorationHeight3DV1(o.level),y=explorationHeight3DV1(o.level+o.lift),w=o.width/U,h=o.height/U;
    if(o.deck){
     const model=explorationObjectModel3DV1(o.assetId);
-    if(model&&objects.ready(model))built.push({model,x,y:y+.03,z,angle:o.angle,length:o.deck.length/U,across:o.deck.width/U});
+    if(model&&here(objects,model))built.push({model,x,y:y+.03,z,angle:o.angle,length:o.deck.length/U,across:o.deck.width/U});
     else bridge(scenery,o);
     continue;
    }
    const plant=vegetation==='3d'?explorationPlant3DV1(o.assetId):null,style=plant??(vegetation==='3d'&&o.kind==='tree'?explorationTreeStyle3DV1(o.assetId):null);
-   if(style&&trees.ready(style)){
+   if(style&&here(trees,style)){
     planted.push({id:!plant&&o.contact&&o.id,style,x,y,z:plant?z+apart():z,height:h,turn:(Math.abs(Math.sin(o.x*12.9+o.y*78.2))*6.28)});
     blob(scenery,x,floor,z,w*(plant?.42:.32),w*(plant?.2:.24));continue;
    }
    const model=explorationObjectModel3DV1(o.assetId);
-   if(model&&objects.ready(model)){
+   if(model&&here(objects,model)){
     built.push({id:o.contact&&o.id,model,image:o.image,x,y,z,turn:0,width:w,height:h,angle:o.angle,flipX:o.flipX});
     const house=['house','round','snow','mill'].includes(model.type);
     blob(scenery,x,floor,z-(house?w*.3:0),w*(house?.56:.46),w*(house?.42:.2));continue;
@@ -266,6 +277,8 @@ export function createExploration3DViewV1({THREE,canvas}){
   },
   // Ground taken by the models, in map pixels. A new list when they change.
   get footprints(){return footprints;},
+  // False while some models still show their picture.
+  get complete(){return !!scenery&&sceneryKey!==null&&!waiting;},
   stats(){return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,trees:scenery?forest.group.children.length:0};},
   dispose(){release(ground);release(scenery);for(const w of waters)w.dispose();forest?.dispose();village?.dispose();trees.dispose();air.dispose();objects.dispose();for(const t of textures.values())t.dispose();renderer.dispose();}
  });

@@ -325,6 +325,19 @@ function paintRearBand(ctx,sphere,mesh){
   ctx.fillStyle=sphere.kind==='hill'?'rgba(19,27,29,.24)':'rgba(7,17,29,.35)';
   ctx.fill();
 }
+// The same hills and hollows seen straight from above, for the 3D ground: the
+// flank keeps its rock, grass or earth, the summit its own material.
+export function drawSculptSphereGround(ctx,{terrain,tile,...opts}){
+  for(const sphere of terrain?.spheres??[]){
+    const inner=sphere.radius*sculptSphereVisualContact(sphere);
+    if(sphere.topMaterial&&inner>0){
+      ctx.beginPath();ctx.arc(sphere.x,sphere.y,inner,0,TAU);
+      ctx.fillStyle=wallMaterial(ctx,{...sphere,wallMaterial:sphere.topMaterial},tile,opts).color;ctx.fill();
+    }
+    ctx.beginPath();ctx.arc(sphere.x,sphere.y,sphere.radius,0,TAU);ctx.arc(sphere.x,sphere.y,inner,0,TAU,true);
+    ctx.fillStyle=wallMaterial(ctx,sphere,tile,opts).color;ctx.fill();
+  }
+}
 export function drawSculptSphereMeshes(ctx,{
   terrain,tile,texture=null,baseColor='#677955',rockPaletteColors=null,
   rockTexture=null,rockPalette='warm',sphereWallImages=null

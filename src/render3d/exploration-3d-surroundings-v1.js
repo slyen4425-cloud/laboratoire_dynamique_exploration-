@@ -97,7 +97,7 @@ export function buildExplorationRim3DV1({terrain,levels,tileWidth,tileHeight,edg
  const rim={position:[],uv:[]},{width:W,height:H}=terrain;
  const wall=(a,b,fa,fb,h)=>{
   for(const [p,y] of [[a,fa],[b,fb],[b,h],[a,fa],[b,h],[a,h]]){
-   rim.position.push((p[0]-W/2)*tileWidth/U,y,(p[1]-H/2)*tileHeight/U);rim.uv.push((p[0]*tileWidth+p[1]*tileHeight)/55,y/1.3);
+   rim.position.push((p[0]-W/2)*tileWidth/U,y,(p[1]-H/2)*tileHeight/U);rim.uv.push(p[0]*tileWidth+p[1]*tileHeight,y*U);
   }
  };
  const side=(count,cell,corner)=>{
