@@ -2016,7 +2016,9 @@ let sculptObjectPaintCounts={drawn:0,culled:0,tightCulled:0,cacheCandidates:0,ca
 // Interiors, loading and the editor keep the native 2.5D painting below.
 const sculpt3DSnapshot=createExploration3DSnapshotV1({tile:SCULPT_TILE,drawTerrain:drawSculptTerrain,
   rockPalettes:SCULPT_ROCK_PALETTES,createTerrain:createSculptTerrain,sphereLift:(t,x,y)=>sculptSphereDisplacementAt(t,x,y)+sculptSoftLiftAt(t,x,y),heightAt:sculptHeightAt});
-const sculpt3D=createExploration3DControllerV1({host:canvas.parentElement,storage:window.localStorage,
+const sculpt3D=createExploration3DControllerV1({host:canvas.parentElement,storage:window.localStorage,universeId:sculptUniverseId,
+  // In an adventure, the menu of the game owns the choice; only the camera stays on screen.
+  menuOwned:!!playOptions&&window.parent!==window,
   getWorld:()=>sculptWorldDraft,requestDraw:()=>scheduleDraw(),notify:message=>status(message),
   isShown:()=>({navigating:navigationTesting&&!!navActor,
     ready:sculptBootReady&&!sculptPortalLoading&&!activeInteriorId&&!sculptWorldCurrentInterior()&&
@@ -10524,7 +10526,8 @@ async function installSculptPlayMode(access=sculptWorldAccess){
         window.parent.postMessage({
           schema:'gensrpg.exploration.play.open-menu.v1',
           sessionId:playOptions.sessionId,
-          areaLabel:sculptWorldArea()?.label??sculptWorldAreaId
+          areaLabel:sculptWorldArea()?.label??sculptWorldAreaId,
+          view:sculpt3D.settings()
         },window.location.origin);
       }else returnToTitle();
     });

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
-import {normalizeExplorationRenderV1,resolveExplorationRenderV1} from '../src/world/exploration-render-settings-v1.js';
+import {normalizeExplorationRenderV1,resolveExplorationRenderV1,readExplorationUniverseRenderV1,writeExplorationUniverseRenderV1} from '../src/world/exploration-render-settings-v1.js';
 import {normalizeWorldDocument} from '../src/world/world-document-model.js';
 import {createSculptTerrain,sculptDemo} from '../src/world/sculpt-height-model.js';
 import {buildExplorationGround3DV1,buildExplorationSlopes3DV1,explorationWater3DV1,explorationHeight3DV1,
@@ -166,4 +166,16 @@ test('models only stop a walking actor, who can always leave them',()=>{
  assert.ok(walk(120,200,{x:1,y:0},{...context,modelFootprints:null}).x>270,'2.5D is unchanged');
  assert.ok(walk(200,200,{x:1,y:0}).x>250,'walks out when the view has just changed');
  assert.equal(isBlocked(world,{x:200,y:200,radius:5,locomotion:{modes:['ground']}},200,200,undefined,context),false,'a saved position stays valid');
+});
+
+test('the universe default sits between the player and the map',()=>{
+ const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+ assert.equal(readExplorationUniverseRenderV1(storage,'u1'),null);
+ writeExplorationUniverseRenderV1(storage,'u1',{engine:'3d',vegetation:'3d'});
+ const universe=readExplorationUniverseRenderV1(storage,'u1');
+ assert.deepEqual(resolveExplorationRenderV1(null,{},universe),{engine:'3d',vegetation:'3d'});
+ assert.deepEqual(resolveExplorationRenderV1(null,{engine:'2.5d'},universe),{engine:'2.5d',vegetation:'3d'});
+ assert.equal(readExplorationUniverseRenderV1(storage,null),null,'other universes keep their own');
+ writeExplorationUniverseRenderV1(storage,'u1',{engine:''});assert.equal(data.size,0);
+ assert.equal(resolveExplorationRenderV1({explorationRender:{engine:'3d'}},{},null).engine,'3d');
 });
