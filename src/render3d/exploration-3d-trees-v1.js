@@ -9,8 +9,8 @@ const STYLES=Object.freeze({
 });
 export function explorationTreeStyle3DV1(assetId){
  const id=String(assetId??'').toLowerCase();
+ const drawn=explorationTreeModel3DV1(id);if(drawn)return drawn;
  if(!/tree/.test(id)||/snow|bare|dead|palm|user\.|bonsai|willow|birch/.test(id))return null;
- const model=explorationTreeModel3DV1(id);if(model)return model;
  if(/broadleaf|oak/.test(id))return 'broadleaf';
  return null;
 }

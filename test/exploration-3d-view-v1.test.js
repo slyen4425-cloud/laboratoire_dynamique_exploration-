@@ -6,7 +6,7 @@ import {normalizeWorldDocument} from '../src/world/world-document-model.js';
 import {createSculptTerrain,sculptDemo} from '../src/world/sculpt-height-model.js';
 import {buildExplorationGround3DV1,buildExplorationSlopes3DV1,explorationWater3DV1,explorationHeight3DV1,
  explorationOutsideLevel3DV1} from '../src/render3d/exploration-3d-ground-v1.js';
-import {EXPLORATION_TREE_MODELS_3D_V1} from '../src/render3d/exploration-3d-tree-models-v1.js';
+import {EXPLORATION_TREE_MODELS_3D_V1,explorationTreePictures3DV1} from '../src/render3d/exploration-3d-tree-models-v1.js';
 import {explorationBridgePictures3DV1} from '../src/render3d/exploration-3d-bridges-v1.js';
 import {buildExplorationStairs3DV1,explorationStairsPictures3DV1} from '../src/render3d/exploration-3d-stairs-v1.js';
 import {buildExplorationDoor3DV1,explorationDoorPictures3DV1} from '../src/render3d/exploration-3d-doors-v1.js';
@@ -70,15 +70,19 @@ test('a tree without a 3D model keeps its picture',()=>{
  assert.equal(explorationTreeStyle3DV1('exploration.tree.forest.broadleaf.01'),'broadleaf');
  assert.equal(explorationTreeStyle3DV1('exploration.tree.forest.pine.01'),'pine');
  assert.equal(explorationTreeStyle3DV1('exploration.tree.fantasy.blossom.01'),'blossom');
- for(const id of ['exploration.tree.snow.broadleaf_oak_01','user.object.tree.1','exploration.tree.fantasy.unknown.01','',null])assert.equal(explorationTreeStyle3DV1(id),null);
+ for(const id of ['exploration.tree.snow.birch_multi_01','user.object.tree.1','exploration.tree.fantasy.unknown.01','',null])assert.equal(explorationTreeStyle3DV1(id),null);
 });
 test('every drawn 3D tree ships its pictures',()=>{
  const folder='assets/exploration/objects/trees/models-3d/';
- assert.deepEqual(Object.keys(EXPLORATION_TREE_MODELS_3D_V1),['pine_dense','spruce_tall','pine','blossom','ancient_blossom','ancient_twist']);
- for(const [key,{file,lathe,clumps}] of Object.entries(EXPLORATION_TREE_MODELS_3D_V1)){
-  assert.equal(explorationTreeStyle3DV1(`exploration.tree.${clumps?'fantasy':'forest'}.${key}.01`),key);
-  for(const suffix of clumps?['_t','_f']:lathe?['_i','_t']:['_i'])assert.ok(existsSync(folder+file+suffix+'.webp'),file+suffix);
+ const keys=Object.keys(EXPLORATION_TREE_MODELS_3D_V1),snowy=keys.filter(key=>key.startsWith('snow.'));
+ assert.deepEqual(keys.filter(key=>!snowy.includes(key)),['pine_dense','spruce_tall','pine','blossom','ancient_blossom','ancient_twist']);
+ for(const [key,{clumps}] of Object.entries(EXPLORATION_TREE_MODELS_3D_V1)){
+  if(!snowy.includes(key))assert.equal(explorationTreeStyle3DV1(`exploration.tree.${clumps?'fantasy':'forest'}.${key}.01`),key);
+  for(const name of explorationTreePictures3DV1(key))assert.ok(existsSync(folder+name+'.webp'),name);
  }
+ // Every snowy tree of the catalogue but the birches, which await validation.
+ const catalogue=listNativeObjectDefinitions().map(d=>d.visual?.assetId).filter(id=>/tree\.snow\./.test(id));
+ assert.equal(snowy.length,19);assert.deepEqual(catalogue.filter(id=>!explorationTreeStyle3DV1(id)),['object.tree.snow.birch_multi_01']);
 });
 test('houses and props always have their model, plants only with 3D vegetation',()=>{
  const model=(id,vegetation)=>explorationObjectModel3DV1(id,vegetation)?.key??null;
