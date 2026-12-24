@@ -10,7 +10,8 @@ import {EXPLORATION_TREE_MODELS_3D_V1} from '../src/render3d/exploration-3d-tree
 import {explorationBridgePictures3DV1} from '../src/render3d/exploration-3d-bridges-v1.js';
 import {buildExplorationStairs3DV1,explorationStairsPictures3DV1} from '../src/render3d/exploration-3d-stairs-v1.js';
 import {buildExplorationDoor3DV1,explorationDoorPictures3DV1} from '../src/render3d/exploration-3d-doors-v1.js';
-import {objectDefinitionCatalogV1} from '../src/objects/object-definition-catalog.js';
+import {EXPLORATION_ROCKS_3D_V1,buildExplorationRock3DV1,explorationRock3DV1} from '../src/render3d/exploration-3d-rocks-v1.js';
+import {listNativeObjectDefinitions,objectDefinitionCatalogV1} from '../src/objects/object-definition-catalog.js';
 import {explorationObjectModel3DV1} from '../src/render3d/exploration-3d-objects-v1.js';
 import {explorationTreeStyle3DV1} from '../src/render3d/exploration-3d-trees-v1.js';
 import {appendSculptPreviewObject,listSculptPlaceableDefinitions,normalizeSculptPreviewObjects,updateSculptPreviewObject,updateSculptPreviewObjectLift3DV1} from '../src/world/sculpt-scene-preview.js';
@@ -178,4 +179,28 @@ test('the universe default sits between the player and the map',()=>{
  assert.equal(readExplorationUniverseRenderV1(storage,null),null,'other universes keep their own');
  writeExplorationUniverseRenderV1(storage,'u1',{engine:''});assert.equal(data.size,0);
  assert.equal(resolveExplorationRenderV1({explorationRender:{engine:'3d'}},{},null).engine,'3d');
+});
+
+test('the six validated rocks have a volume painted with their own drawing, the others keep their picture',async()=>{
+ const THREE=await import('../src/render3d/vendor/three.module.min.js');
+ const rocks=listNativeObjectDefinitions().filter(d=>d.kind==='rock').map(d=>d.visual.assetId);
+ assert.equal(rocks.filter(explorationRock3DV1).length,EXPLORATION_ROCKS_3D_V1.length);assert.equal(EXPLORATION_ROCKS_3D_V1.length,6);
+ assert.equal(explorationObjectModel3DV1('object.rock.gray.tall_spire.01').type,'rock');
+ assert.equal(explorationObjectModel3DV1('object.rock.volcanic.dark_spire.01'),null);
+ // A drawing whose stone fills the middle: the painted canvas has no hole left.
+ const size=32,inside=(x,y)=>x>5&&x<26&&y>8&&y<28;let painted=null;
+ const context={drawImage(){},createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(data){painted=data.data;},
+  getImageData(_x,_y,w,h){const data=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(inside(x,y))data.set([90,80,70,255],(y*w+x)*4);return {data};}};
+ const before=globalThis.document;globalThis.document={createElement:()=>({getContext:()=>context})};
+ try{
+  for(const name of EXPLORATION_ROCKS_3D_V1){
+   const [stone,rim]=buildExplorationRock3DV1(THREE,name,{width:size,height:size});
+   for(const part of [stone,rim]){
+    assert.ok(part.position.length>900&&part.position.every(Number.isFinite),name);
+    assert.equal(part.uv.length/2,part.position.length/3);
+   }
+   for(let i=0;i<painted.length;i+=4)assert.deepEqual([...painted.slice(i,i+4)],[90,80,70,255]);
+   assert.deepEqual(buildExplorationRock3DV1(THREE,name,{width:size,height:size})[0].position,stone.position,'same rock at every visit');
+  }
+ }finally{globalThis.document=before;}
 });
