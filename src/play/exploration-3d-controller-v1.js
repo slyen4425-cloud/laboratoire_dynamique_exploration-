@@ -1,14 +1,25 @@
 // Player side of the 3D option: device preference, lazy loading, buttons and
 // camera rotation. three.js is only downloaded by someone who asks for 3D.
-import {resolveExplorationRenderV1} from '../world/exploration-render-settings-v1.js';
+import {resolveExplorationRenderV1,readExplorationUniverseRenderV1,explorationUniverseRenderKeyV1} from '../world/exploration-render-settings-v1.js';
 
 export const EXPLORATION_3D_PREFERENCE_KEY='gensrpg.exploration.view3d.v1';
 
 export function createExploration3DControllerV1({host,storage,getWorld,isShown,requestDraw,notify,
+  universeId=null,menuOwned=false,events=globalThis.window,
   load=()=>Promise.all([import('../render3d/vendor/three.module.min.js'),import('../render3d/exploration-3d-view-v1.js')])}){
  let preference={},view=null,loading=null,failed=false,yaw=0,canvas=null,drag=null;
- try{preference=JSON.parse(storage?.getItem(EXPLORATION_3D_PREFERENCE_KEY)??'{}')??{};}catch{preference={};}
- const settings=()=>resolveExplorationRenderV1(getWorld(),preference);
+ let universe=null;
+ function readChoices(){
+  try{preference=JSON.parse(storage?.getItem(EXPLORATION_3D_PREFERENCE_KEY)??'{}')??{};}catch{preference={};}
+  universe=readExplorationUniverseRenderV1(storage,universeId);
+ }
+ readChoices();
+ const settings=()=>resolveExplorationRenderV1(getWorld(),preference,universe);
+ // The adventure menu (another document) writes the same choices.
+ events?.addEventListener('storage',event=>{
+  if(event.key!==EXPLORATION_3D_PREFERENCE_KEY&&event.key!==explorationUniverseRenderKeyV1(universeId))return;
+  failed=false;readChoices();sync();requestDraw();
+ });
  function remember(next){
   preference=next;
   try{storage?.setItem(EXPLORATION_3D_PREFERENCE_KEY,JSON.stringify(next));}catch{/* private browsing: choice lasts the session */}
@@ -30,7 +41,8 @@ export function createExploration3DControllerV1({host,storage,getWorld,isShown,r
   engine.textContent=three?(view?'🧊 Vue 3D':'⏳ 3D…'):'🖼 Vue 2.5D';
   engine.setAttribute('aria-pressed',String(three));
   trees.textContent=now.vegetation==='3d'?'🌳 Arbres 3D':'🌳 Arbres images';
-  trees.hidden=left.hidden=right.hidden=!(three&&view);
+  engine.hidden=menuOwned;
+  left.hidden=right.hidden=!(three&&view);trees.hidden=menuOwned||left.hidden;
  }
  function fail(error){
   failed=true;console.warn('Vue 3D indisponible',error);hide();sync();

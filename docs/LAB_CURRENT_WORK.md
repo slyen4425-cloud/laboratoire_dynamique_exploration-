@@ -1,3 +1,6 @@
+# 2026-12-24 — Choix de la vue 3D dans le menu et par univers (NON GREEN)
+- La 3D est validée par l'auteur. En aventure, le choix 2,5D / 3D et des arbres passe dans le menu de la PWA ; l'univers a sa vue par défaut. Détails : `docs/VUE_3D.md`.
+
 # 2026-12-24 — Collisions de la vue 3D (NON GREEN)
 - Retour de l'auteur : en 3D, on passait à travers arbres, rochers et maisons, car les contacts sont de fines bandes prévues pour les images. Le héros s'arrête maintenant à l'emprise des modèles, en 3D seulement ; 2,5D et sauvegardes inchangés. Sur les huit zones des deux cartes du projet, tous les passages et personnages restent accessibles. Détails : `docs/VUE_3D.md`.
 

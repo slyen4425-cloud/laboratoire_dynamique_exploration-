@@ -2,6 +2,9 @@
 
 Option d'affichage. Le 2,5D reste natif et par défaut : la 3D n'est téléchargée que si la carte ou le joueur la demande.
 
+## Choix de la vue
+Dans l'ordre : choix du joueur sur son appareil, vue par défaut de l'univers (Créateur de l'univers dans la PWA, `gensrpg.exploration.universe-view3d.v1:<univers>`), réglage de la carte (`explorationRender`), puis 2,5D. En aventure, le choix se fait dans le menu ☰ de la PWA, qui écrit le même stockage ; seuls les boutons de caméra restent à l'écran. En test de carte et dans Exploration seul, les boutons restent à l'écran.
+
 ## Principe
 - `src/play/exploration-3d-controller-v1.js` : boutons, choix du joueur, chargement à la demande.
 - `src/play/exploration-3d-snapshot-v1.js` : lit la partie en cours. Déplacements, passages et dialogues restent ceux d'Exploration.
