@@ -75,7 +75,7 @@ const VERTEX=`attribute vec3 iPos,iCol;attribute vec4 iCell;attribute vec2 iSize
 void main(){float a=iSway.x*uWind.y,t=uWind.x,ph=iSway.y;
  vec4 mv=viewMatrix*vec4(iPos+vec3(sin(t*1.3+ph+iPos.y),sin(t*2.1+ph)*.4,cos(t*1.1+ph)*.6)*a,1.);
  // Clusters at the same distance keep a fixed order instead of flickering.
- mv.z+=.05*fract(dot(iPos,vec3(12.9,78.2,37.7)));
+ mv.z+=min(.05,.1*iSize.x)*fract(dot(iPos,vec3(12.9,78.2,37.7)));
  vec2 q=position.xy*iSize;float c=cos(iTurn),s=sin(iTurn);mv.xy+=vec2(c*q.x-s*q.y,s*q.x+c*q.y);
  vUv=iCell.xy+uv*iCell.zw;vCol=iCol;gl_Position=projectionMatrix*mv;}`;
 const FRAGMENT=`uniform sampler2D map;varying vec2 vUv;varying vec3 vCol;

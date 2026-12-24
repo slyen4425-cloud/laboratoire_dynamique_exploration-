@@ -13,6 +13,7 @@ import {buildExplorationGround3DV1,buildExplorationSlopes3DV1,explorationWater3D
 import {buildExplorationSurroundings3DV1,buildExplorationRim3DV1} from '../src/render3d/exploration-3d-surroundings-v1.js';
 import {buildExplorationWater3DV1} from '../src/render3d/exploration-3d-water-v1.js';
 import {isSculptNavigationBlocked} from '../src/core/sculpt-navigation-collision.js';
+import {EXPLORATION_PLANTS_3D_V1,explorationPlant3DV1} from '../src/render3d/exploration-3d-plants-v1.js';
 import {EXPLORATION_TREE_MODELS_3D_V1,explorationTreePictures3DV1} from '../src/render3d/exploration-3d-tree-models-v1.js';
 import {explorationBridgePictures3DV1} from '../src/render3d/exploration-3d-bridges-v1.js';
 import {buildExplorationStairs3DV1,explorationStairsPictures3DV1} from '../src/render3d/exploration-3d-stairs-v1.js';
@@ -80,10 +81,10 @@ test('a tree without a 3D model keeps its picture',()=>{
 });
 test('every drawn 3D tree ships its pictures',()=>{
  const folder='assets/exploration/objects/trees/models-3d/';
- const keys=Object.keys(EXPLORATION_TREE_MODELS_3D_V1),snowy=keys.filter(key=>key.startsWith('snow.'));
- assert.deepEqual(keys.filter(key=>!snowy.includes(key)),['pine_dense','spruce_tall','pine','blossom','ancient_blossom','ancient_twist']);
+ const keys=Object.keys(EXPLORATION_TREE_MODELS_3D_V1),snowy=keys.filter(key=>key.startsWith('snow.')),plants=Object.keys(EXPLORATION_PLANTS_3D_V1);
+ assert.deepEqual(keys.filter(key=>!snowy.includes(key)&&!plants.includes(key)),['pine_dense','spruce_tall','pine','blossom','ancient_blossom','ancient_twist']);
  for(const [key,{clumps}] of Object.entries(EXPLORATION_TREE_MODELS_3D_V1)){
-  if(!snowy.includes(key))assert.equal(explorationTreeStyle3DV1(`exploration.tree.${clumps?'fantasy':'forest'}.${key}.01`),key);
+  if(!snowy.includes(key)&&!plants.includes(key))assert.equal(explorationTreeStyle3DV1(`exploration.tree.${clumps?'fantasy':'forest'}.${key}.01`),key);
   for(const name of explorationTreePictures3DV1(key))assert.ok(existsSync(folder+name+'.webp'),name);
  }
  // Every snowy tree of the catalogue.
@@ -99,15 +100,22 @@ test('a snowy conifer keeps one top, on the axis of its trunk',()=>{
   for(let i=0;i<position.length;i+=3)if(position[i+1]>peak-.05)assert.ok(Math.hypot(position[i]-(axis-origin[0])/94,position[i+2])<.12,name);
  }
 });
-test('houses and props always have their model, plants only with 3D vegetation',()=>{
- const model=(id,vegetation)=>explorationObjectModel3DV1(id,vegetation)?.key??null;
+test('houses and props have their model, plants belong to the vegetation',()=>{
+ const model=id=>explorationObjectModel3DV1(id)?.key??null;
  assert.equal(model('object.building.house.red_tile_2p5d.front.01'),'house:red_tile');
  assert.equal(model('object.building.inn.golden_thatch_2p5d.side.01'),'house:golden_thatch');
  assert.equal(model('object.decor.genesis.barrel_wood.01'),'prop:barrel_wood');
  assert.equal(model('object.decor.genesis.bush_green.01'),null);
- assert.equal(model('object.decor.genesis.bush_green.01','3d'),'plant:object.decor.genesis.bush_green.01');
  for(const id of ['object.building.house.red_tile.01','object.building.house.unknown_2p5d.front.01','object.decor.genesis.farm_vertical.01',
-  'object.decor.genesis.flower_vase.01','object.decor.genesis.toString.01','user.object.1',null])assert.equal(model(id,'3d'),null,String(id));
+  'object.decor.genesis.flower_vase.01','object.decor.genesis.toString.01','user.object.1',null]){assert.equal(model(id),null,String(id));assert.equal(explorationPlant3DV1(id),null,String(id));}
+});
+test('every bush, flower and grass of the catalogue has its 3D plant and picture',()=>{
+ const catalogue=listNativeObjectDefinitions().map(d=>d.visual?.assetId).filter(id=>/genesis\.(bush_|daisy_|flower_(?!vase)|grass_|ground_|meadow_|purple_)/.test(id));
+ assert.equal(catalogue.length,28);assert.equal(Object.keys(EXPLORATION_PLANTS_3D_V1).length,28);
+ for(const id of catalogue)assert.ok(explorationPlant3DV1(id),id);
+ // Every flower stays inside the picture it is cut from.
+ for(const [key,{sheet,flowers=[],white}] of Object.entries(EXPLORATION_PLANTS_3D_V1))for(const [u,v,w,h] of flowers)
+  assert.ok(u+w<=sheet[0]&&v+h<=sheet[1]&&v>=white,key);
 });
 test('the snowy round houses have their model, turned as each drawing shows them',()=>{
  const picture={width:384,height:384},catalogue=listNativeObjectDefinitions();

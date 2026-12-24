@@ -1,6 +1,7 @@
 // Optional 3D picture of the running 2.5D session. It only reads a snapshot:
 // movement, portals and encounters stay in Exploration, which also reads the
 // ground taken by the models (`footprints`) while the hero walks.
+import {explorationPlant3DV1} from './exploration-3d-plants-v1.js';
 import {createExploration3DWeatherV1} from './exploration-3d-weather-v1.js';
 import {
  buildExplorationGround3DV1,buildExplorationSlopes3DV1,explorationWater3DV1,explorationHeight3DV1,EXPLORATION_3D_UNIT as U
@@ -143,14 +144,14 @@ export function createExploration3DViewV1({THREE,canvas}){
     else bridge(scenery,o);
     continue;
    }
-   const style=vegetation==='3d'&&o.kind==='tree'?explorationTreeStyle3DV1(o.assetId):null;
+   const plant=vegetation==='3d'?explorationPlant3DV1(o.assetId):null,style=plant??(vegetation==='3d'&&o.kind==='tree'?explorationTreeStyle3DV1(o.assetId):null);
    if(style&&trees.ready(style)){
-    planted.push({id:o.contact&&o.id,style,x,y,z,height:h,turn:(Math.abs(Math.sin(o.x*12.9+o.y*78.2))*6.28)});
-    blob(scenery,x,floor,z,w*.32,w*.24);continue;
+    planted.push({id:!plant&&o.contact&&o.id,style,x,y,z:plant?z+apart():z,height:h,turn:(Math.abs(Math.sin(o.x*12.9+o.y*78.2))*6.28)});
+    blob(scenery,x,floor,z,w*(plant?.42:.32),w*(plant?.2:.24));continue;
    }
-   const model=explorationObjectModel3DV1(o.assetId,vegetation);
+   const model=explorationObjectModel3DV1(o.assetId);
    if(model&&objects.ready(model)){
-    built.push({id:o.contact&&o.id,model,image:o.image,x,y,z:model.type==='plant'?z+apart():z,turn:model.type==='plant'?apart()*8:0,width:w,height:h,angle:o.angle,flipX:o.flipX});
+    built.push({id:o.contact&&o.id,model,image:o.image,x,y,z,turn:0,width:w,height:h,angle:o.angle,flipX:o.flipX});
     const house=['house','round','snow','mill'].includes(model.type);
     blob(scenery,x,floor,z-(house?w*.3:0),w*(house?.56:.46),w*(house?.42:.2));continue;
    }
