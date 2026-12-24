@@ -1,7 +1,13 @@
 // Shared look of every 3D model: a picture multiplied by a light baked in the
 // vertices.
-const VERTEX=`attribute vec3 tone;varying vec2 vUv;varying vec3 vTone;uniform vec4 uFacing;uniform vec2 uWind;varying float vFace;
-void main(){vec4 world=instanceMatrix*vec4(position,1.);vUv=uv;
+const VERTEX=`attribute vec3 tone;varying vec2 vUv;varying vec3 vTone;uniform vec4 uFacing;uniform vec2 uWind,uHub;varying float vFace;
+void main(){vec3 at=position;
+#ifdef SPINS
+ // Sails turn around their hub; no wind, no turn. 1 is the default wind.
+ float turn=-uWind.x*.55*min(2.,uWind.y*2.5)+instanceMatrix[3].x,c=cos(turn),s=sin(turn);
+ at.xy=uHub+mat2(c,s,-s,c)*(at.xy-uHub);
+#endif
+ vec4 world=instanceMatrix*vec4(at,1.);vUv=uv;
 #ifdef BENDS
  // A tree bends: nothing at the foot, more and more towards the top, and its
  // branches quiver.
@@ -29,9 +35,10 @@ export function solidGeometry3DV1(THREE,{position,uv,tone}){
  return geometry;
 }
 // facing: [x, y, z, limit] of a flat drawing, which goes away seen from its edge.
-// wind: the shared uniform (time, strength) of a tree which bends.
-export function solidMaterial3DV1(THREE,{map,outline=false,facing=[0,0,0,0],wind=null}){
- return new THREE.ShaderMaterial({uniforms:{map:{value:map},uFacing:{value:new THREE.Vector4(...facing)},...(wind?{uWind:wind}:{})},...(wind?{defines:{BENDS:1}}:{}),vertexShader:VERTEX,fragmentShader:FRAGMENT,...CUTOUT_MATERIAL_3D_V1,
+// wind: the shared uniform (time, strength) of a tree which bends, or of sails
+// which turn around `spin`, [x, y] of their hub.
+export function solidMaterial3DV1(THREE,{map,outline=false,facing=[0,0,0,0],wind=null,spin=null}){
+ return new THREE.ShaderMaterial({uniforms:{map:{value:map},uFacing:{value:new THREE.Vector4(...facing)},...(wind?{uWind:wind}:{}),...(spin?{uHub:{value:new THREE.Vector2(...spin)}}:{})},...(wind?{defines:spin?{SPINS:1}:{BENDS:1}}:{}),vertexShader:VERTEX,fragmentShader:FRAGMENT,...CUTOUT_MATERIAL_3D_V1,
   side:outline?THREE.BackSide:THREE.DoubleSide});
 }
 // One draw call for every copy of a part.

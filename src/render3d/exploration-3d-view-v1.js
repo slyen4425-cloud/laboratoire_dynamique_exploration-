@@ -45,7 +45,7 @@ export function createExploration3DViewV1({THREE,canvas}){
   }
   return out;
  }
- const objects=createExplorationObjects3DV1(THREE,{texture,onReady:()=>{sceneryKey=null;}});
+ const objects=createExplorationObjects3DV1(THREE,{texture,wind:trees.wind,onReady:()=>{sceneryKey=null;}});
  const canvasTexture=(image,options)=>texture(image,options);
  const shadowPicture=paintedCanvas(128,(g,s)=>{
   const fill=g.createRadialGradient(s/2,s/2,4,s/2,s/2,s/2-2);fill.addColorStop(0,'rgba(0,0,0,.5)');fill.addColorStop(1,'rgba(0,0,0,0)');
@@ -148,10 +148,10 @@ export function createExploration3DViewV1({THREE,canvas}){
     planted.push({id:o.contact&&o.id,style,x,y,z,height:h,turn:(Math.abs(Math.sin(o.x*12.9+o.y*78.2))*6.28)});
     blob(scenery,x,floor,z,w*.32,w*.24);continue;
    }
-   const model=o.frame?null:explorationObjectModel3DV1(o.assetId,vegetation);
+   const model=explorationObjectModel3DV1(o.assetId,vegetation);
    if(model&&objects.ready(model)){
     built.push({id:o.contact&&o.id,model,image:o.image,x,y,z:model.type==='plant'?z+apart():z,turn:model.type==='plant'?apart()*8:0,width:w,height:h,angle:o.angle,flipX:o.flipX});
-    const house=['house','round','snow'].includes(model.type);
+    const house=['house','round','snow','mill'].includes(model.type);
     blob(scenery,x,floor,z-(house?w*.3:0),w*(house?.56:.46),w*(house?.42:.2));continue;
    }
    // Without a model, the object keeps its authored picture, facing the camera.

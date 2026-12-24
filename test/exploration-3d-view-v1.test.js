@@ -1,6 +1,7 @@
 import {buildExplorationRoundHouse3DV1,explorationRoundHousePictures3DV1,EXPLORATION_ROUND_HOUSES_3D_V1} from '../src/render3d/exploration-3d-round-houses-v1.js';
 import {EXPLORATION_SNOW_CONIFERS_3D_V1,buildExplorationSnowConifer3DV1} from '../src/render3d/exploration-3d-snow-conifers-v1.js';
 import {buildExplorationSnowHouse3DV1,explorationSnowHousePictures3DV1,EXPLORATION_SNOW_HOUSES_3D_V1} from '../src/render3d/exploration-3d-snow-houses-v1.js';
+import {buildExplorationWindmill3DV1,explorationWindmillPictures3DV1} from '../src/render3d/exploration-3d-windmill-v1.js';
 import * as THREE from '../src/render3d/vendor/three.module.min.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -128,6 +129,20 @@ test('the other snowy houses have their model and their own painting',()=>{
   for(const part of buildExplorationSnowHouse3DV1(name,[{}],null,THREE))
    assert.ok(part.position.length&&[part.position,part.uv,part.tone].every(list=>list.every(Number.isFinite)),name);
  }
+});
+test('the windmill keeps its sails apart, so that they turn and block nobody',()=>{
+ const {variants}=listNativeObjectDefinitions().find(d=>d.id==='objectdef.building.windmill.01').visual;
+ assert.deepEqual(variants.map(v=>explorationObjectModel3DV1(v.assetId)?.turn),[0,.55,-.55]);
+ assert.equal(explorationObjectModel3DV1('object.animation.wind_turbine.front.01'),null);
+ for(const file of explorationWindmillPictures3DV1())assert.ok(existsSync(`assets/exploration/objects/${file}.webp`),file);
+ const parts=buildExplorationWindmill3DV1('windmill',['wall','roof','details'],null,THREE);
+ for(const part of parts){
+  assert.ok(part.position.length&&[part.position,part.uv,part.tone].every(list=>list.every(Number.isFinite)));
+  assert.equal(part.uv.length/2,part.position.length/3);assert.equal(part.tone.length,part.position.length);
+ }
+ assert.equal(parts.filter(part=>part.spin).length,1);
+ const foot=modelFootprint3DV1(parts.filter(part=>!part.spin&&!part.soft).map(part=>part.position),.22);
+ assert.ok(foot.length<2.7&&foot.width<3.2);
 });
 test('each 2.5D bridge has its model and ships both drawings it needs',()=>{
  for(const name of ['stone_arch','cobblestone','castle','elegant','wood_rustic','old_wood','earth_crossing']){
