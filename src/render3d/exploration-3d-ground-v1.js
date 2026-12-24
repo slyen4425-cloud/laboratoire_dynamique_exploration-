@@ -116,7 +116,7 @@ export function buildExplorationSlopes3DV1({corridors,width,height,levelAt}){
 // Authored water lies on cells as high as their banks. In 3D its bed is dug one
 // level below the bank and its surface stops just under it. Each pond is read as
 // a whole; its water continues below the banks so a rounded shore has no gap.
-// Cells are listed once: transparent quads must not overlap.
+// Cells are listed once; `from` is the water cell they belong to.
 export function explorationWater3DV1(terrain){
  const {width:W,height:H}=terrain,levels=[...terrain.levels],cells=new Map(),seen=new Set();
  const wet=i=>terrain.waterLevels[i]>terrain.levels[i];
@@ -132,33 +132,11 @@ export function explorationWater3DV1(terrain){
    }
   }
   const bank=[...banks].sort((a,b)=>b[1]-a[1]||a[0]-b[0])[0]?.[0]??surface,level=Math.min(surface,bank);
-  for(const i of pond){levels[i]=Math.min(levels[i],level-1);cells.set(i,level);}
+  for(const i of pond){levels[i]=Math.min(levels[i],level-1);cells.set(i,{level,from:i,wet:true});}
  }
- for(const [i,level] of [...cells])for(let dy=-2;dy<=2;dy++)for(let dx=-1;dx<=1;dx++){
+ for(const [i,{level}] of [...cells])for(let dy=-2;dy<=2;dy++)for(let dx=-1;dx<=1;dx++){
   const x=i%W+dx,y=Math.floor(i/W)+dy,k=y*W+x;
-  if(x>=0&&y>=0&&x<W&&y<H&&!cells.has(k)&&terrain.levels[k]>=level)cells.set(k,level);
+  if(x>=0&&y>=0&&x<W&&y<H&&!cells.has(k)&&terrain.levels[k]>=level)cells.set(k,{level,from:i,wet:false});
  }
- return {levels,cells:[...cells].map(([i,level])=>({col:i%W,row:Math.floor(i/W),level}))};
-}
-// Outer side of the map, down to the surrounding meadow.
-export function buildExplorationRim3DV1({terrain,tileWidth,tileHeight,outside}){
- const rim={position:[],uv:[]},width=terrain.width*tileWidth,height=terrain.height*tileHeight,floor=explorationHeight3DV1(outside);
- const side=(cells,point)=>cells.forEach((level,i)=>{
-  const h=explorationHeight3DV1(level);if(h<=floor)return;
-  const a=point(i),b=point(i+1);
-  for(const [p,y] of [[a,floor],[b,floor],[b,h],[a,floor],[b,h],[a,h]]){
-   rim.position.push((p[0]-width/2)/EXPLORATION_3D_UNIT,y,(p[1]-height/2)/EXPLORATION_3D_UNIT);rim.uv.push((p[0]+p[1])/55,y/1.3);
-  }
- });
- const row=r=>terrain.levels.slice(r*terrain.width,(r+1)*terrain.width),col=c=>Array.from({length:terrain.height},(_,r)=>terrain.levels[r*terrain.width+c]);
- side(row(0),i=>[i*tileWidth,0]);side(row(terrain.height-1),i=>[i*tileWidth,height]);
- side(col(0),i=>[0,i*tileHeight]);side(col(terrain.width-1),i=>[width,i*tileHeight]);
- return rim;
-}
-// The surroundings continue the most common level of the map border.
-export function explorationOutsideLevel3DV1(terrain){
- const count=new Map(),{width:W,height:H,levels}=terrain;
- for(let i=0;i<W*H;i++){const x=i%W,y=Math.floor(i/W);
-  if((x===0||y===0||x===W-1||y===H-1)&&terrain.waterLevels[i]<=levels[i])count.set(levels[i],(count.get(levels[i])??0)+1);}
- return [...count].sort((a,b)=>b[1]-a[1]||a[0]-b[0])[0]?.[0]??EXPLORATION_3D_BASE_LEVEL;
+ return {levels,cells:[...cells].map(([i,cell])=>({col:i%W,row:Math.floor(i/W),...cell}))};
 }

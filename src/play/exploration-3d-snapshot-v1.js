@@ -4,7 +4,7 @@
 const FOOT=.85; // foot line of an actor inside its square picture
 const loaded=image=>!!image&&!(image instanceof HTMLImageElement&&!image.complete)&&(image.naturalWidth??image.width)>0;
 
-export function createExploration3DSnapshotV1({tile,drawTerrain,rockPalettes,createTerrain,sphereLift,heightAt}){
+export function createExploration3DSnapshotV1({tile,drawTerrain,rockPalettes,createTerrain,sphereLift,heightAt,water}){
  const ids=new WeakMap();let serial=0;
  const id=value=>{if(!value)return 0;if(typeof value!=='object')return String(value);if(!ids.has(value))ids.set(value,++serial);return ids.get(value);};
  let groundCache=null;const actorPictures=new Map(),frames=new WeakMap();
@@ -19,8 +19,7 @@ export function createExploration3DSnapshotV1({tile,drawTerrain,rockPalettes,cre
   picture.width=terrain.width*tile.width;picture.height=terrain.height*tile.height;
   const g=picture.getContext('2d');
   drawTerrain(g,{terrain:flat,material,texture,overlays,paintSurface:surface,paintImages,tile,drawOuterSouthRim:false,organicReliefPreview});
-  groundCache={key,picture,terrain,tile,corridors,texture:loaded(texture)?texture:null,rock:rockPalettes[rock]??rockPalettes.warm,
-   skirtColor:material?.render?.baseColor??'#677955',
+  groundCache={key,picture,terrain,tile,corridors,water:water(terrain),rock:rockPalettes[rock]??rockPalettes.warm,
    lift:(x,y)=>sphereLift(terrain,x,y),
    levelAt:(x,y)=>heightAt(terrain,Math.floor(x/tile.width),Math.floor(y/tile.height))};
   return groundCache;

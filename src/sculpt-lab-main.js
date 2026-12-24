@@ -32,7 +32,7 @@ import {reliefPersonalMaterials,sculptNavigationWaterSupports,SCULPT_TERRAIN_MAX
 import {clipSculptLocalHeroV1,interiorWallSlices} from './render/sculpt-local-hero-occlusion-v1.js?rev=room-partition-20261212';
 import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculptTerrain,drawSculptBrushPreview,SCULPT_PREVIEW_RIBBONS,SCULPT_ROCK_PALETTES} from './render/sculpt-height-renderer.js?rev=sculpt-whole-hill-v61-sphere-v76-volume-r2-frustum-r9-depth-r11-altitude-r12-grass-corners-hero-r13-square-corners-r14-cliff-occlusion-20261115-living-water-author-atlas-v1-seamless-20261128-organic-preview-r5-foreground-water-c4-status-north-c5-depth-c6-plane-c7-multi-c8-core-boundary-c9-existing-maps-c10-organic-water-shore-20261130-editor-brush-perf-20261130-painted-snow-path-cache-base-ground-ux-hero-occlusion-20261202-soft-hills-v1';
 import {RELIEF_PRESETS,normalizeReliefSettings,normalizeWorldOrganicReliefV1} from './world/world-organic-relief-v1.js?rev=per-area-v1';
-import {loadAnimatedSurfaceAtlas,SURFACE_RENDER_FPS} from './render/animated-surface-sprites-v1.js';
+import {loadAnimatedSurfaceAtlas,SURFACE_RENDER_FPS,SURFACE_TILE,animatedSurfaceSprite,surfaceMaterialFrame} from './render/animated-surface-sprites-v1.js';
 import {SCULPT_WATER_MATERIAL_IDS,DEFAULT_SCULPT_WATER_MATERIAL,sculptWaterMaterialCells} from './world/sculpt-water-materials-v1.js';
 import {drawSculptSphereCursor} from './render/sculpt-sphere-mesh.js?rev=real-spherical-v76-volume-r2-frustum-r9-depth-r11-altitude-r12';
 import {resolveSculptCliffAtlasUrl} from './render/sculpt-cliff-atlas.js';
@@ -1091,7 +1091,7 @@ function restoreSculptEncounterPosition(envelope){
     envelope,worldDocument:{areas:[area]}
   });
   const point={...navActor,x:restored.x,y:restored.y};
-  if(sculptPlayActive&&isBlocked(navigationWorld(),point,point.x,point.y,undefined,navigationContext()))
+  if(sculptPlayActive&&isBlocked(navigationWorld(),point,point.x,point.y,undefined,navigationContext({restoring:true})))
     throw Error('Position de retour du combat bloquée');
   navActor.x=restored.x;navActor.y=restored.y;navActor.moving=false;
   navVisualLevel=navHeight();
@@ -2016,7 +2016,9 @@ let sculptObjectPaintCounts={drawn:0,culled:0,tightCulled:0,cacheCandidates:0,ca
 // Optional 3D picture of the running session (world setting or player choice).
 // Interiors, loading and the editor keep the native 2.5D painting below.
 const sculpt3DSnapshot=createExploration3DSnapshotV1({tile:SCULPT_TILE,drawTerrain:drawSculptTerrain,
-  rockPalettes:SCULPT_ROCK_PALETTES,createTerrain:createSculptTerrain,sphereLift:(t,x,y)=>sculptSphereDisplacementAt(t,x,y)+sculptSoftLiftAt(t,x,y),heightAt:sculptHeightAt});
+  rockPalettes:SCULPT_ROCK_PALETTES,createTerrain:createSculptTerrain,sphereLift:(t,x,y)=>sculptSphereDisplacementAt(t,x,y)+sculptSoftLiftAt(t,x,y),heightAt:sculptHeightAt,
+  water:t=>({materials:sculptWaterMaterialCells(t),pattern:SURFACE_TILE,foamPct:t.waterFoamPct??60,
+    picture:(id,time)=>animatedSurfaceSprite(id,surfaceMaterialFrame(id,Math.floor(time*SURFACE_RENDER_FPS)/SURFACE_RENDER_FPS,t.waterAnimationFps??8))})});
 const sculpt3D=createExploration3DControllerV1({host:canvas.parentElement,storage:window.localStorage,universeId:sculptUniverseId,
   // In an adventure, the menu of the game owns the choice; only the camera stays on screen.
   menuOwned:!!playOptions&&window.parent!==window,
@@ -4011,13 +4013,16 @@ const sculptObjectCollisionCache=createWorldObjectCollisionCacheV1();
 function currentHeroReliefGeometry(){
   return navigationTesting&&navTerrainCache?.terrain===terrain?navTerrainCache.result:null;
 }
-function navigationContext(){
+// restoring: a place already reached is kept, even hidden behind a 2.5D cliff.
+function navigationContext({restoring=false}={}){
   const maxStep=navigationMaxStep(),relief=currentHeroReliefGeometry();
   return {objectCatalog:activeSculptCollisionCatalog(),objectCollisionCache:sculptObjectCollisionCache,
     modelFootprints:sculpt3D.footprints,
     sculptNavigation:{terrain,cellWidth:SCULPT_TILE.width,
-      cellHeight:SCULPT_TILE.height,projectionRise:SCULPT_TILE.rise,
-       maxStepUp:maxStep,maxStepDown:maxStep,
+      cellHeight:SCULPT_TILE.height,
+      // A cliff only hides the ground behind it in the 2.5D picture.
+      projectionRise:restoring||sculpt3D.active?0:SCULPT_TILE.rise,
+      maxStepUp:maxStep,maxStepDown:maxStep,
       heroOcclusionActor:navActor,heroOcclusionOrganic:!!relief?.heroOcclusion,
       heroOcclusionFrustums:relief?.sphereCount>0,
       shoreEntryFraction:.14,bridges:resolvedSculptBridges(),
@@ -10496,7 +10501,7 @@ async function installSculptPlayMode(access=sculptWorldAccess){
     const pending=scopedEncounter?readCombatHandoff(sculptCombatStorage,{sessionId:sculptCombatSessionId}):null;
     let point={...navActor,x:pending?.returnState.x??checkpoint.x,y:pending?.returnState.y??checkpoint.y};
     let recoveredPosition=false;
-    if(isBlocked(navigationWorld(),point,point.x,point.y,undefined,navigationContext())){
+    if(isBlocked(navigationWorld(),point,point.x,point.y,undefined,navigationContext({restoring:true}))){
       if(pending)throw Error('Position du combat en attente bloquée : journal conservé.');
       const fallback=navigationSpawn();
       if(!fallback)throw Error('Position sauvegardée bloquée : aucun emplacement praticable.');
