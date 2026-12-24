@@ -57,6 +57,8 @@ export function createExploration3DControllerV1({host,storage,getWorld,isShown,r
   forgetPreference(){remember({});},
   get active(){return !!(view&&canvas&&!canvas.hidden);},
   get yaw(){return yaw;},
+  // Ground taken by the 3D models, or null in 2.5D.
+  get footprints(){return this.active?view.footprints:null;},
   // Walking input follows the rotated camera.
   worldIntent(intent){
    if(!this.active||!yaw)return intent;

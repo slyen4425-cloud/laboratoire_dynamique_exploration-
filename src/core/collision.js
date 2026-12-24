@@ -151,6 +151,17 @@ export function isBlocked(
     }
   }
 
+  // Models of the 3D view are wider than the native contacts: a WALKING actor
+  // also stops at them. Never a static probe, so a position reached in 3D stays
+  // valid in 2.5D, in a save or after a combat. An actor already inside a model
+  // (the view has just changed) walks out freely.
+  if(origin&&collisionContext.modelFootprints)for(const foot of collisionContext.modelFootprints){
+    const reach=(foot.length+foot.width)/2+entity.radius+Math.abs(x-origin.x)+Math.abs(y-origin.y);
+    if(Math.abs(x-foot.x)>reach||Math.abs(y-foot.y)>reach)continue;
+    if(!circleIntersectsWorldObjectObstacleV1(origin.x,origin.y,entity.radius,foot)&&
+      sweptCircleIntersectsWorldObjectObstacleV1(origin.x,origin.y,x,y,entity.radius,foot))return true;
+  }
+
   const traversal = resolveSurfaceTraversal(
     world,
     entity,

@@ -1,10 +1,12 @@
 // Optional 3D picture of the running 2.5D session. It only reads a snapshot:
-// movement, collisions, portals and encounters stay in Exploration.
+// movement, portals and encounters stay in Exploration, which also reads the
+// ground taken by the models (`footprints`) while the hero walks.
 import {
  buildExplorationGround3DV1,buildExplorationSlopes3DV1,buildExplorationRim3DV1,explorationWater3DV1,
  explorationOutsideLevel3DV1,explorationHeight3DV1,EXPLORATION_3D_UNIT as U
 } from './exploration-3d-ground-v1.js';
 import {createExplorationTrees3DV1,explorationTreeStyle3DV1} from './exploration-3d-trees-v1.js';
+import {pictureFootprint3DV1} from './exploration-3d-footprint-v1.js';
 import {createExplorationObjects3DV1,explorationObjectModel3DV1} from './exploration-3d-objects-v1.js';
 
 const PITCH=38*Math.PI/180;
@@ -61,6 +63,8 @@ export function createExploration3DViewV1({THREE,canvas}){
  // ---- ground and water ----
  let ground=null,groundKey=null,water=null,origin={width:0,height:0};
  const toX=x=>(x-origin.width/2)/U,toZ=y=>(y-origin.height/2)/U;
+ // Scene units to map pixels, the way back of toX and toZ.
+ const toMap=Object.assign((x,z)=>({x:x*U+origin.width/2,y:z*U+origin.height/2}),{unit:U});
  const waterPicture=paintedCanvas(256,(g,s)=>{
   g.fillStyle='#2f8fb5';g.fillRect(0,0,s,s);g.lineCap='round';
   for(let i=0;i<60;i++){
@@ -112,7 +116,7 @@ export function createExploration3DViewV1({THREE,canvas}){
  }
 
  // ---- objects and vegetation ----
- let scenery=null,sceneryKey=null,boards=[],forest=null,village=null,animated=[];
+ let scenery=null,sceneryKey=null,boards=[],forest=null,village=null,animated=[],footprints=null;
  function bridge(group,o){
   const length=o.deck.length/U,width=o.deck.width/U,deck=new THREE.Group();
   deck.position.set(toX(o.x),explorationHeight3DV1(o.level+o.lift)+.05,toZ(o.y));deck.rotation.y=-o.angle;
@@ -132,7 +136,7 @@ export function createExploration3DViewV1({THREE,canvas}){
   if(sceneryKey===data.key+'|'+vegetation)return;sceneryKey=data.key+'|'+vegetation;
   release(scenery);forest?.dispose();village?.dispose();boards=[];animated=[];
   scenery=new THREE.Group();scene.add(scenery);
-  const planted=[],built=[];
+  const planted=[],built=[],solid=new Map();
   // Flat pictures placed on the same line would share one plane and flicker:
   // each one gets its own small, fixed offset.
   let rank=0;const apart=()=>(++rank*.618%1-.5)*.08;
@@ -153,12 +157,12 @@ export function createExploration3DViewV1({THREE,canvas}){
    }
    const style=vegetation==='3d'&&o.kind==='tree'?explorationTreeStyle3DV1(o.assetId):null;
    if(style&&trees.ready(style)){
-    planted.push({style,x,y,z,height:h,turn:(Math.abs(Math.sin(o.x*12.9+o.y*78.2))*6.28)});
+    planted.push({id:o.contact&&o.id,style,x,y,z,height:h,turn:(Math.abs(Math.sin(o.x*12.9+o.y*78.2))*6.28)});
     blob(scenery,x,floor,z,w*.32,w*.24);continue;
    }
    const model=o.frame?null:explorationObjectModel3DV1(o.assetId,vegetation);
    if(model&&objects.ready(model)){
-    built.push({model,image:o.image,x,y,z:model.type==='plant'?z+apart():z,turn:model.type==='plant'?apart()*8:0,width:w,height:h,angle:o.angle,flipX:o.flipX});
+    built.push({id:o.contact&&o.id,model,image:o.image,x,y,z:model.type==='plant'?z+apart():z,turn:model.type==='plant'?apart()*8:0,width:w,height:h,angle:o.angle,flipX:o.flipX});
     blob(scenery,x,floor,z-(model.type==='house'?w*.3:0),w*(model.type==='house'?.56:.46),w*(model.type==='house'?.42:.2));continue;
    }
    // Without a model, the object keeps its authored picture, facing the camera.
@@ -169,10 +173,18 @@ export function createExploration3DViewV1({THREE,canvas}){
    const material=new THREE.MeshBasicMaterial({map,transparent:true,alphaTest:.3,side:THREE.DoubleSide});
    const mesh=new THREE.Mesh(plane,material);mesh.userData.own=true;
    mesh.position.set(x+apart(),y-o.footOffset/U,z+apart());mesh.scale.set(o.flipX?-w:w,h,1);mesh.rotation.order='YXZ';mesh.rotation.z=-o.angle;
-   scenery.add(mesh);boards.push({mesh,x,z,w,h});
+   scenery.add(mesh);
+   // The picture turns with the camera around the middle of its volume and stays
+   // on the near side of it, so the hero never walks across the drawing.
+   const foot=o.contact?pictureFootprint3DV1(o.contact,o.kind==='rock'?o.width*.8:0):null;
+   if(foot)solid.set(o.id,foot);
+   boards.push({mesh,x:mesh.position.x,z:mesh.position.z,w,h,
+    volume:foot&&o.angle===0?{x:toX(foot.x),z:toZ(foot.y),a:foot.length/U/2,b:foot.width/U/2}:null});
    if(o.kind==='tree'||o.kind==='rock'||o.kind==='building')blob(scenery,x,floor,z-(o.kind==='building'?w*.06:0),w*(o.kind==='building'?.46:.36),w*.13);
   }
-  forest=trees.build(planted);scenery.add(forest.group);village=objects.build(built);scenery.add(village.group);
+  forest=trees.build(planted,toMap);scenery.add(forest.group);village=objects.build(built,toMap);scenery.add(village.group);
+  for(const part of [forest,village])for(const [id,foot] of part.footprints)solid.set(id,foot);
+  footprints=Object.freeze([...solid.values()]);
  }
 
  // ---- actors and portals ----
@@ -236,8 +248,12 @@ export function createExploration3DViewV1({THREE,canvas}){
    const fx=Math.sin(yaw),fz=Math.cos(yaw),heroX=want.x,heroZ=want.z;
    for(const b of boards){
     b.mesh.rotation.y=yaw;
+    if(b.volume){
+     const v=b.volume,near=Math.hypot(v.a*fx,v.b*fz)-v.b,dx=b.x-v.x,dz=b.z-v.z-v.b;
+     b.mesh.position.x=v.x+dx*fz+(v.b+near+dz)*fx;b.mesh.position.z=v.z-dx*fx+(v.b+near+dz)*fz;
+    }
     // See through whatever stands between the camera and the hero.
-    const rx=b.x-heroX,rz=b.z-heroZ,front=rx*fx+rz*fz,side=Math.abs(rx*fz-rz*fx);
+    const rx=b.mesh.position.x-heroX,rz=b.mesh.position.z-heroZ,front=rx*fx+rz*fz,side=Math.abs(rx*fz-rz*fx);
     b.mesh.material.opacity=b.h>1.6&&front>.2&&front<b.h*1.4&&side<b.w*.45?.35:1;
     b.mesh.material.depthWrite=b.mesh.material.opacity===1;
    }
@@ -249,6 +265,8 @@ export function createExploration3DViewV1({THREE,canvas}){
    projected.set(toX(x),explorationHeight3DV1(level),toZ(y)).project(camera);
    return {x:(projected.x+1)/2*size.width,y:(1-projected.y)/2*size.height};
   },
+  // Ground taken by the models, in map pixels. A new list when they change.
+  get footprints(){return footprints;},
   stats(){return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,trees:scenery?forest.group.children.length:0};},
   dispose(){release(ground);release(scenery);forest?.dispose();village?.dispose();trees.dispose();objects.dispose();for(const t of textures.values())t.dispose();renderer.dispose();}
  });
