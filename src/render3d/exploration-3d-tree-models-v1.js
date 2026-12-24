@@ -186,14 +186,18 @@ export function createExplorationTreeModels3DV1(THREE,{onReady=()=>{},wind=null,
   // What a walker bumps into: conifers start with four planes of foliage.
   const shape={solids,crown,trunk:trunk??(key in CONIFERS?solids.slice(4):solids)};shapes.set(key,shape);return shape;
  }
+ // A drawing once it is here, or null; the first call asks for it.
+ function picture(name){
+  if(!loading.has(name))loading.set(name,loader.loadAsync(url(name)).then(map=>{
+   map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;pictures.set(name,map);onReady();
+  }).catch(()=>{}));// A missing drawing leaves the authored 2D picture.
+  return pictures.get(name)??null;
+ }
  return Object.freeze({
+  picture,
   // True once every drawing of this tree is here; the first call asks for them.
   ready(key){
-   const names=explorationTreePictures3DV1(key);
-   for(const name of names)if(!loading.has(name))loading.set(name,loader.loadAsync(url(name)).then(map=>{
-    map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;pictures.set(name,map);onReady();
-   }).catch(()=>{}));// A missing drawing leaves the authored 2D picture.
-   return names.every(name=>pictures.has(name));
+   return explorationTreePictures3DV1(key).map(picture).every(Boolean);
   },
   scaleFor:(key,height)=>height*S/EXPLORATION_TREE_MODELS_3D_V1[key].drawn,
   shapeOf,

@@ -53,7 +53,7 @@ test('native first launch and Portal keep masks through the same terrain and obj
  const readiness=source.slice(source.indexOf('async function awaitSculptPlayArtReady(signal)'),source.indexOf('async function awaitSculptPlayArtReady(signal)')+1800);
  assert.doesNotMatch(readiness,/decorativeFringe/);
  assert.match(source,/await waitForSculptVisualSetV1\(\[\.\.\.new Set\(objects\.map\(o=>o\.visual\?\.assetId\)\s*\.filter\(Boolean\)\)\]\.map\(id=>objectImage\(id\)\)\)/);
- assert.match(source,/await withSculptReadinessDeadlineV1\(awaitSculptPlayArtReady\);\s*if\(recoveredPosition&&!persistPlayNavigationCheckpoint\(\)\)throw Error\([^;]*\);\s*requestAnimationFrame\(\(\)=>requestAnimationFrame\(\(\)=>\{/);
+ assert.match(source,/await withSculptReadinessDeadlineV1\(awaitSculptPlayArtReady\);\s*if\(recoveredPosition&&!persistPlayNavigationCheckpoint\(\)\)throw Error\([^;]*\);\s*await arriveInSculpt3D\(9000\);\s*requestAnimationFrame\(\(\)=>requestAnimationFrame\(\(\)=>\{/);
  assert.match(source,/schema:'gensrpg\.exploration\.play\.ready\.v1'/);
  assert.match(source,/await withSculptReadinessDeadlineV1\(awaitSculptPlayArtReady\);[\s\S]*?persistPlayNavigationCheckpoint\(\{areaId:[\s\S]*?finally\{\s*if\(overlay\)\{[\s\S]*?overlay.hidden=true/);
 });

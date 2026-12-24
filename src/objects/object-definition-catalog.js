@@ -143,6 +143,23 @@ const JAPAN_BUILDINGS = [
   };
 });
 
+// One drawing each: [name, label, width, height, x and y of the door].
+const JAPAN_TOWN = [
+  ['shop', 'Boutique japonaise', 370, 322, 0.2, 0.27],
+  ['inn', 'Auberge japonaise', 380, 339, -0.21, 0.36],
+  ['bell_tower', 'Tour de la cloche', 290, 348],
+  ['forge', 'Forge japonaise', 390, 292, -0.26, 0.28]
+].map(([name, label, width, height, x, y]) => ({
+  schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION,
+  id: `objectdef.building.japan.${name}_2p5d.01`,
+  label,
+  kind: 'building',
+  library: { categoryId: 'buildings', folderId: 'buildings/houses/japan', provenance: 'native' },
+  visual: { assetId: `object.building.japan.${name}_2p5d.front.01` },
+  baseSize: { width, height },
+  footprint: { enabled: true, widthRatio: 0.86, heightRatio: 0.45, offsetX: 0, offsetY: 0.22 },
+  ...(y ? { doorAnchors: [{ id: 'main-door', x, y }] } : {})
+}));
 const JAPAN_DECOR = [
   ['wall', 'Mur japonais', 155, 142],
   ['wall_corner', 'Angle de mur japonais', 190, 113],
@@ -153,7 +170,15 @@ const JAPAN_DECOR = [
   ['stone_lantern', 'Lanterne de pierre', 72, 141],
   ['sushi_lantern', 'Lanterne à sushis', 74, 158],
   ['well', 'Puits japonais', 116, 144],
-  ['fence', 'Clôture de bambou', 138, 163]
+  ['fence', 'Clôture de bambou', 138, 163],
+  ['screen_stand', 'Cloison japonaise sur pieds', 122, 159],
+  ['screen_paper', 'Porte japonaise en papier', 122, 160],
+  ['screen_painted', 'Porte japonaise peinte', 122, 162],
+  ['door_iron', 'Porte japonaise à ferrures', 122, 162],
+  ['screen_lattice', 'Cloison japonaise à claire-voie', 122, 160],
+  ['moon_window', 'Fenêtre ronde japonaise', 122, 174],
+  ['folding_screen', 'Paravent japonais', 160, 163],
+  ['platform', 'Estrade japonaise à marches', 170, 120]
 ].map(([name, label, width, height]) => ({
   schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION,
   id: `objectdef.decor.japan.${name}.01`,
@@ -194,6 +219,7 @@ const JAPAN_BRIDGES = [
 // Preserve full length, variant rotation, scale and historical bridge styles.
 const DEFINITIONS = frozen([
   ...JAPAN_BUILDINGS,
+  ...JAPAN_TOWN,
   ...JAPAN_TREES,
   ...JAPAN_DECOR,
   ...JAPAN_BRIDGES,

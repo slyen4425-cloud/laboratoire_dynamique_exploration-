@@ -4,25 +4,57 @@
 const FOOT=.85; // foot line of an actor inside its square picture
 const loaded=image=>!!image&&!(image instanceof HTMLImageElement&&!image.complete)&&(image.naturalWidth??image.width)>0;
 
-export function createExploration3DSnapshotV1({tile,drawTerrain,rockPalettes,createTerrain,sphereLift,heightAt,water}){
+export function createExploration3DSnapshotV1({tile,drawTerrain,rockPalettes,rockPicture,paintHills,hillTop,createTerrain,sphereLift,heightAt,water}){
  const ids=new WeakMap();let serial=0;
  const id=value=>{if(!value)return 0;if(typeof value!=='object')return String(value);if(!ids.has(value))ids.set(value,++serial);return ids.get(value);};
  let groundCache=null;const actorPictures=new Map(),frames=new WeakMap();
  // The authored ground (textures, paths, borders) seen straight from above.
- function ground({terrain,surface,material,texture,overlays,paintImages,rock,corridors,organicReliefPreview}){
-  const painted=[...paintImages.values()].filter(loaded).length;
+ function ground({terrain,surface,material,texture,overlays,paintImages,rock,cliffHD,wallImages,corridors,organicReliefPreview}){
+  const painted=[...paintImages.values(),...Object.values(wallImages),cliffHD].filter(loaded).length;
   const key=[id(terrain),id(surface),id(texture),material?.id,rock,painted,id(organicReliefPreview),corridors.length].join('|');
   if(groundCache?.key===key)return groundCache;
-  const flat=createTerrain({width:terrain.width,height:terrain.height,levels:new Array(terrain.width*terrain.height).fill(0)});
+  const flat=createTerrain({width:terrain.width,height:terrain.height,levels:new Array(terrain.width*terrain.height).fill(0),
+   reliefMaterials:terrain.reliefMaterials});
   // Native sharpness. A scaled context loses the partly covered cells of wide zones.
   const picture=document.createElement('canvas');
   picture.width=terrain.width*tile.width;picture.height=terrain.height*tile.height;
   const g=picture.getContext('2d');
-  drawTerrain(g,{terrain:flat,material,texture,overlays,paintSurface:surface,paintImages,tile,drawOuterSouthRim:false,organicReliefPreview});
-  groundCache={key,picture,terrain,tile,corridors,water:water(terrain),rock:rockPalettes[rock]??rockPalettes.warm,
+  drawTerrain(g,{terrain:flat,material,texture,overlays,paintSurface:surface,paintImages,tile,drawOuterSouthRim:false,organicReliefPreview,
+   rockPalette:rock,cliffHD,sphereWallImages:wallImages});
+  paintHills(g,{terrain,tile,rockTexture:cliffHD,rockPalette:rock,rockPaletteColors:rockPalettes[rock],sphereWallImages:wallImages});
+  const faces=wallPictures(terrain,rock,cliffHD,wallImages);
+  groundCache={key,picture,terrain,tile,corridors,water:water(terrain),rock:rockPalettes[rock]??rockPalettes.warm,faces,
+   hills:(terrain.spheres??[]).map(s=>({x:s.x,y:s.y,radius:s.radius,inner:hillTop(s),baseLevel:s.baseLevel,wall:faces.has(s.wallMaterial)?s.wallMaterial:'rock'})),
+   // The wall chosen by the author for the relief standing here, as in 2.5D.
+   faceAt(x,y,level){
+    if(!terrain.reliefMaterials)return null;
+    const c=Math.floor(x/tile.width),r=Math.floor(y/tile.height);
+    for(const row of [r,r-1,r+1])for(const col of [c,c-1,c+1]){
+     const i=row*terrain.width+col,id=col>=0&&col<terrain.width&&terrain.levels[i]>=level?terrain.reliefMaterials[i]?.wallMaterial:null;
+     if(id)return faces.has(id)&&id!=='rock'?id:null;
+    }
+    return null;
+   },
    lift:(x,y)=>sphereLift(terrain,x,y),
    levelAt:(x,y)=>heightAt(terrain,Math.floor(x/tile.width),Math.floor(y/tile.height))};
   return groundCache;
+ }
+ // Pictures of the cliffs with the map pixels one repeat covers, as in 2.5D.
+ function wallPictures(terrain,rock,cliffHD,wallImages){
+  const out=new Map(),native=rockPicture(cliffHD,rock),colors=rockPalettes[rock];
+  if(native){
+   const canvas=document.createElement('canvas');canvas.width=native.width;canvas.height=native.height;
+   const g=canvas.getContext('2d');g.drawImage(native,0,0);
+   if(rock==='dark'){g.globalAlpha=.34;g.globalCompositeOperation='multiply';g.fillStyle=colors[2];g.fillRect(0,0,canvas.width,canvas.height);}
+   if(rock==='granite'){g.globalAlpha=.12;g.fillStyle=colors[1];g.fillRect(0,0,canvas.width,canvas.height);}
+   out.set('rock',{image:canvas,span:[canvas.width,canvas.height]});
+  }
+  for(const id of new Set([...Object.values(terrain.reliefMaterials??{}),...(terrain.spheres??[])].map(f=>f.wallMaterial))){
+   const image=wallImages[id];if(!id||id==='rock'||!loaded(image))continue;
+   const w=image.naturalWidth??image.width,h=image.naturalHeight??image.height,scale=Math.min(.83,224/Math.max(w,h));
+   out.set(id,{image,span:[w*scale,h*scale]});
+  }
+  return out;
  }
  function animationFrame(image,asset,draw){
   let entry=frames.get(image);

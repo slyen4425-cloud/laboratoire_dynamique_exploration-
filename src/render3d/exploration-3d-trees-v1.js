@@ -1,6 +1,6 @@
 import {createExplorationTreeModels3DV1,explorationTreeModel3DV1} from './exploration-3d-tree-models-v1.js';
 import {modelFootprint3DV1,placedFootprint3DV1} from './exploration-3d-footprint-v1.js';
-import {groupedMesh3DV1,CUTOUT_3D_V1,CUTOUT_MATERIAL_3D_V1} from './exploration-3d-solid-v1.js';
+import {groupedMesh3DV1,solidGeometry3DV1,solidMaterial3DV1,CUTOUT_3D_V1,CUTOUT_MATERIAL_3D_V1} from './exploration-3d-solid-v1.js';
 // 3D vegetation, drawn grouped: a few draw calls per species whatever the tree
 // count. The round broadleaf is procedural; the others use the author's drawings.
 // A tree without a model here keeps its authored 2D picture.
@@ -18,7 +18,7 @@ export function explorationTreeStyle3DV1(assetId){
 const CLUMPS=[[0,4.5,0,.62],[-.6,4,.35,.68],[.6,4.1,-.45,.66],[0,3.7,.75,.6],[1.2,3.7,0,.68],[-1.2,3.3,.15,.72],[1.75,3.15,-.2,.66],
  [-.6,3.1,.95,.62],[.7,2.9,-1,.72],[-1.65,2.75,-.4,.58],[.9,2.6,.8,.72],[-1.9,2.1,.1,.56],[-1.05,2.1,.45,.62],[2,2.9,.1,.5],
  [1.65,1.95,.25,.66],[0,4.2,-.85,.62],[-.85,3.35,-.95,.7],[.3,2.85,-1.15,.75],[-1.45,2.2,-.75,.62],[1.45,2.2,-.85,.66],[-.4,2.4,-1.05,.62],[1.5,2.9,.6,.5],[0,3.4,.1,.8]];
-const HEIGHT=5.2;
+const HEIGHT=5.2,BARK='japon_maple_ecorce';
 function seeded(seed){let n=seed;return()=>(n=(n*16807)%2147483647)/2147483647;}
 // Four painted leaf clusters side by side, light from the upper left.
 function foliageSheet(THREE,palette){
@@ -38,32 +38,29 @@ function foliageSheet(THREE,palette){
  }
  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
 }
+// Limbs in one geometry, round and wrapped in bark along their length.
 function merged(THREE,parts){
- const position=[],color=[],v=new THREE.Vector3(),sun=new THREE.Vector3(-.6,.55,.6).normalize();
+ const position=[],uv=[],tone=[],v=new THREE.Vector3(),sun=new THREE.Vector3(-.6,.55,.6).normalize();
  for(const {geometry,matrix,tint} of parts){
-  const flat=geometry.index?geometry.toNonIndexed():geometry.clone();
-  flat.applyMatrix4(matrix);flat.computeVertexNormals();
-  const p=flat.attributes.position,n=flat.attributes.normal;
+  const flat=geometry.toNonIndexed().applyMatrix4(matrix),{radiusBottom,height}=geometry.parameters;
+  const p=flat.attributes.position,n=flat.attributes.normal,t=flat.attributes.uv,around=Math.max(1,Math.round(radiusBottom*3));
   for(let i=0;i<p.count;i++){
-   const lit=.55+.6*Math.max(0,v.fromBufferAttribute(n,i).dot(sun));
-   position.push(p.getX(i),p.getY(i),p.getZ(i));color.push(tint.r*lit,tint.g*lit,tint.b*lit);
+   const lit=.62+.6*Math.max(0,v.fromBufferAttribute(n,i).dot(sun));
+   position.push(p.getX(i),p.getY(i),p.getZ(i));uv.push(t.getX(i)*around,t.getY(i)*height*.4);tone.push(tint.r*lit,tint.g*lit,tint.b*lit);
   }
   flat.dispose();geometry.dispose();
  }
- const out=new THREE.BufferGeometry();
- out.setAttribute('position',new THREE.Float32BufferAttribute(position,3));
- out.setAttribute('color',new THREE.Float32BufferAttribute(color,3));
- return out;
+ return solidGeometry3DV1(THREE,{position,uv,tone});
 }
 function limb(THREE,from,to,r0,r1,tint){
  const a=new THREE.Vector3(...from),b=new THREE.Vector3(...to),dir=b.clone().sub(a),len=dir.length();
- const geometry=new THREE.CylinderGeometry(r1,r0,len,8,1,true);
+ const geometry=new THREE.CylinderGeometry(r1,r0,len,12,1,true);
  const matrix=new THREE.Matrix4().compose(a.add(b).multiplyScalar(.5),
   new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize()),new THREE.Vector3(1,1,1));
  return {geometry,matrix,tint};
 }
 function trunkGeometry(THREE){
- const bark=new THREE.Color('#8a5a3c'),dark=new THREE.Color('#6b432f');
+ const bark=new THREE.Color(1.5,1.25,1.2),dark=new THREE.Color(1.2,.98,.95);
  const parts=[limb(THREE,[0,-.1,0],[0,1.2,0],.55,.32,bark),limb(THREE,[0,1.2,0],[0,2.6,0],.32,.22,bark)];
  for(const [x,z] of [[-1,.3],[-.4,.8],[.3,.95],[.9,.4],[.85,-.5],[-.1,-.9],[-.8,-.5]])
   parts.push(limb(THREE,[x*.12,.55,z*.12],[x*.95,.02,z*.95],.22,.05,dark));
@@ -85,10 +82,9 @@ void main(){vec4 t=texture2D(map,vUv);${CUTOUT_3D_V1}
 }`;
 export function createExplorationTrees3DV1(THREE,{onReady}={}){
  const feet=new Map(),sheets=new Map(),trunk=trunkGeometry(THREE);
- const solid=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
  // Shared by every foliage: time in seconds, strength (1 as drawn by the author).
  const wind={value:new THREE.Vector2(0,1)};
- const models=createExplorationTreeModels3DV1(THREE,{onReady,wind});
+ const models=createExplorationTreeModels3DV1(THREE,{onReady,wind});let solid=null;
  function crown(group,disposables,map,cards){
   const quad=new THREE.PlaneGeometry(1,1),leaves=new THREE.InstancedBufferGeometry();
   leaves.index=quad.index;leaves.setAttribute('position',quad.attributes.position);leaves.setAttribute('uv',quad.attributes.uv);
@@ -104,7 +100,7 @@ export function createExplorationTrees3DV1(THREE,{onReady}={}){
  return Object.freeze({
   wind,
   // False while the drawings of a model are on their way: show the picture.
-  ready:style=>style in STYLES||models.ready(style),
+  ready:style=>style in STYLES?!!models.picture(BARK):models.ready(style),
   // trees: [{id,style,x,y,z,height,turn}] in scene units.
   build(trees,at){
    const footprints=new Map(),group=new THREE.Group(),dummy=new THREE.Object3D(),disposables=[],v=new THREE.Vector3();
@@ -130,6 +126,7 @@ export function createExplorationTrees3DV1(THREE,{onReady}={}){
      }
      continue;
     }
+    if(!solid){const map=models.picture(BARK);map.wrapS=map.wrapT=THREE.RepeatWrapping;map.needsUpdate=true;solid=solidMaterial3DV1(THREE,{map});}
     grouped(group,disposables,trunk,solid,matrices);
     if(!sheets.has(style))sheets.set(style,foliageSheet(THREE,STYLES[style].crown));
     const rnd=seeded(7),low=new THREE.Color('#7d9aa6'),high=new THREE.Color('#ffffff'),tone=new THREE.Color();
@@ -143,6 +140,6 @@ export function createExplorationTrees3DV1(THREE,{onReady}={}){
    }
    return Object.freeze({group,footprints,dispose(){for(const d of disposables)d.dispose();}});
   },
-  dispose(){models.dispose();for(const t of sheets.values())t.dispose();}
+  dispose(){models.dispose();solid?.dispose();for(const t of sheets.values())t.dispose();}
  });
 }

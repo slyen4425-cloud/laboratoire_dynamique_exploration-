@@ -35,9 +35,9 @@ import {drawSculptLivingWaterLayer,drawSculptWaterSupport,SCULPT_TILE,drawSculpt
 import {RELIEF_PRESETS,normalizeReliefSettings,normalizeWorldOrganicReliefV1} from './world/world-organic-relief-v1.js?rev=per-area-v1';
 import {loadAnimatedSurfaceAtlas,SURFACE_RENDER_FPS,SURFACE_TILE,animatedSurfaceSprite,surfaceMaterialFrame} from './render/animated-surface-sprites-v1.js';
 import {SCULPT_WATER_MATERIAL_IDS,DEFAULT_SCULPT_WATER_MATERIAL,sculptWaterMaterialCells} from './world/sculpt-water-materials-v1.js';
-import {drawSculptSphereCursor} from './render/sculpt-sphere-mesh.js?rev=real-spherical-v76-volume-r2-frustum-r9-depth-r11-altitude-r12';
-import {resolveSculptCliffAtlasUrl} from './render/sculpt-cliff-atlas.js';
-import {resolveSculptCliffHDUrl,sculptCliffHDReady} from './render/sculpt-cliff-hd.js';
+import {drawSculptSphereCursor,drawSculptSphereGround,sculptSphereVisualContact} from './render/sculpt-sphere-mesh.js?rev=real-spherical-v76-volume-r2-frustum-r9-depth-r11-altitude-r12';
+import {resolveSculptCliffAtlasUrl,cliffAtlasTheme} from './render/sculpt-cliff-atlas.js';
+import {resolveSculptCliffHDUrl,sculptCliffHDReady,sculptCliffHDLayers} from './render/sculpt-cliff-hd.js';
 import {shouldPaintSculptNavigationFrame} from './render/sculpt-navigation-frame-pacing.js';
 import {sculptCameraView,sculptCameraProject,sculptCameraProjectBridgeFoot,sculptCameraProjectBridgeCorridor,sculptCameraWorldInput,sculptCameraBounds,sculptCameraScreenToWorld,sculptCameraGameView,sculptCameraInteriorView,sculptInteriorBillboardKindV1,sculptCameraFollowActor,sculptPlayableCameraZoom} from './render/sculpt-camera-projection.js?rev=interior-v79-r3d-actor-follow';
 import {cameraInitialZoomFromAdventurePlayUrlV1,cameraMaxDezoomFromAdventurePlayUrlV1} from './play/exploration-creator-camera-v1.js';
@@ -2017,7 +2017,7 @@ let sculptObjectPaintCounts={drawn:0,culled:0,tightCulled:0,cacheCandidates:0,ca
 // Optional 3D picture of the running session (world setting or player choice).
 // Interiors, loading and the editor keep the native 2.5D painting below.
 const sculpt3DSnapshot=createExploration3DSnapshotV1({tile:SCULPT_TILE,drawTerrain:drawSculptTerrain,
-  rockPalettes:SCULPT_ROCK_PALETTES,createTerrain:createSculptTerrain,sphereLift:(t,x,y)=>sculptSphereDisplacementAt(t,x,y)+sculptSoftLiftAt(t,x,y),heightAt:sculptHeightAt,
+  rockPalettes:SCULPT_ROCK_PALETTES,rockPicture:(image,palette)=>sculptCliffHDLayers(image)?.[cliffAtlasTheme(palette)]??null,paintHills:drawSculptSphereGround,hillTop:sculptSphereVisualContact,createTerrain:createSculptTerrain,sphereLift:(t,x,y)=>sculptSphereDisplacementAt(t,x,y)+sculptSoftLiftAt(t,x,y),heightAt:sculptHeightAt,
   water:t=>({materials:sculptWaterMaterialCells(t),pattern:SURFACE_TILE,foamPct:t.waterFoamPct??60,
     picture:(id,time)=>animatedSurfaceSprite(id,surfaceMaterialFrame(id,Math.floor(time*SURFACE_RENDER_FPS)/SURFACE_RENDER_FPS,t.waterAnimationFps??8))})});
 const sculpt3D=createExploration3DControllerV1({host:canvas.parentElement,storage:window.localStorage,universeId:sculptUniverseId,
@@ -2025,8 +2025,15 @@ const sculpt3D=createExploration3DControllerV1({host:canvas.parentElement,storag
   menuOwned:!!playOptions&&window.parent!==window,
   getWorld:()=>sculptWorldDraft,requestDraw:()=>scheduleDraw(),notify:message=>status(message),
   isShown:()=>({navigating:navigationTesting&&!!navActor,
-    ready:sculptBootReady&&!sculptPortalLoading&&!activeInteriorId&&!sculptWorldCurrentInterior()&&
-      !document.documentElement.classList.contains('sculpt-play-booting')})});
+    held:sculptPortalLoading&&!sculptPlayActive,
+    ready:sculptBootReady&&!activeInteriorId&&!sculptWorldCurrentInterior()&&(sculpt3DArriving||
+      !sculptPortalLoading&&!document.documentElement.classList.contains('sculpt-play-booting'))})});
+// Under a loading cover, prepare the 3D view of the map before showing it.
+let sculpt3DArriving=false;
+async function arriveInSculpt3D(patience){
+  sculpt3DArriving=true; // until the caller opens the cover
+  try{await sculpt3D.arrive({patience});}catch(error){console.warn('Vue 3D non préparée',error);}
+}
 function sculpt3DActorLevel(x,y){
   return sculptGroundLevelAt(x,y)+sculptSphereDisplacementAt(terrain,x,y);
 }
@@ -2089,7 +2096,7 @@ function sculpt3DFrame(){
   const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:true}),outskirts=sculpt3D.settings().outskirts!=='none';
   return {width,height,dpr:Math.min(2,window.devicePixelRatio||1),time:performance.now()/1000,zoom,weather:currentSculptAtmosphere()?.weather??WORLD_WEATHER_DEFAULT_V1,
     ground:sculpt3DSnapshot.ground({terrain,surface,material:activeSculptMaterialRegistry().require(materialId,'surface'),
-      texture:displayedGroundTexture(materialId),overlays:ribbonTextures,paintImages:surfacePaintImages,rock:$('rock').value,
+      texture:displayedGroundTexture(materialId),overlays:ribbonTextures,paintImages:surfacePaintImages,rock:$('rock').value,cliffHD:cliffHDImage,wallImages:sphereWallImages,
       corridors:slopes,organicReliefPreview:currentOrganicReliefPreview()}),
     scenery:sculpt3DSnapshot.scenery({terrain,objects:waterBridges.length?[...objects,...waterBridges]:objects,
       visualRect:o=>sculptPlayVisualRectCache.get(o,terrain,{playing:true}),imageFor:objectImage,assetFor:sculptObjectAsset,
@@ -10326,11 +10333,12 @@ async function traverseSculptWorldPortal(sourcePoint=null){
     feedback.dataset.error='true';feedback.hidden=false;
   }finally{
     if(overlay){
+      if(navigationTesting&&navActor){releaseSculptGround();await arriveInSculpt3D(4000);}
       crossfade?.dispose();
       overlay.hidden=true;
       reportScopedPlayZoneLoadingV1(false);
     }
-    sculptPortalLoading=false;
+    sculptPortalLoading=false;sculpt3DArriving=false;
     releaseSculptGround();
     // Only the committed destination (or the restored source on rollback) owns the music.
     if(navigationTesting&&navActor)explorationSoundtrack.finishAreaTransition(sculptWorldArea()?.music,{allowPlayback:!sculptEncounterHost?.active});
@@ -10617,10 +10625,12 @@ async function installSculptPlayMode(access=sculptWorldAccess){
     // "play.ready" while terrain, routes or visible object art can still pop in.
     await withSculptReadinessDeadlineV1(awaitSculptPlayArtReady);
     if(recoveredPosition&&!persistPlayNavigationCheckpoint())throw Error('Position récupérée non enregistrée');
+    await arriveInSculpt3D(9000);
     requestAnimationFrame(()=>requestAnimationFrame(()=>{
       const cover=$('sculpt-play-boot-mask');
       if(cover)cover.hidden=true;
       document.documentElement.classList.remove('sculpt-play-booting');
+      sculpt3DArriving=false;
       if(playOptions&&window.parent!==window)window.parent.postMessage({
         schema:'gensrpg.exploration.play.ready.v1',
         sessionId:playOptions.sessionId,worldId:world.id,
