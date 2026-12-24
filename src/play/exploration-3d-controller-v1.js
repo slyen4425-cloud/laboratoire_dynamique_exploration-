@@ -83,7 +83,7 @@ export function createExploration3DControllerV1({host,storage,getWorld,isShown,r
    bar.hidden=!playing.navigating;sync();
    if(!playing.navigating||!playing.ready||settings().engine!=='3d'||failed){hide();return false;}
    if(!view){prepare();return false;}
-   try{canvas.hidden=false;view.draw({...snapshot(),yaw,vegetation:settings().vegetation,seeThrough:settings().seeThrough});}
+   try{canvas.hidden=false;view.draw({...snapshot(),yaw,vegetation:settings().vegetation,seeThrough:settings().seeThrough,outskirts:settings().outskirts});}
    catch(error){fail(error);return false;}
    return true;
   },

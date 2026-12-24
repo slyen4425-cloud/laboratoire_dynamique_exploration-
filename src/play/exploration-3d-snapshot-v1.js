@@ -39,7 +39,7 @@ export function createExploration3DSnapshotV1({tile,drawTerrain,rockPalettes,cre
   }
   return entry;
  }
- function scenery({terrain,objects,visualRect,imageFor,assetFor,drawSprite,bridgeDeck,corridorOf=()=>null,contactOf=()=>null}){
+ function scenery({terrain,objects,visualRect,imageFor,assetFor,drawSprite,bridgeDeck,corridorOf=()=>null,contactOf=()=>null,neutral=[]}){
   const list=[];
   for(const object of objects){
    if(object.navigationOnly&&object.kind!=='bridge')continue;
@@ -61,7 +61,9 @@ export function createExploration3DSnapshotV1({tile,drawTerrain,rockPalettes,cre
     width:rect.width,height:rect.height,footOffset:artShift,angle:rect.angle,flipX:t.flipX===true,image,contact:contactOf(object),
     frame:asset?.animation?animationFrame(image,asset,drawSprite):null});
   }
-  return {key:[id(terrain),id(objects),list.length].join('|'),objects:list};
+  // Models for the scenery around the map, when the map has too few of its own.
+  const spare=neutral.map(n=>({...n,image:imageFor(n.assetId),footOffset:0,angle:0,frame:null})).filter(n=>loaded(n.image));
+  return {key:[id(terrain),id(objects),list.length,spare.length].join('|'),objects:list,neutral:spare};
  }
  // One small canvas per character, painted by the native Map Actor Renderer.
  // entries: [{id,x,y,level,renderer,actor,name}]

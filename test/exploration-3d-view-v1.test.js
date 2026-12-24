@@ -23,6 +23,8 @@ import {EXPLORATION_TREE_MODELS_3D_V1,explorationTreePictures3DV1} from '../src/
 import {explorationBridgePictures3DV1} from '../src/render3d/exploration-3d-bridges-v1.js';
 import {buildExplorationStairs3DV1,explorationStairsPictures3DV1} from '../src/render3d/exploration-3d-stairs-v1.js';
 import {buildExplorationDoor3DV1,explorationDoorPictures3DV1} from '../src/render3d/exploration-3d-doors-v1.js';
+import {placeExplorationOutskirts3DV1} from '../src/render3d/exploration-3d-outskirts-v1.js';
+import {explorationOutskirtsNeutralV1} from '../src/play/exploration-outskirts-neutral-v1.js';
 import {EXPLORATION_ROCKS_3D_V1,buildExplorationRock3DV1,explorationRock3DV1} from '../src/render3d/exploration-3d-rocks-v1.js';
 import {listNativeObjectDefinitions,objectDefinitionCatalogV1} from '../src/objects/object-definition-catalog.js';
 import {explorationObjectModel3DV1} from '../src/render3d/exploration-3d-objects-v1.js';
@@ -44,10 +46,10 @@ test('2.5D stays native: only a 3D choice is stored in the world',()=>{
  assert.deepEqual(normalizeWorldDocument(JSON.parse(JSON.stringify(world))).explorationRender,{engine:'3d',vegetation:'3d'});
 });
 test('a device choice wins over the world, setting by setting',()=>{
- assert.deepEqual(resolveExplorationRenderV1(null,{}),{engine:'2.5d',vegetation:'images',seeThrough:true});
+ assert.deepEqual(resolveExplorationRenderV1(null,{}),{engine:'2.5d',vegetation:'images',outskirts:'normal',seeThrough:true});
  const world={explorationRender:{engine:'3d',vegetation:'3d'}};
- assert.deepEqual(resolveExplorationRenderV1(world,{engine:'2.5d'}),{engine:'2.5d',vegetation:'3d',seeThrough:true});
- assert.deepEqual(resolveExplorationRenderV1(world,{engine:'other'}),{engine:'3d',vegetation:'3d',seeThrough:true});
+ assert.deepEqual(resolveExplorationRenderV1(world,{engine:'2.5d'}),{engine:'2.5d',vegetation:'3d',outskirts:'normal',seeThrough:true});
+ assert.deepEqual(resolveExplorationRenderV1(world,{engine:'other'}),{engine:'3d',vegetation:'3d',outskirts:'normal',seeThrough:true});
 });
 test('three.js is only loaded on demand',()=>{
  const main=readFileSync('src/sculpt-lab-main.js','utf8'),controller=readFileSync('src/play/exploration-3d-controller-v1.js','utf8');
@@ -269,11 +271,11 @@ test('the universe default sits between the player and the map',()=>{
  assert.equal(readExplorationUniverseRenderV1(storage,'u1'),null);
  writeExplorationUniverseRenderV1(storage,'u1',{engine:'3d',vegetation:'3d'});
  const universe=readExplorationUniverseRenderV1(storage,'u1');
- assert.deepEqual(resolveExplorationRenderV1(null,{},universe),{engine:'3d',vegetation:'3d',seeThrough:true});
- assert.deepEqual(resolveExplorationRenderV1(null,{engine:'2.5d'},universe),{engine:'2.5d',vegetation:'3d',seeThrough:true});
+ assert.deepEqual(resolveExplorationRenderV1(null,{},universe),{engine:'3d',vegetation:'3d',outskirts:'normal',seeThrough:true});
+ assert.deepEqual(resolveExplorationRenderV1(null,{engine:'2.5d'},universe),{engine:'2.5d',vegetation:'3d',outskirts:'normal',seeThrough:true});
  assert.equal(readExplorationUniverseRenderV1(storage,null),null,'other universes keep their own');
  writeExplorationUniverseRenderV1(storage,'u1',{engine:'',seeThrough:false});
- assert.deepEqual(resolveExplorationRenderV1({explorationRender:{engine:'3d'}},{},readExplorationUniverseRenderV1(storage,'u1')),{engine:'3d',vegetation:'images',seeThrough:false},'the map still decides the view');
+ assert.deepEqual(resolveExplorationRenderV1({explorationRender:{engine:'3d'}},{},readExplorationUniverseRenderV1(storage,'u1')),{engine:'3d',vegetation:'images',outskirts:'normal',seeThrough:false},'the map still decides the view');
  writeExplorationUniverseRenderV1(storage,'u1',{engine:'',seeThrough:true});assert.equal(data.size,0);
  assert.equal(resolveExplorationRenderV1({explorationRender:{engine:'3d'}},{},null).engine,'3d');
 });
@@ -320,6 +322,36 @@ test('the country goes on around the map, whatever stands on its border',()=>{
  assert.equal(water.position.length/3,water.uv.length/2);assert.equal(water.look.length,water.uv.length);
  const rim=buildExplorationRim3DV1({terrain,levels:pools.levels,edge:around.edge,...size});
  assert.ok(rim.position.every(Number.isFinite));
+});
+test('the country around the map has woods, a stream and its bridge, always the same',()=>{
+ const W=40,H=30,size={tileWidth:28,tileHeight:21},levels=new Array(W*H).fill(2),width=W*28,height=H*21;
+ const build=(waterLevels,exits=[])=>{
+  const terrain=createSculptTerrain({width:W,height:H,levels,...(waterLevels?{waterLevels}:{})}),pools=explorationWater3DV1(terrain);
+  return buildExplorationSurroundings3DV1({terrain,levels:pools.levels,pools:pools.cells,stream:true,exits,...size});
+ };
+ const exits=[{x:800,y:20}],around=build(null,exits),{stream}=around;
+ assert.equal(stream.side,'north');assert.equal(stream.bridge.x,800,'the bridge carries on the path');
+ assert.ok(around.cells.some(c=>c.wet)&&around.cells.every(c=>c.row<0));
+ assert.ok(around.at(stream.bridge.x,stream.bridge.y)<stream.level,'the bed is dug');
+ assert.equal(around.edge(20,0),explorationHeight3DV1(2),'the map border does not move');
+ const image={width:8,height:8},tree={kind:'tree',assetId:'object.tree.forest.oak.01',image,width:190,height:190,angle:0,id:'t',contact:{}},
+  neutral=explorationOutskirtsNeutralV1('grass.forest',id=>objectDefinitionCatalogV1.get(id)).map(n=>({...n,image,angle:0}));
+ const place=options=>placeExplorationOutskirts3DV1({objects:[tree],neutral,exits,width,height,around,...options}),list=place();
+ assert.deepEqual(place(),list);
+ for(const o of list){
+  assert.ok(o.x<0||o.y<0||o.x>width||o.y>height,'nothing is added on the map');
+  assert.ok(Number.isFinite(o.level)&&!o.contact);
+  if(o.kind!=='bridge')assert.ok(!around.wet(o.x,o.y));
+ }
+ for(const kind of ['tree','rock','decor'])assert.ok(list.some(o=>o.kind===kind),kind);
+ assert.equal(list.filter(o=>o.kind==='bridge').length,1);
+ assert.equal(place({amount:'none'}).length,0);
+ assert.ok(place({amount:'few'}).length<list.length&&list.length<place({amount:'many'}).length);
+ // Water already leaves by every side: no second stream.
+ const cross=new Array(W*H).fill(-1);for(let x=0;x<W;x++)cross[15*W+x]=3;for(let y=0;y<H;y++)cross[y*W+20]=3;
+ assert.equal(build(cross).stream,null);
+ assert.deepEqual(normalizeExplorationRenderV1({outskirts:'few'}),{outskirts:'few'});
+ assert.equal(normalizeExplorationRenderV1({outskirts:'normal'}),null);
 });
 test('only the 2.5D picture closes the ground behind a cliff',()=>{
  const W=20,H=20,levels=new Array(W*H).fill(2);

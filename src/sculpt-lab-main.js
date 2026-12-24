@@ -16,6 +16,7 @@ import {mountSculptPlayCompassV1} from './ui/sculpt-play-compass-v1.js';
 import {mountPlayerTutorialV1} from './play/player-tutorial-v1.js';
 import {normalizeWorldTutorialV1,TUTORIAL_STEPS_V1,TUTORIAL_DEFAULT_TEXTS_V1} from './world/tutorial-settings-v1.js';
 import {normalizeExplorationHudV1,explorationHudShowsV1} from './world/exploration-hud-settings-v1.js';
+import {explorationOutskirtsNeutralV1} from './play/exploration-outskirts-neutral-v1.js';
 import {normalizeExplorationRenderV1} from './world/exploration-render-settings-v1.js';
 import {createExploration3DControllerV1} from './play/exploration-3d-controller-v1.js';
 import {createExploration3DSnapshotV1} from './play/exploration-3d-snapshot-v1.js';
@@ -2078,13 +2079,14 @@ function sculpt3DFrame(){
   const slopes=[...resolvedSculptStairs(),...resolvedSculptTerrainRamps().filter(r=>!r.navigationOnly)]
     .map(slope=>sculptStairCorridor(terrain,slope,cell)).filter(Boolean);
   const waterBridges=resolvedSculptBridges().filter(b=>b.navigationOnly);
-  const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:true});
+  const objects=sculptPlayObjectDrawCache.get(placedObjects,{playing:true}),outskirts=sculpt3D.settings().outskirts!=='none';
   return {width,height,dpr:Math.min(2,window.devicePixelRatio||1),time:performance.now()/1000,zoom,weather:currentSculptAtmosphere()?.weather??WORLD_WEATHER_DEFAULT_V1,
     ground:sculpt3DSnapshot.ground({terrain,surface,material:activeSculptMaterialRegistry().require(materialId,'surface'),
       texture:displayedGroundTexture(materialId),overlays:ribbonTextures,paintImages:surfacePaintImages,rock:$('rock').value,
       corridors:slopes,organicReliefPreview:currentOrganicReliefPreview()}),
     scenery:sculpt3DSnapshot.scenery({terrain,objects:waterBridges.length?[...objects,...waterBridges]:objects,
       visualRect:o=>sculptPlayVisualRectCache.get(o,terrain,{playing:true}),imageFor:objectImage,assetFor:sculptObjectAsset,
+      neutral:outskirts?explorationOutskirtsNeutralV1(materialId,id=>objectDefinitionCatalogV1.get(id)):[],
       drawSprite:drawWorldObjectSprite,corridorOf:o=>slopes.find(c=>c.id===o.id)??null,contactOf:o=>solidContacts().get(o.id)??null,bridgeDeck:o=>{
         const deck=sculptBridgeDeckAt([o],o.transform.x,o.transform.y,0);
         return deck?{...deck,level:sculptBridgeDeckHeight(terrain,[o],o.transform.x,o.transform.y,cell)??sculpt3DActorLevel(o.transform.x,o.transform.y)}:null;
@@ -4926,11 +4928,12 @@ function syncExplorationRenderControls(){
  group.hidden=!sculptWorldDraft||sculptPlayRequested;
  $('world-render-engine').value=sculptWorldDraft?.explorationRender?.engine??'2.5d';
  $('world-render-vegetation').value=sculptWorldDraft?.explorationRender?.vegetation??'images';
+ $('world-render-outskirts').value=sculptWorldDraft?.explorationRender?.outskirts??'normal';
 }
-for(const id of ['engine','vegetation'])$('world-render-'+id)?.addEventListener('change',()=>{
+for(const id of ['engine','vegetation','outskirts'])$('world-render-'+id)?.addEventListener('change',()=>{
  if(sculptPlayRequested||!sculptWorldDraft)return;
  sculptWorldDraft=createWorldBuilderDraft({...sculptWorldDraft,explorationRender:normalizeExplorationRenderV1({
-  engine:$('world-render-engine').value,vegetation:$('world-render-vegetation').value})});
+  engine:$('world-render-engine').value,vegetation:$('world-render-vegetation').value,outskirts:$('world-render-outskirts').value})});
  sculpt3D.forgetPreference();
 });
 function applyConfirmedQuestProjection(){

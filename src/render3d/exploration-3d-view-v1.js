@@ -7,6 +7,7 @@ import {
  buildExplorationGround3DV1,buildExplorationSlopes3DV1,explorationWater3DV1,explorationHeight3DV1,EXPLORATION_3D_UNIT as U
 } from './exploration-3d-ground-v1.js';
 import {buildExplorationSurroundings3DV1,buildExplorationRim3DV1} from './exploration-3d-surroundings-v1.js';
+import {placeExplorationOutskirts3DV1} from './exploration-3d-outskirts-v1.js';
 import {buildExplorationWater3DV1,explorationWaterMaterial3DV1} from './exploration-3d-water-v1.js';
 import {createExplorationTrees3DV1,explorationTreeStyle3DV1} from './exploration-3d-trees-v1.js';
 import {pictureFootprint3DV1} from './exploration-3d-footprint-v1.js';
@@ -63,12 +64,12 @@ export function createExploration3DViewV1({THREE,canvas}){
  }
 
  // ---- ground and water ----
- let ground=null,groundKey=null,waters=[],origin={width:0,height:0};
+ let ground=null,groundKey=null,around=null,waters=[],origin={width:0,height:0};
  const toX=x=>(x-origin.width/2)/U,toZ=y=>(y-origin.height/2)/U;
  // Scene units to map pixels, the way back of toX and toZ.
  const toMap=Object.assign((x,z)=>({x:x*U+origin.width/2,y:z*U+origin.height/2}),{unit:U});
- function setGround(data){
-  if(groundKey===data.key)return;groundKey=data.key;
+ function setGround(data,outskirts,exits){
+  if(groundKey===data.key+'|'+outskirts)return;groundKey=data.key+'|'+outskirts;sceneryKey=null;
   release(ground);ground=new THREE.Group();scene.add(ground);
   const {terrain,tile,corridors}=data;
   const pools=explorationWater3DV1(terrain);
@@ -93,7 +94,7 @@ export function createExploration3DViewV1({THREE,canvas}){
   mesh(built.walls,basic(rock,0xe4e4e4));
   const slopes=buildExplorationSlopes3DV1({corridors,width:built.width,height:built.height,levelAt:data.levelAt});
   mesh(slopes.top,basic(picture,0xeee6d8));mesh(slopes.walls,basic(rock,0xd0d0d0));
-  const around=buildExplorationSurroundings3DV1({terrain,levels:pools.levels,pools:pools.cells,tileWidth:tile.width,tileHeight:tile.height,lift:data.lift});
+  around=buildExplorationSurroundings3DV1({stream:outskirts!=='none',exits,terrain,levels:pools.levels,pools:pools.cells,tileWidth:tile.width,tileHeight:tile.height,lift:data.lift});
   const land=basic(picture);land.vertexColors=true;mesh(around.ground,land);
   mesh(buildExplorationRim3DV1({terrain,levels:pools.levels,tileWidth:tile.width,tileHeight:tile.height,edge:around.edge}),basic(rock,0xd8d8d8));
   for(const w of waters)w.dispose();waters=[];
@@ -121,7 +122,7 @@ export function createExploration3DViewV1({THREE,canvas}){
   deck.traverse(m=>{if(m.isMesh)m.userData.own=true;});
   group.add(deck);
  }
- function setScenery(data,vegetation){
+ function setScenery(data,vegetation,outskirts,portals){
   if(sceneryKey===data.key+'|'+vegetation)return;sceneryKey=data.key+'|'+vegetation;
   release(scenery);forest?.dispose();village?.dispose();boards=[];animated=[];
   scenery=new THREE.Group();scene.add(scenery);
@@ -129,7 +130,8 @@ export function createExploration3DViewV1({THREE,canvas}){
   // Flat pictures placed on the same line would share one plane and flicker:
   // each one gets its own small, fixed offset.
   let rank=0;const apart=()=>(++rank*.618%1-.5)*.08;
-  for(const o of data.objects){
+  const outside=placeExplorationOutskirts3DV1({...data,...origin,exits:portals,around,amount:outskirts});
+  for(const o of [...data.objects,...outside]){
    if(o.climb){
     // Just above the ground slope, which must not show between two steps.
     const c=o.climb,model=explorationObjectModel3DV1(o.assetId),low=explorationHeight3DV1(c.bottomLevel);
@@ -227,13 +229,14 @@ export function createExploration3DViewV1({THREE,canvas}){
  const focus=new THREE.Vector3(),want=new THREE.Vector3(),projected=new THREE.Vector3();
  let focused=false,size={width:0,height:0,dpr:0},last=0;
  return Object.freeze({
-  draw({width,height,dpr,ground:groundData,scenery:sceneryData,vegetation,actors:actorList,portals,hero,yaw,zoom,time,weather,seeThrough=true}){
+  draw({width,height,dpr,ground:groundData,scenery:sceneryData,vegetation,actors:actorList,portals,hero,yaw,zoom,time,weather,seeThrough=true,outskirts='normal'}){
    if(size.width!==width||size.height!==height||size.dpr!==dpr){
     size={width,height,dpr};renderer.setPixelRatio(dpr);renderer.setSize(width,height,false);
     camera.aspect=width/Math.max(1,height);camera.updateProjectionMatrix();
    }
-   const changed=groundKey!==groundData.key;
-   setGround(groundData);setScenery(sceneryData,vegetation);
+   const before=groundKey;
+   setGround(groundData,outskirts,portals);setScenery(sceneryData,vegetation,outskirts,portals);
+   const changed=groundKey!==before;
    for(const {o,map} of animated)if(o.frame.update(time))map.needsUpdate=true;
    const dt=Math.min(.1,Math.max(0,time-last));last=time;
    syncActors(actorList,yaw,dt);showHidden(seeThrough&&actors.get('hero')?.mesh);syncPortals(portals);
