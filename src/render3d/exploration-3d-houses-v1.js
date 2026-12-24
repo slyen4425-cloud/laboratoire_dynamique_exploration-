@@ -11,6 +11,9 @@ const VARIANTS={
     ivy:[front(-2.02,.1,1.6),front(.0,.1,1.3),front(1.9,.1,1.5),[[-.1,2.15,1.86],[.3,2.75,1.86],[.7,3.3,1.84]],[[.95,3.2,1.86],[1.6,2.55,1.86],[2.25,1.85,1.82]],[[2.16,.1,-.6],[2.18,.8,-.7],[2.16,1.6,-1.1]],[[-2.16,.1,.3],[-2.18,.9,.2],[-2.16,1.7,.5]],[[1.95,2.0,-.55],[1.98,3,-.55],[1.8,3.7,-.6]]]}},
   terre:{v:{gableFlowers:false,wall:0xf6dfae,roof:0xdd5a2a,roof2:0xc84a1f,tiles:['#97300f','#e0582a','#f7833f'],tiles2:['#852a0d','#c94c20','#e86d30'],glint:'#ffc28a',shade:'#80250a',lip:'#ffd09a',edge:0x772209,under:0x86290e,
     ivy:[[[1.95,2.0,-.55],[1.98,2.7,-.55],[1.85,3.3,-.6]],front(1.9,.1,.9)]}},
+  // The old wood and stone house: rusty tiles, mossy grey stone walls.
+  bois:{v:{gableFlowers:false,moss:true,wall:0x9c9a8c,plaster:['#a5a294','#c6c3b4','#6d6c60','#55564a'],roof:0xa8502c,roof2:0x8f4226,tiles:['#5f2614','#a24a28','#c26a3c'],tiles2:['#53200f','#8c3f22','#ab5831'],glint:'#e0a070',shade:'#43210f',lip:'#d08a5c',edge:0x3f1a0d,under:0x4c2212,
+    ivy:[front(-2.02,.1,1.3),front(-.2,.1,.9),front(1.9,.1,1.2),[[2.16,.1,-.6],[2.18,.8,-.7],[2.16,1.4,-1.1]],[[-2.16,.1,.3],[-2.18,.9,.2],[-2.16,1.5,.5]],[[1.95,2.0,-.55],[1.98,2.9,-.55],[1.85,3.5,-.6]]]}},
   auberge:{v:{inn:true,awning:true,thatch:true,gableFlowers:false,roof:0xf2b52c,roof2:0xe0a01f,tiles:['#d08a18','#ffc63c','#ffe474'],tiles2:['#c27c16','#f4b52e','#ffd65a'],glint:'#ffe98a',shade:'#9a5a0c',edge:0x8a4f0c,under:0x9c620f}},
 };
 function paints(THREE,V={}){
@@ -35,10 +38,11 @@ function paints(THREE,V={}){
     g.globalAlpha=.8;g.fillStyle='#f4f1f2';g.fillRect(8,6,w-20,8);g.globalAlpha=.45;g.fillRect(6,10,7,h-30);
     g.globalAlpha=.5;g.fillStyle='#4f4a63';g.fillRect(0,h-20,w,20);g.fillRect(w-12,0,12,h);
     g.globalAlpha=.55;g.strokeStyle='#5a556b';g.lineWidth=2.5;for(let i=0;i<2;i++){let x=20+rnd()*80,y=25+rnd()*60;g.beginPath();g.moveTo(x,y);for(let k=0;k<3;k++){x+=6+rnd()*12;y+=(rnd()-.4)*18;g.lineTo(x,y)}g.stroke()}g.globalAlpha=1});
-  const wall=tex(256,256,(g,w,h)=>{g.fillStyle='#f7e9d0';g.fillRect(0,0,w,h);
-    for(let i=0;i<260;i++){const x=rnd()*w,y=rnd()*h,rx=6+rnd()*26,ry=4+rnd()*14,c=rnd()<.5?'#fffaf0':'#d9bd98',a=.07+rnd()*.13;
+  const plaster=V.plaster??['#f7e9d0','#fffaf0','#d9bd98','#a9855f'];
+  const wall=tex(256,256,(g,w,h)=>{g.fillStyle=plaster[0];g.fillRect(0,0,w,h);
+    for(let i=0;i<260;i++){const x=rnd()*w,y=rnd()*h,rx=6+rnd()*26,ry=4+rnd()*14,c=rnd()<.5?plaster[1]:plaster[2],a=.07+rnd()*.13;
       for(const ox of[-w,0,w])for(const oy of[-h,0,h])dab(g,x+ox,y+oy,rx,ry,c,a)}
-    for(let i=0;i<500;i++)dab(g,rnd()*w,rnd()*h,1.2,1.2,'#a9855f',.22)});
+    for(let i=0;i<500;i++)dab(g,rnd()*w,rnd()*h,1.2,1.2,plaster[3],.22)});
   const glow=tex(64,64,(g,w,h)=>{const r=g.createRadialGradient(32,36,2,32,36,44);r.addColorStop(0,'#fffbd0');r.addColorStop(.45,'#ffd84a');r.addColorStop(1,'#e8861c');g.fillStyle=r;g.fillRect(0,0,w,h)});
   const leaf=(a,b)=>tex(64,64,(g,w,h)=>{grad(g,h,[[0,a],[1,b]]);g.fillRect(0,0,w,h);for(let i=0;i<14;i++)dab(g,rnd()*w,rnd()*h,4,7,rnd()<.5?'#c6f26a':'#22601c',.45)});
   return {
@@ -277,13 +281,13 @@ function bake(THREE,groups){
  if(plain.position.length)parts.push(plain);
  return parts;
 }
-const NAMES={red_tile:'rouge',blue_cottage:'bleue',green_moss:'verte',purple_ivy:'violette',terracotta:'terre',golden_thatch:'auberge'};
+const NAMES={red_tile:'rouge',blue_cottage:'bleue',green_moss:'verte',purple_ivy:'violette',terracotta:'terre',golden_thatch:'auberge',fantasy_wood_stone:'bois'};
 // How each drawing looks at the house, as a turn of the model.
 const VIEWS={front:-.18,oblique:-.5,side:Math.PI/2,back:Math.PI-.4},STRAIGHT={front:0,side:Math.PI/2,back:Math.PI};
 export function explorationHouse3DV1(assetId){
  const [,name,drawing,view='front']=/(?:^|\.)building\.(?:house|inn)\.([a-z_]+?)(_2p5d)?(?:\.([a-z]+))?\.01$/.exec(String(assetId??''))??[];
  if(!Object.hasOwn(NAMES,name??''))return null;
- // The older drawings of the red, blue and thatched houses, seen straight on,
+ // The older drawings, seen straight on: the red, blue and thatched houses
  // share the model of their 2.5D version.
  const views=drawing?VIEWS:STRAIGHT;
  return Object.hasOwn(views,view)?{name,turn:views[view]}:null;
