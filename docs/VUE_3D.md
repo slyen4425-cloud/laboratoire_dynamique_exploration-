@@ -8,7 +8,7 @@ Dans l'ordre : choix du joueur sur son appareil, vue par défaut de l'univers (C
 ## Principe
 - `src/play/exploration-3d-controller-v1.js` : boutons, choix du joueur, chargement à la demande.
 - `src/play/exploration-3d-snapshot-v1.js` : lit la partie en cours. Déplacements, passages et dialogues restent ceux d'Exploration.
-- `src/render3d/` : le dessin. `solid` (aspect commun), `ground`, `trees` et `tree-models`, `houses`, `props`, `bridges`, `stairs`, `doors`, `rocks`, `objects` (quel objet a un modèle, et sa pose), `view`.
+- `src/render3d/` : le dessin. `solid` (aspect commun), `ground`, `trees`, `tree-models` et `snow-trees`, `houses`, `props`, `bridges`, `stairs`, `doors`, `rocks`, `objects` (quel objet a un modèle, et sa pose), `view`.
 - Les modèles sont construits par code et peints avec les images du jeu. Un objet sans modèle garde son image. Les créatures restent plates (choix de l'auteur).
 - Style : ne jamais dénaturer le dessin (`docs/LAB_CHARTE.md`, 6.11 bis).
 - Poids : rester petit. Outils communs réutilisés entre objets, aucune image en double, aucun gros binaire dans Git.
@@ -16,6 +16,7 @@ Dans l'ordre : choix du joueur sur son appareil, vue par défaut de l'univers (C
 - Escaliers : les dix modèles 2,5D (`stairs`) sont posés sur la pente que monte le héros ; il se tient sur les marches. Collisions inchangées. Les anciens escaliers restent une pente du sol.
 - Sans scintillement : bords découpés adoucis (alpha to coverage, canevas opaque), images et feuillages de même profondeur légèrement décalés de façon fixe, et voile régulier autour du héros au lieu de pointillés, sur tout ce qui est devant lui au sol. Les petites plantes n'ont pas de voile.
 - Trois petites maisons à entrée couverte (`doors`), validées par l'auteur : volume posé sur leur dessin, plus une petite image de murs par maison (40 Ko en tout). Elles sont devenues des bâtiments de l'éditeur de carte (collision, intérieur) et gardent leurs identifiants.
+- Arbres enneigés : 19 validés par l'auteur (24/12/2026). Neuf n'utilisent que leur image du catalogue ; les dix feuillus et tordus (`snow-trees`) ont un tronc en relief, de la neige sur le bois et des bouquets peints (450 Ko d'images en tout, chargées seulement si l'arbre est sur la carte). Les bouleaux en bouquet gardent leur image en attendant sa validation.
 - Rochers (`rocks`) : six modèles validés par l'auteur, une ligne de données par rocher, peints avec l'image du catalogue (aucune image ajoutée). Les autres rochers gardent leur image.
 - Collisions (`footprint`) : en 3D, le héros s'arrête aussi à l'emprise au sol des modèles (murs, tronc, caisse) et à un volume arrondi pour les objets restés en image. Cela s'ajoute aux contacts 2,5D et ne vaut que pour la marche : une position atteinte en 3D reste valable en 2,5D, dans une sauvegarde ou au retour d'un combat. Un objet sans collision en 2,5D n'en a pas en 3D.
 - Personnages et créatures : images droites, agrandies en hauteur pour garder à l'écran les proportions du dessin malgré la caméra plongeante.
