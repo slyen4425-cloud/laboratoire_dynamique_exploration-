@@ -274,6 +274,18 @@ const WORLD_OBJECT_ASSETS = Object.freeze({
     path: './assets/exploration/objects/buildings/arenas/arene_arcane_2p5d.webp',
     render: Object.freeze({ rotationOffsetDeg: 0, widthScale: 1, heightScale: 1 })
   }),
+  // Japanese village.
+  ...Object.fromEntries([
+    ...['wisteria_wide', 'wisteria_tall', 'wisteria_twin', 'wisteria_old', 'maple_red', 'fir_green', 'bamboo']
+      .map((name) => [`object.tree.japan.${name}_01`, 'tree-visual', `trees/tree_japan_${name}_01`]),
+    ...['temple', 'house'].flatMap((name) => ['front', 'side', 'back']
+      .map((view) => [`object.building.japan.${name}_2p5d.${view}.01`, 'building-visual', `buildings/building_japan_${name}_2p5d_${view}_01`]))
+  ].map(([id, kind, file]) => [id, Object.freeze({
+    id,
+    kind,
+    path: `./assets/exploration/objects/${file}.webp`,
+    render: Object.freeze({ rotationOffsetDeg: 0, widthScale: 1, heightScale: 1 })
+  })])),
   'object.tree.snow.broadleaf_oak_01': Object.freeze({
     id: 'object.tree.snow.broadleaf_oak_01',
     kind: 'tree-visual',

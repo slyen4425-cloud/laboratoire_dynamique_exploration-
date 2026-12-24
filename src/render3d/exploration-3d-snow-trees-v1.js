@@ -65,17 +65,17 @@ void main(){vec3 n=normalize(vN);
  gl_FragColor=vec4(c,min(cut,1.));}`;
 export const snowMaterial3DV1=THREE=>new THREE.ShaderMaterial({vertexShader:SNOW_VERTEX,fragmentShader:SNOW_FRAGMENT,...CUTOUT_MATERIAL_3D_V1,side:THREE.DoubleSide});
 // The drawing of a species: 4 x 3 snowy clusters, then 4 tufts of small leaves.
-const CLUSTER=180/668,TUFT=128/668;
-const cellOf=(tuft,n,mirror)=>{
- const w=tuft?.125:.25,h=tuft?TUFT:CLUSTER,x=(n%4)*w,y=tuft?0:1-((n>>2)+1)*h;
+// A wisteria adds a row of hanging bunches below: `tall` is the sheet's height.
+const cellOf=(tuft,n,mirror,tall)=>{
+ const w=tuft?.125:.25,h=(tuft?128:180)/tall,x=(n%4)*w,y=tuft?1-668/tall:1-((n>>2)+1)*h;
  return mirror?[x+w,y,-w,h]:[x,y,w,h];
 };
 // Dark core, twelve jagged clusters turned both ways, a snow cushion on top and
 // small leaves sticking out. light: 0 in the shade, 1 at the top of the tree.
-function snowFoliage(pads,at,random){
+function foliage(pads,at,random,{sheet=668,shade=[.62,.72,.9]}){
  const cards=[],heights=pads.map(([x,y])=>at(x,y,0).y),low=Math.min(...heights)-.5,high=Math.max(...heights)+.4;
  const light=y=>.38+.62*(y-low)/(high-low);
- const cell=(tuft,n,mirror,turn,l)=>{const s=Math.round(Math.min(1,Math.max(0,l))*6)/6;return {cell:cellOf(tuft,n,mirror),turn:(turn-1)*.16,color:[.62+.38*s,.72+.28*s,.9+.1*s]};};
+ const cell=(tuft,n,mirror,turn,l)=>{const s=Math.round(Math.min(1,Math.max(0,l))*6)/6;return {cell:cellOf(tuft,n,mirror,sheet),turn:(turn-1)*.16,color:shade.map(c=>c+(1-c)*s)};};
  const put=(look,x,y,z,width,tall,sway)=>cards.push({...look,x,y,z,size:[width,tall],sway:[sway,random()*6.28]});
  let k=0;
  for(const [px,py,pz,r] of pads){
@@ -94,8 +94,10 @@ function snowFoliage(pads,at,random){
  return cards;
 }
 // {bark, snow, rim, cards}: three volumes {position, uv, tone} and the clusters.
-export function buildExplorationSnowTree3DV1(THREE,name,relief){
- const {origin,crown,snow:held,limbs,roots,pads,light,rootWidth=.24,rootTint,rim:edge=[.0685,.0343,.0369]}=TREES[name];
+// Without `snow`, the wood stays bare.
+export const buildExplorationSnowTree3DV1=(THREE,name,relief)=>buildExplorationModelledTree3DV1(THREE,TREES[name],relief);
+export function buildExplorationModelledTree3DV1(THREE,model,relief){
+ const {origin,crown,snow:held,limbs,roots,pads,light,rootWidth=.24,rootTint,rim:edge=[.0685,.0343,.0369]}=model;
  // The birch has its own pale wood, without relief picture.
  const dark=light?[light[0],light[0]*.95,light[0]*1.12]:[.34,.3,.46],pale=light?[light[1],light[1]*.98,light[1]*.97]:[1.2,1.12,1];
  let n=7;const random=()=>(n=(n*16807)%2147483647)/2147483647;
@@ -131,7 +133,7 @@ export function buildExplorationSnowTree3DV1(THREE,name,relief){
   for(let i=0;i<steps;i++)for(let k=0;k<sides;k++){
    const Q=quad.map(([a,b])=>grid[(i+a)*(sides+1)+k+b]);
    for(const q of Q){put(bark,q.p,q.u,q.v,q.tone);put(rim,q.p.clone().addScaledVector(q.out,.02),0,0,edge);}
-   if(!(root&&rootTint))for(const t of [0,3]){const T=Q.slice(t,t+3);if(Math.max(...T.map(q=>q.out.y))>=-.05)T.forEach(cap);}
+   if(held&&!(root&&rootTint))for(const t of [0,3]){const T=Q.slice(t,t+3);if(Math.max(...T.map(q=>q.out.y))>=-.05)T.forEach(cap);}
   }
   const tip=curve.getPointAt(1).addScaledVector(curve.getTangentAt(1),r1);
   for(let k=0;k<sides;k++){
@@ -146,5 +148,5 @@ export function buildExplorationSnowTree3DV1(THREE,name,relief){
   middle.y=foot.y*.52;low.y=Math.max(.09,end.y+.05);end.y=Math.max(.03,end.y);
   limb([foot,middle,low,end],rootWidth,.04,.5,{sides:10,lobes:3,root:true});
  }
- return {bark,snow,rim,cards:snowFoliage(pads,at,random)};
+ return {bark,snow,rim,cards:foliage(pads,at,random,model)};
 }

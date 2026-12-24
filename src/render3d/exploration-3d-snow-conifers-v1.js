@@ -19,19 +19,19 @@ const part=()=>{
  const out={position:[],uv:[],tone:[]};
  return {out,put:([p,uv,tone])=>{out.position.push(...p);out.uv.push(...uv);out.tone.push(...tone);}};
 };
-function skirts({origin,axis,top:peak,low,tiers},start){
+export function explorationSkirts3DV1({origin,axis,top:peak,low,tiers,long=1.75,snowless=false},start){
  const {out,put}=part(),random=seeded(start),sides=48,rows=4,ax=(axis-origin[0])/S,Y=y=>(origin[1]-y)/S,step=(low-peak)/tiers.length;
  // Lower skirts start under the cap, and never show the white edge.
  function skirt(edge,R,first,scale,shade,turn,points){
-  const bottom=Y(edge),top=first?Y(peak):Math.min(bottom+step/S*1.75,Y(peak+step*.62)),tall=top-bottom,phase=random();
+  const bottom=Y(edge),top=first?Y(peak):Math.min(bottom+step/S*long,snowless?Infinity:Y(peak+step*.62)),tall=top-bottom,phase=random();
   const repeat=Math.max(1,Math.round(TURN*R/(3.4*Math.hypot(tall,R))));
   const at=(i,j)=>{
    const a=i/sides*TURN,v=j/rows,c=Math.cos(a*points+turn*7),l=shade*(.86+.2*v)*(.93+.09*Math.cos(a-.7));
    const r=R*Math.pow(v,first?1:.82)*(1+v*v*(.085*c+.035*Math.sin(a*3+turn)))*scale;
-   return [[ax+Math.sin(a+turn)*r,top-tall*v+tall*(.1*v*v*v-.09*v*v*Math.max(0,c)),Math.cos(a+turn)*r],[i/sides*repeat+phase,first?.5-.5*v:.87*(1-v)],[l*.97,l*.99,l]];
+   return [[ax+Math.sin(a+turn)*r,top-tall*v+tall*(.1*v*v*v-.09*v*v*Math.max(0,c)),Math.cos(a+turn)*r],[i/sides*repeat+phase,first?.5-.5*v:(snowless?1:.87)*(1-v)],[l*.97,l*.99,l]];
   };
   for(let i=0;i<sides;i++)for(let j=0;j<rows;j++)for(const [u,v] of QUAD)put(at(i+u,j+v));
-  if(!first)return;
+  if(!first||snowless)return;
   // The snow cap, from the white edge of the picture: the same point, slightly wider, with a scalloped edge.
   const cap=(i,k)=>{
    const [p]=at(i,k*.46*(1+.22*Math.max(0,Math.cos(i/sides*TURN*7)))*rows);
@@ -60,4 +60,4 @@ function strands({origin,box:[x0,y0,x1]}){
  return out;
 }
 export const buildExplorationSnowConifer3DV1=name=>
- name in CONIFERS?skirts(CONIFERS[name],5+Object.keys(CONIFERS).indexOf(name)):strands(WILLOW);
+ name in CONIFERS?explorationSkirts3DV1(CONIFERS[name],5+Object.keys(CONIFERS).indexOf(name)):strands(WILLOW);

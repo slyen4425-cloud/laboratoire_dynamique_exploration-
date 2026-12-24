@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "packId": "japan-village-2p5d-v1",
+  "createdAt": "2026-12-24",
+  "source": "dessins de l'auteur, détourés (temple, maison, arbres)",
+  "files": [
+    {
+      "assetId": "object.building.japan.house_2p5d.back.01",
+      "kind": "building-visual",
+      "path": "assets/exploration/objects/buildings/building_japan_house_2p5d_back_01.webp",
+      "width": 430,
+      "height": 388,
+      "bytes": 30974,
+      "sha256": "96945f8ae9eeab0f6eca3c4f63e553224c9def3439fae263315f1a8b4878e88e"
+    },
+    {
+      "assetId": "object.building.japan.house_2p5d.front.01",
+      "kind": "building-visual",
+      "path": "assets/exploration/objects/buildings/building_japan_house_2p5d_front_01.webp",
+      "width": 430,
+      "height": 388,
+      "bytes": 34220,
+      "sha256": "7b8168460fb69acb16285588777c3d6f5d1ce0c293422dbc78656ba0bb9935ec"
+    },
+    {
+      "assetId": "object.building.japan.house_2p5d.side.01",
+      "kind": "building-visual",
+      "path": "assets/exploration/objects/buildings/building_japan_house_2p5d_side_01.webp",
+      "width": 430,
+      "height": 388,
+      "bytes": 34556,
+      "sha256": "6a06d182c00c5461d997cd101ba3ad65d976c150482ff613226ba4d56d69ebec"
+    },
+    {
+      "assetId": "object.building.japan.temple_2p5d.back.01",
+      "kind": "building-visual",
+      "path": "assets/exploration/objects/buildings/building_japan_temple_2p5d_back_01.webp",
+      "width": 436,
+      "height": 388,
+      "bytes": 32522,
+      "sha256": "60b86ff411c3c954737e36abd171dd8586057f4b808181a7b1e9c3ac8a98df3a"
+    },
+    {
+      "assetId": "object.building.japan.temple_2p5d.front.01",
+      "kind": "building-visual",
+      "path": "assets/exploration/objects/buildings/building_japan_temple_2p5d_front_01.webp",
+      "width": 436,
+      "height": 388,
+      "bytes": 38706,
+      "sha256": "82b694dcca1c6aa5d6cb017c5a4a2ed3ef86434f05d6297b96971d2b63e1ee53"
+    },
+    {
+      "assetId": "object.building.japan.temple_2p5d.side.01",
+      "kind": "building-visual",
+      "path": "assets/exploration/objects/buildings/building_japan_temple_2p5d_side_01.webp",
+      "width": 436,
+      "height": 388,
+      "bytes": 33728,
+      "sha256": "52e39cd774dd4e7f8e1745b7f9c2dcddb59682175e1483e248facdd4f466406e"
+    },
+    {
+      "assetId": "object.tree.japan.bamboo_01",
+      "kind": "tree-visual",
+      "path": "assets/exploration/objects/trees/tree_japan_bamboo_01.webp",
+      "width": 391,
+      "height": 429,
+      "bytes": 39124,
+      "sha256": "7f272f694b9a0d2b928f85787575801d18ffdcd264a53efb47c71d3089bbda8f"
+    },
+    {
+      "assetId": "object.tree.japan.fir_green_01",
+      "kind": "tree-visual",
+      "path": "assets/exploration/objects/trees/tree_japan_fir_green_01.webp",
+      "width": 331,
+      "height": 446,
+      "bytes": 19354,
+      "sha256": "11e1e750a327621375f78a424af782ac52870d57fabc8305b74f6a9e6fee3144"
+    },
+    {
+      "assetId": "object.tree.japan.maple_red_01",
+      "kind": "tree-visual",
+      "path": "assets/exploration/objects/trees/tree_japan_maple_red_01.webp",
+      "width": 438,
+      "height": 427,
+      "bytes": 30964,
+      "sha256": "f7db804c531172cd556e844de96516e353c4198db3ccbc03d9eaf40ca37ff641"
+    },
+    {
+      "assetId": "object.tree.japan.wisteria_old_01",
+      "kind": "tree-visual",
+      "path": "assets/exploration/objects/trees/tree_japan_wisteria_old_01.webp",
+      "width": 432,
+      "height": 385,
+      "bytes": 35522,
+      "sha256": "e02a708f8facce54b1204007c1fc465c2927873f5b05b6d6b5c3f458da0f05b5"
+    },
+    {
+      "assetId": "object.tree.japan.wisteria_tall_01",
+      "kind": "tree-visual",
+      "path": "assets/exploration/objects/trees/tree_japan_wisteria_tall_01.webp",
+      "width": 436,
+      "height": 358,
+      "bytes": 36192,
+      "sha256": "b4c948d27a3ffd2b7b395158743378840a739b7a6ddb57d857d202289cac3927"
+    },
+    {
+      "assetId": "object.tree.japan.wisteria_twin_01",
+      "kind": "tree-visual",
+      "path": "assets/exploration/objects/trees/tree_japan_wisteria_twin_01.webp",
+      "width": 418,
+      "height": 391,
+      "bytes": 35678,
+      "sha256": "126938ac30f31d025a123f85f65aad940d90113a9d84091807201c163b598f5c"
+    },
+    {
+      "assetId": "object.tree.japan.wisteria_wide_01",
+      "kind": "tree-visual",
+      "path": "assets/exploration/objects/trees/tree_japan_wisteria_wide_01.webp",
+      "width": 432,
+      "height": 391,
+      "bytes": 39110,
+      "sha256": "206451c2ec6869cbf54ad59aaabcb86ca77fe910c640feed7f80516aabf319bd"
+    }
+  ]
+}

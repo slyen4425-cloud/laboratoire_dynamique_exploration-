@@ -147,7 +147,10 @@ test('building manifest and semantic asset adapter stay in sync', async () => {
   const city = JSON.parse(await readFile(new URL('../scripts/city-assets-20261130.json', import.meta.url), 'utf8'));
   const cityBuildings = city.files.filter(item=>item.kind==='building-visual').map(item=>({assetId:item.assetId,path:item.dest}));
   const aquaticBuildings=AQUATIC_PACK.files.filter(item=>item.kind==='building').map(item=>({assetId:aquaticObjectIdentity(item),path:aquaticObjectPath(item)}));
-  const allEntries = [...manifest.files, ...winter.files, ...cityBuildings, ...aquaticBuildings];
+  const japan = JSON.parse(await readFile(new URL('../assets/exploration/objects/manifest.japan-village.v1.json', import.meta.url), 'utf8'));
+  const japanBuildings = japan.files.filter(item=>item.kind==='building-visual');
+  assert.equal(japanBuildings.length, 6);
+  const allEntries = [...manifest.files, ...winter.files, ...japanBuildings, ...cityBuildings, ...aquaticBuildings];
   const manifestIds = new Set(allEntries.map((entry) => entry.assetId));
   const manifestPaths = new Set(allEntries.map((entry) => entry.path));
   assert.equal(manifestIds.size, allEntries.length, 'duplicate building visual asset ID');

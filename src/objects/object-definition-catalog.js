@@ -99,6 +99,47 @@ function normalizeDefinition(definition) {
   };
 }
 
+// Japanese village: [name, label, width, height] of the drawings, cut to their edge.
+const JAPAN_TREES = [
+  ['wisteria_wide', 'Glycine large', 260, 235],
+  ['wisteria_tall', 'Glycine haute', 262, 215],
+  ['wisteria_twin', 'Glycine à deux troncs', 250, 234],
+  ['wisteria_old', 'Vieille glycine', 260, 232],
+  ['maple_red', 'Érable rouge', 262, 255],
+  ['fir_green', 'Grand sapin', 200, 269],
+  ['bamboo', 'Bambous', 196, 215]
+].map(([name, label, width, height]) => ({
+  schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION,
+  id: `objectdef.tree.japan.${name}_01`,
+  label: `${label} · 2,5D`,
+  kind: 'tree',
+  library: { categoryId: 'vegetation', folderId: 'vegetation/trees/japan', provenance: 'native' },
+  visual: { assetId: `object.tree.japan.${name}_01` },
+  baseSize: { width, height },
+  collision: { role: 'obstacle', shape: 'box', widthRatio: name === 'bamboo' ? 0.55 : 0.28, heightRatio: 0.14, offsetX: 0, offsetY: 0.4 }
+}));
+const JAPAN_BUILDINGS = [
+  ['temple', 'Temple japonais', 330, 294, -0.22],
+  ['house', 'Maison japonaise', 315, 284, -0.2]
+].map(([name, label, width, height, door]) => {
+  const variant = (id, text) => ({ id, label: `${text} · trois-quarts`, assetId: `object.building.japan.${name}_2p5d.${id}.01` });
+  return {
+    schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION,
+    id: `objectdef.building.japan.${name}_2p5d.01`,
+    label,
+    kind: 'building',
+    library: { categoryId: 'buildings', folderId: 'buildings/houses/japan', provenance: 'native' },
+    visual: {
+      assetId: `object.building.japan.${name}_2p5d.front.01`,
+      defaultVariantId: 'front',
+      variants: [variant('front', 'Face'), variant('side', 'Côté'), variant('back', 'Dos')]
+    },
+    baseSize: { width, height },
+    footprint: { enabled: true, widthRatio: 0.86, heightRatio: 0.5, offsetX: 0, offsetY: 0.2 },
+    doorAnchors: [{ id: 'main-door', x: door, y: 0.42 }]
+  };
+});
+
 // V71: the authentic 2.5D bridge has raised border rails on BOTH sides.
 // Only the centered 35% of its short dimension is walkable; the actor's full
 // collision radius must fit inside that strip. Outside it, the existing
@@ -106,6 +147,8 @@ function normalizeDefinition(definition) {
 // No independent rail obstacle/alpha collider: one authored WorldObject truth.
 // Preserve full length, variant rotation, scale and historical bridge styles.
 const DEFINITIONS = frozen([
+  ...JAPAN_BUILDINGS,
+  ...JAPAN_TREES,
   ...aquaticObjectDefinitions(OBJECT_DEFINITION_SCHEMA_VERSION),
   { schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION, ...{"id":"objectdef.building.city.boutique_dresseurs.face.01","label":"Boutique de dresseurs · Face","kind":"building","library":{"categoryId":"buildings","folderId":"buildings/city/services","provenance":"native"},"visual":{"assetId":"object.building.city.boutique_dresseurs.face.01"},"baseSize":{"width":310,"height":310},"footprint":{"enabled":false},"doorAnchors":[]} },
   { schemaVersion: OBJECT_DEFINITION_SCHEMA_VERSION, ...{"id":"objectdef.building.city.boutique_dresseurs.profil.01","label":"Boutique de dresseurs · Côté","kind":"building","library":{"categoryId":"buildings","folderId":"buildings/city/services","provenance":"native"},"visual":{"assetId":"object.building.city.boutique_dresseurs.profil.01"},"baseSize":{"width":310,"height":310},"footprint":{"enabled":false},"doorAnchors":[]} },
