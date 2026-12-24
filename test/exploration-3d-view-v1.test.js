@@ -5,6 +5,7 @@ import {resolveWorldObjectAsset} from '../src/assets/world-object-asset-adapter.
 import {buildExplorationFlowerRock3DV1,explorationFlowerRockPictures3DV1} from '../src/render3d/exploration-3d-flower-rock-v1.js';
 import {buildExplorationJapanHouse3DV1,explorationJapanHousePictures3DV1,EXPLORATION_JAPAN_HOUSES_3D_V1} from '../src/render3d/exploration-3d-japan-houses-v1.js';
 import {buildExplorationJapanWork3DV1,explorationJapanWorkPictures3DV1,explorationJapanWork3DV1,EXPLORATION_JAPAN_WORKS_3D_V1} from '../src/render3d/exploration-3d-japan-works-v1.js';
+import {buildExplorationJapanTown3DV1,explorationJapanTownPictures3DV1,EXPLORATION_JAPAN_TOWN_3D_V1} from '../src/render3d/exploration-3d-japan-town-v1.js';
 import {buildExplorationJapanTree3DV1,EXPLORATION_JAPAN_TREES_3D_V1} from '../src/render3d/exploration-3d-japan-trees-v1.js';
 import {buildExplorationSnowHouse3DV1,explorationSnowHousePictures3DV1,EXPLORATION_SNOW_HOUSES_3D_V1} from '../src/render3d/exploration-3d-snow-houses-v1.js';
 import {buildExplorationWindmill3DV1,explorationWindmillPictures3DV1} from '../src/render3d/exploration-3d-windmill-v1.js';
@@ -436,5 +437,25 @@ test('changing map never goes through the other view',async()=>{
   assert.equal(control.paint(()=>({})),false);assert.equal(canvas.hidden,true);
   state={navigating:true,ready:true};engine='2.5d';frames=0;
   await control.arrive({frame});assert.equal(frames,0,'2.5D does not wait');
+ }finally{globalThis.document=before;}
+});
+test('shop, inn, bell tower, forge, doors and screens have their drawing and a light model',async()=>{
+ const THREE=await import('../src/render3d/vendor/three.module.min.js'),catalogue=listNativeObjectDefinitions(),before=globalThis.document;
+ const context=new Proxy({},{get:(own,key)=>key in own?own[key]:()=>({}),set:(own,key,value)=>{own[key]=value;return true;}});
+ globalThis.document={createElement:()=>({getContext:()=>context})};
+ try{
+  assert.equal(EXPLORATION_JAPAN_TOWN_3D_V1.length,12);
+  for(const name of EXPLORATION_JAPAN_TOWN_3D_V1){
+   const definition=catalogue.find(d=>[`objectdef.decor.japan.${name}.01`,`objectdef.building.japan.${name}_2p5d.01`].includes(d.id)),id=definition?.visual.assetId;
+   assert.equal(explorationObjectModel3DV1(id)?.key,'town:'+name);assert.ok(existsSync(resolveWorldObjectAsset(id).path),id);
+   assert.ok(definition.kind==='building'?definition.footprint.enabled:definition.collision,'one does not walk through '+name);
+   for(const file of explorationJapanTownPictures3DV1(name))assert.ok(existsSync(`assets/exploration/objects/${file}.webp`),file);
+   let triangles=0;
+   for(const part of buildExplorationJapanTown3DV1(name,[{},{},{},{}],null,THREE)){
+    assert.ok(part.position.every(Number.isFinite)&&part.uv.every(Number.isFinite),name);
+    assert.equal(part.uv.length/2,part.position.length/3);assert.equal(part.tone.length,part.position.length);triangles+=part.position.length/9;
+   }
+   assert.ok(triangles<50000,name+' '+triangles);
+  }
  }finally{globalThis.document=before;}
 });

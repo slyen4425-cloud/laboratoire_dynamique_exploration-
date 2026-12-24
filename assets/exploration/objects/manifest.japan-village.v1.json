@@ -255,6 +255,114 @@
    "height": 247,
    "bytes": 12996,
    "sha256": "de1cf247286b2e6fffc7ea70f70fd88932deb42cdc7b566e76d5d6a3d9c5e90e"
+  },
+  {
+   "assetId": "object.building.japan.shop_2p5d.front.01",
+   "kind": "building-visual",
+   "path": "assets/exploration/objects/buildings/building_japan_shop_2p5d_front_01.webp",
+   "width": 500,
+   "height": 436,
+   "bytes": 45388,
+   "sha256": "36d82c0d4404354c16fa1a5be5109344f2e2684a0735976b8bd4ae3f54daf3b0"
+  },
+  {
+   "assetId": "object.building.japan.inn_2p5d.front.01",
+   "kind": "building-visual",
+   "path": "assets/exploration/objects/buildings/building_japan_inn_2p5d_front_01.webp",
+   "width": 513,
+   "height": 456,
+   "bytes": 49086,
+   "sha256": "ddb23f5ed9014619da236d1cfafebb2baad6fd6dd1af0c819e83b92d4e897940"
+  },
+  {
+   "assetId": "object.building.japan.bell_tower_2p5d.front.01",
+   "kind": "building-visual",
+   "path": "assets/exploration/objects/buildings/building_japan_bell_tower_2p5d_front_01.webp",
+   "width": 392,
+   "height": 471,
+   "bytes": 47846,
+   "sha256": "fdf800a99d6f7acda6f54e2aa3b90e349b74e1b8144e7a348108851c667abc38"
+  },
+  {
+   "assetId": "object.building.japan.forge_2p5d.front.01",
+   "kind": "building-visual",
+   "path": "assets/exploration/objects/buildings/building_japan_forge_2p5d_front_01.webp",
+   "width": 526,
+   "height": 394,
+   "bytes": 44444,
+   "sha256": "6d735a1f90860a3e6e623f5b887ce81415a3337510294c5f51562fb7f25ec651"
+  },
+  {
+   "assetId": "object.decor.japan_screen_stand_2p5d.front.01",
+   "kind": "decor-visual",
+   "path": "assets/exploration/objects/decor/decor_japan_screen_stand_2p5d_front_01.webp",
+   "width": 165,
+   "height": 215,
+   "bytes": 9860,
+   "sha256": "67cc4ec0769f3df1e1b1d41087e3e8963d8f48c99db2d745fc9b841f253565a9"
+  },
+  {
+   "assetId": "object.decor.japan_screen_paper_2p5d.front.01",
+   "kind": "decor-visual",
+   "path": "assets/exploration/objects/decor/decor_japan_screen_paper_2p5d_front_01.webp",
+   "width": 165,
+   "height": 216,
+   "bytes": 9766,
+   "sha256": "638eeee3796a2c11b315d9c3cac52f3c3979d9c74eaff5837aa4a43d1f2fc9c1"
+  },
+  {
+   "assetId": "object.decor.japan_screen_painted_2p5d.front.01",
+   "kind": "decor-visual",
+   "path": "assets/exploration/objects/decor/decor_japan_screen_painted_2p5d_front_01.webp",
+   "width": 165,
+   "height": 219,
+   "bytes": 8978,
+   "sha256": "6d80d66572fb3053147ef505e558ed03ffda4d1f3ef2cb24a4763266535716e1"
+  },
+  {
+   "assetId": "object.decor.japan_door_iron_2p5d.front.01",
+   "kind": "decor-visual",
+   "path": "assets/exploration/objects/decor/decor_japan_door_iron_2p5d_front_01.webp",
+   "width": 165,
+   "height": 219,
+   "bytes": 8296,
+   "sha256": "2f1afed52d8ea4ee4ff39fde1d393be3242cbb303a95d2ca9e0011fc4b010345"
+  },
+  {
+   "assetId": "object.decor.japan_screen_lattice_2p5d.front.01",
+   "kind": "decor-visual",
+   "path": "assets/exploration/objects/decor/decor_japan_screen_lattice_2p5d_front_01.webp",
+   "width": 165,
+   "height": 216,
+   "bytes": 9376,
+   "sha256": "605dacdeefa280f1644b36243b137694ff1368a7fd7dfea7f71efe901e7625ad"
+  },
+  {
+   "assetId": "object.decor.japan_moon_window_2p5d.front.01",
+   "kind": "decor-visual",
+   "path": "assets/exploration/objects/decor/decor_japan_moon_window_2p5d_front_01.webp",
+   "width": 165,
+   "height": 235,
+   "bytes": 9984,
+   "sha256": "2d90d8448c0259b8f35f28f172dd5d8f8e8970c3bddddfb5c70f4d4ad2d30865"
+  },
+  {
+   "assetId": "object.decor.japan_folding_screen_2p5d.front.01",
+   "kind": "decor-visual",
+   "path": "assets/exploration/objects/decor/decor_japan_folding_screen_2p5d_front_01.webp",
+   "width": 216,
+   "height": 220,
+   "bytes": 10944,
+   "sha256": "517f1bc9a36b1cb6c834af5d5afb7c77801539e000295da64374be9c293f07ca"
+  },
+  {
+   "assetId": "object.decor.japan_platform_2p5d.front.01",
+   "kind": "decor-visual",
+   "path": "assets/exploration/objects/decor/decor_japan_platform_2p5d_front_01.webp",
+   "width": 230,
+   "height": 163,
+   "bytes": 10416,
+   "sha256": "ebeaad0bc56cf46c20bc0860ba09a25bc8fea86c9c61c095786b3363b893be04"
   }
  ]
 }

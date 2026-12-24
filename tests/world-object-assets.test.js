@@ -149,7 +149,7 @@ test('building manifest and semantic asset adapter stay in sync', async () => {
   const aquaticBuildings=AQUATIC_PACK.files.filter(item=>item.kind==='building').map(item=>({assetId:aquaticObjectIdentity(item),path:aquaticObjectPath(item)}));
   const japan = JSON.parse(await readFile(new URL('../assets/exploration/objects/manifest.japan-village.v1.json', import.meta.url), 'utf8'));
   const japanBuildings = japan.files.filter(item=>item.kind==='building-visual');
-  assert.equal(japanBuildings.length, 6);
+  assert.equal(japanBuildings.length, 10);
   const allEntries = [...manifest.files, ...winter.files, ...japanBuildings, ...cityBuildings, ...aquaticBuildings];
   const manifestIds = new Set(allEntries.map((entry) => entry.assetId));
   const manifestPaths = new Set(allEntries.map((entry) => entry.path));
