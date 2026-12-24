@@ -1,13 +1,17 @@
 import {buildExplorationRoundHouse3DV1,explorationRoundHousePictures3DV1,EXPLORATION_ROUND_HOUSES_3D_V1} from '../src/render3d/exploration-3d-round-houses-v1.js';
 import {EXPLORATION_SNOW_CONIFERS_3D_V1,buildExplorationSnowConifer3DV1} from '../src/render3d/exploration-3d-snow-conifers-v1.js';
+import {buildExplorationSnowHouse3DV1,explorationSnowHousePictures3DV1,EXPLORATION_SNOW_HOUSES_3D_V1} from '../src/render3d/exploration-3d-snow-houses-v1.js';
+import * as THREE from '../src/render3d/vendor/three.module.min.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {normalizeExplorationRenderV1,resolveExplorationRenderV1,readExplorationUniverseRenderV1,writeExplorationUniverseRenderV1} from '../src/world/exploration-render-settings-v1.js';
 import {normalizeWorldDocument} from '../src/world/world-document-model.js';
 import {createSculptTerrain,sculptDemo} from '../src/world/sculpt-height-model.js';
-import {buildExplorationGround3DV1,buildExplorationSlopes3DV1,explorationWater3DV1,explorationHeight3DV1,
- explorationOutsideLevel3DV1} from '../src/render3d/exploration-3d-ground-v1.js';
+import {buildExplorationGround3DV1,buildExplorationSlopes3DV1,explorationWater3DV1,explorationHeight3DV1} from '../src/render3d/exploration-3d-ground-v1.js';
+import {buildExplorationSurroundings3DV1,buildExplorationRim3DV1} from '../src/render3d/exploration-3d-surroundings-v1.js';
+import {buildExplorationWater3DV1} from '../src/render3d/exploration-3d-water-v1.js';
+import {isSculptNavigationBlocked} from '../src/core/sculpt-navigation-collision.js';
 import {EXPLORATION_TREE_MODELS_3D_V1,explorationTreePictures3DV1} from '../src/render3d/exploration-3d-tree-models-v1.js';
 import {explorationBridgePictures3DV1} from '../src/render3d/exploration-3d-bridges-v1.js';
 import {buildExplorationStairs3DV1,explorationStairsPictures3DV1} from '../src/render3d/exploration-3d-stairs-v1.js';
@@ -60,13 +64,12 @@ test('a pond is dug below its banks and each water cell is listed once',()=>{
  assert.ok(cells.every(c=>c.level===2));
  assert.equal(new Set(cells.map(c=>c.row*10+c.col)).size,cells.length);
 });
-test('a slope joins both levels, and the surroundings follow the map border',()=>{
+test('a slope joins both levels',()=>{
  const corridor={foot:{x:100,y:150},ux:0,uy:-1,length:60,width:50,bottomLevel:2,topLevel:4};
  const {top}=buildExplorationSlopes3DV1({corridors:[corridor],width:280,height:210,levelAt:()=>2});
  const heights=top.position.filter((_,i)=>i%3===1);
  assert.ok(Math.abs(Math.min(...heights)-explorationHeight3DV1(2))<.05);
  assert.ok(Math.abs(Math.max(...heights)-explorationHeight3DV1(4))<.05);
- assert.equal(explorationOutsideLevel3DV1(createSculptTerrain({width:10,height:10})),2);
 });
 test('a tree without a 3D model keeps its picture',()=>{
  assert.equal(explorationTreeStyle3DV1('exploration.tree.forest.broadleaf.01'),'broadleaf');
@@ -113,6 +116,17 @@ test('the snowy round houses have their model, turned as each drawing shows them
   for(const file of explorationRoundHousePictures3DV1(name))assert.ok(existsSync(`assets/exploration/objects/${file}.webp`),file);
   for(const part of buildExplorationRoundHouse3DV1(name,[picture,picture,picture],image=>image))
    assert.ok(part.position.length&&[...part.position,...part.uv,...part.tone].every(Number.isFinite),name);
+ }
+});
+test('the other snowy houses have their model and their own painting',()=>{
+ const catalogue=listNativeObjectDefinitions();
+ for(const name of EXPLORATION_SNOW_HOUSES_3D_V1){
+  const {variants}=catalogue.find(d=>d.id===`objectdef.building.house.snow_${name}_2p5d.01`).visual;
+  assert.ok(variants.every(v=>explorationObjectModel3DV1(v.assetId)?.key==='snow:'+name));
+  assert.equal(new Set(variants.map(v=>explorationObjectModel3DV1(v.assetId).turn)).size,3);
+  for(const file of explorationSnowHousePictures3DV1(name))assert.ok(existsSync(`assets/exploration/objects/${file}.webp`),file);
+  for(const part of buildExplorationSnowHouse3DV1(name,[{}],null,THREE))
+   assert.ok(part.position.length&&[part.position,part.uv,part.tone].every(list=>list.every(Number.isFinite)),name);
  }
 });
 test('each 2.5D bridge has its model and ships both drawings it needs',()=>{
@@ -230,4 +244,37 @@ test('the six validated rocks have a volume painted with their own drawing, the 
    assert.deepEqual(buildExplorationRock3DV1(THREE,name,{width:size,height:size})[0].position,stone.position,'same rock at every visit');
   }
  }finally{globalThis.document=before;}
+});
+test('the country goes on around the map, whatever stands on its border',()=>{
+ const W=12,H=10,at=(x,y)=>y*W+x,levels=new Array(W*H).fill(2),waterLevels=new Array(W*H).fill(-1);
+ for(let y=0;y<H;y++)levels[at(W-1,y)]=12; // a high cliff closes the east
+ for(let y=0;y<H;y++)waterLevels[at(4,y)]=3; // a river leaves by the north and the south
+ const terrain=createSculptTerrain({width:W,height:H,levels,waterLevels}),pools=explorationWater3DV1(terrain);
+ const size={tileWidth:28,tileHeight:21},around=buildExplorationSurroundings3DV1({terrain,levels:pools.levels,pools:pools.cells,...size});
+ assert.ok(around.ground.position.every(Number.isFinite));
+ const xs=around.ground.position.filter((_,i)=>i%3===0),far=Math.max(...xs);
+ assert.ok(far>100&&Math.min(...xs)<-100);
+ // It meets the border exactly, and the land far away is low.
+ assert.equal(around.edge(W,5),explorationHeight3DV1(12));assert.equal(around.edge(2,0),explorationHeight3DV1(2));
+ assert.ok(around.low<=2.5);
+ // The river goes on outside, then stops against another bank.
+ const north=around.cells.filter(c=>c.wet&&c.col===4&&c.row<0);
+ assert.ok(north.length>=3&&north.length<9);assert.ok(around.cells.every(c=>c.from%W===4));
+ const water=buildExplorationWater3DV1({terrain,cells:[...pools.cells,...around.cells],materials:new Array(W*H).fill('water.clear_blue'),pattern:{width:168,height:126},...size}).get('water.clear_blue');
+ assert.equal(water.position.length/3,water.uv.length/2);assert.equal(water.look.length,water.uv.length);
+ const rim=buildExplorationRim3DV1({terrain,levels:pools.levels,edge:around.edge,...size});
+ assert.ok(rim.position.every(Number.isFinite));
+});
+test('only the 2.5D picture closes the ground behind a cliff',()=>{
+ const W=20,H=20,levels=new Array(W*H).fill(2);
+ for(let y=12;y<H;y++)for(let x=0;x<W;x++)levels[y*W+x]=10;
+ const terrain=createSculptTerrain({width:W,height:H,levels}),walker={x:280,y:100,radius:5,locomotion:{modes:['ground']}};
+ const base={terrain,cellWidth:28,cellHeight:21,maxStepUp:0,maxStepDown:0};
+ assert.equal(isSculptNavigationBlocked({...base,projectionRise:18},walker,280,200),true);
+ assert.equal(isSculptNavigationBlocked({...base,projectionRise:0},walker,280,200),false);
+ // The cliff itself still stops the hero, and he can walk back out in 2.5D.
+ assert.equal(isSculptNavigationBlocked({...base,projectionRise:0},walker,280,262),true);
+ assert.equal(isSculptNavigationBlocked({...base,projectionRise:18},{...walker,y:200},280,196),false);
+ const main=readFileSync('src/sculpt-lab-main.js','utf8');
+ assert.match(main,/projectionRise:restoring\|\|sculpt3D\.active\?0:SCULPT_TILE\.rise/);
 });

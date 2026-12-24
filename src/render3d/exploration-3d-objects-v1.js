@@ -7,6 +7,7 @@ import {buildExplorationStairs3DV1,explorationStairs3DV1,explorationStairsPictur
 import {buildExplorationDoor3DV1,explorationDoor3DV1,explorationDoorPictures3DV1} from './exploration-3d-doors-v1.js';
 import {buildExplorationRock3DV1,explorationRock3DV1,EXPLORATION_ROCK_WIDTH_3D_V1 as ROCK_WIDTH} from './exploration-3d-rocks-v1.js';
 import {buildExplorationRoundHouse3DV1,explorationRoundHouse3DV1,explorationRoundHousePictures3DV1,EXPLORATION_ROUND_HOUSE_WIDTH_3D_V1 as ROUND_WIDTH} from './exploration-3d-round-houses-v1.js';
+import {buildExplorationSnowHouse3DV1,explorationSnowHouse3DV1,explorationSnowHousePictures3DV1} from './exploration-3d-snow-houses-v1.js';
 import {modelFootprint3DV1,placedFootprint3DV1} from './exploration-3d-footprint-v1.js';
 import {solidGeometry3DV1,solidMaterial3DV1,groupedMesh3DV1} from './exploration-3d-solid-v1.js';
 
@@ -14,6 +15,7 @@ const PLANT=/(?:^|\.)decor\.genesis\.(?:bush_|daisy_bush|flower_(?!vase)|grass_|
 export function explorationObjectModel3DV1(assetId,vegetation='images'){
  const house=explorationHouse3DV1(assetId);if(house)return {type:'house',key:'house:'+house.name,...house};
  const round=explorationRoundHouse3DV1(assetId);if(round)return {type:'round',key:'round:'+round.name,...round};
+ const snow=explorationSnowHouse3DV1(assetId);if(snow)return {type:'snow',key:'snow:'+snow.name,...snow};
  const prop=explorationProp3DV1(assetId);if(prop)return {type:'prop',key:'prop:'+prop,name:prop,turn:0};
  const bridge=explorationBridge3DV1(assetId);if(bridge)return {type:'bridge',key:'bridge:'+bridge,name:bridge,turn:0};
  const stairs=explorationStairs3DV1(assetId);if(stairs)return {type:'stairs',key:'stairs:'+stairs,name:stairs,turn:0};
@@ -21,8 +23,8 @@ export function explorationObjectModel3DV1(assetId,vegetation='images'){
  const rock=explorationRock3DV1(assetId);if(rock)return {type:'rock',key:'rock:'+rock,name:rock,turn:0};
  return vegetation==='3d'&&PLANT.test(String(assetId??''))?{type:'plant',key:'plant:'+assetId,turn:0}:null;
 }
-const picturesOf={bridge:explorationBridgePictures3DV1,stairs:explorationStairsPictures3DV1,door:explorationDoorPictures3DV1,round:explorationRoundHousePictures3DV1};
-const builderOf={bridge:buildExplorationBridge3DV1,stairs:buildExplorationStairs3DV1,door:buildExplorationDoor3DV1,round:buildExplorationRoundHouse3DV1};
+const picturesOf={bridge:explorationBridgePictures3DV1,stairs:explorationStairsPictures3DV1,door:explorationDoorPictures3DV1,round:explorationRoundHousePictures3DV1,snow:explorationSnowHousePictures3DV1};
+const builderOf={bridge:buildExplorationBridge3DV1,stairs:buildExplorationStairs3DV1,door:buildExplorationDoor3DV1,round:buildExplorationRoundHouse3DV1,snow:buildExplorationSnowHouse3DV1};
 // The drawing itself on three crossed planes, one unit wide and tall.
 function crossedPicture(){
  const out={position:[],uv:[],tone:[]};
@@ -51,7 +53,7 @@ export function createExplorationObjects3DV1(THREE,{texture,onReady=()=>{},
   if(model.type==='house')parts=buildExplorationHouse3DV1(THREE,model.name);
   else if(model.type==='prop'){const prop=buildExplorationProp3DV1(model.name,image);parts=[{...prop,map:texture(prop.picture)}];}
   else if(model.type==='rock')parts=buildExplorationRock3DV1(THREE,model.name,image).map(part=>({...part,map:part.picture&&texture(part.picture)}));
-  else if(picturesOf[model.type])parts=builderOf[model.type](model.name,picturesOf[model.type](model.name).map(name=>drawings.get(name)),filled)
+  else if(picturesOf[model.type])parts=builderOf[model.type](model.name,picturesOf[model.type](model.name).map(name=>drawings.get(name)),filled,THREE)
    .map(part=>({...part,map:texture(part.picture)}));
   else parts=[{...crossedPicture(),map:texture(image)}];
   const box=new THREE.Box3();
@@ -62,16 +64,16 @@ export function createExplorationObjects3DV1(THREE,{texture,onReady=()=>{},
   });
   const size=box.getSize(new THREE.Vector3());
   // What a walker bumps into: the walls of a house, not its roof.
-  const solid=['house','round','prop','door','rock'].includes(model.type);
+  const solid=['house','round','snow','prop','door','rock'].includes(model.type);
   shape={foot:solid?modelFootprint3DV1(built.map(p=>p.geometry.attributes.position.array),['prop','rock'].includes(model.type)?.6:.22):null,
-   parts:built,width:size.x,depth:size.z,front:box.max.z,drawn:{rock:ROCK_WIDTH,round:ROUND_WIDTH}[model.type]??(image?.width??0)/100};shapes.set(model.key,shape);return shape;
+   parts:built,width:size.x,depth:size.z,front:box.max.z,drawn:{rock:ROCK_WIDTH,round:ROUND_WIDTH,snow:model.drawn}[model.type]??(image?.width??0)/100};shapes.set(model.key,shape);return shape;
  }
  const matrix=new THREE.Matrix4(),spin=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0);
  return Object.freeze({
   ready,
   // placed: [{id,model,image,x,y,z,width,height,angle,flipX}] in scene units.
   build(placed,at){
-   const footprints=new Map(),group=new THREE.Group(),lots=new Map(),meshes=[];
+   const footprints=new Map(),group=new THREE.Group(),lots=new Map(),mirrored=new Map(),meshes=[];
    for(const o of placed){
     const shape=shapeOf(o.model,o.image),turn=(o.flipX?-o.model.turn:o.model.turn)-o.angle+(o.turn??0);
     const across=Math.abs(Math.cos(turn)),along=Math.abs(Math.sin(turn));
@@ -89,18 +91,22 @@ export function createExplorationObjects3DV1(THREE,{texture,onReady=()=>{},
     }
     // A house keeps one size whichever side is drawn; props are measured in pixels.
     if(o.model.type==='house')sx=sy=sz=o.width*.82/shape.width;
-    else if(['prop','door','rock','round'].includes(o.model.type))sx=sy=sz=o.width/shape.drawn;
+    else if(['prop','door','rock','round','snow'].includes(o.model.type))sx=sy=sz=o.width/shape.drawn;
     else{sx=sz=o.width;sy=o.height;}
     // The anchor is the foot of the drawing: the model stands just behind it,
     // doorsteps included.
     const back=o.model.type==='plant'?0:o.model.type==='door'?shape.front*sx:(shape.width*along+shape.depth*across)*sx*.35;
-    if(o.flipX&&!['house','round'].includes(o.model.type))sx=-sx;
+    if(o.flipX&&!['house','round','snow'].includes(o.model.type))sx=-sx;
     matrix.compose(new THREE.Vector3(o.x,o.y-.03,o.z-back),spin.setFromAxisAngle(up,turn),new THREE.Vector3(sx,sy,sz));
     if(o.id&&shape.foot)footprints.set(o.id,placedFootprint3DV1(shape.foot,{x:o.x,z:o.z-back,turn,scaleX:sx,scaleZ:sz},at));
-    const lot=lots.get(shape)??[];lot.push(matrix.clone());lots.set(shape,lot);
+    const list=sx<0?mirrored:lots,lot=list.get(shape)??[];lot.push(matrix.clone());list.set(shape,lot);
    }
-   for(const [shape,matrices] of lots)for(const p of shape.parts){
-    const mesh=groupedMesh3DV1(THREE,p.geometry,p.material,matrices);group.add(mesh);meshes.push(mesh);
+   for(const list of [lots,mirrored])for(const [shape,matrices] of list)for(const p of shape.parts){
+    const mesh=groupedMesh3DV1(THREE,p.geometry,p.material,matrices);
+    // A mirrored copy shows its faces the other way round, dark outline included.
+    // The shader only reads the copies' matrices: this scale just says so to WebGL.
+    if(list===mirrored)mesh.scale.x=-1;
+    group.add(mesh);meshes.push(mesh);
    }
    return Object.freeze({group,footprints,dispose(){for(const m of meshes)m.dispose();}});
   },

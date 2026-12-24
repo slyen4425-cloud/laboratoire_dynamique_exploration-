@@ -3,9 +3,10 @@
 // ground taken by the models (`footprints`) while the hero walks.
 import {createExploration3DWeatherV1} from './exploration-3d-weather-v1.js';
 import {
- buildExplorationGround3DV1,buildExplorationSlopes3DV1,buildExplorationRim3DV1,explorationWater3DV1,
- explorationOutsideLevel3DV1,explorationHeight3DV1,EXPLORATION_3D_UNIT as U
+ buildExplorationGround3DV1,buildExplorationSlopes3DV1,explorationWater3DV1,explorationHeight3DV1,EXPLORATION_3D_UNIT as U
 } from './exploration-3d-ground-v1.js';
+import {buildExplorationSurroundings3DV1,buildExplorationRim3DV1} from './exploration-3d-surroundings-v1.js';
+import {buildExplorationWater3DV1,explorationWaterMaterial3DV1} from './exploration-3d-water-v1.js';
 import {createExplorationTrees3DV1,explorationTreeStyle3DV1} from './exploration-3d-trees-v1.js';
 import {pictureFootprint3DV1} from './exploration-3d-footprint-v1.js';
 import {createExplorationObjects3DV1,explorationObjectModel3DV1} from './exploration-3d-objects-v1.js';
@@ -61,17 +62,10 @@ export function createExploration3DViewV1({THREE,canvas}){
  }
 
  // ---- ground and water ----
- let ground=null,groundKey=null,water=null,origin={width:0,height:0};
+ let ground=null,groundKey=null,waters=[],origin={width:0,height:0};
  const toX=x=>(x-origin.width/2)/U,toZ=y=>(y-origin.height/2)/U;
  // Scene units to map pixels, the way back of toX and toZ.
  const toMap=Object.assign((x,z)=>({x:x*U+origin.width/2,y:z*U+origin.height/2}),{unit:U});
- const waterPicture=paintedCanvas(256,(g,s)=>{
-  g.fillStyle='#2f8fb5';g.fillRect(0,0,s,s);g.lineCap='round';
-  for(let i=0;i<60;i++){
-   const x=(i*97)%s,y=(i*53)%s;g.strokeStyle=i%3?'rgba(190,235,245,.35)':'rgba(20,90,130,.35)';g.lineWidth=2+i%3;
-   g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+14,y-6,x+30,y);g.stroke();
-  }
- });
  function setGround(data){
   if(groundKey===data.key)return;groundKey=data.key;
   release(ground);ground=new THREE.Group();scene.add(ground);
@@ -80,13 +74,16 @@ export function createExploration3DViewV1({THREE,canvas}){
   const built=buildExplorationGround3DV1({terrain:{width:terrain.width,height:terrain.height,levels:pools.levels},tileWidth:tile.width,tileHeight:tile.height,lift:data.lift,corridors});
   origin={width:built.width,height:built.height};
   for(const [key,old] of textures)if(old.userData.ground){old.dispose();textures.delete(key);}
-  const picture=texture(data.picture);picture.userData.ground=true;
+  // Beyond the edge the ground picture goes on as in a mirror, without a seam.
+  const picture=texture(data.picture);picture.userData.ground=true;picture.wrapS=picture.wrapT=THREE.MirroredRepeatWrapping;
   const rock=texture(rockPicture(data.rock),{repeat:true});rock.userData.ground=true;
   const mesh=(part,material)=>{
    if(!part.position.length)return;
    const geometry=new THREE.BufferGeometry();
    geometry.setAttribute('position',new THREE.Float32BufferAttribute(part.position,3));
    geometry.setAttribute('uv',new THREE.Float32BufferAttribute(part.uv,2));
+   if(part.tone)geometry.setAttribute('color',new THREE.Float32BufferAttribute(part.tone,3));
+   if(part.look)geometry.setAttribute('look',new THREE.Float32BufferAttribute(part.look,2));
    const m=new THREE.Mesh(geometry,material);m.userData.own=true;ground.add(m);
   };
   const basic=(map,color=0xffffff)=>new THREE.MeshBasicMaterial({map,color,side:THREE.DoubleSide});
@@ -95,24 +92,15 @@ export function createExploration3DViewV1({THREE,canvas}){
   mesh(built.walls,basic(rock,0xe4e4e4));
   const slopes=buildExplorationSlopes3DV1({corridors,width:built.width,height:built.height,levelAt:data.levelAt});
   mesh(slopes.top,basic(picture,0xeee6d8));mesh(slopes.walls,basic(rock,0xd0d0d0));
-  const outside=explorationOutsideLevel3DV1(terrain);
-  mesh(buildExplorationRim3DV1({terrain,tileWidth:tile.width,tileHeight:tile.height,outside}),basic(rock,0xd8d8d8));
-  const wet={position:[],uv:[]};
-  for(const cell of pools.cells){
-   const h=explorationHeight3DV1(cell.level)-.14,x0=cell.col*tile.width,x1=x0+tile.width,y0=cell.row*tile.height,y1=y0+tile.height;
-   for(const [x,y] of [[x0,y0],[x1,y1],[x1,y0],[x0,y0],[x0,y1],[x1,y1]]){wet.position.push(toX(x),h,toZ(y));wet.uv.push(x/160,y/160);}
+  const around=buildExplorationSurroundings3DV1({terrain,levels:pools.levels,pools:pools.cells,tileWidth:tile.width,tileHeight:tile.height,lift:data.lift});
+  const land=basic(picture);land.vertexColors=true;mesh(around.ground,land);
+  mesh(buildExplorationRim3DV1({terrain,levels:pools.levels,tileWidth:tile.width,tileHeight:tile.height,edge:around.edge}),basic(rock,0xd8d8d8));
+  for(const w of waters)w.dispose();waters=[];
+  const {water}=data;
+  for(const [id,part] of buildExplorationWater3DV1({terrain,cells:[...pools.cells,...around.cells],materials:water.materials,tileWidth:tile.width,tileHeight:tile.height,pattern:water.pattern})){
+   const look=explorationWaterMaterial3DV1(THREE,{lava:id==='water.lava',foamPct:water.foamPct});
+   mesh(part,look.material);waters.push({dispose:look.dispose,update:time=>look.update(time,water.picture(id,time))});
   }
-  const waterMap=texture(waterPicture,{repeat:true});
-  water=waterMap;
-  mesh(wet,new THREE.MeshBasicMaterial({map:waterMap,transparent:true,opacity:.86,side:THREE.DoubleSide}));
-  // The base material continues around the map, so the horizon is never empty.
-  const far=140,w=built.width/U/2-.05,h=built.height/U/2-.05,y=explorationHeight3DV1(outside)-.02,meadow={position:[],uv:[]};
-  for(const [x0,z0,x1,z1] of [[-far,-far,far,-h],[-far,h,far,far],[-far,-h,-w,h],[w,-h,far,h]])
-   for(const [x,z] of [[x0,z0],[x1,z1],[x1,z0],[x0,z0],[x0,z1],[x1,z1]]){meadow.position.push(x,y,z);meadow.uv.push(x/1.76,-z/1.76);}
-  let around=null;
-  if(data.texture){around=new THREE.Texture(data.texture);around.colorSpace=THREE.SRGBColorSpace;around.wrapS=around.wrapT=THREE.RepeatWrapping;
-   around.anisotropy=8;around.needsUpdate=true;around.userData.ground=true;textures.set({},around);}
-  mesh(meadow,around?basic(around,0xd6d6d6):new THREE.MeshBasicMaterial({color:data.skirtColor}));
  }
 
  // ---- objects and vegetation ----
@@ -163,7 +151,7 @@ export function createExploration3DViewV1({THREE,canvas}){
    const model=o.frame?null:explorationObjectModel3DV1(o.assetId,vegetation);
    if(model&&objects.ready(model)){
     built.push({id:o.contact&&o.id,model,image:o.image,x,y,z:model.type==='plant'?z+apart():z,turn:model.type==='plant'?apart()*8:0,width:w,height:h,angle:o.angle,flipX:o.flipX});
-    const house=['house','round'].includes(model.type);
+    const house=['house','round','snow'].includes(model.type);
     blob(scenery,x,floor,z-(house?w*.3:0),w*(house?.56:.46),w*(house?.42:.2));continue;
    }
    // Without a model, the object keeps its authored picture, facing the camera.
@@ -262,7 +250,7 @@ export function createExploration3DViewV1({THREE,canvas}){
      b.mesh.position.x=v.x+dx*fz+(v.b+near+dz)*fx;b.mesh.position.z=v.z-dx*fx+(v.b+near+dz)*fz;
     }
    }
-   if(water)water.offset.set((time*.02)%1,(time*.013)%1);
+   for(const w of waters)w.update(time);
    trees.wind.value.set(time,(weather?.windPct??20)/50);
    air.update(weather,{focus,time,camera,pixels:height*dpr});
    renderer.render(scene,camera);
@@ -275,6 +263,6 @@ export function createExploration3DViewV1({THREE,canvas}){
   // Ground taken by the models, in map pixels. A new list when they change.
   get footprints(){return footprints;},
   stats(){return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,trees:scenery?forest.group.children.length:0};},
-  dispose(){release(ground);release(scenery);forest?.dispose();village?.dispose();trees.dispose();air.dispose();objects.dispose();for(const t of textures.values())t.dispose();renderer.dispose();}
+  dispose(){release(ground);release(scenery);for(const w of waters)w.dispose();forest?.dispose();village?.dispose();trees.dispose();air.dispose();objects.dispose();for(const t of textures.values())t.dispose();renderer.dispose();}
  });
 }
