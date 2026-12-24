@@ -20,3 +20,9 @@ Rien de ceci n'est construit.
 - Formes 3D toutes faites (maison, pont, caisse…) que le créateur habille avec ses propres images : un gabarit par forme, taille réglable, dans l'éditeur.
 - Import de modèles `.glb` par le créateur, avec une limite de poids.
 - Pas de code écrit par les joueurs.
+
+## Collines et creux doux
+- Éditeur : Terre > « Colline douce », « Creux doux », « Effacer colline ou creux doux ». Hauteur et taille réglables ; glisser enchaîne des collines en crête.
+- Données : `terrain.softHills` (absent des cartes qui n'en ont pas). Il faut un sol plat et sec sous toute la colline ; les pinceaux de hauteur et d'eau n'y touchent plus ensuite.
+- 2,5D : `render/sculpt-soft-hills-v1.js` ombre le sol déjà peint puis le fait glisser le long de la pente. 3D : la hauteur s'ajoute au maillage du sol.
+- Collisions inchangées : le héros monte librement. Le rayon minimal (40 px par niveau) empêche la pente 2,5D de se replier.
