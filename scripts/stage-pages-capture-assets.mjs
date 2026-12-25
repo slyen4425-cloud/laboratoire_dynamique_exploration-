@@ -11,22 +11,23 @@ import {execFileSync} from 'node:child_process';
 
 // Reuse the canonical Hub transport at its immutable approved commit.
 // Only the transport and descriptor are downloaded, never another catalog.
-const hubCommit='169fa7c7666d92629d4ab1d7102a2540796f0a07';
+const hubCommit='07609cf5e3ffb3c8fd87702c232316fe68190aa1';
 const transportFiles={
- "tools/prepare_official_release_media_v1.mjs": "72d62830df9bc062d4fe18ce26a7e41d94b1c6c3",
+ "tools/prepare_official_release_media_v1.mjs": "52ec27aee006d01dd71dc18166d3fa8eecc55dfb",
  "tools/materialize_veldra_release_v2.py": "8cfd06499e3386f9c12deaa7964af34769dcca1b",
- "tools/materialize_creature_release_replacements.py": "92fe2e436e3c42e02cc7476d7fea4d5ff798adc3",
- "tools/capture_v2_pages_preview_pin.json": "d1c170675bed2cfa68d73ccfa80baeeff4eaff45",
+ "tools/materialize_creature_release_replacements.py": "4370a890d2275a4864f7d7caab0789ea912a3702",
+ "tools/capture_v2_pages_preview_pin.json": "c3ab9fca9b3a43c259a91c46701c07518dd2b847",
  "release-packs/veldra-animations-v2.json": "1bb495c79784cc9724b613e864979a0a00c7d756",
  "release-packs/dracendre-moussados-v2.json": "bc8550a9847f8703a2bf98440999527c0d749c43",
  "release-packs/voltige-v3.json": "56027469f5c6443fc86b01454fbd77b746b10a60",
  "release-packs/polocendre-v8-512.json": "d2defb658a7b6cb449fe7f42559bfcd423684238",
  "release-packs/manteor-v1.json": "313ff88e9b924cccb84b6683cae1f050edb01400",
  "release-packs/golems-v1.json": "18c346e37a52a9f9e25810acf28b94ec6193ac29",
- "release-packs/ephemus-v1.json": "4f1ab0e16b791890f8b9a40fded9c825dd043c76"
+ "release-packs/ephemus-v1.json": "4f1ab0e16b791890f8b9a40fded9c825dd043c76",
+ "release-packs/animations-refaites-v1.json": "c76fb34af74427610c6db1c2e6703a33b6df52ed"
 };
 async function prepareReleaseTransport(catalog){
- const rows=catalog.assets.filter(a=>/^capture\/creatures\/(veldra|braisombre|golem-moussu|voltige|cheval-de-feu|manteor|gravok|fonderak|astrolithe|ephemus)\/release-v[1238]\//.test(a.resource?.file??''));
+ const rows=catalog.assets.filter(a=>/^capture\/creatures\/(veldra|braisombre|golem-moussu|voltige|cheval-de-feu|manteor|gravok|fonderak|astrolithe|ephemus|gemmor|gorice|lumilo|scarabacier|selachombre|sylvorne|veuve-jaune)\/release-v[1238]\//.test(a.resource?.file??''));
  if(!rows.length)return {files:new Map(),proof:[],dispose(){}};
  const work=mkdtempSync(join(tmpdir(),'exploration-release-transport-'));
  let prepared;
@@ -49,7 +50,7 @@ async function prepareReleaseTransport(catalog){
   const previousPythonPath=process.env.PYTHONPATH;
   process.env.PYTHONPATH=[pythonDeps,previousPythonPath].filter(Boolean).join(':');
   try{
-   const prefixes={'veldra-animations-v2':['capture/creatures/veldra/release-v2/'],'dracendre-moussados-v2':['capture/creatures/braisombre/release-v2/','capture/creatures/golem-moussu/release-v2/'],'voltige-v3':['capture/creatures/voltige/release-v3/'],'polocendre-v8-512':['capture/creatures/cheval-de-feu/release-v8/'],'manteor-v1':['capture/creatures/manteor/release-v1/'],'golems-v1':['gravok','fonderak','astrolithe'].map(n=>'capture/creatures/'+n+'/release-v1/'),'ephemus-v1':['capture/creatures/ephemus/release-v1/']};
+   const prefixes={'veldra-animations-v2':['capture/creatures/veldra/release-v2/'],'dracendre-moussados-v2':['capture/creatures/braisombre/release-v2/','capture/creatures/golem-moussu/release-v2/'],'voltige-v3':['capture/creatures/voltige/release-v3/'],'polocendre-v8-512':['capture/creatures/cheval-de-feu/release-v8/'],'manteor-v1':['capture/creatures/manteor/release-v1/'],'golems-v1':['gravok','fonderak','astrolithe'].map(n=>'capture/creatures/'+n+'/release-v1/'),'ephemus-v1':['capture/creatures/ephemus/release-v1/'],'animations-refaites-v1':['gemmor','gorice','lumilo','scarabacier','selachombre','sylvorne','veuve-jaune'].map(n=>'capture/creatures/'+n+'/release-v1/')};
    const packs=pin.releaseMediaPacks.filter(p=>prefixes[p.id]?.some(prefix=>rows.some(row=>row.resource.file.startsWith(prefix))));
    prepared=prepareOfficialReleaseMediaV1({catalog,packs});
   }finally{
