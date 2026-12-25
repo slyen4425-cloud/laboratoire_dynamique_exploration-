@@ -35,6 +35,7 @@ Dans l'ordre : choix du joueur sur son appareil, vue par défaut de l'univers (C
 - Roches des hauteurs : les falaises reprennent la roche de la carte et la paroi ou le dessus choisis relief par relief (`reliefMaterials`), les collines rondes leur flanc et leur sommet, avec les mêmes images que le 2,5D.
 - Changement de carte : sous l'écran de chargement, la vue 3D est préparée en entier avant d'être montrée (`arrive`), donc pas de passage par le 2,5D. Les intérieurs restent en 2,5D.
 - Bois et racines aquatiques (`exploration-3d-driftwood-v1.js`) : six modèles validés (01, 04 à 08), branches suivies sur le dessin, une seule écorce teintée par modèle, une seule planche de plantes. Le tronc creux (02) et la souche (03) gardent leur image tant que leur modèle est incomplet.
+- Plantes d'eau (`exploration-3d-water-plants-v1.js`) : les 14 dessins « Végétation aquatique », chaque feuille, tige et fleur en volume ; nénuphars et lentilles à plat. Elles suivent le choix « Arbres 3D / Arbres images » et le vent de la carte, et ne bloquent pas le héros.
 - Objet en miroir : ses copies sont groupées à part, sinon le contour sombre passerait devant le modèle.
 - Personnages et créatures : images droites, agrandies en hauteur pour garder à l'écran les proportions du dessin malgré la caméra plongeante.
 
