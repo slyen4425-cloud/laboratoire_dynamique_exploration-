@@ -34,6 +34,7 @@ Dans l'ordre : choix du joueur sur son appareil, vue par défaut de l'univers (C
 - Eau (`water`) : les images animées du 2,5D, avec la même teinte de profondeur, la rive et l'écume réglée par la carte. La rive et l'écume suivent la distance à la vraie berge arrondie (`explorationShore3DV1`), pas les cases. Deux eaux voisines se fondent ; dans un bassin peint, un petit reste d'eau jamais peinte (moins de 30 %) prend l'eau qui l'entoure.
 - Roches des hauteurs : les falaises reprennent la roche de la carte et la paroi ou le dessus choisis relief par relief (`reliefMaterials`), les collines rondes leur flanc et leur sommet, avec les mêmes images que le 2,5D.
 - Changement de carte : sous l'écran de chargement, la vue 3D est préparée en entier avant d'être montrée (`arrive`), donc pas de passage par le 2,5D. Les intérieurs restent en 2,5D.
+- Bois et racines aquatiques (`exploration-3d-driftwood-v1.js`) : six modèles validés (01, 04 à 08), branches suivies sur le dessin, une seule écorce teintée par modèle, une seule planche de plantes. Le tronc creux (02) et la souche (03) gardent leur image tant que leur modèle est incomplet.
 - Objet en miroir : ses copies sont groupées à part, sinon le contour sombre passerait devant le modèle.
 - Personnages et créatures : images droites, agrandies en hauteur pour garder à l'écran les proportions du dessin malgré la caméra plongeante.
 
