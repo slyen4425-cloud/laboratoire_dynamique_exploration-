@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {resolveWorldObjectAsset} from '../src/assets/world-object-asset-adapter.js';
 import {buildExplorationFlowerRock3DV1,explorationFlowerRockPictures3DV1} from '../src/render3d/exploration-3d-flower-rock-v1.js';
 import {buildExplorationDriftwood3DV1,explorationDriftwoodPictures3DV1,EXPLORATION_DRIFTWOODS_3D_V1} from '../src/render3d/exploration-3d-driftwood-v1.js';
+import {buildExplorationWaterWork3DV1,explorationWaterWorkPictures3DV1,explorationWaterWorkReady3DV1} from '../src/render3d/exploration-3d-water-works-v1.js';
 import {buildExplorationWaterRock3DV1,explorationWaterRockPictures3DV1,EXPLORATION_WATER_ROCKS_3D_V1} from '../src/render3d/exploration-3d-water-rocks-v1.js';
 import {buildExplorationWaterPlant3DV1,explorationWaterPlantPictures3DV1,EXPLORATION_WATER_PLANTS_3D_V1} from '../src/render3d/exploration-3d-water-plants-v1.js';
 import {buildExplorationJapanHouse3DV1,explorationJapanHousePictures3DV1,EXPLORATION_JAPAN_HOUSES_3D_V1} from '../src/render3d/exploration-3d-japan-houses-v1.js';
@@ -499,6 +500,31 @@ test('water rocks take their sides from the drawing of the map, with outward nor
    const [stone]=parts;assert.equal(stone.stone.length,2);assert.equal(stone.normal.length,stone.position.length);assert.equal(stone.grain.length,stone.position.length);
    assert.ok(triangles>5000&&triangles<20000,id+' '+triangles);
   }
+ }finally{globalThis.document=before;}
+});
+test('stilt houses, boats, piers, ruins and the statue fetch their builders on demand',async()=>{
+ const THREE=await import('../src/render3d/vendor/three.module.min.js'),before=globalThis.document;
+ const context=new Proxy({},{get:()=>()=>({}),set:()=>true});
+ globalThis.document={createElement:()=>({getContext:()=>context})};
+ try{
+  const drawn=listNativeObjectDefinitions().map(d=>d.visual?.assetId).filter(id=>/aquatic\.0[4-7]_/.test(id));
+  assert.equal(drawn.length,22);
+  const files=new Set();
+  for(const id of drawn){
+   const model=explorationObjectModel3DV1(id);assert.equal(model?.type,'water_work',id);
+   if(!explorationWaterWorkReady3DV1(model.name))await new Promise(done=>{const wait=()=>explorationWaterWorkReady3DV1(model.name)?done():setTimeout(wait,5);wait();});
+   const names=explorationWaterWorkPictures3DV1(model.name),pictures=names.map(file=>({file,width:100,height:100}));names.forEach(file=>files.add(file));
+   const parts=buildExplorationWaterWork3DV1(model.name,pictures,null,THREE,{width:200,height:200});let triangles=0;
+   for(const p of parts){
+    assert.ok(p.picture,id+' misses a picture');
+    assert.ok([p.position,p.uv,p.tone].every(list=>list.every(Number.isFinite)),id);
+    assert.equal(p.uv.length/2,p.position.length/3);assert.equal(p.tone.length,p.position.length);triangles+=p.position.length/9;
+   }
+   // Every picture it waits for is used.
+   for(const picture of pictures)if(!picture.file.endsWith('rpierre'))assert.ok(parts.some(p=>p.picture===picture||p.behind===picture),id+' '+picture.file);
+   assert.ok(triangles>3000&&triangles<30000,id+' '+triangles);
+  }
+  for(const file of files)assert.ok(existsSync(`assets/exploration/objects/${file}.webp`),file);
  }finally{globalThis.document=before;}
 });
 test('every water plant of the editor has a light model that nobody bumps into',async()=>{
