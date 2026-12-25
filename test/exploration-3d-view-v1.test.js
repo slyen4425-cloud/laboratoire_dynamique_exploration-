@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {resolveWorldObjectAsset} from '../src/assets/world-object-asset-adapter.js';
 import {buildExplorationFlowerRock3DV1,explorationFlowerRockPictures3DV1} from '../src/render3d/exploration-3d-flower-rock-v1.js';
 import {buildExplorationDriftwood3DV1,explorationDriftwoodPictures3DV1,EXPLORATION_DRIFTWOODS_3D_V1} from '../src/render3d/exploration-3d-driftwood-v1.js';
+import {buildExplorationWaterPlant3DV1,explorationWaterPlantPictures3DV1,EXPLORATION_WATER_PLANTS_3D_V1} from '../src/render3d/exploration-3d-water-plants-v1.js';
 import {buildExplorationJapanHouse3DV1,explorationJapanHousePictures3DV1,EXPLORATION_JAPAN_HOUSES_3D_V1} from '../src/render3d/exploration-3d-japan-houses-v1.js';
 import {buildExplorationJapanWork3DV1,explorationJapanWorkPictures3DV1,explorationJapanWork3DV1,EXPLORATION_JAPAN_WORKS_3D_V1} from '../src/render3d/exploration-3d-japan-works-v1.js';
 import {buildExplorationJapanTown3DV1,explorationJapanTownPictures3DV1,EXPLORATION_JAPAN_TOWN_3D_V1} from '../src/render3d/exploration-3d-japan-town-v1.js';
@@ -479,4 +480,23 @@ test('driftwood and roots have a light model; the unfinished ones keep their pic
   }
   assert.ok(triangles>1000&&triangles<25000,name+' '+triangles);assert.deepEqual(parts.map(p=>!!p.soft),[false,false,false,false,true]);
  }
+});
+test('every water plant of the editor has a light model that nobody bumps into',async()=>{
+ const THREE=await import('../src/render3d/vendor/three.module.min.js'),before=globalThis.document;
+ const context=new Proxy({},{get:()=>()=>({}),set:()=>true});
+ globalThis.document={createElement:()=>({getContext:()=>context})};
+ try{
+  const drawn=listNativeObjectDefinitions().map(d=>d.visual?.assetId).filter(id=>/02_vegetation_aquatique/.test(id));
+  assert.equal(drawn.length,14);assert.equal(EXPLORATION_WATER_PLANTS_3D_V1.length,14);
+  for(const id of drawn){
+   const model=explorationObjectModel3DV1(id);assert.equal(model?.type,'water_plant',id);
+   for(const file of explorationWaterPlantPictures3DV1(model.name))assert.ok(existsSync(`assets/exploration/objects/${file}.webp`),file);
+   const parts=buildExplorationWaterPlant3DV1(model.name,[],null,THREE,{});let triangles=0;
+   for(const p of parts){
+    assert.ok(p.soft&&[p.position,p.uv,p.tone].every(list=>list.every(Number.isFinite)),id);
+    assert.equal(p.uv.length/2,p.position.length/3);assert.equal(p.tone.length,p.position.length);triangles+=p.position.length/9;
+   }
+   assert.ok(triangles>=2&&triangles<35000,id+' '+triangles);
+  }
+ }finally{globalThis.document=before;}
 });

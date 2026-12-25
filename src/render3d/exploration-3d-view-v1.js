@@ -162,9 +162,11 @@ export function createExploration3DViewV1({THREE,canvas}){
     planted.push({id:!plant&&o.contact&&o.id,style,x,y,z:plant?z+apart():z,height:h,turn:(Math.abs(Math.sin(o.x*12.9+o.y*78.2))*6.28)});
     blob(scenery,x,floor,z,w*(plant?.42:.32),w*(plant?.2:.24));continue;
    }
-   const model=explorationObjectModel3DV1(o.assetId);
+   // Plants follow the choice between pictures and 3D trees.
+   const found=explorationObjectModel3DV1(o.assetId),water=found?.type==='water_plant',model=water&&vegetation!=='3d'?null:found;
    if(model&&here(objects,model)){
     built.push({id:o.contact&&o.id,model,image:o.image,x,y,z,turn:0,width:w,height:h,angle:o.angle,flipX:o.flipX});
+    if(water){if(!model.flat)blob(scenery,x,floor,z,w*.3,w*.18);continue;}
     const house=['house','round','snow','mill'].includes(model.type);
     blob(scenery,x,floor,z-(house?w*.3:0),w*(house?.56:.46),w*(house?.42:.2));continue;
    }
