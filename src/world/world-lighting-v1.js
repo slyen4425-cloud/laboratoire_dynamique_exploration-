@@ -21,7 +21,7 @@ export function normalizeWorldFogV1(raw){
 export const WORLD_WEATHER_DEFAULT_V1=Object.freeze({precipitation:'none',intensityPct:50,windPct:20});
 export function normalizeWorldWeatherV1(raw){
  const d=WORLD_WEATHER_DEFAULT_V1;if(!raw||typeof raw!=='object')return null;
- const out={precipitation:['rain','snow'].includes(raw.precipitation)?raw.precipitation:'none',
+ const out={precipitation:['rain','snow','petals'].includes(raw.precipitation)?raw.precipitation:'none',
   intensityPct:number(raw.intensityPct,d.intensityPct,10,100),windPct:number(raw.windPct,d.windPct,0,100)};
  return out.precipitation==='none'&&out.windPct===d.windPct?null:Object.freeze(out);
 }

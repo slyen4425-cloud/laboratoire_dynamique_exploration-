@@ -61,10 +61,11 @@ test('weather is optional and bounded, belongs to one map, and keeps the fog',()
  assert.deepEqual(resolveAreaLightingV1(world,world.areas[0]).weather,weather);
  assert.equal(resolveAreaLightingV1(world,world.areas[1]),null);
 });
-test('rain and snow are only painted outdoors',()=>{
- let marks=0;const ctx={save(){},restore(){},setTransform(){},beginPath(){},moveTo(){},lineTo(){marks++;},arc(){marks++;},stroke(){},fill(){}};
+test('rain, snow and petals are only painted outdoors',()=>{
+ let marks=0;const ctx={save(){},restore(){},setTransform(){},beginPath(){},moveTo(){},lineTo(){marks++;},arc(){marks++;},ellipse(){marks++;},stroke(){},fill(){}};
  const args={width:800,height:400,pan:{x:5,y:-9000},timeSeconds:1e5};
- for(const precipitation of ['rain','snow']){
+ for(const precipitation of ['rain','snow','petals']){
+  assert.equal(normalizeWorldWeatherV1({precipitation}).precipitation,precipitation);
   const weather={precipitation,intensityPct:50,windPct:50};marks=0;
   assert.ok(drawSculptWeatherV1(ctx,{...args,weather})>50);assert.ok(marks>50);
   assert.equal(drawSculptWeatherV1(ctx,{...args,weather,interior:true}),0);
