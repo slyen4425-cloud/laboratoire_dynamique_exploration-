@@ -44,12 +44,13 @@ export function explorationDriftwood3DV1(assetId){
 export const explorationDriftwoodPictures3DV1=()=>['bois_ecorce','bois_mousse','bois_plantes'];
 export function buildExplorationDriftwood3DV1(name,[barkPicture,mossPicture,plantPicture],_filled,THREE){
  const wood=WOODS[name],flat=wood.flat??1,colour=wood.colour.map(linear),tint=colour.map((v,i)=>v/linear(WOODS['01'].colour[i]));
- const bark=part(),moss=part(),plain=part(),rim=part(),plants=part(),AROUND=11;
+ const bark=part(),moss=part(),plain=part(),rim=part(),plants=part();
  let seed=[...`bois_${name}`].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,11);
  const random=()=>(seed=(seed*1664525+1013904223)>>>0)/4294967296;
  for(const limb of wood.limbs){
-  const curve=new THREE.CatmullRomCurve3(limb.map(p=>new THREE.Vector3(...p)),false,'centripetal'),length=curve.getLength(),steps=Math.max(8,Math.round(length/.045));
-  const thick=Math.max(...limb.map(p=>p[3])),turns=Math.max(1,Math.round(TURN*thick/(160*PIXEL))),phase=random()*9,shift=random();
+  const curve=new THREE.CatmullRomCurve3(limb.map(p=>new THREE.Vector3(...p)),false,'centripetal'),length=curve.getLength(),steps=Math.max(8,Math.round(length/.055));
+  // Thin twigs need fewer sides and simpler ends.
+  const thick=Math.max(...limb.map(p=>p[3])),AROUND=thick>.12?11:thick>.06?9:7,turns=Math.max(1,Math.round(TURN*thick/(160*PIXEL))),phase=random()*9,shift=random();
   const rings=Array.from({length:steps+1},(_,i)=>{
    const t=i/steps,at=curve.getUtoTmapping(t)*(limb.length-1),k=Math.min(limb.length-2,Math.floor(at)),along=curve.getTangentAt(t).toArray();
    let side=cross(along,[0,1,0]);if(dot(side,side)<.02)side=cross(along,[0,0,1]);side=unit(side);
@@ -74,7 +75,7 @@ export function buildExplorationDriftwood3DV1(name,[barkPicture,mossPicture,plan
    const {at,radius,side,up}=ring,out=times(ring.along,way),pale=blend(colour,PALE,radius>6*PIXEL?.65:.2);
    const around=(centre,r)=>Array.from({length:AROUND+1},(_,j)=>{const a=j/AROUND*TURN;return add(add(centre,side,Math.cos(a)*r),up,Math.sin(a)*r*flat);});
    let before=null;
-   for(const [wide,high,shade] of [[1,0,.72],[.8,.14,1.06],[.56,.24,.8],[.4,.3,1.08],[.2,.36,.74],[0,.4,.9]]){
+   for(const [wide,high,shade] of radius>6*PIXEL?[[1,0,.72],[.8,.14,1.06],[.56,.24,.8],[.4,.3,1.08],[.2,.36,.74],[0,.4,.9]]:[[1,0,.72],[0,.4,.9]]){
     const now=around(add(at,out,radius*high*(wood.broken?.5:.6)),radius*wide);
     if(before)for(let j=0;j<AROUND;j++){const c=times(pale,shade);face(plain,[before[j],before[j+1],now[j]],c,out);if(wide)face(plain,[before[j+1],now[j+1],now[j]],c,out);}
     before=now;
