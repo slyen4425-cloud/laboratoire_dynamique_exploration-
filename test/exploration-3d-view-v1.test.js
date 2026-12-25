@@ -3,6 +3,7 @@ import {EXPLORATION_SNOW_CONIFERS_3D_V1,buildExplorationSnowConifer3DV1} from '.
 import {createHash} from 'node:crypto';
 import {resolveWorldObjectAsset} from '../src/assets/world-object-asset-adapter.js';
 import {buildExplorationFlowerRock3DV1,explorationFlowerRockPictures3DV1} from '../src/render3d/exploration-3d-flower-rock-v1.js';
+import {buildExplorationDriftwood3DV1,explorationDriftwoodPictures3DV1,EXPLORATION_DRIFTWOODS_3D_V1} from '../src/render3d/exploration-3d-driftwood-v1.js';
 import {buildExplorationJapanHouse3DV1,explorationJapanHousePictures3DV1,EXPLORATION_JAPAN_HOUSES_3D_V1} from '../src/render3d/exploration-3d-japan-houses-v1.js';
 import {buildExplorationJapanWork3DV1,explorationJapanWorkPictures3DV1,explorationJapanWork3DV1,EXPLORATION_JAPAN_WORKS_3D_V1} from '../src/render3d/exploration-3d-japan-works-v1.js';
 import {buildExplorationJapanTown3DV1,explorationJapanTownPictures3DV1,EXPLORATION_JAPAN_TOWN_3D_V1} from '../src/render3d/exploration-3d-japan-town-v1.js';
@@ -462,4 +463,20 @@ test('shop, inn, bell tower, forge, doors and screens have their drawing and a l
    assert.ok(triangles<50000,name+' '+triangles);
   }
  }finally{globalThis.document=before;}
+});
+test('driftwood and roots have a light model; the unfinished ones keep their picture',async()=>{
+ const THREE=await import('../src/render3d/vendor/three.module.min.js'),wood=n=>`object.decor.aquatic.03_bois_et_racines.bois_${n}`;
+ const catalogue=listNativeObjectDefinitions().map(d=>d.visual?.assetId);
+ assert.deepEqual([...EXPLORATION_DRIFTWOODS_3D_V1].sort(),['01','04','05','06','07','08']);
+ for(const n of ['02','03'])assert.equal(explorationObjectModel3DV1(wood(n)),null);
+ for(const file of explorationDriftwoodPictures3DV1())assert.ok(existsSync(`assets/exploration/objects/${file}.webp`),file);
+ for(const name of EXPLORATION_DRIFTWOODS_3D_V1){
+  assert.ok(catalogue.includes(wood(name)),name);assert.equal(explorationObjectModel3DV1(wood(name)).key,'driftwood:'+name);
+  const parts=buildExplorationDriftwood3DV1(name,[{},{},{}],null,THREE);let triangles=0;
+  for(const p of parts){
+   assert.ok([...p.position,...p.uv,...p.tone].every(Number.isFinite),name);
+   assert.equal(p.uv.length/2,p.position.length/3);assert.equal(p.tone.length,p.position.length);triangles+=p.position.length/9;
+  }
+  assert.ok(triangles>1000&&triangles<25000,name+' '+triangles);assert.deepEqual(parts.map(p=>!!p.soft),[false,false,false,false,true]);
+ }
 });
