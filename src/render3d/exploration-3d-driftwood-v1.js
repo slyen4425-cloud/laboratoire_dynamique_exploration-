@@ -2,12 +2,16 @@
 // workshop): every branch follows the drawing, as a knotted tube with bark, moss
 // on top and pale broken ends. Leaves and flowers stand on crossed planes.
 // Limbs: [x, y, z, radius]. Plants: [cell, x, y, z, width, height]. Caps are
-// mushrooms: [x, y, z, radius]. The hollow trunk (02) and the stump (03) keep
-// their picture until their model is complete.
+// mushrooms: [x, y, z, radius]. 02 is hollow, 03 is a stump: see below.
 const WOODS={
  '01':{width:764,colour:[150,115,79],broken:true,
   limbs:[[[-1.54,.08,-.94,.146],[-1.26,.08,-.77,.22],[-.91,.1,-.43,.268],[-.51,.1,-.11,.281],[-.06,.1,.06,.275],[.34,.1,.15,.281],[.79,.15,.35,.293],[1.14,.16,.55,.281]],[[-.91,.07,-.43,.122],[-1.21,.1,-.39,.091],[-1.51,.02,-.32,.061],[-1.81,.02,-.31,.037]],[[-.91,.16,-.47,.11],[-1.16,.55,-.26,.079],[-1.31,.87,-.1,.055],[-1.45,1.05,-.1,.037]],[[-1.24,.11,-.77,.079],[-1.46,.49,-.37,.049],[-1.66,.96,.05,.03]],[[-1.06,.04,-.38,.11],[-1.16,.03,-.05,.079],[-1.26,.03,.21,.055]],[[-.41,.36,-.09,.091],[-.35,.53,-.15,.073],[-.16,.6,-.2,.049],[.09,.74,-.2,.03]],[[.24,.44,.12,.055],[.29,.43,-.15,.043],[.44,.61,-.15,.024]],[[.69,.43,.28,.171],[.89,.48,.08,.11],[1.14,.5,-.15,.043]],[[.79,.3,.35,.183],[1.19,.08,.02,.11],[1.72,.02,-.45,.043]],[[1.09,.14,.52,.183],[1.44,.04,.5,.104],[1.84,.02,.47,.037]],[[1.04,.08,.52,.146],[1.24,.03,.66,.079],[1.54,.01,.74,.024]],[[.59,.29,.25,.134],[.86,.44,.07,.085],[1.27,.47,-.15,.037]],[[-.41,.03,.45,.085],[-.21,.04,.37,.11],[.09,.04,.29,.122]]],
   plants:[[0,-.98,.55,-.34,.58,.5],[1,-.94,0,.19,.45,.4],[1,-1.46,0,-.04,.45,.4],[2,-.94,.27,-.17,.28,.52],[3,-1.31,0,.3,.65,.19],[4,-1.41,.06,.17,.2,.26],[5,.61,.06,.54,.3,.25]],caps:[[-.07,.22,.26,.105],[-.18,.16,.29,.095],[.04,.16,.33,.105],[-.04,.12,.38,.095],[.09,.07,.39,.09]]},
+ '02':{width:631,colour:[212,170,117],bark:[1.5,1.56,1.5],moss:[.64,.69,1],limbs:[],hollow:{from:[-.9025,.4085,.825,.43],to:[1.1475,.2945,-.375,.31]},
+  plants:[[25,.07,.74,.2,.55,.6],[25,.28,.65,.3,.55,.6],[25,.32,.47,.48,.55,.6],[33,.7,0,.27,.48,.29],[29,1.12,0,.26,.53,.37],[29,1.35,0,.35,.53,.37],[27,1.05,0,.12,.3,.43],[35,-1.28,0,.3,.42,.27],[36,-.08,.21,.74,.18,.2]],caps:[[-.98,.16,.62,.07],[-.91,.17,.57,.07],[-.83,.15,.6,.06],[-1.04,.13,.66,.05]]},
+ '03':{width:679,colour:[163,125,84],moss:[.64,.69,1],stump:{x:-.1075,z:-.0886,high:.6543,top:.531,foot:.5824},
+  limbs:[[[-.2,.15,.08,.235],[-.55,.09,.22,.157],[-.9,.09,.36,.101],[-1.25,.06,.49,.05],[-1.57,.01,.62,.022]],[[-.15,.08,.2,.19],[-.45,.05,.38,.123],[-.9,.02,.66,.062],[-1.27,.01,.8,.022]],[[-.05,.07,.28,.179],[-.4,.05,.7,.129],[-.7,.03,1.02,.084],[-.97,.02,1.14,.039]],[[.03,.19,.28,.224],[.05,.09,.49,.168],[.25,.11,.73,.123],[.23,.02,1.01,.062],[.45,.01,1.24,.022]],[[.25,.14,.73,.078],[-.05,.02,1,.045],[-.3,.01,1.19,.022]],[[.2,.14,.64,.101],[.5,.14,.86,.073],[.75,.02,1.09,.028]],[[.2,.37,.28,.235],[.5,.2,.43,.134],[.9,.08,.6,.078],[1.45,.01,.82,.022]],[[.4,.52,.32,.19],[.8,.23,.39,.112],[1.2,.21,.44,.073],[1.63,.01,.51,.022]],[[-.35,.26,.12,.123],[-.7,.24,.26,.067],[-1.05,.22,.41,.034]],[[.9,.11,.6,.05],[1.15,.02,.7,.034],[1.3,.01,.82,.017]]],
+  plants:[[26,-.57,.6,.14,.35,.6],[26,-.5,.37,.15,.35,.6],[26,-.36,.28,.29,.35,.6],[26,-.22,.22,.41,.35,.6],[30,-.78,.07,.66,.28,.35],[31,.7,.58,.35,.25,.35],[28,-.92,.42,.33,.4,.4],[34,.95,.32,.41,.38,.29],[32,.59,.2,.89,.33,.35]],caps:[[.32,.58,.32,.1],[.41,.58,.47,.12]]},
  '04':{width:764,colour:[162,119,81],
   limbs:[[[-1.79,.01,.72,.017],[-1.41,.24,.71,.052],[-1.08,.38,.69,.099],[-.76,.61,.67,.139],[-.41,.78,.66,.128],[-.11,.85,.64,.122],[.19,1.01,.63,.133],[.44,1.17,.62,.145],[.64,1.05,.61,.139],[.79,.74,.6,.128],[1.09,.43,.58,.099],[1.39,.2,.56,.052],[1.79,.01,.55,.017]],[[-1.56,.3,.71,.017],[-1.21,.45,.7,.052],[-.91,.86,.68,.087],[-.69,1.12,.67,.093],[-.41,1.12,.66,.087],[-.16,.96,.65,.081],[.09,.89,.64,.07]],[[-1.16,.01,.99,.017],[-.76,.25,.94,.064],[-.51,.47,.91,.128],[-.31,.75,.88,.174],[-.06,.79,.85,.168],[.24,.65,.82,.162],[.54,.44,.78,.116],[.89,.23,.74,.052],[1.29,.01,.7,.017]],[[-1.81,.01,.81,.017],[-1.41,.14,.77,.046],[-1.01,.41,.83,.075],[-.61,.48,.87,.099],[-.46,.34,.9,.087],[-.61,.09,.93,.046],[-1.01,.01,1.03,.017]],[[-.41,.52,.9,.128],[-.48,.3,.92,.093],[-.66,.16,.95,.058],[-.76,.01,.98,.017]],[[-.41,.41,.91,.087],[-.16,.19,.82,.058],[.19,.01,.7,.017]],[[-1.11,.56,.69,.058],[-1.46,.45,.7,.041],[-1.61,.3,.71,.017]],[[-.01,.89,.64,.075],[.24,.9,-.05,.064],[.42,1,-.05,.058],[.59,.81,-.02,.07],[.89,.48,.04,.075],[1.14,.44,.07,.064],[1.29,.16,.11,.046],[1.59,.01,.15,.017]],[[-.66,.85,.67,.07],[-.91,.62,-.15,.035],[-1.17,.58,-.15,.017]],[[-.71,.73,.67,.11],[-.91,.5,.73,.081],[-1.11,.21,.79,.046],[-1.36,.01,.86,.017]],[[.09,.66,.83,.093],[.29,.34,.8,.058],[.69,.19,.76,.046],[1.04,.01,.72,.017]],[[.89,.37,.58,.058],[1.34,.37,.55,.041],[1.84,.01,.5,.017]]],
   plants:[[6,-.14,1.07,.65,.48,.46],[6,.01,.96,.43,.48,.46],[7,-.92,.82,.76,.28,.58],[8,.4,.76,.81,.2,.52],[9,.69,.58,.77,.5,.32],[9,.82,.42,.58,.5,.32],[10,1.06,.31,.73,.25,.32],[11,.67,1.13,.74,.25,.35],[12,1.02,.52,.02,.35,.17]]},
@@ -25,7 +29,7 @@ const WOODS={
   plants:[[23,-.33,0,.36,.53,.35],[24,.58,.11,.21,.41,.23]]}
 };
 // The cells of the shared picture of plants, 512 pixels wide and high.
-const CELLS=[[234,0,117,87],[265,111,90,70],[133,0,55,90],[269,262,130,33],[78,262,40,45],[121,262,60,44],[354,0,95,80],[75,0,55,100],[191,0,40,90],[234,194,100,55],[337,194,50,55],[73,194,50,60],[402,262,70,30],[0,0,72,108],[358,111,90,65],[0,262,75,50],[0,315,65,30],[73,111,105,75],[0,111,70,80],[0,194,70,65],[181,111,81,75],[390,194,65,53],[68,315,33,24],[126,194,105,60],[184,262,82,40]];
+const CELLS=[[234,0,117,87],[265,111,90,70],[133,0,55,90],[269,262,130,33],[78,262,40,45],[121,262,60,44],[354,0,95,80],[75,0,55,100],[191,0,40,90],[234,194,100,55],[337,194,50,55],[73,194,50,60],[402,262,70,30],[0,0,72,108],[358,111,90,65],[0,262,75,50],[0,315,65,30],[73,111,105,75],[0,111,70,80],[0,194,70,65],[181,111,81,75],[390,194,65,53],[68,315,33,24],[126,194,105,60],[184,262,82,40],[2,341,117,109],[121,341,74,109],[197,341,47,58],[246,341,62,55],[310,341,82,51],[394,341,43,47],[439,341,39,47],[2,452,51,47],[55,452,74,39],[131,452,58,39],[191,452,66,37],[259,452,27,27]];
 const PIXEL=1/200,TURN=Math.PI*2,SUN=[-.449,.799,.4],linear=v=>((v/255+.055)/1.055)**2.4,RIM=[74,48,24].map(linear),PALE=[226,180,120].map(linear);
 const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],times=(a,k)=>a.map(v=>v*k);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>times(a,1/(Math.hypot(...a)||1)),blend=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
@@ -43,10 +47,52 @@ export function explorationDriftwood3DV1(assetId){
 }
 export const explorationDriftwoodPictures3DV1=()=>['bois_ecorce','bois_mousse','bois_plantes'];
 export function buildExplorationDriftwood3DV1(name,[barkPicture,mossPicture,plantPicture],_filled,THREE){
- const wood=WOODS[name],flat=wood.flat??1,colour=wood.colour.map(linear),tint=colour.map((v,i)=>v/linear(WOODS['01'].colour[i]));
+ const wood=WOODS[name],flat=wood.flat??1,colour=wood.colour.map(linear),tint=wood.bark??colour.map((v,i)=>v/linear(WOODS['01'].colour[i])),green=wood.moss??[1,1,1];
  const bark=part(),moss=part(),plain=part(),rim=part(),plants=part();
  let seed=[...`bois_${name}`].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,11);
  const random=()=>(seed=(seed*1664525+1013904223)>>>0)/4294967296;
+ // A sheet between two outlines of points, seen from both sides.
+ const sheet=(to,rows,uv,tone)=>{for(let i=1;i<rows.length;i++)for(let j=1;j<rows[i].length;j++)for(const [a,b] of [[i-1,j-1],[i-1,j],[i,j-1],[i-1,j],[i,j],[i,j-1]])put(to,rows[a][b],uv(a,b),tone(a,b));};
+ // Baked light of a round shape: its normal leaves `core(row)`.
+ const round=(rows,core,colour,way=1)=>(i,j)=>times(colour,light(unit(times(add(rows[i][j],core(i),-1),way))));
+ if(wood.hollow){
+  const {from,to}=wood.hollow,A=from.slice(0,3),B=to.slice(0,3),axis=unit(add(B,A,-1)),length=Math.hypot(...add(B,A,-1)),side=unit(cross(axis,[0,1,0])),up=unit(cross(side,axis)),N=28,M=26;
+  const at=(t,a,k)=>{const s=t*length,r=(from[3]+(to[3]-from[3])*t)*.95*(1+.07*Math.sin(5*a+s*4)+.05*Math.sin(9*a-s*11)+.05*Math.sin(s*9+2*a))*k;return add(add(add(A,axis,s),side,Math.cos(a)*r),up,Math.sin(a)*r);};
+  const wall=(k,a0=0,a1=TURN,t0=0)=>Array.from({length:N+1},(_,i)=>Array.from({length:M+1},(_,j)=>at(t0+(1-t0)*i/N,a0+(a1-a0)*j/M,k)));
+  const core=t0=>i=>add(A,axis,(t0+(1-t0)*i/N)*length),grain=(i,j)=>[i/N*length/(330*PIXEL),j/M*4];
+  const outer=wall(1),inner=wall(.74),mossy=wall(1.05,Math.PI*.15,Math.PI*.85,.12);
+  sheet(bark,outer,grain,round(outer,core(0),tint));
+  sheet(bark,inner,grain,round(inner,core(0),tint.map((v,i)=>v*[.5,.42,.36][i]),-1));
+  sheet(rim,wall(1.035).map(row=>row.reverse()),()=>[0,0],()=>RIM);
+  sheet(moss,mossy,(i,j)=>[(.12+.88*i/N)*length/(240*PIXEL),j/M],round(mossy,core(.12),green));
+  // Pale wood, jagged, around both openings.
+  const pale=blend(colour,PALE,.55),bands=[[1,.62],[.86,1.02],[.82,.7],[.76,1.08],[.72,.8]];
+  for(const [t,way] of [[0,-1],[1,1]]){
+   const rings=bands.map(([k])=>Array.from({length:M+1},(_,j)=>{const a=j/M*TURN,p=at(t,a,k);return k<.99&&k>.75?add(p,axis,way*PIXEL*(5+4*Math.sin(a*7)+3*Math.sin(a*13))):p;}));
+   for(let n=0;n+1<rings.length;n++)sheet(plain,[rings[n],rings[n+1]],()=>[0,0],()=>times(pale,bands[n][1]*light(times(axis,way))));
+  }
+ }
+ if(wood.stump){
+  const {x,z,high,top,foot}=wood.stump,N=40,M=12;
+  const at=(a,t,k=1)=>{const r=(top+(foot-top)*(1-t)**2.2)*(1+.07*Math.sin(7*a+t*3)+.045*Math.sin(13*a-t*5)+.1*(1-t)*Math.max(0,Math.sin(5*a+1)))*k;return [x+Math.cos(a)*r,high*t,z+Math.sin(a)*r*.66];};
+  const wall=k=>Array.from({length:M+1},(_,i)=>Array.from({length:N+1},(_,j)=>at(j/N*TURN,i/M,k))),bole=wall(1),core=i=>[x,high*i/M,z];
+  sheet(bark,bole,(i,j)=>[bole[i][j][1]/(330*PIXEL),j/N*4],round(bole,core,tint));
+  sheet(rim,wall(1.03).map(row=>row.reverse()),()=>[0,0],()=>RIM);
+  // The top: pale wood and its rings.
+  const fresh=[201,154,98].map(linear),dark=[142,98,56].map(linear),disc=k=>Array.from({length:N+1},(_,j)=>{const a=j/N*TURN,p=at(a,1,k*(1+(k<.95?.04*Math.sin(3*a+k*15)+.02*Math.sin(7*a+k*30):0)));return [p[0],high+(k>.9?0:.004),p[2]];});
+  sheet(plain,[disc(1),disc(.93)],()=>[0,0],()=>[120,84,52].map(linear));let last=.93;
+  for(let n=8;n>=0;n--){const line=n*.1+.055,thin=n%3?.016:.026;
+   sheet(plain,[disc(last),disc(line)],()=>[0,0],()=>fresh);sheet(plain,[disc(line),disc(line-thin)],()=>[0,0],()=>dark);last=line-thin;}
+  sheet(plain,[disc(last),disc(0)],()=>[0,0],()=>fresh);
+  // Cracks, then the splinters left standing at the back.
+  for(const [a,long] of [[-.5,.78],[1.9,.55],[3.6,.67]])for(const [b,r] of [[a-.5,.03],[a+.5,.03],[a,long]]){const p=at(b,1,r);put(plain,[p[0],high+.008,p[2]],[0,0],[122,80,48].map(linear));}
+  for(let n=0;n<34;n++){
+   const a=-2+2.3*n/33+(random()-.5)*.08,p=at(a,1,.8+.17*random()),h=PIXEL*(16+58*Math.sin(n/33*Math.PI)**.7*(.55+.55*random())),w=PIXEL*(9+8*random()),turn=random()*6,lean=(random()-.5)*.14;
+   const c=times(blend(colour,[214,166,108].map(linear),.08+.6*random()),.6+.5*random()),y=high-PIXEL*6;
+   const corner=(j,r,up)=>[p[0]+Math.cos(turn+j*TURN/4)*r+lean*up,y+up,p[2]+Math.sin(turn+j*TURN/4)*r*.55];
+   for(let j=0;j<4;j++)for(const q of [corner(j,w,0),corner(j+1,w,0),corner(j,w*.12,h),corner(j+1,w,0),corner(j+1,w*.12,h),corner(j,w*.12,h)])put(plain,q,[0,0],times(c,j%2?1:.86));
+  }
+ }
  for(const limb of wood.limbs){
   const curve=new THREE.CatmullRomCurve3(limb.map(p=>new THREE.Vector3(...p)),false,'centripetal'),length=curve.getLength(),steps=Math.max(8,Math.round(length/.055));
   // Thin twigs need fewer sides and simpler ends.
@@ -70,7 +116,7 @@ export function buildExplorationDriftwood3DV1(name,[barkPicture,mossPicture,plan
   };
   skin(bark,0,0,TURN,AROUND,(s,f)=>[s/(330*PIXEL)+shift,f*turns],n=>times(tint,light(n)));
   skin(rim,1.2*PIXEL,0,TURN,AROUND,()=>[0,0],()=>RIM,true);
-  if(thick>7*PIXEL)skin(moss,2.2*PIXEL,Math.PI*.18,Math.PI*.82,7,(s,f)=>[s/(240*PIXEL)+shift,f],n=>{const l=light(n);return [l,l,l];});
+  if(thick>7*PIXEL)skin(moss,2.2*PIXEL,Math.PI*.18,Math.PI*.82,7,(s,f)=>[s/(240*PIXEL)+shift,f],n=>times(green,light(n)));
   for(const [ring,way] of [[rings[0],-1],[rings[steps],1]]){
    const {at,radius,side,up}=ring,out=times(ring.along,way),pale=blend(colour,PALE,radius>6*PIXEL?.65:.2);
    const around=(centre,r)=>Array.from({length:AROUND+1},(_,j)=>{const a=j/AROUND*TURN;return add(add(centre,side,Math.cos(a)*r),up,Math.sin(a)*r*flat);});
@@ -89,13 +135,13 @@ export function buildExplorationDriftwood3DV1(name,[barkPicture,mossPicture,plan
    }
   }
  }
- const dome=(to,[x,y,z],r,high,c,back)=>{
+ const dome=(to,[x,y,z],r,high,c)=>{
   const at=(i,j)=>{const a=i/10*TURN,b=j/4*Math.PI/2;return [x+Math.cos(a)*Math.cos(b)*r,y+Math.sin(b)*r*high,z+Math.sin(a)*Math.cos(b)*r];};
-  for(let i=0;i<10;i++)for(let j=0;j<4;j++){const q=[at(i,j),at(i,j+1),at(i+1,j),at(i+1,j),at(i,j+1),at(i+1,j+1)];for(const p of back?q.reverse():q)put(to,p,[0,0],c);}
+  for(let i=0;i<10;i++)for(let j=0;j<4;j++){const q=[at(i,j),at(i,j+1),at(i+1,j),at(i+1,j),at(i,j+1),at(i+1,j+1)];for(const p of q)put(to,p,[0,0],c);}
  };
  for(const [x,y,z,r] of wood.caps??[]){
   const at=[x,y+r*.35,z+r*.45];
-  dome(plain,at,r,.55,[188,122,66].map(linear));dome(plain,add(at,[0,r*.38,0]),r*.55,.6,[214,158,96].map(linear));dome(rim,at,r*1.09,.57,RIM,true);
+  dome(plain,at,r,.55,[188,122,66].map(linear));dome(plain,add(at,[0,r*.38,0]),r*.55,.6,[214,158,96].map(linear));dome(rim,at,r*1.09,.57,RIM);
  }
  for(const [cell,x,y,z,w,h] of wood.plants){
   const [cx,cy,cw,ch]=CELLS[cell];

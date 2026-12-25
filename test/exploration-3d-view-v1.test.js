@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {resolveWorldObjectAsset} from '../src/assets/world-object-asset-adapter.js';
 import {buildExplorationFlowerRock3DV1,explorationFlowerRockPictures3DV1} from '../src/render3d/exploration-3d-flower-rock-v1.js';
 import {buildExplorationDriftwood3DV1,explorationDriftwoodPictures3DV1,EXPLORATION_DRIFTWOODS_3D_V1} from '../src/render3d/exploration-3d-driftwood-v1.js';
+import {buildExplorationWaterRock3DV1,explorationWaterRockPictures3DV1,EXPLORATION_WATER_ROCKS_3D_V1} from '../src/render3d/exploration-3d-water-rocks-v1.js';
 import {buildExplorationWaterPlant3DV1,explorationWaterPlantPictures3DV1,EXPLORATION_WATER_PLANTS_3D_V1} from '../src/render3d/exploration-3d-water-plants-v1.js';
 import {buildExplorationJapanHouse3DV1,explorationJapanHousePictures3DV1,EXPLORATION_JAPAN_HOUSES_3D_V1} from '../src/render3d/exploration-3d-japan-houses-v1.js';
 import {buildExplorationJapanWork3DV1,explorationJapanWorkPictures3DV1,explorationJapanWork3DV1,EXPLORATION_JAPAN_WORKS_3D_V1} from '../src/render3d/exploration-3d-japan-works-v1.js';
@@ -465,11 +466,10 @@ test('shop, inn, bell tower, forge, doors and screens have their drawing and a l
   }
  }finally{globalThis.document=before;}
 });
-test('driftwood and roots have a light model; the unfinished ones keep their picture',async()=>{
+test('driftwood and roots, hollow trunk and stump included, have a light model',async()=>{
  const THREE=await import('../src/render3d/vendor/three.module.min.js'),wood=n=>`object.decor.aquatic.03_bois_et_racines.bois_${n}`;
  const catalogue=listNativeObjectDefinitions().map(d=>d.visual?.assetId);
- assert.deepEqual([...EXPLORATION_DRIFTWOODS_3D_V1].sort(),['01','04','05','06','07','08']);
- for(const n of ['02','03'])assert.equal(explorationObjectModel3DV1(wood(n)),null);
+ assert.deepEqual([...EXPLORATION_DRIFTWOODS_3D_V1].sort(),['01','02','03','04','05','06','07','08']);
  for(const file of explorationDriftwoodPictures3DV1())assert.ok(existsSync(`assets/exploration/objects/${file}.webp`),file);
  for(const name of EXPLORATION_DRIFTWOODS_3D_V1){
   assert.ok(catalogue.includes(wood(name)),name);assert.equal(explorationObjectModel3DV1(wood(name)).key,'driftwood:'+name);
@@ -480,6 +480,26 @@ test('driftwood and roots have a light model; the unfinished ones keep their pic
   }
   assert.ok(triangles>1000&&triangles<25000,name+' '+triangles);assert.deepEqual(parts.map(p=>!!p.soft),[false,false,false,false,true]);
  }
+});
+test('water rocks take their sides from the drawing of the map, with outward normals',async()=>{
+ const THREE=await import('../src/render3d/vendor/three.module.min.js'),before=globalThis.document;
+ const pixels=()=>({data:new Uint8ClampedArray(256*256*4)}),context=new Proxy({},{get:(_,k)=>k==='getImageData'?pixels:()=>({}),set:()=>true});
+ globalThis.document={createElement:()=>({getContext:()=>context})};
+ try{
+  const drawn=listNativeObjectDefinitions().map(d=>d.visual?.assetId).filter(id=>/aquatic\.01_rochers/.test(id));
+  assert.equal(drawn.length,6);assert.equal(EXPLORATION_WATER_ROCKS_3D_V1.length,6);
+  for(const file of explorationWaterRockPictures3DV1())assert.ok(existsSync(`assets/exploration/objects/${file}.webp`),file);
+  for(const id of drawn){
+   const model=explorationObjectModel3DV1(id);assert.equal(model?.type,'water_rock',id);
+   const parts=buildExplorationWaterRock3DV1(model.name,[{},{}],image=>image,THREE,{});let triangles=0;
+   for(const p of parts){
+    assert.ok([p.position,p.uv,p.tone,p.normal??[],p.grain??[]].every(list=>list.every(Number.isFinite)),id);
+    assert.equal(p.uv.length/2,p.position.length/3);assert.equal(p.tone.length,p.position.length);triangles+=p.position.length/9;
+   }
+   const [stone]=parts;assert.equal(stone.stone.length,2);assert.equal(stone.normal.length,stone.position.length);assert.equal(stone.grain.length,stone.position.length);
+   assert.ok(triangles>5000&&triangles<20000,id+' '+triangles);
+  }
+ }finally{globalThis.document=before;}
 });
 test('every water plant of the editor has a light model that nobody bumps into',async()=>{
  const THREE=await import('../src/render3d/vendor/three.module.min.js'),before=globalThis.document;
