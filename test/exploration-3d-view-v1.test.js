@@ -502,16 +502,15 @@ test('water rocks take their sides from the drawing of the map, with outward nor
   }
  }finally{globalThis.document=before;}
 });
-test('stilt houses, boats, piers and ruins fetch their builders on demand; the statue keeps its picture',async()=>{
+test('stilt houses, boats, piers, ruins and the statue fetch their builders on demand',async()=>{
  const THREE=await import('../src/render3d/vendor/three.module.min.js'),before=globalThis.document;
  const context=new Proxy({},{get:()=>()=>({}),set:()=>true});
  globalThis.document={createElement:()=>({getContext:()=>context})};
  try{
   const drawn=listNativeObjectDefinitions().map(d=>d.visual?.assetId).filter(id=>/aquatic\.0[4-7]_/.test(id));
-  const [statue]=drawn.filter(id=>id.endsWith('.ruine_03')),works=drawn.filter(id=>id!==statue);
-  assert.equal(explorationObjectModel3DV1(statue),null);assert.equal(works.length,21);
+  assert.equal(drawn.length,22);
   const files=new Set();
-  for(const id of works){
+  for(const id of drawn){
    const model=explorationObjectModel3DV1(id);assert.equal(model?.type,'water_work',id);
    if(!explorationWaterWorkReady3DV1(model.name))await new Promise(done=>{const wait=()=>explorationWaterWorkReady3DV1(model.name)?done():setTimeout(wait,5);wait();});
    const names=explorationWaterWorkPictures3DV1(model.name),pictures=names.map(file=>({file,width:100,height:100}));names.forEach(file=>files.add(file));
@@ -522,7 +521,7 @@ test('stilt houses, boats, piers and ruins fetch their builders on demand; the s
     assert.equal(p.uv.length/2,p.position.length/3);assert.equal(p.tone.length,p.position.length);triangles+=p.position.length/9;
    }
    // Every picture it waits for is used.
-   for(const picture of pictures)if(!picture.file.endsWith('rpierre'))assert.ok(parts.some(p=>p.picture===picture),id+' '+picture.file);
+   for(const picture of pictures)if(!picture.file.endsWith('rpierre'))assert.ok(parts.some(p=>p.picture===picture||p.behind===picture),id+' '+picture.file);
    assert.ok(triangles>3000&&triangles<30000,id+' '+triangles);
   }
   for(const file of files)assert.ok(existsSync(`assets/exploration/objects/${file}.webp`),file);

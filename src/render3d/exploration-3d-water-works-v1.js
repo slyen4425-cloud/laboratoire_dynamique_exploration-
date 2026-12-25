@@ -1,12 +1,13 @@
 // Water works, validated by the author on 2026-12-25 (lot 20 of the 3D workshop):
 // stilt houses, boats, piers and ruins, dressed with pieces of his drawings.
-// The statue (ruine_03) keeps its picture. Each family of builders is only
+// Each family of builders is only
 // fetched when a map shows one of its models.
 const FAMILIES={
  batiment:()=>import('./water-works/stilt-houses-v1.js'),
  navigation:()=>import('./water-works/boats-v1.js'),
  ponton:()=>import('./water-works/piers-v1.js'),
- ruine:()=>import('./water-works/ruins-v1.js')
+ ruine:()=>import('./water-works/ruins-v1.js'),
+ statue:()=>import('./water-works/statue-v1.js')
 };
 // Pictures of a whole family, then of each model: [width of its drawing in model
 // units, pictures ("@x" is its own), painted front]. The front is the drawing of
@@ -15,7 +16,8 @@ const SHARED={
  batiment:'batiment_01_auvent',
  ponton:'caisse collier corde pieu planches poutre tete',
  navigation:'corde grain planches poutre',
- ruine:'rbuisson rfleur1 rherbe1 rherbe2 rlierre1 rlierre2'
+ ruine:'rbuisson rfleur1 rherbe1 rherbe2 rlierre1 rlierre2',
+ statue:''
 };
 const WORKS={
  batiment_01:[3.29,'@caisse @caisse2 @casier @chaume @chemin @corde @cote @filet @lanterne @pieu @pignon @poisson @porte @poutre @tonneau flotteur poissons'],
@@ -35,6 +37,7 @@ const WORKS={
  ponton_07:[1.93,'fond lanterne tonneau'],
  ruine_01:[2.26,'br1 br2 br5 bt1 bt2 cannelure moulure rlierre3'],
  ruine_02:[1.57,'acanthe br1 br2 br4 br5 bt1 bt2 bt3 cannelure moulure rlierre3'],
+ ruine_03:[2.175,'@avant @arriere'],
  ruine_04:[2.5,'rdessus rlierre3 rpierre',1],
  ruine_05:[2.155,'rdessus rlierre3 rpierre',1],
  ruine_06:[2.71,'rdessus rlierre3 rpierre',1],
@@ -45,7 +48,7 @@ const SAME={batiment_01_flotteur:'flotteur',batiment_01_poissons:'poissons',bati
  batiment_02_chemin:'batiment_01_chemin',batiment_03_chemin:'batiment_01_chemin',
  batiment_02_plancher:'batiment_01_auvent',batiment_03_plancher:'batiment_01_auvent',batiment_04_plancher:'batiment_01_auvent'};
 const FOLDER='water-works/',built=new Map();
-const familyOf=name=>name.split('_')[0];
+const familyOf=name=>name==='ruine_03'?'statue':name.split('_')[0];
 const picture=(name,piece)=>{const full=piece[0]==='@'?piece.slice(1):name+'_'+piece;return SAME[full]??full;};
 
 export function explorationWaterWork3DV1(assetId){
@@ -62,7 +65,7 @@ export function explorationWaterWorkReady3DV1(name,onReady=()=>{}){
  if(!built.has(family)){
   built.set(family,null);
   // A failed download is asked again at the next change of map.
-  FAMILIES[family]().then(module=>{built.set(family,module.buildLot);onReady();},()=>built.delete(family));
+  FAMILIES[family]().then(module=>{built.set(family,module.buildLot??module.buildStatue);onReady();},()=>built.delete(family));
  }
  return false;
 }
@@ -73,6 +76,7 @@ function paintedFront(stone,image){
  g.drawImage(image,0,0);return canvas;
 }
 export function buildExplorationWaterWork3DV1(name,pictures,filled,THREE,image){
+ if(familyOf(name)==='statue')return built.get('statue')(...pictures);
  const drawings=new Map(explorationWaterWorkPictures3DV1(name).map((file,i)=>[file.slice(FOLDER.length),pictures[i]]));
  const maps=new Map(),map=full=>{
   const file=picture(name,full.slice(name.length+1));

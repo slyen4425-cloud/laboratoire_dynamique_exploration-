@@ -4,10 +4,16 @@ const VERTEX=`attribute vec3 tone;
 #ifdef STONE
 attribute vec3 grain;varying vec3 vGrain,vSide;
 #endif
+#ifdef WRAPS
+attribute vec4 wrap;attribute float facing;varying vec4 vWrap;varying float vFront;
+#endif
 varying vec2 vUv;varying vec3 vTone;uniform vec4 uFacing;uniform vec2 uWind,uHub;varying float vFace;
 void main(){vec3 at=position;
 #ifdef STONE
  vGrain=grain;vSide=normal;
+#endif
+#ifdef WRAPS
+ vWrap=wrap;vFront=facing;
 #endif
 #ifdef SPINS
  // Sails turn around their hub; no wind, no turn. 1 is the default wind.
@@ -38,6 +44,10 @@ float dice(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float cloud(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(dice(i),dice(i+vec2(1,0)),f.x),mix(dice(i+vec2(0,1)),dice(i+vec2(1,1)),f.x),f.y);}
 vec3 laid(sampler2D t,vec2 p){float m=smoothstep(.35,.65,cloud(p*1.9+3.7));return mix(texture2D(t,p).rgb,texture2D(t,p*.83+vec2(.37,.61)).rgb,m);}
 #endif
+#ifdef WRAPS
+// One painting in front, another behind, which also covers the steep sides and tops.
+uniform sampler2D uBehind;varying vec4 vWrap;varying float vFront;
+#endif
 void main(){if(vFace<0.)discard;vec4 t=texture2D(map,vUv);
 #ifdef STONE
  vec3 n=normalize(vSide),w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;
@@ -45,24 +55,30 @@ void main(){if(vFace<0.)discard;vec4 t=texture2D(map,vUv);
  side=mix(side,laid(uMoss,vGrain.xz*1.8),smoothstep(.55,.9,n.y)*smoothstep(.62,.82,cloud(vGrain.xz*2.3+11.))*.45);
  t=vec4(mix(side,t.rgb,smoothstep(.45,.72,abs(n.z))),1.);
 #endif
+#ifdef WRAPS
+ vec2 w=smoothstep(vec2(.6,.45),vec2(.92,.8),vWrap.zw);float rest=max(0.,1.-w.x-w.y);
+ t=vec4((mix(texture2D(uBehind,vUv).rgb,t.rgb,vFront)*rest+texture2D(uBehind,vec2(vWrap.x,vUv.y)).rgb*w.x+texture2D(uBehind,vec2(vUv.x,vWrap.y)).rgb*w.y)/(rest+w.x+w.y),1.);
+#endif
  ${CUTOUT_3D_V1}
  gl_FragColor=vec4(t.rgb*vTone,min(cut,1.));
  #include <colorspace_fragment>
 }`;
-export function solidGeometry3DV1(THREE,{position,uv,tone,normal,grain}){
+export function solidGeometry3DV1(THREE,{position,uv,tone,normal,grain,wrap,facing}){
  const geometry=new THREE.BufferGeometry(),count=position.length/3;
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(position,3));
  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
  geometry.setAttribute('tone',new THREE.Float32BufferAttribute(tone.length===count?tone.flatMap(t=>[t,t,t]):tone,3));
  if(grain){geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normal,3));geometry.setAttribute('grain',new THREE.Float32BufferAttribute(grain,3));}
+ if(wrap){geometry.setAttribute('wrap',new THREE.Float32BufferAttribute(wrap,4));geometry.setAttribute('facing',new THREE.Float32BufferAttribute(facing,1));}
  return geometry;
 }
 // facing: [x, y, z, limit] of a flat drawing, which goes away seen from its edge.
 // wind: the shared uniform (time, strength) of a tree which bends, or of sails
 // which turn around `spin`, [x, y] of their hub.
+// behind: the second painting of a statue, for its back and its sides.
 // stone: [stone, moss] to repeat on the top and the sides of a rock.
-export function solidMaterial3DV1(THREE,{map,outline=false,facing=[0,0,0,0],wind=null,spin=null,stone=null}){
- return new THREE.ShaderMaterial({uniforms:{map:{value:map},uFacing:{value:new THREE.Vector4(...facing)},...(wind?{uWind:wind}:{}),...(spin?{uHub:{value:new THREE.Vector2(...spin)}}:{}),...(stone?{uStone:{value:stone[0]},uMoss:{value:stone[1]}}:{})},...(wind?{defines:spin?{SPINS:1}:{BENDS:1}}:stone?{defines:{STONE:1}}:{}),vertexShader:VERTEX,fragmentShader:FRAGMENT,...CUTOUT_MATERIAL_3D_V1,
+export function solidMaterial3DV1(THREE,{map,outline=false,facing=[0,0,0,0],wind=null,spin=null,stone=null,behind=null}){
+ return new THREE.ShaderMaterial({uniforms:{map:{value:map},uFacing:{value:new THREE.Vector4(...facing)},...(wind?{uWind:wind}:{}),...(spin?{uHub:{value:new THREE.Vector2(...spin)}}:{}),...(stone?{uStone:{value:stone[0]},uMoss:{value:stone[1]}}:{}),...(behind?{uBehind:{value:behind}}:{})},...(wind?{defines:spin?{SPINS:1}:{BENDS:1}}:stone?{defines:{STONE:1}}:behind?{defines:{WRAPS:1}}:{}),vertexShader:VERTEX,fragmentShader:FRAGMENT,...CUTOUT_MATERIAL_3D_V1,
   side:outline?THREE.BackSide:THREE.DoubleSide});
 }
 // One draw call for every copy of a part.

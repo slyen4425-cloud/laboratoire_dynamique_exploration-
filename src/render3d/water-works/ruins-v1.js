@@ -1,5 +1,5 @@
 // Six ruines du lot 20. La vue de face porte le dessin ; la pierre, la mousse et les
-// plantes sont répétées ou découpées ailleurs. La statue (03) garde son image.
+// plantes sont répétées ou découpées ailleurs.
 const U=1/200,C0={};
 const NETS=['ruine_01','ruine_02','ruine_07'];   // formes propres habillées de faces peintes, sans projection
 const FACES=['@br1','@br2','@br3','@br4','@br5','@bt1','@bt2','@bt3','@bpalme','@cannelure','@moulure','@acanthe'];

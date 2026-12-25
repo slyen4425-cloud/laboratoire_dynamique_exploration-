@@ -71,12 +71,12 @@ export function createExplorationObjects3DV1(THREE,{texture,wind=null,onReady=()
   else if(model.type==='prop'){const prop=buildExplorationProp3DV1(model.name,image);parts=[{...prop,map:texture(prop.picture)}];}
   else if(model.type==='rock')parts=buildExplorationRock3DV1(THREE,model.name,image).map(part=>({...part,map:part.picture&&texture(part.picture)}));
   else parts=builderOf[model.type](model.name,picturesOf[model.type](model.name).map(name=>drawings.get(name)),filled,THREE,image)
-   .map(part=>({...part,map:part.picture&&texture(part.picture,part),stone:part.stone?.map(image=>texture(image,{repeat:true}))}));
+   .map(part=>({...part,map:part.picture&&texture(part.picture,part),stone:part.stone?.map(image=>texture(image,{repeat:true})),behind:part.behind&&texture(part.behind)}));
   const box=new THREE.Box3();
   const built=parts.map(part=>{
    if(!part.map&&!white){white=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);white.needsUpdate=true;}
    const geometry=solidGeometry3DV1(THREE,part);geometry.computeBoundingBox();if(!part.spin&&!part.soft)box.union(geometry.boundingBox);
-   return {geometry,walked:!part.spin&&!part.soft,material:solidMaterial3DV1(THREE,{map:part.map??white,outline:part.outline,stone:part.stone,spin:part.spin,wind:part.spin||part.bends?wind:null})};
+   return {geometry,walked:!part.spin&&!part.soft,material:solidMaterial3DV1(THREE,{map:part.map??white,outline:part.outline,stone:part.stone,behind:part.behind,spin:part.spin,wind:part.spin||part.bends?wind:null})};
   });
   const size=box.getSize(new THREE.Vector3());
   // What a walker bumps into: the walls of a house, not its roof.
@@ -135,7 +135,7 @@ export function createExplorationObjects3DV1(THREE,{texture,wind=null,onReady=()
   },
   dispose(){
    for(const shape of shapes.values())for(const p of shape.parts){
-    const u=p.material.uniforms;p.geometry.dispose();for(const t of [u.map,u.uStone,u.uMoss])t?.value.dispose();p.material.dispose();
+    const u=p.material.uniforms;p.geometry.dispose();for(const t of [u.map,u.uStone,u.uMoss,u.uBehind])t?.value.dispose();p.material.dispose();
    }
    shapes.clear();
   }
