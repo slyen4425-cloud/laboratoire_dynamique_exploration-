@@ -4,11 +4,18 @@
 const FOOT=.85; // foot line of an actor inside its square picture
 const loaded=image=>!!image&&!(image instanceof HTMLImageElement&&!image.complete)&&(image.naturalWidth??image.width)>0;
 
-export function createExploration3DSnapshotV1({tile,drawTerrain,rockPalettes,rockPicture,paintHills,hillTop,createTerrain,sphereLift,heightAt,water}){
+export function createExploration3DSnapshotV1({tile,drawTerrain,rockPalettes,rockPicture,paintHills,hillTop,createTerrain,sphereLift,heightAt,water,borderLines=()=>[]}){
  const ids=new WeakMap();let serial=0;
  const id=value=>{if(!value)return 0;if(typeof value!=='object')return String(value);if(!ids.has(value))ids.set(value,++serial);return ids.get(value);};
  let groundCache=null;const actorPictures=new Map(),frames=new WeakMap();
- // The authored ground (textures, paths, borders) seen straight from above.
+ // The authored ground (textures, paths) seen straight from above.
+ // Road borders stand on the ground in 3D: here the roads are painted without them.
+ const bare=new WeakMap();
+ function borderless(surface){
+  if(!surface?.routes?.some(r=>r.border?.enabled))return surface;
+  if(!bare.has(surface))bare.set(surface,{...surface,routes:surface.routes.map(r=>r.border?.enabled?{...r,border:{...r.border,enabled:false}}:r)});
+  return bare.get(surface);
+ }
  function ground({terrain,surface,material,texture,overlays,paintImages,rock,cliffHD,wallImages,corridors,organicReliefPreview}){
   const painted=[...paintImages.values(),...Object.values(wallImages),cliffHD].filter(loaded).length;
   const key=[id(terrain),id(surface),id(texture),material?.id,rock,painted,id(organicReliefPreview),corridors.length].join('|');
@@ -19,11 +26,11 @@ export function createExploration3DSnapshotV1({tile,drawTerrain,rockPalettes,roc
   const picture=document.createElement('canvas');
   picture.width=terrain.width*tile.width;picture.height=terrain.height*tile.height;
   const g=picture.getContext('2d');
-  drawTerrain(g,{terrain:flat,material,texture,overlays,paintSurface:surface,paintImages,tile,drawOuterSouthRim:false,organicReliefPreview,
+  drawTerrain(g,{terrain:flat,material,texture,overlays,paintSurface:borderless(surface),paintImages,tile,drawOuterSouthRim:false,organicReliefPreview,
    rockPalette:rock,cliffHD,sphereWallImages:wallImages});
   paintHills(g,{terrain,tile,rockTexture:cliffHD,rockPalette:rock,rockPaletteColors:rockPalettes[rock],sphereWallImages:wallImages});
   const faces=wallPictures(terrain,rock,cliffHD,wallImages);
-  groundCache={key,picture,terrain,tile,corridors,water:water(terrain),rock:rockPalettes[rock]??rockPalettes.warm,faces,
+  groundCache={key,picture,terrain,tile,corridors,borders:borderless(surface)===surface?[]:borderLines(surface.routes),water:water(terrain),rock:rockPalettes[rock]??rockPalettes.warm,faces,
    hills:(terrain.spheres??[]).map(s=>({x:s.x,y:s.y,radius:s.radius,inner:hillTop(s),baseLevel:s.baseLevel,wall:faces.has(s.wallMaterial)?s.wallMaterial:'rock'})),
    // The wall chosen by the author for the relief standing here, as in 2.5D.
    faceAt(x,y,level){

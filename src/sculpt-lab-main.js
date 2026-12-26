@@ -19,6 +19,8 @@ import {normalizeExplorationHudV1,explorationHudShowsV1} from './world/explorati
 import {explorationOutskirtsNeutralV1} from './play/exploration-outskirts-neutral-v1.js';
 import {normalizeExplorationRenderV1} from './world/exploration-render-settings-v1.js';
 import {createExploration3DControllerV1} from './play/exploration-3d-controller-v1.js';
+import {roadBorderField} from './render/road-border-renderer-v1.js';
+import {roadBorderLines} from './render/road-border-contour-v3.js';
 import {createExploration3DSnapshotV1} from './play/exploration-3d-snapshot-v1.js';
 import {nearestSculptObjectInteractionV1,objectInteractionDescriptorV1,objectInteractionPreviewV1,objectInteractionKeyV1,createObjectInteractionStateQueryV1,EXPLORATION_OBJECT_INTERACTION_COMMITTED_V1} from './play/sculpt-object-interaction-runtime-v1.js';
 import {mountNpcWildBehaviorControlsV1} from './actors/npc-wild-behavior-controls-v1.js';
@@ -2016,7 +2018,7 @@ $('navigation-decor-portions')?.addEventListener('change',()=>{
 let sculptObjectPaintCounts={drawn:0,culled:0,tightCulled:0,cacheCandidates:0,cacheMatrixRejected:0};
 // Optional 3D picture of the running session (world setting or player choice).
 // Interiors, loading and the editor keep the native 2.5D painting below.
-const sculpt3DSnapshot=createExploration3DSnapshotV1({tile:SCULPT_TILE,drawTerrain:drawSculptTerrain,
+const sculpt3DSnapshot=createExploration3DSnapshotV1({tile:SCULPT_TILE,drawTerrain:drawSculptTerrain,borderLines:routes=>roadBorderLines(roadBorderField(routes)),
   rockPalettes:SCULPT_ROCK_PALETTES,rockPicture:(image,palette)=>sculptCliffHDLayers(image)?.[cliffAtlasTheme(palette)]??null,paintHills:drawSculptSphereGround,hillTop:sculptSphereVisualContact,createTerrain:createSculptTerrain,sphereLift:(t,x,y)=>sculptSphereDisplacementAt(t,x,y)+sculptSoftLiftAt(t,x,y),heightAt:sculptHeightAt,
   water:t=>({materials:sculptWaterMaterialCells(t),pattern:SURFACE_TILE,foamPct:t.waterFoamPct??60,
     picture:(id,time)=>animatedSurfaceSprite(id,surfaceMaterialFrame(id,Math.floor(time*SURFACE_RENDER_FPS)/SURFACE_RENDER_FPS,t.waterAnimationFps??8))})});
