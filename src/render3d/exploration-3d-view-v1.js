@@ -9,8 +9,9 @@ import {
 import {buildExplorationRoadBorders3DV1,EXPLORATION_ROAD_BORDER_PICTURE_3D_V1} from './exploration-3d-road-borders-v1.js';
 import {buildExplorationSurroundings3DV1,buildExplorationRim3DV1} from './exploration-3d-surroundings-v1.js';
 import {placeExplorationOutskirts3DV1} from './exploration-3d-outskirts-v1.js';
-import {buildExplorationWater3DV1,explorationWaterMaterial3DV1,explorationShore3DV1,explorationDryLand3DV1} from './exploration-3d-water-v1.js';
+import {EXPLORATION_WATER_DROP_3D_V1,buildExplorationWater3DV1,explorationWaterMaterial3DV1,explorationShore3DV1,explorationDryLand3DV1} from './exploration-3d-water-v1.js';
 import {createExplorationTrees3DV1,explorationTreeStyle3DV1} from './exploration-3d-trees-v1.js';
+import {buildExplorationRipples3DV1,explorationAfloat3DV1,explorationBob3DV1} from './exploration-3d-floating-v1.js';
 import {pictureFootprint3DV1} from './exploration-3d-footprint-v1.js';
 import {createExplorationObjects3DV1,explorationObjectModel3DV1} from './exploration-3d-objects-v1.js';
 
@@ -76,7 +77,7 @@ export function createExploration3DViewV1({THREE,canvas}){
   return borders;
  }
  // ---- ground and water ----
- let ground=null,groundKey=null,around=null,waters=[],origin={width:0,height:0};
+ let ground=null,groundKey=null,around=null,waters=[],surfaces=new Map(),origin={width:0,height:0};
  const toX=x=>(x-origin.width/2)/U,toZ=y=>(y-origin.height/2)/U;
  // Scene units to map pixels, the way back of toX and toZ.
  const toMap=Object.assign((x,z)=>({x:x*U+origin.width/2,y:z*U+origin.height/2}),{unit:U});
@@ -85,6 +86,8 @@ export function createExploration3DViewV1({THREE,canvas}){
   release(ground);ground=new THREE.Group();scene.add(ground);
   const {terrain,tile,corridors}=data;
   const pools=explorationWater3DV1(terrain);
+  surfaces=new Map(pools.cells.map(c=>[c.row*terrain.width+c.col,explorationHeight3DV1(c.level)-EXPLORATION_WATER_DROP_3D_V1]));
+  surfaces.at=(x,y)=>surfaces.get(Math.floor(y/tile.height)*terrain.width+Math.floor(x/tile.width));
   const built=buildExplorationGround3DV1({terrain:{width:terrain.width,height:terrain.height,levels:pools.levels},tileWidth:tile.width,tileHeight:tile.height,lift:data.lift,corridors,faceAt:data.faceAt});
   origin={width:built.width,height:built.height};
   for(const [key,old] of textures)if(old.userData.ground){old.dispose();textures.delete(key);}
@@ -138,7 +141,7 @@ export function createExploration3DViewV1({THREE,canvas}){
  }
 
  // ---- objects and vegetation ----
- let scenery=null,sceneryKey=null,boards=[],forest=null,village=null,animated=[],footprints=null,waiting=0;
+ let scenery=null,sceneryKey=null,boards=[],forest=null,village=null,animated=[],ripples=null,footprints=null,waiting=0;
  function bridge(group,o){
   const length=o.deck.length/U,width=o.deck.width/U,deck=new THREE.Group();
   deck.position.set(toX(o.x),explorationHeight3DV1(o.level+o.lift)+.05,toZ(o.y));deck.rotation.y=-o.angle;
@@ -156,9 +159,9 @@ export function createExploration3DViewV1({THREE,canvas}){
  }
  function setScenery(data,vegetation,outskirts,portals){
   if(sceneryKey===data.key+'|'+vegetation)return;sceneryKey=data.key+'|'+vegetation;
-  release(scenery);forest?.dispose();village?.dispose();boards=[];animated=[];
+  release(scenery);forest?.dispose();village?.dispose();ripples?.dispose();boards=[];animated=[];
   scenery=new THREE.Group();scene.add(scenery);
-  const planted=[],built=[],solid=new Map();
+  const planted=[],built=[],waves=[],solid=new Map();
   // Flat pictures placed on the same line would share one plane and flicker:
   // each one gets its own small, fixed offset.
   // Models whose drawings are still on their way show their 2.5D picture.
@@ -173,7 +176,10 @@ export function createExploration3DViewV1({THREE,canvas}){
      facing:Math.atan2(-c.ux,-c.uy),length:c.length/U,across:c.width/U,rise:explorationHeight3DV1(c.topLevel)-low});
     continue;
    }
-   const x=toX(o.x),z=toZ(o.y),floor=explorationHeight3DV1(o.level),y=explorationHeight3DV1(o.level+o.lift),w=o.width/U,h=o.height/U;
+   const x=toX(o.x),z=toZ(o.y),floor=explorationHeight3DV1(o.level),w=o.width/U,h=o.height/U;
+   // An object set to float or sink lies on the water instead of the ground.
+   const surface=o.water?surfaces.at(o.x,o.y):undefined,water=surface===undefined?null:o.water,y=water?surface+o.lift*EXPLORATION_3D_STEP:explorationHeight3DV1(o.level+o.lift);
+   const afloat=water&&explorationAfloat3DV1(water.settings,h),shade=(...at)=>{if(!water)blob(scenery,...at);};
    if(o.deck){
     const model=explorationObjectModel3DV1(o.assetId);
     if(model&&here(objects,model))built.push({model,x,y:y+.03,z,angle:o.angle,length:o.deck.length/U,across:o.deck.width/U});
@@ -182,17 +188,18 @@ export function createExploration3DViewV1({THREE,canvas}){
    }
    const plant=vegetation==='3d'?explorationPlant3DV1(o.assetId):null,style=plant??(vegetation==='3d'&&o.kind==='tree'?explorationTreeStyle3DV1(o.assetId):null);
    if(style&&here(trees,style)){
-    planted.push({id:!plant&&o.contact&&o.id,style,x,y,z:plant?z+apart():z,height:h,turn:(Math.abs(Math.sin(o.x*12.9+o.y*78.2))*6.28)});
-    blob(scenery,x,floor,z,w*(plant?.42:.32),w*(plant?.2:.24));continue;
+    planted.push({id:!plant&&o.contact&&o.id,style,x,y:y-(afloat?.sink??0),z:plant?z+apart():z,height:h,turn:(Math.abs(Math.sin(o.x*12.9+o.y*78.2))*6.28)});
+    if(water)waves.push({x,y,z,turn:0,a:w*.2,b:w*.14,...water});
+    shade(x,floor,z,w*(plant?.42:.32),w*(plant?.2:.24));continue;
    }
    // Plants follow the choice between pictures and 3D trees.
-   const found=explorationObjectModel3DV1(o.assetId),water=found?.type==='water_plant',model=water&&vegetation!=='3d'?null:found;
+   const found=explorationObjectModel3DV1(o.assetId),plantish=found?.type==='water_plant',model=plantish&&vegetation!=='3d'?null:found;
    if(model&&here(objects,model)){
-    built.push({id:o.contact&&o.id,model,image:o.image,x,y,z,turn:0,width:w,height:h,angle:o.angle,flipX:o.flipX});
-    if(water){if(!model.flat)blob(scenery,x,floor,z,w*.3,w*.18);continue;}
+    built.push({id:o.contact&&o.id,model,image:o.image,x,y,z,turn:0,width:w,height:h,angle:o.angle,flipX:o.flipX,water});
+    if(plantish){if(!model.flat)shade(x,floor,z,w*.3,w*.18);continue;}
     if(model.type==='kerb')continue;
     const house=['house','round','snow','mill','arena'].includes(model.type);
-    blob(scenery,x,floor,z-(house?w*.3:0),w*(house?.56:.46),w*(house?.42:.2));continue;
+    shade(x,floor,z-(house?w*.3:0),w*(house?.56:.46),w*(house?.42:.2));continue;
    }
    // Without a model, the object keeps its authored picture, facing the camera.
    let image=o.image,map;
@@ -201,17 +208,19 @@ export function createExploration3DViewV1({THREE,canvas}){
    }else map=texture(image);
    const material=new THREE.MeshBasicMaterial({map,transparent:true,alphaTest:.3,side:THREE.DoubleSide});
    const mesh=new THREE.Mesh(plane,material);mesh.userData.own=true;
-   mesh.position.set(x+apart(),y-o.footOffset/U,z+apart());mesh.scale.set(o.flipX?-w:w,h,1);mesh.rotation.order='YXZ';mesh.rotation.z=-o.angle;
+   mesh.position.set(x+apart(),y-o.footOffset/U-(afloat?.sink??0),z+apart());mesh.scale.set(o.flipX?-w:w,h,1);mesh.rotation.order='YXZ';mesh.rotation.z=-o.angle;
    scenery.add(mesh);
    // The picture turns with the camera around the middle of its volume and stays
    // on the near side of it, so the hero never walks across the drawing.
    const foot=o.contact?pictureFootprint3DV1(o.contact,o.kind==='rock'?o.width*.8:0):null;
    if(foot)solid.set(o.id,foot);
-   boards.push({mesh,x:mesh.position.x,z:mesh.position.z,w,h,
+   if(water)waves.push({x,y,z,turn:0,a:w*.34,b:w*.14,...water});
+   boards.push({mesh,afloat,y:mesh.position.y,x:mesh.position.x,z:mesh.position.z,w,h,
     volume:foot&&o.angle===0?{x:toX(foot.x),z:toZ(foot.y),a:foot.length/U/2,b:foot.width/U/2}:null});
-   if(o.kind==='tree'||o.kind==='rock'||o.kind==='building')blob(scenery,x,floor,z-(o.kind==='building'?w*.06:0),w*(o.kind==='building'?.46:.36),w*.13);
+   if(o.kind==='tree'||o.kind==='rock'||o.kind==='building')shade(x,floor,z-(o.kind==='building'?w*.06:0),w*(o.kind==='building'?.46:.36),w*.13);
   }
   forest=trees.build(planted,toMap);scenery.add(forest.group);village=objects.build(built,toMap);scenery.add(village.group);
+  ripples=buildExplorationRipples3DV1(THREE,[...waves,...village.ripples]);scenery.add(ripples.group);
   for(const part of [forest,village])for(const [id,foot] of part.footprints)solid.set(id,foot);
   footprints=Object.freeze([...solid.values()]);
  }
@@ -286,13 +295,14 @@ export function createExploration3DViewV1({THREE,canvas}){
    const fx=Math.sin(yaw),fz=Math.cos(yaw);
    for(const b of boards){
     b.mesh.rotation.y=yaw;
+    if(b.afloat?.bob)b.mesh.position.y=b.y+explorationBob3DV1(b.afloat,b.x,b.z,time).y;
     if(b.volume){
      const v=b.volume,near=Math.hypot(v.a*fx,v.b*fz)-v.b,dx=b.x-v.x,dz=b.z-v.z-v.b;
      b.mesh.position.x=v.x+dx*fz+(v.b+near+dz)*fx;b.mesh.position.z=v.z-dx*fx+(v.b+near+dz)*fz;
     }
    }
    for(const w of waters)w.update(time);
-   objects.update(time);
+   objects.update(time);ripples?.update(time);
    trees.wind.value.set(time,(weather?.windPct??20)/50);
    air.update(weather,{focus,time,camera,pixels:height*dpr});
    renderer.render(scene,camera);
@@ -307,6 +317,6 @@ export function createExploration3DViewV1({THREE,canvas}){
   // False while some models still show their picture.
   get complete(){return !!scenery&&sceneryKey!==null&&!waiting&&(!bordersPicture||bordersPicture.complete);},
   stats(){return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,trees:scenery?forest.group.children.length:0};},
-  dispose(){release(ground);borders.dispose();release(scenery);for(const w of waters)w.dispose();forest?.dispose();village?.dispose();trees.dispose();air.dispose();objects.dispose();for(const t of textures.values())t.dispose();renderer.dispose();}
+  dispose(){release(ground);borders.dispose();release(scenery);for(const w of waters)w.dispose();forest?.dispose();village?.dispose();ripples?.dispose();trees.dispose();air.dispose();objects.dispose();for(const t of textures.values())t.dispose();renderer.dispose();}
  });
 }

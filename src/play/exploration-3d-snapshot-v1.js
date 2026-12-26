@@ -78,7 +78,7 @@ export function createExploration3DSnapshotV1({tile,drawTerrain,rockPalettes,roc
   }
   return entry;
  }
- function scenery({terrain,objects,visualRect,imageFor,assetFor,drawSprite,bridgeDeck,corridorOf=()=>null,contactOf=()=>null,neutral=[]}){
+ function scenery({terrain,objects,visualRect,imageFor,assetFor,drawSprite,bridgeDeck,corridorOf=()=>null,contactOf=()=>null,waterOf=()=>null,neutral=[]}){
   const list=[];
   for(const object of objects){
    if(object.navigationOnly&&object.kind!=='bridge')continue;
@@ -97,7 +97,7 @@ export function createExploration3DSnapshotV1({tile,drawTerrain,rockPalettes,roc
    const image=imageFor(object.visual?.assetId);if(!loaded(image))continue;
    const {rect,artShift}=visualRect(object),asset=assetFor(object.visual?.assetId);
    list.push({id:object.id,kind:object.kind,assetId:object.visual?.assetId,x:t.x,y:t.y,level:(t.y-rect.y)/tile.rise,lift:(object.lift3d??0)/100,
-    width:rect.width,height:rect.height,footOffset:artShift,angle:rect.angle,flipX:t.flipX===true,image,contact:contactOf(object),
+    width:rect.width,height:rect.height,footOffset:artShift,angle:rect.angle,flipX:t.flipX===true,image,contact:contactOf(object),water:waterOf(object),
     frame:asset?.animation?animationFrame(image,asset,drawSprite):null});
   }
   // Models for the scenery around the map, when the map has too few of its own.

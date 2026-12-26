@@ -7,6 +7,12 @@ attribute vec3 grain;varying vec3 vGrain,vSide;
 #ifdef WRAPS
 attribute vec4 wrap;attribute float facing;varying vec4 vWrap;varying float vFront;
 #endif
+#ifdef SUNK
+varying vec3 vWet,vWorld;
+#ifdef HULL
+varying vec3 vSpot,vEye;
+#endif
+#endif
 varying vec2 vUv;varying vec3 vTone;uniform vec4 uFacing;uniform vec2 uWind,uHub;varying float vFace;
 void main(){vec3 at=position;
 #ifdef STONE
@@ -29,6 +35,12 @@ void main(){vec3 at=position;
  world.x+=sin(t*1.5+ph+h*.5)*k+sin(t*3.3+ph+position.x*2.6+position.y*2.1)*q;
  world.z+=cos(t*1.15+ph)*k*.6+cos(t*2.7+ph+position.z*2.4+position.y*1.7)*q;
 #endif
+#ifdef SUNK
+ vWet=instanceColor;vWorld=world.xyz;
+#ifdef HULL
+ vSpot=at;vEye=(inverse(instanceMatrix)*vec4(cameraPosition,1.)).xyz;
+#endif
+#endif
  vec4 mv=viewMatrix*world;vTone=tone;
  vFace=uFacing.w>0.?abs(dot(normalize((viewMatrix*instanceMatrix*vec4(uFacing.xyz,0.)).xyz),normalize((viewMatrix*instanceMatrix*vec4(0.,position.y,0.,1.)).xyz)))-uFacing.w:1.;gl_Position=projectionMatrix*mv;}`;
 // Cut-out edges are softened over one pixel (alpha to coverage): a hard cut
@@ -48,7 +60,28 @@ vec3 laid(sampler2D t,vec2 p){float m=smoothstep(.35,.65,cloud(p*1.9+3.7));retur
 // One painting in front, another behind, which also covers the steep sides and tops.
 uniform sampler2D uBehind;varying vec4 vWrap;varying float vFront;
 #endif
+#ifdef SUNK
+// The part under water, seen through its surface: height of the water,
+// visibility, tint. It is drawn just above the surface, which hides it.
+uniform mat4 projectionMatrix;uniform vec3 uWater;varying vec3 vWet,vWorld;
+#ifdef HULL
+// Inside the hull of a boat there is no water: true where the line of sight goes
+// down through the boat and not through the lake. Same curves as its builder.
+uniform vec4 uHull,uDeck;varying vec3 vSpot,vEye;
+bool dry(vec3 p){
+ vec2 axis=uHull.zw-uHull.xy,at=p.xz-uHull.xy;float big=length(axis),t=dot(at,axis)/(big*big);if(t<.02||t>.99)return false;
+ float g=mix(uDeck.x,uDeck.y,t)-uDeck.z*sin(3.14159*t),a=max(0.,1.-t/.22),b=max(0.,(t-.72)/.28),q=g*(.42*a*a+.36*b*b),u=clamp((p.y-q)/(g-q),0.,1.);
+ float w=t<.5?.1+.9*pow(sin(t*3.14159),.75):.45+.55*pow(max(0.,cos((t-.5)*3.14159)),.7);
+ return abs(at.x*axis.y-at.y*axis.x)/big<w*pow(u,.27)*uDeck.w-.03;
+}
+#endif
+#endif
 void main(){if(vFace<0.)discard;vec4 t=texture2D(map,vUv);
+#ifdef SUNK
+ float under=vWet.x-vWorld.y;if(under<0.)discard;
+ float reach=(vWet.x+.01-cameraPosition.y)/(vWorld.y-cameraPosition.y);vec3 eye=mix(cameraPosition,vWorld,reach);float far=(viewMatrix*vec4(eye,1.)).z;
+ gl_FragDepth=.5-.5*(projectionMatrix[2][2]*far+projectionMatrix[3][2])/far+min(under,2.)*1e-5;
+#endif
 #ifdef STONE
  vec3 n=normalize(vSide),w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;
  vec3 side=laid(uStone,vGrain.zy)*w.x+laid(uStone,vGrain.xz)*w.y+laid(uStone,vGrain.xy)*w.z;
@@ -61,6 +94,13 @@ void main(){if(vFace<0.)discard;vec4 t=texture2D(map,vUv);
 #endif
  ${CUTOUT_3D_V1}
  gl_FragColor=vec4(t.rgb*vTone,min(cut,1.));
+#ifdef SUNK
+ #ifdef HULL
+ // Nothing drawn on the water covers the inside either.
+ if(dry(mix(vEye,vSpot,reach)))gl_FragDepth-=2e-4;else
+#endif
+ gl_FragColor=vec4(mix(gl_FragColor.rgb,uWater,vWet.z),gl_FragColor.a*vWet.y);
+#endif
  #include <colorspace_fragment>
 }`;
 export function solidGeometry3DV1(THREE,{position,uv,tone,normal,grain,wrap,facing}){
@@ -76,9 +116,12 @@ export function solidGeometry3DV1(THREE,{position,uv,tone,normal,grain,wrap,faci
 // wind: the shared uniform (time, strength) of a tree which bends, or of sails
 // which turn around `spin`, [x, y] of their hub.
 // behind: the second painting of a statue, for its back and its sides.
+// sunk: colour of the water, for the pass which shows the part under it.
+// hull: shape of a boat, whose inside then stays dry.
 // stone: [stone, moss] to repeat on the top and the sides of a rock.
-export function solidMaterial3DV1(THREE,{map,outline=false,facing=[0,0,0,0],wind=null,spin=null,stone=null,behind=null}){
- return new THREE.ShaderMaterial({uniforms:{map:{value:map},uFacing:{value:new THREE.Vector4(...facing)},...(wind?{uWind:wind}:{}),...(spin?{uHub:{value:new THREE.Vector2(...spin)}}:{}),...(stone?{uStone:{value:stone[0]},uMoss:{value:stone[1]}}:{}),...(behind?{uBehind:{value:behind}}:{})},...(wind?{defines:spin?{SPINS:1}:{BENDS:1}}:stone?{defines:{STONE:1}}:behind?{defines:{WRAPS:1}}:{}),vertexShader:VERTEX,fragmentShader:FRAGMENT,...CUTOUT_MATERIAL_3D_V1,
+export function solidMaterial3DV1(THREE,{map,outline=false,facing=[0,0,0,0],wind=null,spin=null,stone=null,behind=null,sunk=null,hull=null}){
+ return new THREE.ShaderMaterial({uniforms:{map:{value:map},uFacing:{value:new THREE.Vector4(...facing)},...(wind?{uWind:wind}:{}),...(spin?{uHub:{value:new THREE.Vector2(...spin)}}:{}),...(stone?{uStone:{value:stone[0]},uMoss:{value:stone[1]}}:{}),...(behind?{uBehind:{value:behind}}:{}),...(sunk?{uWater:{value:new THREE.Color(sunk)}}:{}),...(sunk&&hull?{uHull:{value:new THREE.Vector4(...hull.slice(0,4))},uDeck:{value:new THREE.Vector4(...hull.slice(4))}}:{})},
+  defines:{...(wind?spin?{SPINS:1}:{BENDS:1}:stone?{STONE:1}:behind?{WRAPS:1}:{}),...(sunk?{SUNK:1}:{}),...(sunk&&hull?{HULL:1}:{})},vertexShader:VERTEX,fragmentShader:FRAGMENT,...CUTOUT_MATERIAL_3D_V1,...(sunk?{alphaToCoverage:false,transparent:true}:{}),
   side:outline?THREE.BackSide:THREE.DoubleSide});
 }
 // One draw call for every copy of a part.

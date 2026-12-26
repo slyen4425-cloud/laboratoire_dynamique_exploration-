@@ -5,7 +5,9 @@
 import {explorationHeight3DV1,EXPLORATION_3D_UNIT as U,EXPLORATION_3D_STEP as STEP} from './exploration-3d-ground-v1.js';
 import {DEFAULT_SCULPT_WATER_MATERIAL as UNPAINTED} from '../world/sculpt-water-materials-v1.js';
 
-const DROP=.14;            // scene units between a bank and the water
+// Scene units between a bank and the water.
+export const EXPLORATION_WATER_DROP_3D_V1=.14;
+const DROP=EXPLORATION_WATER_DROP_3D_V1;
 const Q=7;                 // map pixels between two points of the shore picture
 export const EXPLORATION_SHORE_REACH_V1=32; // map pixels it measures
 
