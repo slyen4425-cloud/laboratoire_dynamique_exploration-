@@ -102,6 +102,329 @@
             "xp": 1000
           }
         }
+      },
+      {
+        "id": "progression.a1fa0001-0000-4000-8000-000000000001",
+        "name": "Des nouvelles du lac",
+        "giverId": "placed:actor:15:area-principale:sculpt-actor-101",
+        "turnInId": "placed:actor:15:area-principale:sculpt-actor-101",
+        "objectives": [
+          {
+            "id": "progression.a1fa0002-0000-4000-8000-000000000100",
+            "quantity": 1,
+            "kind": "talk",
+            "targetId": "placed:actor:6:lac-01:sculpt-actor-104",
+            "label": "Parler à Noé, au bord du lac"
+          }
+        ],
+        "requires": null,
+        "reward": {
+          "currency": 200,
+          "items": [
+            {
+              "itemId": "fragment:crea_lumilo",
+              "quantity": 3,
+              "label": "Fragments de Lumilo"
+            }
+          ]
+        }
+      },
+      {
+        "id": "progression.a1fa0001-0000-4000-8000-000000000002",
+        "name": "Les coquelicots de Noé",
+        "giverId": "placed:actor:6:lac-01:sculpt-actor-104",
+        "turnInId": "placed:actor:6:lac-01:sculpt-actor-104",
+        "objectives": [
+          {
+            "id": "progression.a1fa0002-0000-4000-8000-000000000200",
+            "quantity": 5,
+            "kind": "collect",
+            "targetId": "asset:objectdef.decor.genesis.flower_poppy.01",
+            "label": "Cueillir 5 coquelicots près du lac"
+          }
+        ],
+        "requires": null,
+        "turnInItems": [
+          {
+            "itemId": "asset:objectdef.decor.genesis.flower_poppy.01",
+            "quantity": 5
+          }
+        ],
+        "reward": {
+          "currency": 300,
+          "items": [
+            {
+              "itemId": "fragment:crea_voltik",
+              "quantity": 5,
+              "label": "Fragments de Voltige"
+            }
+          ]
+        }
+      },
+      {
+        "id": "progression.a1fa0001-0000-4000-8000-000000000003",
+        "name": "Le défi du lac",
+        "giverId": "placed:actor:6:lac-01:sculpt-actor-104",
+        "turnInId": "placed:actor:6:lac-01:sculpt-actor-104",
+        "objectives": [
+          {
+            "id": "progression.a1fa0002-0000-4000-8000-000000000300",
+            "quantity": 1,
+            "kind": "talk",
+            "targetId": "placed:actor:6:lac-01:sculpt-actor-104",
+            "label": "Raconter ta victoire à Noé"
+          }
+        ],
+        "requires": {
+          "kind": "eventOccurred",
+          "eventKind": "victory",
+          "targetId": "placed:actor:6:lac-01:sculpt-actor-105"
+        },
+        "reward": {
+          "currency": 400,
+          "items": [],
+          "xpStones": {
+            "quantity": 2,
+            "xp": 1500
+          }
+        }
+      },
+      {
+        "id": "progression.a1fa0001-0000-4000-8000-000000000004",
+        "name": "La petite perdue",
+        "giverId": "placed:actor:4:lac2:sculpt-actor-106",
+        "turnInId": "placed:actor:4:lac2:sculpt-actor-106",
+        "objectives": [
+          {
+            "id": "progression.a1fa0002-0000-4000-8000-000000000400",
+            "quantity": 1,
+            "kind": "escort",
+            "targetId": "placed:actor:4:lac2:sculpt-actor-107",
+            "destination": "placed:actor:6:lac-01:sculpt-actor-104",
+            "respawn": true,
+            "label": "Ramener Mina auprès de Noé, au lac"
+          }
+        ],
+        "requires": null,
+        "reward": {
+          "currency": 500,
+          "items": [
+            {
+              "itemId": "fragment:crea_nat_1",
+              "quantity": 8,
+              "label": "Fragments de Grainou"
+            }
+          ]
+        }
+      },
+      {
+        "id": "progression.a1fa0001-0000-4000-8000-000000000005",
+        "name": "Le remède de Sora",
+        "giverId": "placed:actor:4:lac2:sculpt-actor-106",
+        "turnInId": "placed:actor:4:lac2:sculpt-actor-106",
+        "objectives": [
+          {
+            "id": "progression.a1fa0002-0000-4000-8000-000000000500",
+            "quantity": 4,
+            "kind": "collect",
+            "targetId": "asset:objectdef.decor.genesis.flower_cosmos.01",
+            "label": "Cueillir 4 cosmos au lac caché"
+          }
+        ],
+        "requires": null,
+        "turnInItems": [
+          {
+            "itemId": "asset:objectdef.decor.genesis.flower_cosmos.01",
+            "quantity": 4
+          }
+        ],
+        "reward": {
+          "currency": 250,
+          "items": [
+            {
+              "itemId": "fragment:crea_nat_1",
+              "quantity": 4,
+              "label": "Fragments de Grainou"
+            }
+          ],
+          "xpStones": {
+            "quantity": 1,
+            "xp": 2000
+          }
+        }
+      },
+      {
+        "id": "progression.a1fa0001-0000-4000-8000-000000000006",
+        "name": "Les moutons de Tobie",
+        "giverId": "placed:actor:10:montage-01:sculpt-actor-109",
+        "turnInId": "placed:actor:10:montage-01:sculpt-actor-109",
+        "objectives": [
+          {
+            "id": "progression.a1fa0002-0000-4000-8000-000000000600",
+            "quantity": 3,
+            "kind": "catch",
+            "targetId": "placed:actor:10:montage-01:sculpt-actor-111",
+            "targets": [
+              "placed:actor:10:montage-01:sculpt-actor-111",
+              "placed:actor:10:montage-01:sculpt-actor-112",
+              "placed:actor:10:montage-01:sculpt-actor-113"
+            ],
+            "respawn": true,
+            "label": "Rattraper les 3 moutons dans la montagne"
+          }
+        ],
+        "requires": null,
+        "reward": {
+          "currency": 450,
+          "items": [
+            {
+              "itemId": "fragment:crea_mossback",
+              "quantity": 5,
+              "label": "Fragments de Moussados"
+            }
+          ]
+        }
+      },
+      {
+        "id": "progression.a1fa0001-0000-4000-8000-000000000007",
+        "name": "Le dresseur du col",
+        "giverId": "placed:actor:10:montage-01:sculpt-actor-108",
+        "turnInId": "placed:actor:10:montage-01:sculpt-actor-108",
+        "objectives": [
+          {
+            "id": "progression.a1fa0002-0000-4000-8000-000000000700",
+            "quantity": 1,
+            "kind": "talk",
+            "targetId": "placed:actor:10:montage-01:sculpt-actor-108",
+            "label": "Annoncer à Berthe que le col est libre"
+          }
+        ],
+        "requires": {
+          "kind": "eventOccurred",
+          "eventKind": "victory",
+          "targetId": "placed:actor:10:montage-01:sculpt-actor-110"
+        },
+        "reward": {
+          "currency": 600,
+          "items": [
+            {
+              "itemId": "fragment:crea_gravok",
+              "quantity": 8,
+              "label": "Fragments de Gravok"
+            }
+          ]
+        }
+      },
+      {
+        "id": "progression.a1fa0001-0000-4000-8000-000000000008",
+        "name": "Le froid gardien",
+        "giverId": "placed:actor:8:neige-01:sculpt-actor-114",
+        "turnInId": "placed:actor:8:neige-01:sculpt-actor-114",
+        "objectives": [
+          {
+            "id": "progression.a1fa0002-0000-4000-8000-000000000800",
+            "quantity": 1,
+            "kind": "talk",
+            "targetId": "placed:actor:8:neige-01:sculpt-actor-114",
+            "label": "Raconter ta victoire à Freya"
+          }
+        ],
+        "requires": {
+          "kind": "eventOccurred",
+          "eventKind": "victory",
+          "targetId": "placed:actor:8:neige-01:sculpt-actor-115"
+        },
+        "reward": {
+          "currency": 900,
+          "items": [
+            {
+              "itemId": "fragment:carglasse",
+              "quantity": 10,
+              "label": "Fragments de Carglasse"
+            }
+          ],
+          "xpStones": {
+            "quantity": 2,
+            "xp": 3000
+          }
+        }
+      },
+      {
+        "id": "progression.a1fa0001-0000-4000-8000-000000000009",
+        "name": "Le métal des neiges",
+        "giverId": "placed:actor:15:area-principale:sculpt-actor-102",
+        "turnInId": "placed:actor:15:area-principale:sculpt-actor-102",
+        "objectives": [
+          {
+            "id": "progression.a1fa0002-0000-4000-8000-000000000900",
+            "quantity": 1,
+            "kind": "talk",
+            "targetId": "placed:actor:8:neige-01:sculpt-actor-114",
+            "label": "Trouver Freya dans la neige"
+          }
+        ],
+        "requires": null,
+        "reward": {
+          "currency": 500,
+          "items": [
+            {
+              "itemId": "fragment:crea_fonderak",
+              "quantity": 8,
+              "label": "Fragments de Fonderak"
+            }
+          ]
+        }
+      },
+      {
+        "id": "progression.a1fa0001-0000-4000-8000-000000000010",
+        "name": "Le héraut des terres",
+        "giverId": "placed:actor:15:area-principale:sculpt-actor-101",
+        "turnInId": "placed:actor:15:area-principale:sculpt-actor-101",
+        "objectives": [
+          {
+            "id": "progression.a1fa0002-0000-4000-8000-000000001000",
+            "quantity": 1,
+            "kind": "talk",
+            "targetId": "placed:actor:15:area-principale:sculpt-actor-101",
+            "label": "Recevoir ton titre auprès du maire"
+          }
+        ],
+        "requires": {
+          "kind": "all",
+          "conditions": [
+            {
+              "kind": "questCompleted",
+              "targetId": "progression.a1fa0001-0000-4000-8000-000000000003"
+            },
+            {
+              "kind": "questCompleted",
+              "targetId": "progression.a1fa0001-0000-4000-8000-000000000007"
+            },
+            {
+              "kind": "questCompleted",
+              "targetId": "progression.a1fa0001-0000-4000-8000-000000000008"
+            },
+            {
+              "kind": "eventOccurred",
+              "eventKind": "victory",
+              "targetId": "placed:actor:15:area-principale:sculpt-actor-103"
+            }
+          ]
+        },
+        "reward": {
+          "currency": 2000,
+          "items": [
+            {
+              "itemId": "fragment:crea_dracendre",
+              "quantity": 10,
+              "label": "Fragments de Dracendre"
+            }
+          ],
+          "xpStones": {
+            "quantity": 3,
+            "xp": 5000
+          }
+        }
       }
     ],
     "gates": [
@@ -123,6 +446,14 @@
       {
         "definitionId": "objectdef.decor.genesis.hay_bale.01",
         "label": "Botte de foin"
+      },
+      {
+        "definitionId": "objectdef.decor.genesis.flower_poppy.01",
+        "label": "Coquelicot"
+      },
+      {
+        "definitionId": "objectdef.decor.genesis.flower_cosmos.01",
+        "label": "Cosmos"
       }
     ]
   },
@@ -12422,7 +12753,38 @@
           }
         }
       ],
-      "actors": [],
+      "actors": [
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-actor-101",
+          "actorDefinitionId": "npc.user.a1fa0000-0000-4000-8000-000000000001",
+          "x": 196,
+          "y": 336,
+          "facingX": 1,
+          "visualScale": 0.85,
+          "visualView": "front"
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-actor-102",
+          "actorDefinitionId": "npc.user.a1fa0000-0000-4000-8000-000000000002",
+          "x": 420,
+          "y": 168,
+          "facingX": 1,
+          "visualScale": 0.85,
+          "visualView": "front"
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-actor-103",
+          "actorDefinitionId": "npc.user.a1fa0000-0000-4000-8000-000000000003",
+          "x": 742,
+          "y": 196,
+          "facingX": 1,
+          "visualScale": 0.85,
+          "visualView": "front"
+        }
+      ],
       "obstacles": [],
       "walls": [],
       "spawns": [
@@ -80763,7 +81125,17 @@
           },
           "overrides": {
             "traversalSurfaceFeatureIds": [],
-            "visualVariantId": null
+            "visualVariantId": null,
+            "interaction": {
+              "enabled": true,
+              "action": "pickup",
+              "label": "Cueillir",
+              "message": "Fleur cueillie.",
+              "radius": 70,
+              "once": true,
+              "quantity": 1,
+              "respawn": "never"
+            }
           }
         },
         {
@@ -80779,7 +81151,17 @@
           },
           "overrides": {
             "traversalSurfaceFeatureIds": [],
-            "visualVariantId": null
+            "visualVariantId": null,
+            "interaction": {
+              "enabled": true,
+              "action": "pickup",
+              "label": "Cueillir",
+              "message": "Fleur cueillie.",
+              "radius": 70,
+              "once": true,
+              "quantity": 1,
+              "respawn": "never"
+            }
           }
         },
         {
@@ -80795,7 +81177,17 @@
           },
           "overrides": {
             "traversalSurfaceFeatureIds": [],
-            "visualVariantId": null
+            "visualVariantId": null,
+            "interaction": {
+              "enabled": true,
+              "action": "pickup",
+              "label": "Cueillir",
+              "message": "Fleur cueillie.",
+              "radius": 70,
+              "once": true,
+              "quantity": 1,
+              "respawn": "never"
+            }
           }
         },
         {
@@ -80811,7 +81203,17 @@
           },
           "overrides": {
             "traversalSurfaceFeatureIds": [],
-            "visualVariantId": null
+            "visualVariantId": null,
+            "interaction": {
+              "enabled": true,
+              "action": "pickup",
+              "label": "Cueillir",
+              "message": "Fleur cueillie.",
+              "radius": 70,
+              "once": true,
+              "quantity": 1,
+              "respawn": "never"
+            }
           }
         },
         {
@@ -82076,7 +82478,17 @@
           },
           "overrides": {
             "traversalSurfaceFeatureIds": [],
-            "visualVariantId": null
+            "visualVariantId": null,
+            "interaction": {
+              "enabled": true,
+              "action": "pickup",
+              "label": "Cueillir",
+              "message": "Fleur cueillie.",
+              "radius": 70,
+              "once": true,
+              "quantity": 1,
+              "respawn": "never"
+            }
           }
         },
         {
@@ -84372,7 +84784,28 @@
           }
         }
       ],
-      "actors": [],
+      "actors": [
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-actor-104",
+          "actorDefinitionId": "npc.user.a1fa0000-0000-4000-8000-000000000004",
+          "x": 644,
+          "y": 882,
+          "facingX": 1,
+          "visualScale": 0.85,
+          "visualView": "front"
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-actor-105",
+          "actorDefinitionId": "npc.user.a1fa0000-0000-4000-8000-000000000005",
+          "x": 560,
+          "y": 924,
+          "facingX": -1,
+          "visualScale": 0.85,
+          "visualView": "front"
+        }
+      ],
       "obstacles": [],
       "walls": [],
       "spawns": [
@@ -110737,7 +111170,17 @@
           },
           "overrides": {
             "traversalSurfaceFeatureIds": [],
-            "visualVariantId": null
+            "visualVariantId": null,
+            "interaction": {
+              "enabled": true,
+              "action": "pickup",
+              "label": "Cueillir",
+              "message": "Fleur cueillie.",
+              "radius": 70,
+              "once": true,
+              "quantity": 1,
+              "respawn": "never"
+            }
           }
         },
         {
@@ -110753,7 +111196,17 @@
           },
           "overrides": {
             "traversalSurfaceFeatureIds": [],
-            "visualVariantId": null
+            "visualVariantId": null,
+            "interaction": {
+              "enabled": true,
+              "action": "pickup",
+              "label": "Cueillir",
+              "message": "Fleur cueillie.",
+              "radius": 70,
+              "once": true,
+              "quantity": 1,
+              "respawn": "never"
+            }
           }
         },
         {
@@ -110769,7 +111222,17 @@
           },
           "overrides": {
             "traversalSurfaceFeatureIds": [],
-            "visualVariantId": null
+            "visualVariantId": null,
+            "interaction": {
+              "enabled": true,
+              "action": "pickup",
+              "label": "Cueillir",
+              "message": "Fleur cueillie.",
+              "radius": 70,
+              "once": true,
+              "quantity": 1,
+              "respawn": "never"
+            }
           }
         },
         {
@@ -110833,7 +111296,17 @@
           },
           "overrides": {
             "traversalSurfaceFeatureIds": [],
-            "visualVariantId": null
+            "visualVariantId": null,
+            "interaction": {
+              "enabled": true,
+              "action": "pickup",
+              "label": "Cueillir",
+              "message": "Fleur cueillie.",
+              "radius": 70,
+              "once": true,
+              "quantity": 1,
+              "respawn": "never"
+            }
           }
         },
         {
@@ -110885,7 +111358,28 @@
           }
         }
       ],
-      "actors": [],
+      "actors": [
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-actor-106",
+          "actorDefinitionId": "npc.user.a1fa0000-0000-4000-8000-000000000006",
+          "x": 1526,
+          "y": 588,
+          "facingX": 1,
+          "visualScale": 0.85,
+          "visualView": "front"
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-actor-107",
+          "actorDefinitionId": "npc.user.a1fa0000-0000-4000-8000-000000000007",
+          "x": 476,
+          "y": 336,
+          "facingX": 1,
+          "visualScale": 0.7,
+          "visualView": "front"
+        }
+      ],
       "obstacles": [],
       "walls": [],
       "spawns": [
@@ -164121,7 +164615,68 @@
           }
         }
       ],
-      "actors": [],
+      "actors": [
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-actor-108",
+          "actorDefinitionId": "npc.user.a1fa0000-0000-4000-8000-000000000008",
+          "x": 994,
+          "y": 574,
+          "facingX": 1,
+          "visualScale": 0.85,
+          "visualView": "front"
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-actor-109",
+          "actorDefinitionId": "npc.user.a1fa0000-0000-4000-8000-000000000009",
+          "x": 1246,
+          "y": 1050,
+          "facingX": 1,
+          "visualScale": 0.85,
+          "visualView": "front"
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-actor-110",
+          "actorDefinitionId": "npc.user.a1fa0000-0000-4000-8000-000000000010",
+          "x": 1596,
+          "y": 588,
+          "facingX": -1,
+          "visualScale": 0.85,
+          "visualView": "front"
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-actor-111",
+          "actorDefinitionId": "npc.user.a1fa0000-0000-4000-8000-000000000013",
+          "x": 322,
+          "y": 742,
+          "facingX": 1,
+          "visualScale": 0.9,
+          "visualView": "front"
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-actor-112",
+          "actorDefinitionId": "npc.user.a1fa0000-0000-4000-8000-000000000013",
+          "x": 700,
+          "y": 560,
+          "facingX": 1,
+          "visualScale": 0.9,
+          "visualView": "front"
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-actor-113",
+          "actorDefinitionId": "npc.user.a1fa0000-0000-4000-8000-000000000013",
+          "x": 1652,
+          "y": 840,
+          "facingX": 1,
+          "visualScale": 0.9,
+          "visualView": "front"
+        }
+      ],
       "obstacles": [],
       "walls": [],
       "spawns": [
@@ -197230,7 +197785,28 @@
           }
         }
       ],
-      "actors": [],
+      "actors": [
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-actor-114",
+          "actorDefinitionId": "npc.user.a1fa0000-0000-4000-8000-000000000011",
+          "x": 952,
+          "y": 532,
+          "facingX": 1,
+          "visualScale": 0.85,
+          "visualView": "front"
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-actor-115",
+          "actorDefinitionId": "npc.user.a1fa0000-0000-4000-8000-000000000012",
+          "x": 1736,
+          "y": 1064,
+          "facingX": -1,
+          "visualScale": 0.85,
+          "visualView": "front"
+        }
+      ],
       "obstacles": [],
       "walls": [],
       "spawns": [

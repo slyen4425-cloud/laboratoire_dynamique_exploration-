@@ -1,0 +1,267 @@
+{
+ "schema": "gensrpg.exploration.official-world-npcs-extra.v1",
+ "createdAt": "2026-12-26T12:00:00.000Z",
+ "npcs": [
+  {
+   "id": "npc.user.a1fa0000-0000-4000-8000-000000000001",
+   "name": "Maire Aldric",
+   "role": "quest",
+   "image": "assets/exploration/actors/official/09_heros_rouge_noir_or/frames/S/00.png",
+   "npc": {
+    "dialogue": "Bienvenue au village !\nAide nos voisins du lac, du col et des neiges,\npuis mesure-toi à Dame Ysolde.",
+    "movement": {
+     "mode": "static",
+     "radius": 90
+    }
+   }
+  },
+  {
+   "id": "npc.user.a1fa0000-0000-4000-8000-000000000002",
+   "name": "Bram le forgeron",
+   "role": "quest",
+   "image": "assets/exploration/actors/merchants/03_forgeron_face.png",
+   "npc": {
+    "dialogue": "Mon marteau refroidit...\nJ’attends des nouvelles des terres enneigées.",
+    "movement": {
+     "mode": "static",
+     "radius": 90
+    }
+   }
+  },
+  {
+   "id": "npc.user.a1fa0000-0000-4000-8000-000000000003",
+   "name": "Dame Ysolde",
+   "role": "trainer-friendly",
+   "image": "assets/exploration/actors/champions/champion_arene_arcane.png",
+   "npc": {
+    "dialogue": "Je ne combats que les dresseurs qui ont fait leurs preuves.",
+    "movement": {
+     "mode": "static",
+     "radius": 90
+    },
+    "trainerRoster": [
+     {
+      "creatureId": "crea_vyrame",
+      "level": 16
+     },
+     {
+      "creatureId": "kitsune_lunaire",
+      "level": 17
+     },
+     {
+      "creatureId": "crea_dracendre",
+      "level": 18
+     }
+    ],
+    "allowFlee": true,
+    "trainerReward": {
+     "currency": 800,
+     "items": [
+      {
+       "itemId": "fragment:crea_vyrame",
+       "quantity": 10
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "npc.user.a1fa0000-0000-4000-8000-000000000004",
+   "name": "Noé le pêcheur",
+   "role": "quest",
+   "image": "assets/exploration/actors/official/07_heros_rouge_sans_casquette/frames/S/00.png",
+   "npc": {
+    "dialogue": "Chut... les poissons écoutent.\nLa dresseuse Lina n’arrête pas de faire du bruit.\nSi tu la bats, reviens me voir !",
+    "movement": {
+     "mode": "static",
+     "radius": 90
+    }
+   }
+  },
+  {
+   "id": "npc.user.a1fa0000-0000-4000-8000-000000000005",
+   "name": "Dresseuse Lina",
+   "role": "trainer-friendly",
+   "image": "assets/exploration/actors/official/03_heroine_turquoise/frames/S/00.png",
+   "npc": {
+    "dialogue": "Personne ne me bat au bord de l’eau !\nTu veux essayer ?",
+    "movement": {
+     "mode": "static",
+     "radius": 90
+    },
+    "trainerRoster": [
+     {
+      "creatureId": "crea_maraileron",
+      "level": 7
+     },
+     {
+      "creatureId": "crea_tox_2",
+      "level": 8
+     }
+    ],
+    "allowFlee": true,
+    "trainerReward": {
+     "currency": 250,
+     "items": [
+      {
+       "itemId": "fragment:crea_maraileron",
+       "quantity": 5
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "npc.user.a1fa0000-0000-4000-8000-000000000006",
+   "name": "Sora l’ermite",
+   "role": "quest",
+   "image": "assets/exploration/actors/merchants/06_marchande_magique_face.png",
+   "npc": {
+    "dialogue": "Peu de gens trouvent ce lac caché.\nPuisque tu es là, tu peux peut-être m’aider.",
+    "movement": {
+     "mode": "static",
+     "radius": 90
+    }
+   }
+  },
+  {
+   "id": "npc.user.a1fa0000-0000-4000-8000-000000000007",
+   "name": "La petite Mina",
+   "role": "villager",
+   "image": "assets/exploration/actors/official/12_heroine_rose_casquette/frames/S/00.png",
+   "npc": {
+    "dialogue": "Je me suis perdue...\nTu connais le chemin du retour ?",
+    "movement": {
+     "mode": "static",
+     "radius": 90
+    }
+   }
+  },
+  {
+   "id": "npc.user.a1fa0000-0000-4000-8000-000000000008",
+   "name": "Aubergiste Berthe",
+   "role": "quest",
+   "image": "assets/exploration/actors/merchants/05_marchand_itinerant_face.png",
+   "npc": {
+    "dialogue": "Une soupe chaude ?\nPlus personne ne monte : Karim garde le col.\nBats-le et reviens me le dire.",
+    "movement": {
+     "mode": "static",
+     "radius": 90
+    }
+   }
+  },
+  {
+   "id": "npc.user.a1fa0000-0000-4000-8000-000000000009",
+   "name": "Tobie le berger",
+   "role": "quest",
+   "image": "assets/exploration/actors/official/02_heros_vert/frames/S/00.png",
+   "npc": {
+    "dialogue": "Mes moutons ! Ils se sont encore sauvés !",
+    "movement": {
+     "mode": "static",
+     "radius": 90
+    }
+   }
+  },
+  {
+   "id": "npc.user.a1fa0000-0000-4000-8000-000000000010",
+   "name": "Karim du col",
+   "role": "trainer-friendly",
+   "image": "assets/exploration/actors/official/05_heros_casquette_rouge/frames/S/00.png",
+   "npc": {
+    "dialogue": "La montagne est à moi.\nMontre-moi ce que tu vaux.",
+    "movement": {
+     "mode": "static",
+     "radius": 90
+    },
+    "trainerRoster": [
+     {
+      "creatureId": "crea_gravok",
+      "level": 11
+     },
+     {
+      "creatureId": "crea_voltik",
+      "level": 11
+     },
+     {
+      "creatureId": "crea_fonderak",
+      "level": 13
+     }
+    ],
+    "allowFlee": true,
+    "trainerReward": {
+     "currency": 400,
+     "items": [
+      {
+       "itemId": "fragment:crea_fonderak",
+       "quantity": 5
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "npc.user.a1fa0000-0000-4000-8000-000000000011",
+   "name": "Freya l’exploratrice",
+   "role": "quest",
+   "image": "assets/exploration/actors/official/11_heroine_violette_casquette/frames/S/00.png",
+   "npc": {
+    "dialogue": "Brrr...\nJ’aimerais étudier les neiges, mais Boréal m’en empêche.\nBats-le et raconte-moi.",
+    "movement": {
+     "mode": "static",
+     "radius": 90
+    }
+   }
+  },
+  {
+   "id": "npc.user.a1fa0000-0000-4000-8000-000000000012",
+   "name": "Boréal, gardien des glaces",
+   "role": "trainer-friendly",
+   "image": "assets/exploration/actors/champions/champion_arene_glace.png",
+   "npc": {
+    "dialogue": "Le froid ne pardonne pas.\nEs-tu prêt ?",
+    "movement": {
+     "mode": "static",
+     "radius": 90
+    },
+    "trainerRoster": [
+     {
+      "creatureId": "carglasse",
+      "level": 14
+     },
+     {
+      "creatureId": "gorice",
+      "level": 15
+     },
+     {
+      "creatureId": "polocendre",
+      "level": 16
+     }
+    ],
+    "allowFlee": true,
+    "trainerReward": {
+     "currency": 600,
+     "items": [
+      {
+       "itemId": "fragment:carglasse",
+       "quantity": 5
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "npc.user.a1fa0000-0000-4000-8000-000000000013",
+   "name": "Mouton égaré",
+   "role": "wild",
+   "animal": "mouton",
+   "npc": {
+    "dialogue": "Bêêê !",
+    "movement": {
+     "mode": "static",
+     "radius": 90
+    }
+   }
+  }
+ ]
+}
