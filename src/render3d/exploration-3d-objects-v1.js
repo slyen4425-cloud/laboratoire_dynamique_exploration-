@@ -20,6 +20,7 @@ import {buildExplorationWindmill3DV1,explorationWindmill3DV1,explorationWindmill
 import {buildExplorationKerb3DV1,explorationKerb3DV1,explorationKerbPictures3DV1} from './exploration-3d-road-borders-v1.js';
 import {buildExplorationArena3DV1,explorationArena3DV1,explorationArenaPictures3DV1,explorationArenaRecipe3DV1,EXPLORATION_ARENA_WIDTH_3D_V1 as ARENA_WIDTH} from './exploration-3d-arenas-v1.js';
 import {modelFootprint3DV1,placedFootprint3DV1} from './exploration-3d-footprint-v1.js';
+import {explorationAfloat3DV1,explorationBob3DV1,explorationWaterline3DV1} from './exploration-3d-floating-v1.js';
 import {solidGeometry3DV1,solidMaterial3DV1,groupedMesh3DV1} from './exploration-3d-solid-v1.js';
 
 export function explorationObjectModel3DV1(assetId){
@@ -81,7 +82,10 @@ export function createExplorationObjects3DV1(THREE,{texture,wind=null,onReady=()
   const built=parts.map(part=>{
    if(!part.map&&!white){white=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);white.needsUpdate=true;}
    const geometry=solidGeometry3DV1(THREE,part);geometry.computeBoundingBox();if(!part.spin&&!part.soft)box.union(geometry.boundingBox);
-   return {geometry,walked:!part.spin&&!part.soft,material:solidMaterial3DV1(THREE,{map:part.map??white,outline:part.outline,stone:part.stone,behind:part.behind,spin:part.spin,wind:part.spin||part.bends?wind:null})};
+   const look={map:part.map??white,outline:part.outline,stone:part.stone,behind:part.behind,spin:part.spin,wind:part.spin||part.bends?wind:null},wet=new Map();
+   // The same part under water, one material per colour of water.
+   const sunk=part.outline?null:color=>{if(!wet.has(color))wet.set(color,solidMaterial3DV1(THREE,{...look,sunk:color,hull:part.hull}));return wet.get(color);};
+   return {geometry,walked:!part.spin&&!part.soft,material:solidMaterial3DV1(THREE,look),sunk,wet};
   });
   const size=box.getSize(new THREE.Vector3());
   // What a walker bumps into: the walls of a house, not its roof.
@@ -89,10 +93,10 @@ export function createExplorationObjects3DV1(THREE,{texture,wind=null,onReady=()
   shape={foot:solid?modelFootprint3DV1(built.filter(p=>p.walked).map(p=>p.geometry.attributes.position.array),['prop','rock','flower_rock','driftwood','water_rock'].includes(model.type)?.6:.22):null,
    // A drawing at an angle: its width is the one of the model, once turned.
    turned:['work','town'].includes(model.type)?across(built,model.turn):0,
-   parts:built,width:size.x,depth:size.z,front:box.max.z,drawn:{rock:ROCK_WIDTH,round:ROUND_WIDTH,snow:model.drawn,japan:model.drawn,driftwood:model.drawn,water_plant:model.drawn,water_rock:model.drawn,water_work:model.drawn,kerb:model.drawn,flower_rock:FLOWER_ROCK_WIDTH,mill:MILL_WIDTH}[model.type]??(image?.width??0)/100};shapes.set(model.key,shape);return shape;
+   parts:built,height:box.max.y,width:size.x,depth:size.z,front:box.max.z,drawn:{rock:ROCK_WIDTH,round:ROUND_WIDTH,snow:model.drawn,japan:model.drawn,driftwood:model.drawn,water_plant:model.drawn,water_rock:model.drawn,water_work:model.drawn,kerb:model.drawn,flower_rock:FLOWER_ROCK_WIDTH,mill:MILL_WIDTH}[model.type]??(image?.width??0)/100};shapes.set(model.key,shape);return shape;
  }
  // An arena moves by itself: each copy on the map is built, then kept.
- const arenas=new Map();let living=[];
+ const arenas=new Map();let living=[],moving=[];
  function arenaOf(name,copy){
   const key=name+copy;
   if(!arenas.has(key)){
@@ -102,12 +106,12 @@ export function createExplorationObjects3DV1(THREE,{texture,wind=null,onReady=()
   }
   return arenas.get(key);
  }
- const matrix=new THREE.Matrix4(),spin=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0);
+ const matrix=new THREE.Matrix4(),spin=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),tilt=new THREE.Matrix4(),lean=new THREE.Euler();
  return Object.freeze({
   ready,
   // placed: [{id,model,image,x,y,z,width,height,angle,flipX}] in scene units.
   build(placed,at){
-   const footprints=new Map(),group=new THREE.Group(),lots=new Map(),mirrored=new Map(),meshes=[],copies=new Map();living=[];
+   const footprints=new Map(),group=new THREE.Group(),lots=new Map(),mirrored=new Map(),meshes=[],copies=new Map(),ripples=[];living=[];moving=[];
    for(const o of placed){
     if(o.model.type==='arena'){
      const copy=copies.get(o.model.name)??0,arena=arenaOf(o.model.name,copy),s=o.width/ARENA_WIDTH,z=o.z-arena.depth*s*.35;copies.set(o.model.name,copy+1);
@@ -149,9 +153,16 @@ export function createExplorationObjects3DV1(THREE,{texture,wind=null,onReady=()
     // doorsteps included.
     const back=o.model.type==='door'?shape.front*sx:(shape.width*along+shape.depth*across)*sx*.35;
     if(o.flipX&&!['house','round','snow','japan','mill'].includes(o.model.type))sx=-sx;
-    matrix.compose(new THREE.Vector3(o.x,o.y-.03,o.z-back),spin.setFromAxisAngle(up,turn),new THREE.Vector3(sx,sy,sz));
+    // On water, o.y is its surface.
+    const afloat=o.water&&explorationAfloat3DV1(o.water.settings,Math.min(o.height,shape.height*sy));
+    matrix.compose(new THREE.Vector3(o.x,o.y-(afloat?afloat.sink:.03),o.z-back),spin.setFromAxisAngle(up,turn),new THREE.Vector3(sx,sy,sz));
     if(o.id&&shape.foot)footprints.set(o.id,placedFootprint3DV1(shape.foot,{x:o.x,z:o.z-back,turn,scaleX:sx,scaleZ:sz},at));
-    const list=sx<0?mirrored:lots,lot=list.get(shape)??[];lot.push(matrix.clone());list.set(shape,lot);
+    const list=sx<0?mirrored:lots,lot=list.get(shape)??[],placed=matrix.clone();lot.push(placed);list.set(shape,lot);
+    if(afloat){
+     placed.water={...o.water,...afloat,surface:o.y};
+     const line=shape.line??=explorationWaterline3DV1(shape.parts.filter(p=>p.walked).map(p=>p.geometry.attributes.position.array),shape.height),m=new THREE.Vector3(line.x,0,line.z).applyMatrix4(matrix);
+     ripples.push({x:m.x,y:o.y,z:m.z,turn:turn-(sx<0?-line.angle:line.angle),a:line.a*sz,b:line.b*sz,...o.water});
+    }
    }
    for(const list of [lots,mirrored])for(const [shape,matrices] of list)for(const p of shape.parts){
     const mesh=groupedMesh3DV1(THREE,p.geometry,p.material,matrices);
@@ -159,14 +170,29 @@ export function createExplorationObjects3DV1(THREE,{texture,wind=null,onReady=()
     // The shader only reads the copies' matrices: this scale just says so to WebGL.
     if(list===mirrored)mesh.scale.x=-1;
     group.add(mesh);meshes.push(mesh);
+    const follow=(mesh,own)=>own.forEach((m,index)=>{if(m.water?.bob)moving.push({mesh,index,matrix:m});});follow(mesh,matrices);
+    const seen=p.sunk?matrices.filter(m=>m.water?.sink&&m.water.settings.visibilityPct):[];
+    for(const color of new Set(seen.map(m=>m.water.color))){
+     const own=seen.filter(m=>m.water.color===color),sunk=groupedMesh3DV1(THREE,p.geometry,p.sunk(color),own);
+     sunk.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(own.flatMap(({water:{surface,settings}})=>[surface,settings.visibilityPct/100,settings.tintPct/100])),3);
+     sunk.scale.x=mesh.scale.x;group.add(sunk);meshes.push(sunk);follow(sunk,own);
+    }
    }
-   return Object.freeze({group,footprints,dispose(){for(const m of meshes)m.dispose();}});
+   return Object.freeze({group,footprints,ripples,dispose(){for(const m of meshes)m.dispose();}});
   },
-  update(time){for(const arena of living)arena.update(time);},
+  update(time){
+   for(const arena of living)arena.update(time);
+   for(const {mesh,index,matrix:m} of moving){
+    const e=m.elements,at=explorationBob3DV1(m.water,e[12],e[14],time);
+    // Tilted around its own foot, then lifted.
+    tilt.makeRotationFromEuler(lean.set(at.along,0,at.across));tilt.multiply(matrix.copy(m).setPosition(0,0,0));
+    tilt.setPosition(e[12],e[13]+at.y,e[14]);mesh.setMatrixAt(index,tilt);mesh.instanceMatrix.needsUpdate=true;
+   }
+  },
   dispose(){
    for(const {group} of arenas.values())group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});arenas.clear();living=[];
    for(const shape of shapes.values())for(const p of shape.parts){
-    const u=p.material.uniforms;p.geometry.dispose();for(const t of [u.map,u.uStone,u.uMoss,u.uBehind])t?.value.dispose();p.material.dispose();
+    const u=p.material.uniforms;p.geometry.dispose();for(const t of [u.map,u.uStone,u.uMoss,u.uBehind])t?.value.dispose();p.material.dispose();for(const m of p.wet.values())m.dispose();
    }
    shapes.clear();
   }

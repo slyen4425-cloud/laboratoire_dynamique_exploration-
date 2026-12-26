@@ -248,16 +248,22 @@ export function roadBorderLines(field){
   for(const e of field.entries){
     let line=null;
     const inside=p=>(field.blocks.get(blockKey(p.x,p.y))??[]).some(o=>o!==e&&(nearest(p,o.strokeIndex.get(blockKey(p.x,p.y)),o.square)?.d??Infinity)<o.radius-.01);
+    const outward=p=>{
+      const hit=nearest(p,e.strokeIndex.get(blockKey(p.x,p.y)),e.square);if(!hit)return null;
+      return norm(p.x-hit.s.a.x-(hit.s.b.x-hit.s.a.x)*hit.t,p.y-hit.s.a.y-(hit.s.b.y-hit.s.a.y)*hit.t);
+    };
     const add=p=>{
-      const hit=nearest(p,e.strokeIndex.get(blockKey(p.x,p.y)),e.square);if(!hit)return;
-      const x=hit.s.a.x+(hit.s.b.x-hit.s.a.x)*hit.t,y=hit.s.a.y+(hit.s.b.y-hit.s.a.y)*hit.t,n=norm(p.x-x,p.y-y);
+      const n=outward(p);
       if(n)line.points.push({x:p.x,y:p.y,nx:n.x,ny:n.y});
     };
     for(const g of e.guides){
       const s=e.styles[g.side];
-      if(!s||g.cap||inside({x:(g.a.x+g.b.x)/2,y:(g.a.y+g.b.y)/2})){line=null;continue;}
+      if(!s||g.cap){line=null;continue;}
+      // Read where the border stands, once shifted by its own setting.
+      const center=s.style.offset-roadBorderInwardShift(e.radius,s.thick),mid={x:(g.a.x+g.b.x)/2,y:(g.a.y+g.b.y)/2},n=outward(mid)??{x:0,y:0};
+      if(inside({x:mid.x+n.x*center,y:mid.y+n.y*center})){line=null;continue;}
       if(!line||line.side!==g.side||line.end!==g.a){
-        line={...s,side:g.side,center:s.style.offset-roadBorderInwardShift(e.radius,s.thick),points:[],first:g.a};lines.push(line);add(g.a);
+        line={...s,side:g.side,center,points:[],first:g.a};lines.push(line);add(g.a);
       }
       add(g.b);line.end=g.b;
     }

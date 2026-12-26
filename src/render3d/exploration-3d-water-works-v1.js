@@ -88,7 +88,7 @@ export function buildExplorationWaterWork3DV1(name,pictures,filled,THREE,image){
  group.traverse(mesh=>{
   if(!mesh.isMesh)return;
   const {material}=mesh,flat=mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry,{position,uv,color:shade}=flat.attributes;
-  let part=parts.get(material.map);if(!part)parts.set(material.map,part={position:[],uv:[],tone:[],picture:material.map.image,repeat:true});
+  let part=parts.get(material.map);if(!part)parts.set(material.map,part={position:[],uv:[],tone:[],picture:material.map.image,repeat:true,hull:group.userData.hull});
   for(let i=0;i<position.count;i++){
    at.fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld);part.position.push(at.x,at.y,at.z);part.uv.push(uv.getX(i),uv.getY(i));
    color.copy(material.color);if(shade)color.setRGB(color.r*shade.getX(i),color.g*shade.getY(i),color.b*shade.getZ(i));part.tone.push(color.r,color.g,color.b);

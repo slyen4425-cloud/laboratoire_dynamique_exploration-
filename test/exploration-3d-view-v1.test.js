@@ -600,3 +600,15 @@ test('the ten elemental arenas are living models with their pictures, light to d
     }
   }finally{if(before)globalThis.document=before;else delete globalThis.document;}
 });
+test('the water settings of an object sink it and make it bob in 3D, 0 % leaves it still',async()=>{
+ const {explorationAfloat3DV1,explorationBob3DV1,explorationWaterline3DV1}=await import('../src/render3d/exploration-3d-floating-v1.js');
+ const still=explorationAfloat3DV1({depthPct:40,floatPct:0},2);
+ assert.equal(still.sink,.8);assert.equal(Math.abs(explorationBob3DV1(still,1,2,3).y),0);
+ const afloat=explorationAfloat3DV1({depthPct:0,floatPct:100},2),heights=[0,.5,1,1.5,2,2.5].map(t=>explorationBob3DV1(afloat,1,2,t).y);
+ assert.equal(afloat.sink,0);assert.ok(Math.max(...heights)-Math.min(...heights)>afloat.bob);
+ assert.ok(heights.every(y=>Math.abs(y)<=afloat.bob&&afloat.bob<=.15));
+ // A log lying at 45°: the ripples follow it.
+ const log=[];for(let i=-20;i<=20;i++)for(const w of [-.2,.2])log.push(i/10-w,0,i/10+w);
+ const line=explorationWaterline3DV1([log],1);
+ assert.ok(Math.abs(line.angle-Math.PI/4)<.01&&line.a>2.4&&line.b<.35);
+});

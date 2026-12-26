@@ -58,7 +58,7 @@ function coque(THREE,k,tex){
     for(let i=0;i<=n;i++){const t=t0+(t1-t0)*i/n;pts.push(P(t,demi(t,u(t))-.06,y))}for(let i=n;i>=0;i--){const t=t0+(t1-t0)*i/n;pts.push(P(t,-(demi(t,u(t))-.06),y))}
     A.platelage(pts,V(ux,0,uz),y,{larg:.13})};
   const banc=(t,u,w=.17)=>{const y=yu(t,u),l=Math.max(.12,demi(t,u)-.04);for(const d of [-.5,.5]){const c=V(ux*d*w*.5,0,uz*d*w*.5);A.poutre(C0.pont[d>0?1:3],P(t,-l,y).add(c),P(t,l,y).add(c),.05,w*.49)}};
-  return{A,P,S,g,q,yu,demi,larg,pont,banc,ry,L,Bm,ux,uz,nx,nz,face,teinte,a,b}}
+  return{A,P,S,cr,g,q,yu,demi,larg,pont,banc,ry,L,Bm,ux,uz,nx,nz,face,teinte,a,b}}
 
 const PLANS={
  navigation_01(H){const{A,P,S,g,yu,banc,pont,ry,ux,uz,nx,nz}=H,{V}=A;
@@ -171,4 +171,6 @@ const PLANS={
   for(const [t,u,n] of [[.08,.2,14],[.3,.14,12],[.82,.22,16],[.5,.06,8]])for(const c of [-1,1])for(let i=0;i<n;i++){const p=o(t+(r()-.5)*.05,u+(r()-.5)*.14,c,.035),s=.022+r()*.03;A.boule([0xc9bfa6,0xb5a88c,0xd8cfba,0xa88a74][i%4],p,s,s*.8,s,.003,6)}}
 };
 let THREE_;
-export function buildLot(THREE,k,tex){THREE_=THREE;const H=coque(THREE,k,tex);PLANS[k](H);const g=H.A.fin();return g}
+export function buildLot(THREE,k,tex){THREE_=THREE;const H=coque(THREE,k,tex);PLANS[k](H);const g=H.A.fin(),{x,z}=g.children[0].position,{a,b}=H;
+  // L'intérieur d'une coque entière reste au sec quand le bateau s'enfonce.
+  if(!B[k].epave)g.userData.hull=[a.x+x,a.z+z,b.x+x,b.z+z,a.h,b.h,H.cr,H.Bm];return g}

@@ -2103,7 +2103,11 @@ function sculpt3DFrame(){
     scenery:sculpt3DSnapshot.scenery({terrain,objects:waterBridges.length?[...objects,...waterBridges]:objects,
       visualRect:o=>sculptPlayVisualRectCache.get(o,terrain,{playing:true}),imageFor:objectImage,assetFor:sculptObjectAsset,
       neutral:outskirts?explorationOutskirtsNeutralV1(materialId,id=>objectDefinitionCatalogV1.get(id)):[],
-      drawSprite:drawWorldObjectSprite,corridorOf:o=>slopes.find(c=>c.id===o.id)??null,contactOf:o=>solidContacts().get(o.id)??null,bridgeDeck:o=>{
+      drawSprite:drawWorldObjectSprite,corridorOf:o=>slopes.find(c=>c.id===o.id)??null,contactOf:o=>solidContacts().get(o.id)??null,waterOf:o=>{
+        const wet=sculptObjectWaterImmersionV1(o,terrain,SCULPT_TILE.width,SCULPT_TILE.height);if(!wet)return null;
+        const {waterColor,highlightColor}=activeSculptMaterialRegistry().require(wet.materialId,'water').render;
+        return {settings:wet.settings,color:waterColor,light:highlightColor};
+      },bridgeDeck:o=>{
         const deck=sculptBridgeDeckAt([o],o.transform.x,o.transform.y,0);
         return deck?{...deck,level:sculptBridgeDeckHeight(terrain,[o],o.transform.x,o.transform.y,cell)??sculpt3DActorLevel(o.transform.x,o.transform.y)}:null;
       }}),
