@@ -254,14 +254,15 @@
    "id": "npc.user.a1fa0000-0000-4000-8000-000000000013",
    "name": "Mouton égaré",
    "role": "wild",
-   "animal": "mouton",
    "npc": {
     "dialogue": "Bêêê !",
     "movement": {
      "mode": "static",
      "radius": 90
     }
-   }
+   },
+   "image": "assets/exploration/actors/animals/mouton/S/01.png",
+   "targetHeight": 36
   }
  ]
 }
