@@ -1,3 +1,4 @@
+import {buildExplorationArena3DV1,explorationArenaRecipe3DV1,explorationArenaPictures3DV1} from '../src/render3d/exploration-3d-arenas-v1.js';
 import {buildExplorationRoadBorders3DV1,buildExplorationKerb3DV1,explorationKerb3DV1} from '../src/render3d/exploration-3d-road-borders-v1.js';
 import {ROAD_BORDER_ASSETS} from '../src/materials/road-border-catalog-v1.js';
 import {roadBorderField} from '../src/render/road-border-renderer-v1.js';
@@ -578,4 +579,24 @@ test('modular kerbs have a volume of the size of their drawing',()=>{
     const at=buildExplorationKerb3DV1(model.name,[{}],null,null,{}).flatMap(p=>p.position);
     assert.ok(at.every((v,i)=>Number.isFinite(v)&&Math.abs(v)<=(i%3===0?model.drawn/2:i%3===1?20:model.tall/2)));
   }
+});
+test('the ten elemental arenas are living models with their pictures, light to draw',async()=>{
+  const arenas=listNativeObjectDefinitions().filter(d=>d.library?.folderId==='buildings/arenas/elemental');
+  assert.equal(arenas.length,10);
+  const before=globalThis.document,pen=new Proxy({},{get:()=>()=>({addColorStop(){}}),set:()=>true});
+  globalThis.document={createElement:()=>({getContext:()=>pen})};
+  try{
+    for(const {visual} of arenas){
+      const model=explorationObjectModel3DV1(visual.assetId);assert.equal(model?.type,'arena',visual.assetId);
+      await new Promise(done=>{if(explorationArenaRecipe3DV1(model.name,done))done();});
+      const pictures=explorationArenaPictures3DV1(model.name);assert.ok(pictures.length>=8);
+      for(const name of pictures)assert.ok(existsSync(new URL(`../assets/exploration/objects/${name}.webp`,import.meta.url)),name);
+      const arena=buildExplorationArena3DV1(THREE,model.name,pictures.map(()=>new THREE.Texture()));
+      let draws=0;arena.group.traverse(o=>{if(o.geometry){draws++;assert.ok(!o.geometry.attributes.position.array.some(Number.isNaN));}});
+      assert.ok(draws<45,model.name+' '+draws);
+      const box=new THREE.Box3();for(const m of arena.still)box.expandByObject(m);
+      const size=box.getSize(new THREE.Vector3());assert.ok(size.x>3&&size.x<5&&size.y>3&&size.y<5&&size.z<5,model.name);
+      arena.update(0);arena.update(1.3);
+    }
+  }finally{if(before)globalThis.document=before;else delete globalThis.document;}
 });

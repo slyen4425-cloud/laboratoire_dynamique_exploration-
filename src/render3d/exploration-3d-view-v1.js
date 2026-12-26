@@ -191,7 +191,7 @@ export function createExploration3DViewV1({THREE,canvas}){
     built.push({id:o.contact&&o.id,model,image:o.image,x,y,z,turn:0,width:w,height:h,angle:o.angle,flipX:o.flipX});
     if(water){if(!model.flat)blob(scenery,x,floor,z,w*.3,w*.18);continue;}
     if(model.type==='kerb')continue;
-    const house=['house','round','snow','mill'].includes(model.type);
+    const house=['house','round','snow','mill','arena'].includes(model.type);
     blob(scenery,x,floor,z-(house?w*.3:0),w*(house?.56:.46),w*(house?.42:.2));continue;
    }
    // Without a model, the object keeps its authored picture, facing the camera.
@@ -292,6 +292,7 @@ export function createExploration3DViewV1({THREE,canvas}){
     }
    }
    for(const w of waters)w.update(time);
+   objects.update(time);
    trees.wind.value.set(time,(weather?.windPct??20)/50);
    air.update(weather,{focus,time,camera,pixels:height*dpr});
    renderer.render(scene,camera);
