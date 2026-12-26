@@ -1,3 +1,7 @@
+import {buildExplorationRoadBorders3DV1,buildExplorationKerb3DV1,explorationKerb3DV1} from '../src/render3d/exploration-3d-road-borders-v1.js';
+import {ROAD_BORDER_ASSETS} from '../src/materials/road-border-catalog-v1.js';
+import {roadBorderField} from '../src/render/road-border-renderer-v1.js';
+import {roadBorderLines} from '../src/render/road-border-contour-v3.js';
 import {buildExplorationRoundHouse3DV1,explorationRoundHousePictures3DV1,EXPLORATION_ROUND_HOUSES_3D_V1} from '../src/render3d/exploration-3d-round-houses-v1.js';
 import {EXPLORATION_SNOW_CONIFERS_3D_V1,buildExplorationSnowConifer3DV1} from '../src/render3d/exploration-3d-snow-conifers-v1.js';
 import {createHash} from 'node:crypto';
@@ -545,4 +549,33 @@ test('every water plant of the editor has a light model that nobody bumps into',
    assert.ok(triangles>=2&&triangles<35000,id+' '+triangles);
   }
  }finally{globalThis.document=before;}
+});
+
+test('road borders stand along the road, stop at crossings, cliffs and the edge of the map',()=>{
+  const style=id=>({assetId:'road-border.'+id,width:28,scale:1,offset:0,spacing:2,opacity:1});
+  const road=(id,points,border)=>({id,width:60,brushShape:'round',points,...(border?{border:{enabled:true,left:style(border),right:style(border)}}:{})});
+  const plain=[{x:100,y:200},{x:300,y:200},{x:500,y:200}],crossing=road('c',[{x:300,y:50},{x:300,y:350}]);
+  const place=(x,y,h)=>[x,h,y];
+  for(const asset of ROAD_BORDER_ASSETS){
+    const lines=roadBorderLines(roadBorderField([road('r',plain,asset.id.replace('road-border.','')),crossing]));
+    assert.equal(lines.length,4,asset.id);
+    assert.ok(lines.every(l=>l.points.every(p=>Math.abs(p.x-300)>=28&&Math.abs(Math.abs(p.y-200)-30)<1&&Math.sign(p.ny)===Math.sign(p.y-200))));
+    const part=buildExplorationRoadBorders3DV1({lines,place,groundAt:()=>0});
+    assert.ok(part.position.length>300&&part.position.every(Number.isFinite)&&part.uv.every(Number.isFinite),asset.id);
+    assert.equal(part.uv.length/2,part.position.length/3);assert.equal(part.tone.length,part.position.length);
+    const high=part.position.filter((_,i)=>i%3===1);assert.ok(Math.max(...high)>1&&Math.max(...high)<20,asset.id);
+  }
+  const lines=roadBorderLines(roadBorderField([road('r',plain,'bordure_beton')]));
+  const cut=buildExplorationRoadBorders3DV1({lines,place,groundAt:(x)=>x>450?null:x>250?40:0}).position;
+  for(let i=0;i<cut.length;i+=9){const x=[cut[i],cut[i+3],cut[i+6]];assert.ok(Math.max(...x)<=451&&!(Math.min(...x)<=250&&Math.max(...x)>250.01));}
+});
+test('modular kerbs have a volume of the size of their drawing',()=>{
+  const kerbs=listNativeObjectDefinitions().filter(d=>d.library?.folderId==='decor/city/curbs');
+  assert.equal(kerbs.length,7);
+  for(const {visual} of kerbs){
+    const model=explorationKerb3DV1(visual.assetId);assert.ok(model,visual.assetId);
+    assert.equal(explorationObjectModel3DV1(visual.assetId).type,'kerb');
+    const at=buildExplorationKerb3DV1(model.name,[{}],null,null,{}).flatMap(p=>p.position);
+    assert.ok(at.every((v,i)=>Number.isFinite(v)&&Math.abs(v)<=(i%3===0?model.drawn/2:i%3===1?20:model.tall/2)));
+  }
 });

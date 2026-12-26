@@ -4,8 +4,9 @@
 import {explorationPlant3DV1} from './exploration-3d-plants-v1.js';
 import {createExploration3DWeatherV1} from './exploration-3d-weather-v1.js';
 import {
- buildExplorationGround3DV1,buildExplorationSlopes3DV1,buildExplorationHills3DV1,explorationWater3DV1,explorationHeight3DV1,EXPLORATION_3D_UNIT as U
+ buildExplorationGround3DV1,buildExplorationSlopes3DV1,buildExplorationHills3DV1,explorationWater3DV1,explorationHeight3DV1,EXPLORATION_3D_STEP,EXPLORATION_3D_UNIT as U
 } from './exploration-3d-ground-v1.js';
+import {buildExplorationRoadBorders3DV1,EXPLORATION_ROAD_BORDER_PICTURE_3D_V1} from './exploration-3d-road-borders-v1.js';
 import {buildExplorationSurroundings3DV1,buildExplorationRim3DV1} from './exploration-3d-surroundings-v1.js';
 import {placeExplorationOutskirts3DV1} from './exploration-3d-outskirts-v1.js';
 import {buildExplorationWater3DV1,explorationWaterMaterial3DV1,explorationShore3DV1,explorationDryLand3DV1} from './exploration-3d-water-v1.js';
@@ -63,6 +64,17 @@ export function createExploration3DViewV1({THREE,canvas}){
   });
  }
 
+ // The picture which dresses the road borders, asked for by the first of them.
+ // Until it comes, they are not shown.
+ let bordersPicture=null;const borders=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,alphaTest:.5,alphaToCoverage:true,visible:false});
+ function borderMaterial(){
+  if(!bordersPicture){
+   bordersPicture=new Image();
+   bordersPicture.onload=()=>{borders.map=texture(bordersPicture,{repeat:true});borders.visible=true;borders.needsUpdate=true;};
+   bordersPicture.src=new URL(`../../assets/exploration/objects/${EXPLORATION_ROAD_BORDER_PICTURE_3D_V1}.webp`,import.meta.url).href;
+  }
+  return borders;
+ }
  // ---- ground and water ----
  let ground=null,groundKey=null,around=null,waters=[],origin={width:0,height:0};
  const toX=x=>(x-origin.width/2)/U,toZ=y=>(y-origin.height/2)/U;
@@ -90,7 +102,7 @@ export function createExploration3DViewV1({THREE,canvas}){
    geometry.setAttribute('position',new THREE.Float32BufferAttribute(part.position,3));
    geometry.setAttribute('uv',new THREE.Float32BufferAttribute(part.uv,2));
    if(part.tone)geometry.setAttribute('color',new THREE.Float32BufferAttribute(part.tone,3));
-   const m=new THREE.Mesh(geometry,material);m.userData.own=true;m.renderOrder=order;ground.add(m);
+   const m=new THREE.Mesh(geometry,material);m.userData.own=material!==borders;m.renderOrder=order;ground.add(m);
   };
   const basic=(map,color=0xffffff)=>new THREE.MeshBasicMaterial({map,color,side:THREE.DoubleSide});
   mesh(built.tops,basic(picture));
@@ -102,6 +114,17 @@ export function createExploration3DViewV1({THREE,canvas}){
   }
   const slopes=buildExplorationSlopes3DV1({corridors,width:built.width,height:built.height,levelAt:data.levelAt});
   mesh(slopes.top,basic(picture,0xeee6d8));mesh(slopes.walls,basic(rock,0xd0d0d0));
+  if(data.borders.length){
+   // The ground under a border: its plateau, or the slope it climbs.
+   const groundAt=(x,y)=>{
+    if(x<0||y<0||x>=origin.width||y>=origin.height)return null;
+    const c=corridors.find(c=>{const dx=x-c.foot.x,dy=y-c.foot.y,along=dx*c.ux+dy*c.uy;return along>=0&&along<=c.length&&Math.abs(dy*c.ux-dx*c.uy)<=c.width/2;});
+    const level=c?c.bottomLevel+(c.topLevel-c.bottomLevel)*((x-c.foot.x)*c.ux+(y-c.foot.y)*c.uy)/c.length:data.levelAt(x,y);
+    return (explorationHeight3DV1(level??2)+data.lift(x,y)*EXPLORATION_3D_STEP)*U;
+   };
+   const part=buildExplorationRoadBorders3DV1({lines:data.borders,groundAt,place:(x,y,h)=>[toX(x),h/U,toZ(y)]});
+   mesh(part,borderMaterial());
+  }
   around=buildExplorationSurroundings3DV1({stream:outskirts!=='none',exits,terrain,levels:pools.levels,pools:pools.cells,tileWidth:tile.width,tileHeight:tile.height,lift:data.lift});
   const land=basic(picture);land.vertexColors=true;mesh(around.ground,land);
   mesh(buildExplorationRim3DV1({terrain,levels:pools.levels,tileWidth:tile.width,tileHeight:tile.height,edge:around.edge}),basic(rock,0xd8d8d8));
@@ -167,6 +190,7 @@ export function createExploration3DViewV1({THREE,canvas}){
    if(model&&here(objects,model)){
     built.push({id:o.contact&&o.id,model,image:o.image,x,y,z,turn:0,width:w,height:h,angle:o.angle,flipX:o.flipX});
     if(water){if(!model.flat)blob(scenery,x,floor,z,w*.3,w*.18);continue;}
+    if(model.type==='kerb')continue;
     const house=['house','round','snow','mill'].includes(model.type);
     blob(scenery,x,floor,z-(house?w*.3:0),w*(house?.56:.46),w*(house?.42:.2));continue;
    }
@@ -280,8 +304,8 @@ export function createExploration3DViewV1({THREE,canvas}){
   // Ground taken by the models, in map pixels. A new list when they change.
   get footprints(){return footprints;},
   // False while some models still show their picture.
-  get complete(){return !!scenery&&sceneryKey!==null&&!waiting;},
+  get complete(){return !!scenery&&sceneryKey!==null&&!waiting&&(!bordersPicture||bordersPicture.complete);},
   stats(){return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,trees:scenery?forest.group.children.length:0};},
-  dispose(){release(ground);release(scenery);for(const w of waters)w.dispose();forest?.dispose();village?.dispose();trees.dispose();air.dispose();objects.dispose();for(const t of textures.values())t.dispose();renderer.dispose();}
+  dispose(){release(ground);borders.dispose();release(scenery);for(const w of waters)w.dispose();forest?.dispose();village?.dispose();trees.dispose();air.dispose();objects.dispose();for(const t of textures.values())t.dispose();renderer.dispose();}
  });
 }

@@ -17,6 +17,7 @@ import {buildExplorationWaterRock3DV1,explorationWaterRock3DV1,explorationWaterR
 import {buildExplorationWaterPlant3DV1,explorationWaterPlant3DV1,explorationWaterPlantPictures3DV1} from './exploration-3d-water-plants-v1.js';
 import {buildExplorationWaterWork3DV1,explorationWaterWork3DV1,explorationWaterWorkPictures3DV1,explorationWaterWorkReady3DV1} from './exploration-3d-water-works-v1.js';
 import {buildExplorationWindmill3DV1,explorationWindmill3DV1,explorationWindmillPictures3DV1,EXPLORATION_WINDMILL_WIDTH_3D_V1 as MILL_WIDTH} from './exploration-3d-windmill-v1.js';
+import {buildExplorationKerb3DV1,explorationKerb3DV1,explorationKerbPictures3DV1} from './exploration-3d-road-borders-v1.js';
 import {modelFootprint3DV1,placedFootprint3DV1} from './exploration-3d-footprint-v1.js';
 import {solidGeometry3DV1,solidMaterial3DV1,groupedMesh3DV1} from './exploration-3d-solid-v1.js';
 
@@ -33,6 +34,7 @@ export function explorationObjectModel3DV1(assetId){
  const plant=explorationWaterPlant3DV1(assetId);if(plant)return {type:'water_plant',key:'water_plant:'+plant.name,...plant};
  const pier=explorationWaterWork3DV1(assetId);if(pier)return {type:'water_work',key:'water_work:'+pier.name,...pier};
  const mill=explorationWindmill3DV1(assetId);if(mill)return {type:'mill',key:'mill:'+mill.name,...mill};
+ const kerb=explorationKerb3DV1(assetId);if(kerb)return {type:'kerb',key:'kerb:'+kerb.name,...kerb};
  const prop=explorationProp3DV1(assetId);if(prop)return {type:'prop',key:'prop:'+prop,name:prop,turn:0};
  const bridge=explorationBridge3DV1(assetId);if(bridge)return {type:'bridge',key:'bridge:'+bridge,name:bridge,turn:0};
  const stairs=explorationStairs3DV1(assetId);if(stairs)return {type:'stairs',key:'stairs:'+stairs,name:stairs,turn:0};
@@ -40,8 +42,8 @@ export function explorationObjectModel3DV1(assetId){
  const rock=explorationRock3DV1(assetId);if(rock)return {type:'rock',key:'rock:'+rock,name:rock,turn:0};
  return null;
 }
-const picturesOf={bridge:explorationBridgePictures3DV1,stairs:explorationStairsPictures3DV1,door:explorationDoorPictures3DV1,round:explorationRoundHousePictures3DV1,snow:explorationSnowHousePictures3DV1,japan:explorationJapanHousePictures3DV1,work:explorationJapanWorkPictures3DV1,town:explorationJapanTownPictures3DV1,flower_rock:explorationFlowerRockPictures3DV1,driftwood:explorationDriftwoodPictures3DV1,water_rock:explorationWaterRockPictures3DV1,water_plant:explorationWaterPlantPictures3DV1,water_work:explorationWaterWorkPictures3DV1,mill:explorationWindmillPictures3DV1};
-const builderOf={bridge:buildExplorationBridge3DV1,stairs:buildExplorationStairs3DV1,door:buildExplorationDoor3DV1,round:buildExplorationRoundHouse3DV1,snow:buildExplorationSnowHouse3DV1,japan:buildExplorationJapanHouse3DV1,work:buildExplorationJapanWork3DV1,town:buildExplorationJapanTown3DV1,flower_rock:buildExplorationFlowerRock3DV1,driftwood:buildExplorationDriftwood3DV1,water_rock:buildExplorationWaterRock3DV1,water_plant:buildExplorationWaterPlant3DV1,water_work:buildExplorationWaterWork3DV1,mill:buildExplorationWindmill3DV1};
+const picturesOf={kerb:explorationKerbPictures3DV1,bridge:explorationBridgePictures3DV1,stairs:explorationStairsPictures3DV1,door:explorationDoorPictures3DV1,round:explorationRoundHousePictures3DV1,snow:explorationSnowHousePictures3DV1,japan:explorationJapanHousePictures3DV1,work:explorationJapanWorkPictures3DV1,town:explorationJapanTownPictures3DV1,flower_rock:explorationFlowerRockPictures3DV1,driftwood:explorationDriftwoodPictures3DV1,water_rock:explorationWaterRockPictures3DV1,water_plant:explorationWaterPlantPictures3DV1,water_work:explorationWaterWorkPictures3DV1,mill:explorationWindmillPictures3DV1};
+const builderOf={kerb:buildExplorationKerb3DV1,bridge:buildExplorationBridge3DV1,stairs:buildExplorationStairs3DV1,door:buildExplorationDoor3DV1,round:buildExplorationRoundHouse3DV1,snow:buildExplorationSnowHouse3DV1,japan:buildExplorationJapanHouse3DV1,work:buildExplorationJapanWork3DV1,town:buildExplorationJapanTown3DV1,flower_rock:buildExplorationFlowerRock3DV1,driftwood:buildExplorationDriftwood3DV1,water_rock:buildExplorationWaterRock3DV1,water_plant:buildExplorationWaterPlant3DV1,water_work:buildExplorationWaterWork3DV1,mill:buildExplorationWindmill3DV1};
 function across(parts,turn){
  const c=Math.cos(turn),s=Math.sin(turn);let from=Infinity,to=-Infinity;
  for(const {geometry} of parts){
@@ -84,7 +86,7 @@ export function createExplorationObjects3DV1(THREE,{texture,wind=null,onReady=()
   shape={foot:solid?modelFootprint3DV1(built.filter(p=>p.walked).map(p=>p.geometry.attributes.position.array),['prop','rock','flower_rock','driftwood','water_rock'].includes(model.type)?.6:.22):null,
    // A drawing at an angle: its width is the one of the model, once turned.
    turned:['work','town'].includes(model.type)?across(built,model.turn):0,
-   parts:built,width:size.x,depth:size.z,front:box.max.z,drawn:{rock:ROCK_WIDTH,round:ROUND_WIDTH,snow:model.drawn,japan:model.drawn,driftwood:model.drawn,water_plant:model.drawn,water_rock:model.drawn,water_work:model.drawn,flower_rock:FLOWER_ROCK_WIDTH,mill:MILL_WIDTH}[model.type]??(image?.width??0)/100};shapes.set(model.key,shape);return shape;
+   parts:built,width:size.x,depth:size.z,front:box.max.z,drawn:{rock:ROCK_WIDTH,round:ROUND_WIDTH,snow:model.drawn,japan:model.drawn,driftwood:model.drawn,water_plant:model.drawn,water_rock:model.drawn,water_work:model.drawn,kerb:model.drawn,flower_rock:FLOWER_ROCK_WIDTH,mill:MILL_WIDTH}[model.type]??(image?.width??0)/100};shapes.set(model.key,shape);return shape;
  }
  const matrix=new THREE.Matrix4(),spin=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0);
  return Object.freeze({
@@ -112,6 +114,12 @@ export function createExplorationObjects3DV1(THREE,{texture,wind=null,onReady=()
      sz=o.length/BRIDGE.length;sx=o.across/BRIDGE.width;sy=(sx+sz)/2;
      matrix.compose(new THREE.Vector3(o.x,o.y-BRIDGE.deck*sy,o.z),spin.setFromAxisAngle(up,Math.PI/2-o.angle),new THREE.Vector3(sx,sy,sz));
      lots.set(shape,[...(lots.get(shape)??[]),matrix.clone()]);continue;
+    }
+    if(o.model.type==='kerb'){
+     // Drawn from above: it lies on the ground, turned around the foot of its picture.
+     sx=sy=sz=o.width/shape.drawn;const half=o.model.tall*sx/2;
+     matrix.compose(new THREE.Vector3(o.x+Math.sin(o.angle)*half,o.y,o.z-Math.cos(o.angle)*half),spin.setFromAxisAngle(up,-o.angle),new THREE.Vector3(o.flipX?-sx:sx,sy,sz));
+     const list=o.flipX?mirrored:lots;list.set(shape,[...(list.get(shape)??[]),matrix.clone()]);continue;
     }
     // A house keeps one size whichever side is drawn; props are measured in pixels.
     if(o.model.type==='house')sx=sy=sz=o.width*.82/shape.width;

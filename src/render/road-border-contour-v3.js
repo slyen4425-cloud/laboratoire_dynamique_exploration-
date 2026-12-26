@@ -241,3 +241,27 @@ export function roadBorderSpriteSamples(field){
   }
   return output;
 }
+// The visible contours as continuous lines, for the 3D view: no road end, and
+// nothing inside another road. Every point has the outward side of the road.
+export function roadBorderLines(field){
+  const lines=[];
+  for(const e of field.entries){
+    let line=null;
+    const inside=p=>(field.blocks.get(blockKey(p.x,p.y))??[]).some(o=>o!==e&&(nearest(p,o.strokeIndex.get(blockKey(p.x,p.y)),o.square)?.d??Infinity)<o.radius-.01);
+    const add=p=>{
+      const hit=nearest(p,e.strokeIndex.get(blockKey(p.x,p.y)),e.square);if(!hit)return;
+      const x=hit.s.a.x+(hit.s.b.x-hit.s.a.x)*hit.t,y=hit.s.a.y+(hit.s.b.y-hit.s.a.y)*hit.t,n=norm(p.x-x,p.y-y);
+      if(n)line.points.push({x:p.x,y:p.y,nx:n.x,ny:n.y});
+    };
+    for(const g of e.guides){
+      const s=e.styles[g.side];
+      if(!s||g.cap||inside({x:(g.a.x+g.b.x)/2,y:(g.a.y+g.b.y)/2})){line=null;continue;}
+      if(!line||line.side!==g.side||line.end!==g.a){
+        line={...s,side:g.side,center:s.style.offset-roadBorderInwardShift(e.radius,s.thick),points:[],first:g.a};lines.push(line);add(g.a);
+      }
+      add(g.b);line.end=g.b;
+    }
+  }
+  // A road drawn as a loop closes on itself.
+  return lines.filter(l=>l.points.length>1).map(({first,end,...l})=>({...l,closed:first===end}));
+}
