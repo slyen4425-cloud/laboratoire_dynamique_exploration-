@@ -1,4 +1,7 @@
 # 2026-12-23 — Tutoriel du joueur (NON GREEN)
+
+## 26 décembre 2026 — nouveau monde de référence avec ses PNJ (en attente du média)
+Export auteur `gensrpg.world-with-dependencies.v1` : 9 zones, 1196 objets, 14 portails, 7 PNJ. Le loader officiel installe les fiches PNJ absentes (jamais d'écrasement) depuis `assets/worlds/Monde_alpha.npcs.json`, épinglé par SHA-256 dans le manifeste. Ce fichier (11 Mo d'images) n'est pas dans Git : **ne pas fusionner** avant qu'il soit fourni à la publication.
 - Demande auteur : conseils la première fois (se déplacer, parler, premier combat, équipe et sac), en Jouer et Tester. Désactivé par défaut tant que l’auteur développe : réglage par appareil (gensrpg.tutorial.device.v1). Textes et retrait par monde (world.tutorial, stocké seulement si modifié).
 
 # 2026-12-23 — Un vrai héros à la place du bonhomme (NON GREEN)

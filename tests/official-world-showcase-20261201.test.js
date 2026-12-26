@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {webcrypto} from 'node:crypto';
-import {loadOfficialWorldShowcaseV1} from '../src/storage/official-world-showcase-v1.js';
+import {loadOfficialWorldShowcaseV1,ensureOfficialWorldNpcsV1} from '../src/storage/official-world-showcase-v1.js';
+import {createUserNpcDefinitionV1,exportUserNpcBundleV1,mintUserNpcIdV1} from '../src/actors/user-npc-definition-v1.js';
 import {createExplorationWorldDocumentLibraryV1} from '../src/builder/exploration-world-document-library-v1.js';
 import {readWorldAssemblerDraft,saveWorldAssemblerDraft} from '../src/builder/world-assembler-handoff.js';
 import {serializeWorldBuilderDraft} from '../src/builder/world-builder-draft.js';
@@ -20,7 +21,7 @@ test('official release validates exact author bytes, installs once, activates em
  assert.equal(document.areas.length,9);
  assert.equal(document.portals.length,14);
  assert.equal(document.initialAreaId,'foret-01');
- assert.equal(revision,'23d47d8006e8e09c8b7157cc5ab16ff61625fc32626fda933d67a89818592234');
+ assert.equal(revision,'3add112d5e46135af6a8478fcf621cd3a88ef19428582d781e7112da26a587fb');
  const s=storage(),lib=createExplorationWorldDocumentLibraryV1({storage:s});
  const first=lib.installOfficialShowcase(document,{revision});
  assert.equal(first.id,document.id);
@@ -48,4 +49,24 @@ test('existing same-ID draft and archive are never replaced; revision gets separ
 test('corrupt official download is rejected before installation',async()=>{
  const bad=async url=>url.pathname.endsWith('.world.json')?new Response('{}'):fetcher(url);
  await assert.rejects(loadOfficialWorldShowcaseV1({fetcher:bad,subtle:webcrypto.subtle}),/Intégrité/);
+});
+test('official NPC sheets are pinned, added only when absent and never overwrite a local edit',async()=>{
+ const image={blob:new Blob(['sprite'],{type:'image/png'}),mimeType:'image/png',width:96,height:128};
+ const profile=(name,id=mintUserNpcIdV1())=>createUserNpcDefinitionV1({id,name,base:image});
+ const records=[profile('Gardien'),profile('Marchande')];
+ const text=JSON.stringify(await Promise.all(records.map(async r=>JSON.parse(await exportUserNpcBundleV1(r)))));
+ const npcs={ids:records.map(r=>r.id),sha256:Buffer.from(await webcrypto.subtle.digest('SHA-256',new TextEncoder().encode(text))).toString('hex')};
+ const local=profile('Modifié par le joueur',records[0].id);
+ const map=new Map([[local.id,local]]);
+ const store={get:async id=>map.get(id)??null,addMissing:async list=>{for(const r of list)map.set(r.id,r);}};
+ let downloads=0;
+ const options={subtle:webcrypto.subtle,getNpcStore:()=>store,fetcher:async()=>{downloads++;return new Response(text);}};
+ await assert.rejects(ensureOfficialWorldNpcsV1({...npcs,sha256:'0'.repeat(64)},options),/Intégrité/);
+ assert.equal(map.size,1);
+ assert.equal(await ensureOfficialWorldNpcsV1(npcs,options),1);
+ assert.equal(map.get(local.id),local);
+ assert.equal(map.get(records[1].id).name,'Marchande');
+ const before=downloads;
+ assert.equal(await ensureOfficialWorldNpcsV1(npcs,options),0);
+ assert.equal(downloads,before);
 });
