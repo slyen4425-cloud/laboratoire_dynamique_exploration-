@@ -49,14 +49,82 @@
     "shadowColor": "#1a1b3a",
     "shadowOpacityPct": 35,
     "flattenPct": 40,
-    "ambientOcclusionPct": 25,
-    "warmthPct": 8,
+    "ambientOcclusionPct": 19,
+    "warmthPct": 15,
     "warmColor": "#ffdc9b",
-    "cloudsEnabled": false,
-    "cloudOpacityPct": 10,
-    "cloudSpeed": 12,
-    "cloudSize": 500,
-    "cloudDirectionDeg": 45
+    "cloudsEnabled": true,
+    "cloudOpacityPct": 22,
+    "cloudSpeed": 0,
+    "cloudSize": 1037,
+    "cloudDirectionDeg": 246,
+    "fog": {
+      "enabled": true,
+      "color": "#bccdd0",
+      "intensityPct": 100,
+      "startTiles": 3,
+      "rangeTiles": 44
+    }
+  },
+  "questProgression": {
+    "schema": "gensrpg.quest-progression.v1",
+    "quests": [
+      {
+        "id": "progression.c564d2c3-19cc-4b0d-a4d8-7c38a5630651",
+        "name": "Du foin pour les poules",
+        "giverId": "placed:actor:8:foret-01:sculpt-actor-12",
+        "turnInId": "placed:actor:8:foret-01:sculpt-actor-12",
+        "objectives": [
+          {
+            "id": "progression.f9f5feb2-f7c9-46dc-856e-619885ff224b",
+            "label": "Ramasser 1 × Botte de foin",
+            "kind": "collect",
+            "targetId": "asset:objectdef.decor.genesis.hay_bale.01",
+            "quantity": 1
+          }
+        ],
+        "requires": null,
+        "turnInItems": [
+          {
+            "itemId": "asset:objectdef.decor.genesis.hay_bale.01",
+            "quantity": 1
+          }
+        ],
+        "reward": {
+          "currency": 500,
+          "items": [
+            {
+              "itemId": "fragment:crea_lumilo",
+              "quantity": 5
+            }
+          ],
+          "xpStones": {
+            "quantity": 2,
+            "xp": 1000
+          }
+        }
+      }
+    ],
+    "gates": [
+      {
+        "id": "progression.bb77b2aa-a007-47f9-8c21-06f1ae98f464",
+        "targetKind": "portal",
+        "targetId": "portal-1",
+        "trigger": "automatic",
+        "requires": {
+          "kind": "eventOccurred",
+          "eventKind": "victory",
+          "targetId": "placed:actor:8:foret-01:sculpt-actor-1"
+        },
+        "consume": [],
+        "blockedMessage": "Un gorrille bloque le passage"
+      }
+    ],
+    "assetLabels": [
+      {
+        "definitionId": "objectdef.decor.genesis.hay_bale.01",
+        "label": "Botte de foin"
+      }
+    ]
   },
   "objectShadowProfiles": [
     {
@@ -323,6 +391,18 @@
         "offsetXPct": 0,
         "offsetYPct": 0,
         "opacityPct": 5
+      }
+    },
+    {
+      "assetId": "object.tree.snow.thicket_01",
+      "shadow": {
+        "mode": "custom",
+        "widthPct": 100,
+        "heightPct": 100,
+        "offsetXPct": 10,
+        "offsetYPct": -12,
+        "opacityPct": 25,
+        "rotationDeg": 175
       }
     }
   ],
@@ -38393,6 +38473,21 @@
         ],
         "order": "shuffle"
       },
+      "lighting": {
+        "enabled": true,
+        "directionDeg": 45,
+        "shadowColor": "#1a1b3a",
+        "shadowOpacityPct": 35,
+        "flattenPct": 40,
+        "ambientOcclusionPct": 19,
+        "warmthPct": 15,
+        "warmColor": "#ffdc9b",
+        "cloudsEnabled": false,
+        "cloudOpacityPct": 22,
+        "cloudSpeed": 0,
+        "cloudSize": 1037,
+        "cloudDirectionDeg": 246
+      },
       "surface": {
         "version": 3,
         "baseTerrainFamilyId": "road",
@@ -44716,7 +44811,8 @@
             "y": 556.5,
             "rotationDeg": 0,
             "scaleX": 1.05,
-            "scaleY": 1.05
+            "scaleY": 1.05,
+            "z": -15
           },
           "overrides": {
             "traversalSurfaceFeatureIds": [],
@@ -45690,7 +45786,17 @@
           },
           "overrides": {
             "traversalSurfaceFeatureIds": [],
-            "visualVariantId": null
+            "visualVariantId": null,
+            "interaction": {
+              "enabled": true,
+              "action": "pickup",
+              "label": "Ramasser",
+              "message": "Objet récupéré.",
+              "radius": 70,
+              "once": true,
+              "quantity": 1,
+              "respawn": "never"
+            }
           }
         },
         {
@@ -49156,6 +49262,14 @@
           "y": 808.5,
           "facingX": 1,
           "visualScale": 1.2
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-actor-12",
+          "actorDefinitionId": "npc.user.e7e38c05-7d14-4424-8537-4867c2fea426",
+          "x": 602,
+          "y": 787.5,
+          "facingX": 1
         }
       ],
       "obstacles": [],
@@ -76170,6 +76284,28 @@
           "gensrpg:music:exploration:13"
         ],
         "order": "shuffle"
+      },
+      "lighting": {
+        "enabled": true,
+        "directionDeg": 45,
+        "shadowColor": "#1a1b3a",
+        "shadowOpacityPct": 35,
+        "flattenPct": 40,
+        "ambientOcclusionPct": 19,
+        "warmthPct": 15,
+        "warmColor": "#ffdc9b",
+        "cloudsEnabled": true,
+        "cloudOpacityPct": 22,
+        "cloudSpeed": 0,
+        "cloudSize": 1037,
+        "cloudDirectionDeg": 246,
+        "fog": {
+          "enabled": true,
+          "color": "#bccdd0",
+          "intensityPct": 100,
+          "startTiles": 3,
+          "rangeTiles": 44
+        }
       },
       "surface": {
         "version": 3,
@@ -194794,6 +194930,762 @@
                 "opacity": 1
               }
             }
+          },
+          {
+            "id": "sculpt-surface-6",
+            "width": 70,
+            "terrainFamilyId": "road",
+            "materialId": "road.dirt",
+            "points": [
+              {
+                "x": 543.7818591005864,
+                "y": 1077.1265945802058
+              },
+              {
+                "x": 540.1972983484906,
+                "y": 1077.1265945802058
+              },
+              {
+                "x": 534.8204572203467,
+                "y": 1077.1265945802058
+              },
+              {
+                "x": 529.4436160922029,
+                "y": 1077.1265945802058
+              },
+              {
+                "x": 525.859055340107,
+                "y": 1077.1265945802058
+              },
+              {
+                "x": 522.2744945880111,
+                "y": 1077.1265945802058
+              },
+              {
+                "x": 516.8976534598673,
+                "y": 1077.1265945802058
+              },
+              {
+                "x": 513.3130927077714,
+                "y": 1077.1265945802058
+              },
+              {
+                "x": 507.9362515796276,
+                "y": 1077.1265945802058
+              },
+              {
+                "x": 504.3516908275317,
+                "y": 1077.1265945802058
+              },
+              {
+                "x": 497.1825693233399,
+                "y": 1077.1265945802058
+              },
+              {
+                "x": 491.8057281951961,
+                "y": 1077.1265945802058
+              },
+              {
+                "x": 486.42888706705224,
+                "y": 1077.1265945802058
+              },
+              {
+                "x": 481.0520459389084,
+                "y": 1077.1265945802058
+              },
+              {
+                "x": 477.46748518681255,
+                "y": 1077.1265945802058
+              }
+            ],
+            "traversalRuleId": "terrain.road",
+            "border": {
+              "enabled": true,
+              "left": {
+                "assetId": "road-border.bordure_cailloux",
+                "width": 15,
+                "scale": 2,
+                "offset": 0,
+                "spacing": 2,
+                "opacity": 1
+              },
+              "right": {
+                "assetId": "road-border.bordure_cailloux",
+                "width": 15,
+                "scale": 2,
+                "offset": 0,
+                "spacing": 2,
+                "opacity": 1
+              }
+            }
+          },
+          {
+            "id": "sculpt-surface-7",
+            "width": 70,
+            "terrainFamilyId": "road",
+            "materialId": "road.dirt",
+            "points": [
+              {
+                "x": 546.4422108829209,
+                "y": 1077.290659596169
+              },
+              {
+                "x": 548.7592413323574,
+                "y": 1076.132144371451
+              },
+              {
+                "x": 551.076271781794,
+                "y": 1074.9736291467325
+              },
+              {
+                "x": 553.3933022312307,
+                "y": 1074.9736291467325
+              },
+              {
+                "x": 556.8688479053856,
+                "y": 1073.8151139220142
+              },
+              {
+                "x": 560.3443935795405,
+                "y": 1073.8151139220142
+              },
+              {
+                "x": 562.661424028977,
+                "y": 1072.656598697296
+              },
+              {
+                "x": 566.1369697031319,
+                "y": 1071.4980834725775
+              },
+              {
+                "x": 568.4540001525685,
+                "y": 1071.4980834725775
+              },
+              {
+                "x": 570.7710306020051,
+                "y": 1070.3395682478595
+              },
+              {
+                "x": 573.0880610514416,
+                "y": 1070.3395682478595
+              },
+              {
+                "x": 575.4050915008783,
+                "y": 1069.181053023141
+              },
+              {
+                "x": 577.7221219503149,
+                "y": 1068.0225377984227
+              },
+              {
+                "x": 580.0391523997514,
+                "y": 1066.8640225737045
+              },
+              {
+                "x": 582.356182849188,
+                "y": 1065.7055073489862
+              },
+              {
+                "x": 584.6732132986247,
+                "y": 1064.546992124268
+              },
+              {
+                "x": 586.9902437480612,
+                "y": 1064.546992124268
+              },
+              {
+                "x": 589.3072741974978,
+                "y": 1063.3884768995495
+              },
+              {
+                "x": 591.6243046469344,
+                "y": 1062.2299616748314
+              },
+              {
+                "x": 593.941335096371,
+                "y": 1059.9129312253947
+              },
+              {
+                "x": 596.2583655458076,
+                "y": 1058.7544160006764
+              },
+              {
+                "x": 597.4168807705258,
+                "y": 1056.43738555124
+              },
+              {
+                "x": 599.7339112199625,
+                "y": 1055.2788703265214
+              },
+              {
+                "x": 600.8924264446807,
+                "y": 1052.961839877085
+              },
+              {
+                "x": 603.2094568941174,
+                "y": 1052.961839877085
+              },
+              {
+                "x": 599.7339112199625,
+                "y": 1052.961839877085
+              },
+              {
+                "x": 597.4168807705258,
+                "y": 1054.1203551018032
+              },
+              {
+                "x": 595.0998503210893,
+                "y": 1055.2788703265214
+              },
+              {
+                "x": 592.7828198716527,
+                "y": 1056.43738555124
+              },
+              {
+                "x": 590.4657894222161,
+                "y": 1057.595900775958
+              },
+              {
+                "x": 586.9902437480612,
+                "y": 1058.7544160006764
+              },
+              {
+                "x": 583.5146980739063,
+                "y": 1058.7544160006764
+              },
+              {
+                "x": 581.1976676244698,
+                "y": 1059.9129312253947
+              },
+              {
+                "x": 577.7221219503149,
+                "y": 1059.9129312253947
+              },
+              {
+                "x": 575.4050915008783,
+                "y": 1061.071446450113
+              },
+              {
+                "x": 570.7710306020051,
+                "y": 1062.2299616748314
+              },
+              {
+                "x": 567.2954849278502,
+                "y": 1062.2299616748314
+              },
+              {
+                "x": 562.661424028977,
+                "y": 1063.3884768995495
+              },
+              {
+                "x": 560.3443935795405,
+                "y": 1064.546992124268
+              },
+              {
+                "x": 556.8688479053856,
+                "y": 1064.546992124268
+              },
+              {
+                "x": 554.5518174559489,
+                "y": 1065.7055073489862
+              },
+              {
+                "x": 551.076271781794,
+                "y": 1065.7055073489862
+              },
+              {
+                "x": 547.6007261076392,
+                "y": 1066.8640225737045
+              },
+              {
+                "x": 545.2836956582025,
+                "y": 1066.8640225737045
+              },
+              {
+                "x": 542.966665208766,
+                "y": 1068.0225377984227
+              },
+              {
+                "x": 539.4911195346111,
+                "y": 1068.0225377984227
+              },
+              {
+                "x": 537.1740890851745,
+                "y": 1069.181053023141
+              },
+              {
+                "x": 534.857058635738,
+                "y": 1069.181053023141
+              },
+              {
+                "x": 532.5400281863014,
+                "y": 1069.181053023141
+              },
+              {
+                "x": 529.0644825121465,
+                "y": 1070.3395682478595
+              },
+              {
+                "x": 525.5889368379916,
+                "y": 1070.3395682478595
+              },
+              {
+                "x": 522.1133911638367,
+                "y": 1071.4980834725775
+              },
+              {
+                "x": 518.6378454896818,
+                "y": 1071.4980834725775
+              },
+              {
+                "x": 514.0037845908087,
+                "y": 1072.656598697296
+              },
+              {
+                "x": 510.5282389166537,
+                "y": 1072.656598697296
+              },
+              {
+                "x": 507.05269324249883,
+                "y": 1073.8151139220142
+              },
+              {
+                "x": 504.73566279306226,
+                "y": 1073.8151139220142
+              },
+              {
+                "x": 501.2601171189074,
+                "y": 1074.9736291467325
+              },
+              {
+                "x": 498.9430866694708,
+                "y": 1074.9736291467325
+              },
+              {
+                "x": 495.4675409953159,
+                "y": 1074.9736291467325
+              },
+              {
+                "x": 493.1505105458793,
+                "y": 1076.132144371451
+              },
+              {
+                "x": 490.8334800964427,
+                "y": 1076.132144371451
+              },
+              {
+                "x": 487.3579344222878,
+                "y": 1077.290659596169
+              },
+              {
+                "x": 483.88238874813294,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 480.40684307397805,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 478.0898126245415,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 475.77278217510485,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 473.4557517256683,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 471.1387212762317,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 467.6631756020768,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 464.18762992792193,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 461.87059947848536,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 459.55356902904873,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 457.23653857961216,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 454.9195081301756,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 452.60247768073896,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 450.2854472313024,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 447.9684167818658,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 445.6513863324292,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 443.3343558829926,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 439.8588102088377,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 437.54177975940115,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 435.2247493099645,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 432.90771886052795,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 430.5906884110914,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 428.27365796165475,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 425.9566275122182,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 423.6395970627816,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 421.32256661334503,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 419.0055361639084,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 415.5299904897535,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 413.21296004031694,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 409.73741436616206,
+                "y": 1078.4491748208875
+              },
+              {
+                "x": 406.26186869200717,
+                "y": 1079.6076900456058
+              },
+              {
+                "x": 401.62780779313397,
+                "y": 1079.6076900456058
+              },
+              {
+                "x": 395.8352316695425,
+                "y": 1080.766205270324
+              },
+              {
+                "x": 387.7256250965144,
+                "y": 1083.0832357197605
+              },
+              {
+                "x": 380.77453374820465,
+                "y": 1084.241750944479
+              },
+              {
+                "x": 378.4575032987681,
+                "y": 1084.241750944479
+              },
+              {
+                "x": 377.2989880740498,
+                "y": 1086.5587813939155
+              },
+              {
+                "x": 377.2989880740498,
+                "y": 1088.875811843352
+              },
+              {
+                "x": 373.82344239989493,
+                "y": 1088.875811843352
+              },
+              {
+                "x": 371.5064119504583,
+                "y": 1088.875811843352
+              },
+              {
+                "x": 369.1893815010217,
+                "y": 1088.875811843352
+              },
+              {
+                "x": 365.71383582686684,
+                "y": 1087.7172966186338
+              },
+              {
+                "x": 361.07977492799364,
+                "y": 1086.5587813939155
+              },
+              {
+                "x": 354.12868357968387,
+                "y": 1085.400266169197
+              },
+              {
+                "x": 346.01907700665583,
+                "y": 1084.241750944479
+              },
+              {
+                "x": 339.06798565834606,
+                "y": 1083.0832357197605
+              },
+              {
+                "x": 332.1168943100363,
+                "y": 1081.9247204950423
+              },
+              {
+                "x": 328.6413486358814,
+                "y": 1081.9247204950423
+              },
+              {
+                "x": 325.1658029617265,
+                "y": 1081.9247204950423
+              },
+              {
+                "x": 322.84877251228994,
+                "y": 1081.9247204950423
+              },
+              {
+                "x": 320.5317420628533,
+                "y": 1081.9247204950423
+              },
+              {
+                "x": 318.21471161341674,
+                "y": 1081.9247204950423
+              },
+              {
+                "x": 315.89768116398017,
+                "y": 1081.9247204950423
+              },
+              {
+                "x": 313.58065071454354,
+                "y": 1081.9247204950423
+              },
+              {
+                "x": 311.26362026510697,
+                "y": 1081.9247204950423
+              },
+              {
+                "x": 308.9465898156704,
+                "y": 1081.9247204950423
+              },
+              {
+                "x": 306.62955936623376,
+                "y": 1081.9247204950423
+              }
+            ],
+            "traversalRuleId": "terrain.road",
+            "border": {
+              "enabled": true,
+              "left": {
+                "assetId": "road-border.bordure_cailloux",
+                "width": 15,
+                "scale": 2,
+                "offset": 0,
+                "spacing": 2,
+                "opacity": 1
+              },
+              "right": {
+                "assetId": "road-border.bordure_cailloux",
+                "width": 15,
+                "scale": 2,
+                "offset": 0,
+                "spacing": 2,
+                "opacity": 1
+              }
+            }
+          },
+          {
+            "id": "sculpt-surface-8",
+            "width": 70,
+            "terrainFamilyId": "road",
+            "materialId": "road.dirt",
+            "points": [
+              {
+                "x": 301.73805063964545,
+                "y": 1086.430057480058
+              },
+              {
+                "x": 297.8763332239178,
+                "y": 1086.430057480058
+              },
+              {
+                "x": 291.4401375310384,
+                "y": 1086.430057480058
+              },
+              {
+                "x": 283.7167026995831,
+                "y": 1085.142818341482
+              },
+              {
+                "x": 274.7060287295519,
+                "y": 1083.855579202906
+              },
+              {
+                "x": 265.69535475952074,
+                "y": 1082.5683400643302
+              },
+              {
+                "x": 255.39744165091366,
+                "y": 1079.9938617871785
+              },
+              {
+                "x": 246.38676768088249,
+                "y": 1078.7066226486027
+              },
+              {
+                "x": 237.37609371085128,
+                "y": 1077.4193835100268
+              },
+              {
+                "x": 228.3654197408201,
+                "y": 1074.8449052328751
+              },
+              {
+                "x": 221.9292240479407,
+                "y": 1073.557666094299
+              },
+              {
+                "x": 216.78026749363715,
+                "y": 1073.557666094299
+              },
+              {
+                "x": 211.63131093933362,
+                "y": 1072.2704269557232
+              },
+              {
+                "x": 207.76959352360598,
+                "y": 1070.9831878171474
+              },
+              {
+                "x": 203.9078761078783,
+                "y": 1070.9831878171474
+              },
+              {
+                "x": 200.04615869215067,
+                "y": 1070.9831878171474
+              },
+              {
+                "x": 197.4716804149989,
+                "y": 1070.9831878171474
+              },
+              {
+                "x": 192.32272386069536,
+                "y": 1070.9831878171474
+              },
+              {
+                "x": 187.17376730639185,
+                "y": 1070.9831878171474
+              },
+              {
+                "x": 183.31204989066418,
+                "y": 1070.9831878171474
+              },
+              {
+                "x": 179.45033247493654,
+                "y": 1070.9831878171474
+              },
+              {
+                "x": 175.58861505920888,
+                "y": 1070.9831878171474
+              },
+              {
+                "x": 171.72689764348124,
+                "y": 1070.9831878171474
+              },
+              {
+                "x": 169.15241936632947,
+                "y": 1070.9831878171474
+              },
+              {
+                "x": 167.8651802277536,
+                "y": 1016.9831878171474
+              },
+              {
+                "x": 165.29070195060183,
+                "y": 1016.9831878171474
+              },
+              {
+                "x": 161.42898453487416,
+                "y": 1016.9831878171474
+              },
+              {
+                "x": 158.8545062577224,
+                "y": 1016.9831878171474
+              },
+              {
+                "x": 156.28002798057065,
+                "y": 1016.9831878171474
+              },
+              {
+                "x": 152.41831056484298,
+                "y": 1016.9831878171474
+              },
+              {
+                "x": 149.8438322876912,
+                "y": 1016.9831878171474
+              },
+              {
+                "x": 147.26935401053944,
+                "y": 1016.9831878171474
+              },
+              {
+                "x": 144.69487573338768,
+                "y": 1018.2704269557232
+              }
+            ],
+            "traversalRuleId": "terrain.road",
+            "border": {
+              "enabled": true,
+              "left": {
+                "assetId": "road-border.bordure_cailloux",
+                "width": 15,
+                "scale": 2,
+                "offset": 0,
+                "spacing": 2,
+                "opacity": 1
+              },
+              "right": {
+                "assetId": "road-border.bordure_cailloux",
+                "width": 15,
+                "scale": 2,
+                "offset": 0,
+                "spacing": 2,
+                "opacity": 1
+              }
+            }
           }
         ],
         "rivers": []
@@ -195383,6 +196275,954 @@
             "rotationDeg": 0,
             "scaleX": 0.3,
             "scaleY": 0.3
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-35",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 742,
+            "y": 577.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-36",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 1554,
+            "y": 325.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-37",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 1414,
+            "y": 430.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-38",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 1414,
+            "y": 409.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-39",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 1722,
+            "y": 850.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-40",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 1834,
+            "y": 871.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-41",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 1778,
+            "y": 745.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-42",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 2086,
+            "y": 892.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-43",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 1946,
+            "y": 934.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-44",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 2114,
+            "y": 976.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-45",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 2198,
+            "y": 850.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-46",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 546,
+            "y": 535.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-47",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 630,
+            "y": 640.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-48",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 462,
+            "y": 598.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-49",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 630,
+            "y": 346.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-50",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 686,
+            "y": 262.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-51",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 70,
+            "y": 682.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-52",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 14,
+            "y": 304.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-53",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 42,
+            "y": 346.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-54",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 154,
+            "y": 766.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-55",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 742,
+            "y": 1144.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-56",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 882,
+            "y": 1144.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-57",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 742,
+            "y": 976.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-58",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 574,
+            "y": 934.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-59",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 406,
+            "y": 1039.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-60",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 630,
+            "y": 1165.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-61",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 854,
+            "y": 1207.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-62",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 1330,
+            "y": 1081.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-63",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 1442,
+            "y": 1039.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-64",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 1582,
+            "y": 1228.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-65",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 1386,
+            "y": 1228.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-66",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 1302,
+            "y": 1186.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-67",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 1302,
+            "y": 1102.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-68",
+          "objectDefinitionId": "objectdef.tree.snow.thicket_01",
+          "transform": {
+            "x": 1638,
+            "y": 1123.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-69",
+          "objectDefinitionId": "objectdef.building.arena.element.glace.01",
+          "transform": {
+            "x": 671.6172872734182,
+            "y": 1111.867977965351,
+            "rotationDeg": 0,
+            "scaleX": 1.2,
+            "scaleY": 1.2,
+            "flipX": true
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null,
+            "shadow": {
+              "mode": "custom",
+              "widthPct": 100,
+              "heightPct": 135,
+              "offsetXPct": 8,
+              "offsetYPct": -24,
+              "opacityPct": 25,
+              "rotationDeg": 185
+            }
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-70",
+          "objectDefinitionId": "objectdef.tree.snow.birch_bare_01",
+          "transform": {
+            "x": 826,
+            "y": 661.5,
+            "rotationDeg": 0,
+            "scaleX": 0.5,
+            "scaleY": 0.5
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-71",
+          "objectDefinitionId": "objectdef.tree.snow.birch_bare_01",
+          "transform": {
+            "x": 630,
+            "y": 556.5,
+            "rotationDeg": 0,
+            "scaleX": 0.85,
+            "scaleY": 0.85
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-72",
+          "objectDefinitionId": "objectdef.tree.snow.birch_bare_01",
+          "transform": {
+            "x": 854,
+            "y": 1060.5,
+            "rotationDeg": 0,
+            "scaleX": 0.85,
+            "scaleY": 0.85
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-73",
+          "objectDefinitionId": "objectdef.tree.snow.birch_bare_01",
+          "transform": {
+            "x": 770,
+            "y": 1186.5,
+            "rotationDeg": 0,
+            "scaleX": 0.85,
+            "scaleY": 0.85
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-74",
+          "objectDefinitionId": "objectdef.tree.snow.birch_bare_01",
+          "transform": {
+            "x": 686,
+            "y": 1102.5,
+            "rotationDeg": 0,
+            "scaleX": 0.85,
+            "scaleY": 0.85
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-75",
+          "objectDefinitionId": "objectdef.tree.snow.birch_bare_01",
+          "transform": {
+            "x": 714,
+            "y": 1228.5,
+            "rotationDeg": 0,
+            "scaleX": 1.05,
+            "scaleY": 1.05
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-76",
+          "objectDefinitionId": "objectdef.tree.snow.birch_bare_01",
+          "transform": {
+            "x": 910,
+            "y": 1039.5,
+            "rotationDeg": 0,
+            "scaleX": 1.05,
+            "scaleY": 1.05
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-77",
+          "objectDefinitionId": "objectdef.tree.snow.birch_bare_01",
+          "transform": {
+            "x": 546,
+            "y": 1228.5,
+            "rotationDeg": 0,
+            "scaleX": 1.05,
+            "scaleY": 1.05
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-78",
+          "objectDefinitionId": "objectdef.tree.snow.birch_bare_01",
+          "transform": {
+            "x": 294,
+            "y": 1165.5,
+            "rotationDeg": 0,
+            "scaleX": 1.05,
+            "scaleY": 1.05
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-79",
+          "objectDefinitionId": "objectdef.tree.snow.birch_bare_01",
+          "transform": {
+            "x": 266,
+            "y": 1228.5,
+            "rotationDeg": 0,
+            "scaleX": 1.05,
+            "scaleY": 1.05
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-80",
+          "objectDefinitionId": "objectdef.tree.snow.birch_bare_01",
+          "transform": {
+            "x": 266,
+            "y": 1228.5,
+            "rotationDeg": 0,
+            "scaleX": 1.05,
+            "scaleY": 1.05
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-81",
+          "objectDefinitionId": "objectdef.tree.snow.birch_bare_01",
+          "transform": {
+            "x": 1386,
+            "y": 1144.5,
+            "rotationDeg": 0,
+            "scaleX": 0.75,
+            "scaleY": 0.75
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-82",
+          "objectDefinitionId": "objectdef.tree.snow.birch_bare_01",
+          "transform": {
+            "x": 1330,
+            "y": 1186.5,
+            "rotationDeg": 0,
+            "scaleX": 0.75,
+            "scaleY": 0.75
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-83",
+          "objectDefinitionId": "objectdef.tree.snow.birch_bare_01",
+          "transform": {
+            "x": 1554,
+            "y": 1123.5,
+            "rotationDeg": 0,
+            "scaleX": 0.75,
+            "scaleY": 0.75,
+            "flipX": true
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-84",
+          "objectDefinitionId": "objectdef.tree.snow.birch_bare_01",
+          "transform": {
+            "x": 1470,
+            "y": 1060.5,
+            "rotationDeg": 0,
+            "scaleX": 0.75,
+            "scaleY": 0.75,
+            "flipX": true
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-85",
+          "objectDefinitionId": "objectdef.tree.snow.birch_bare_01",
+          "transform": {
+            "x": 378,
+            "y": 682.5,
+            "rotationDeg": 0,
+            "scaleX": 0.75,
+            "scaleY": 0.75,
+            "flipX": true
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-86",
+          "objectDefinitionId": "objectdef.tree.snow.birch_bare_01",
+          "transform": {
+            "x": 322,
+            "y": 598.5,
+            "rotationDeg": 0,
+            "scaleX": 0.75,
+            "scaleY": 0.75,
+            "flipX": true
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-87",
+          "objectDefinitionId": "objectdef.tree.snow.birch_bare_01",
+          "transform": {
+            "x": 378,
+            "y": 346.5,
+            "rotationDeg": 0,
+            "scaleX": 0.75,
+            "scaleY": 0.75,
+            "flipX": true
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-88",
+          "objectDefinitionId": "objectdef.tree.snow.birch_bare_01",
+          "transform": {
+            "x": 546,
+            "y": 325.5,
+            "rotationDeg": 0,
+            "scaleX": 0.75,
+            "scaleY": 0.75,
+            "flipX": true
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-89",
+          "objectDefinitionId": "objectdef.tree.snow.birch_bare_01",
+          "transform": {
+            "x": 70,
+            "y": 724.5,
+            "rotationDeg": 0,
+            "scaleX": 0.75,
+            "scaleY": 0.75,
+            "flipX": true
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-90",
+          "objectDefinitionId": "objectdef.tree.snow.birch_bare_01",
+          "transform": {
+            "x": 126,
+            "y": 997.5,
+            "rotationDeg": 0,
+            "scaleX": 0.75,
+            "scaleY": 0.75,
+            "flipX": true
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-91",
+          "objectDefinitionId": "objectdef.tree.snow.birch_bare_01",
+          "transform": {
+            "x": 70,
+            "y": 1102.5,
+            "rotationDeg": 0,
+            "scaleX": 0.75,
+            "scaleY": 0.75,
+            "flipX": true
+          },
+          "overrides": {
+            "traversalSurfaceFeatureIds": [],
+            "visualVariantId": null
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "sculpt-object-92",
+          "objectDefinitionId": "objectdef.tree.snow.birch_bare_01",
+          "transform": {
+            "x": 126,
+            "y": 1123.5,
+            "rotationDeg": 0,
+            "scaleX": 0.75,
+            "scaleY": 0.75,
+            "flipX": true
           },
           "overrides": {
             "traversalSurfaceFeatureIds": [],
@@ -197033,15 +198873,15 @@
         {
           "assetId": "object.decor.genesis.shop_window.01",
           "edge": 0,
-          "position": 0.255288513401879,
-          "elevation": 0.55,
+          "position": 0.2981070095392725,
+          "elevation": 0.49754500114387795,
           "size": 65
         },
         {
           "assetId": "object.decor.genesis.shop_window.01",
           "edge": 0,
-          "position": 0.75,
-          "elevation": 0.55,
+          "position": 0.652290449990735,
+          "elevation": 0.5392564173675423,
           "size": 67
         },
         {

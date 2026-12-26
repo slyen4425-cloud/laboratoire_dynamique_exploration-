@@ -102,6 +102,8 @@ jobs:
           mkdir -p site/combat-preview site/capture-assets
           rsync -a --exclude='.git' combat-source/ site/combat-preview/
           node site/scripts/stage-pages-capture-assets.mjs capture-source site/capture-assets
+          node site/scripts/stage-official-world-npcs.mjs site/assets/worlds
+          test -s site/assets/worlds/Monde_alpha.npcs.json
           test -s site/sculpt-lab.html
           test -s site/world-assembler.html
           test -s site/play.html

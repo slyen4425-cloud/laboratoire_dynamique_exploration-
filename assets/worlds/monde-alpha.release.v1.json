@@ -1,5 +1,22 @@
 {
   "schema": "gensrpg.exploration.official-world.v1",
   "id": "Monde_alpha",
-  "sha256": "23d47d8006e8e09c8b7157cc5ab16ff61625fc32626fda933d67a89818592234"
+  "sha256": "3add112d5e46135af6a8478fcf621cd3a88ef19428582d781e7112da26a587fb",
+  "npcs": {
+    "sha256": "7914f0a92ed1116006bb329bd7453e5223a1d90a8e5a977a4d07a2177495403d",
+    "ids": [
+      "npc.user.099ff618-c7b5-4530-beb1-07bd893fad49",
+      "npc.user.2d8e6dc7-bf29-4692-a528-bd7c70b0946e",
+      "npc.user.365f6361-56d4-4eb7-8278-4351713c48e5",
+      "npc.user.4153922c-90ea-45ec-b008-3d88cb3f07aa",
+      "npc.user.c2cd22ac-5383-4e20-a6b1-86030db8b730",
+      "npc.user.d62b8097-bbaf-40bb-ae53-62a888b7cdd8",
+      "npc.user.e7e38c05-7d14-4424-8537-4867c2fea426"
+    ],
+    "source": {
+      "url": "https://github.com/slyen4425-cloud/Zombicide-40k/releases/download/monde-reference-v1/Monde_alpha.world.json",
+      "size": 12646544,
+      "sha256": "9557a07dd3be1af43d2dc801db9ebedcd10ef06aaadee5676f190a2b8ace6156"
+    }
+  }
 }
