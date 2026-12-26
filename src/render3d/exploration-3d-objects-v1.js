@@ -18,6 +18,7 @@ import {buildExplorationWaterPlant3DV1,explorationWaterPlant3DV1,explorationWate
 import {buildExplorationWaterWork3DV1,explorationWaterWork3DV1,explorationWaterWorkPictures3DV1,explorationWaterWorkReady3DV1} from './exploration-3d-water-works-v1.js';
 import {buildExplorationWindmill3DV1,explorationWindmill3DV1,explorationWindmillPictures3DV1,EXPLORATION_WINDMILL_WIDTH_3D_V1 as MILL_WIDTH} from './exploration-3d-windmill-v1.js';
 import {buildExplorationKerb3DV1,explorationKerb3DV1,explorationKerbPictures3DV1} from './exploration-3d-road-borders-v1.js';
+import {buildExplorationArena3DV1,explorationArena3DV1,explorationArenaPictures3DV1,explorationArenaRecipe3DV1,EXPLORATION_ARENA_WIDTH_3D_V1 as ARENA_WIDTH} from './exploration-3d-arenas-v1.js';
 import {modelFootprint3DV1,placedFootprint3DV1} from './exploration-3d-footprint-v1.js';
 import {solidGeometry3DV1,solidMaterial3DV1,groupedMesh3DV1} from './exploration-3d-solid-v1.js';
 
@@ -34,6 +35,7 @@ export function explorationObjectModel3DV1(assetId){
  const plant=explorationWaterPlant3DV1(assetId);if(plant)return {type:'water_plant',key:'water_plant:'+plant.name,...plant};
  const pier=explorationWaterWork3DV1(assetId);if(pier)return {type:'water_work',key:'water_work:'+pier.name,...pier};
  const mill=explorationWindmill3DV1(assetId);if(mill)return {type:'mill',key:'mill:'+mill.name,...mill};
+ const arena=explorationArena3DV1(assetId);if(arena)return {type:'arena',key:'arena:'+arena.name,...arena};
  const kerb=explorationKerb3DV1(assetId);if(kerb)return {type:'kerb',key:'kerb:'+kerb.name,...kerb};
  const prop=explorationProp3DV1(assetId);if(prop)return {type:'prop',key:'prop:'+prop,name:prop,turn:0};
  const bridge=explorationBridge3DV1(assetId);if(bridge)return {type:'bridge',key:'bridge:'+bridge,name:bridge,turn:0};
@@ -42,7 +44,7 @@ export function explorationObjectModel3DV1(assetId){
  const rock=explorationRock3DV1(assetId);if(rock)return {type:'rock',key:'rock:'+rock,name:rock,turn:0};
  return null;
 }
-const picturesOf={kerb:explorationKerbPictures3DV1,bridge:explorationBridgePictures3DV1,stairs:explorationStairsPictures3DV1,door:explorationDoorPictures3DV1,round:explorationRoundHousePictures3DV1,snow:explorationSnowHousePictures3DV1,japan:explorationJapanHousePictures3DV1,work:explorationJapanWorkPictures3DV1,town:explorationJapanTownPictures3DV1,flower_rock:explorationFlowerRockPictures3DV1,driftwood:explorationDriftwoodPictures3DV1,water_rock:explorationWaterRockPictures3DV1,water_plant:explorationWaterPlantPictures3DV1,water_work:explorationWaterWorkPictures3DV1,mill:explorationWindmillPictures3DV1};
+const picturesOf={arena:explorationArenaPictures3DV1,kerb:explorationKerbPictures3DV1,bridge:explorationBridgePictures3DV1,stairs:explorationStairsPictures3DV1,door:explorationDoorPictures3DV1,round:explorationRoundHousePictures3DV1,snow:explorationSnowHousePictures3DV1,japan:explorationJapanHousePictures3DV1,work:explorationJapanWorkPictures3DV1,town:explorationJapanTownPictures3DV1,flower_rock:explorationFlowerRockPictures3DV1,driftwood:explorationDriftwoodPictures3DV1,water_rock:explorationWaterRockPictures3DV1,water_plant:explorationWaterPlantPictures3DV1,water_work:explorationWaterWorkPictures3DV1,mill:explorationWindmillPictures3DV1};
 const builderOf={kerb:buildExplorationKerb3DV1,bridge:buildExplorationBridge3DV1,stairs:buildExplorationStairs3DV1,door:buildExplorationDoor3DV1,round:buildExplorationRoundHouse3DV1,snow:buildExplorationSnowHouse3DV1,japan:buildExplorationJapanHouse3DV1,work:buildExplorationJapanWork3DV1,town:buildExplorationJapanTown3DV1,flower_rock:buildExplorationFlowerRock3DV1,driftwood:buildExplorationDriftwood3DV1,water_rock:buildExplorationWaterRock3DV1,water_plant:buildExplorationWaterPlant3DV1,water_work:buildExplorationWaterWork3DV1,mill:buildExplorationWindmill3DV1};
 function across(parts,turn){
  const c=Math.cos(turn),s=Math.sin(turn);let from=Infinity,to=-Infinity;
@@ -58,6 +60,7 @@ export function createExplorationObjects3DV1(THREE,{texture,wind=null,onReady=()
  // Some models need other drawings than the one the map shows.
  function ready(model){
   if(!picturesOf[model.type])return true;
+  if(model.type==='arena'&&!explorationArenaRecipe3DV1(model.name,onReady))return false;
   const names=picturesOf[model.type](model.name);
   for(const name of names)if(!drawings.has(name)){
    const image=new Image();drawings.set(name,null);
@@ -88,13 +91,31 @@ export function createExplorationObjects3DV1(THREE,{texture,wind=null,onReady=()
    turned:['work','town'].includes(model.type)?across(built,model.turn):0,
    parts:built,width:size.x,depth:size.z,front:box.max.z,drawn:{rock:ROCK_WIDTH,round:ROUND_WIDTH,snow:model.drawn,japan:model.drawn,driftwood:model.drawn,water_plant:model.drawn,water_rock:model.drawn,water_work:model.drawn,kerb:model.drawn,flower_rock:FLOWER_ROCK_WIDTH,mill:MILL_WIDTH}[model.type]??(image?.width??0)/100};shapes.set(model.key,shape);return shape;
  }
+ // An arena moves by itself: each copy on the map is built, then kept.
+ const arenas=new Map();let living=[];
+ function arenaOf(name,copy){
+  const key=name+copy;
+  if(!arenas.has(key)){
+   const arena=buildExplorationArena3DV1(THREE,name,explorationArenaPictures3DV1(name).map(n=>texture(drawings.get(n),{repeat:true})));
+   const box=new THREE.Box3();for(const m of arena.still)box.expandByObject(m);
+   arenas.set(key,{...arena,depth:box.max.z-box.min.z,foot:modelFootprint3DV1(arena.still.map(m=>m.geometry.attributes.position.array),.22)});
+  }
+  return arenas.get(key);
+ }
  const matrix=new THREE.Matrix4(),spin=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0);
  return Object.freeze({
   ready,
   // placed: [{id,model,image,x,y,z,width,height,angle,flipX}] in scene units.
   build(placed,at){
-   const footprints=new Map(),group=new THREE.Group(),lots=new Map(),mirrored=new Map(),meshes=[];
+   const footprints=new Map(),group=new THREE.Group(),lots=new Map(),mirrored=new Map(),meshes=[],copies=new Map();living=[];
    for(const o of placed){
+    if(o.model.type==='arena'){
+     const copy=copies.get(o.model.name)??0,arena=arenaOf(o.model.name,copy),s=o.width/ARENA_WIDTH,z=o.z-arena.depth*s*.35;copies.set(o.model.name,copy+1);
+     arena.group.position.set(o.x,o.y+.01,z);arena.group.rotation.y=-o.angle;arena.group.scale.set(o.flipX?-s:s,s,s);
+     group.add(arena.group);living.push(arena);
+     if(o.id&&arena.foot)footprints.set(o.id,placedFootprint3DV1(arena.foot,{x:o.x,z,turn:-o.angle,scaleX:arena.group.scale.x,scaleZ:s},at));
+     continue;
+    }
     const shape=shapeOf(o.model,o.image),turn=(o.flipX?-o.model.turn:o.model.turn)-o.angle+(o.turn??0);
     const across=Math.abs(Math.cos(turn)),along=Math.abs(Math.sin(turn));
     let sx,sy,sz;
@@ -141,7 +162,9 @@ export function createExplorationObjects3DV1(THREE,{texture,wind=null,onReady=()
    }
    return Object.freeze({group,footprints,dispose(){for(const m of meshes)m.dispose();}});
   },
+  update(time){for(const arena of living)arena.update(time);},
   dispose(){
+   for(const {group} of arenas.values())group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});arenas.clear();living=[];
    for(const shape of shapes.values())for(const p of shape.parts){
     const u=p.material.uniforms;p.geometry.dispose();for(const t of [u.map,u.uStone,u.uMoss,u.uBehind])t?.value.dispose();p.material.dispose();
    }
