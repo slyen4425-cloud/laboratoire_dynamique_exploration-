@@ -13,6 +13,7 @@ test('official NPC sheets are written only from the pinned Release bytes',async(
  const dir=mkdtempSync(join(tmpdir(),'npcs-'));
  writeFileSync(join(dir,'monde-alpha.release.v1.json'),JSON.stringify({npcs:{ids:['npc.user.a'],sha256:sha(JSON.stringify(media)),
   source:{url:'https://example.invalid/w.json',size:exported.length,sha256:sha(exported)}}}));
+ writeFileSync(join(dir,'monde-alpha.npcs-extra.v1.json'),JSON.stringify({schema:'gensrpg.exploration.official-world-npcs-extra.v1',npcs:[]}));
  const out=join(dir,'Monde_alpha.npcs.json');
  await assert.rejects(stageOfficialWorldNpcs(dir,{fetcher:async()=>new Response('{}')}),/modifiée/);
  assert.equal(existsSync(out),false);

@@ -1,3 +1,9 @@
+# 2026-12-26 — Quêtes et PNJ du monde de référence (NON GREEN)
+- Demande auteur : quêtes et PNJ sur les différentes cartes du monde en place. Ajout seul : 13 personnages, 10 quêtes, 9 cueillettes (lac, lac caché). La quête et le gardien d'origine sont inchangés ; neige-02 (vide, sans passage) n'est pas utilisée.
+- Les fiches des nouveaux PNJ utilisent les images officielles du jeu : texte dans `assets/worlds/monde-alpha.npcs-extra.v1.json`, composées à la publication (`src/storage/official-world-npc-compose-v1.js`) avec les fiches de la Release. Aucun binaire ajouté ; tout reste éditable.
+- Les dresseurs ne se recombattent pas : leurs quêtes exigent la victoire (même antérieure) puis une discussion, pour ne jamais bloquer une partie. Les PNJ de quête sont immobiles (l'hôte Aventure ne valide que ceux-là).
+- Vérifié : chaque quête jouée de bout en bout par l'adaptateur propriétaire en Node, positions atteignables depuis les points d'arrivée. Restent : CI, PWA, téléphone réel.
+
 # 2026-12-23 — Tutoriel du joueur (NON GREEN)
 
 ## 26 décembre 2026 — nouveau monde de référence avec ses PNJ (en attente du média)

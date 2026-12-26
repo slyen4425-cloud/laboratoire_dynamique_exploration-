@@ -21,7 +21,7 @@ test('official release validates exact author bytes, installs once, activates em
  assert.equal(document.areas.length,9);
  assert.equal(document.portals.length,14);
  assert.equal(document.initialAreaId,'foret-01');
- assert.equal(revision,'3add112d5e46135af6a8478fcf621cd3a88ef19428582d781e7112da26a587fb');
+ assert.equal(revision,'668bf4b546e932b8d73ae565a320a41379528fd9690afaa733d93ce4c959590f');
  const s=storage(),lib=createExplorationWorldDocumentLibraryV1({storage:s});
  const first=lib.installOfficialShowcase(document,{revision});
  assert.equal(first.id,document.id);

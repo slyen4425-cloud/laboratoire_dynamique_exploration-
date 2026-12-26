@@ -5,10 +5,11 @@ import {createHash} from 'node:crypto';
 import {importWorldBuilderDocument,serializeWorldBuilderDraft} from '../src/builder/world-builder-draft.js';
 
 const bytes=readFileSync(new URL('../assets/worlds/Monde_alpha.world.json',import.meta.url));
-test('Monde Alpha is the exact author export and round-trips through the native WorldDocument owner',()=>{
+// Author export of 26/12, plus the characters, quests and flower pickups added at the author's request.
+test('Monde Alpha is the pinned reference world and round-trips through the native WorldDocument owner',()=>{
  const raw=JSON.parse(bytes.toString('utf8'));
  const gitBlob=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
- assert.equal(gitBlob,'12a5d93bd8236bacf7bac37112c9ee59dcd21d45');
+ assert.equal(gitBlob,'35fe85cf62d5ce09db10e4e2e9b01fcfa3ddb17e');
  assert.equal(raw.id,'Monde_alpha');
  assert.equal(raw.areas.length,9);
  assert.equal(raw.areas.reduce((n,a)=>n+a.objects.length,0),1196);
