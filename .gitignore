@@ -4,3 +4,6 @@ node_modules/
 
 # Road border WebP runtime is materialized from the verified author ZIP.
 assets/exploration/materials/road-borders/
+
+# Official world NPC sheets are materialized from the pinned Release.
+assets/worlds/Monde_alpha.npcs.json
